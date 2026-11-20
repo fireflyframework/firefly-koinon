@@ -4,3 +4,13 @@ pom.xml
 # Hand-written ergonomic wrapper -- mirror of flyquery_sdk.client.FlyqueryClient.
 src/main/java/com/firefly/flyquery/FlyqueryClient.java
 src/test/java/com/firefly/flyquery/FlyqueryClientTest.java
+# Curated Java 25 / Spring Boot 4 build and Jackson 2 compatibility transport.
+build.gradle
+settings.gradle
+gradle.properties
+.github/workflows/maven.yml
+gradle/**
+gradlew
+gradlew.bat
+src/main/java/com/firefly/flyquery/ApiClient.java
+consumer-test/**

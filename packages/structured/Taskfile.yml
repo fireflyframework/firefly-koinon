@@ -122,8 +122,13 @@ tasks:
       - cd sdks/python && uv pip install --system --quiet . || true
 
   sdk:java:
-    desc: Regenerate the Java SDK from openapi.json (Java 25 + Spring Boot 3.5.9 + WebFlux)
+    desc: Regenerate the Java SDK from openapi.json (Java 25 + Spring Boot 4 + WebFlux)
     cmds:
+      - mkdir -p target/sdk-tools
+      - curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https'
+          --output target/sdk-tools/openapi-generator-cli-7.22.0.jar
+          https://repo.maven.apache.org/maven2/org/openapitools/openapi-generator-cli/7.22.0/openapi-generator-cli-7.22.0.jar
+      - echo '3f1e6ce5c6ad4f15242c6170ab43aad4bad771622617eeece4a7d4f72ffaf329  target/sdk-tools/openapi-generator-cli-7.22.0.jar' | shasum -a 256 -c -
       # Remove stale package trees from earlier generator runs (older
       # versions used org.* / io.* package roots) AND the current
       # api/ + model/ + docs/ trees so renamed/split tags don't leave
@@ -134,7 +139,7 @@ tasks:
       - rm -rf sdks/java/src/test/java/com/firefly/flyquery/api
       - rm -rf sdks/java/src/test/java/com/firefly/flyquery/model
       - rm -rf sdks/java/docs sdks/java/api
-      - npx -y @openapitools/openapi-generator-cli generate
+      - java -jar target/sdk-tools/openapi-generator-cli-7.22.0.jar generate
           -i openapi.json
           -g java
           -o sdks/java

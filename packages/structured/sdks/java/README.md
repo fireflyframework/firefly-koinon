@@ -7,7 +7,7 @@
   <img src="../../docs/assets/brand/banner-light.svg" alt="flyquery by Firefly" width="100%">
 </picture>
 
-### **Java SDK** &nbsp;&middot;&nbsp; Spring Boot 3.5.9 &nbsp;&middot;&nbsp; Java 25 &nbsp;&middot;&nbsp; WebFlux
+### **Java SDK** &nbsp;&middot;&nbsp; Spring Boot 4.0.10 &nbsp;&middot;&nbsp; Java 25 &nbsp;&middot;&nbsp; WebFlux
 
 </div>
 
@@ -36,8 +36,17 @@ Maven authentication. See the [release](https://github.com/fireflyframework/flyq
 for downloadable artifacts and use the service's matching version. Earlier
 release artifacts keep their original registry coordinates.
 
-The POM targets Java 25 and Spring Boot 3.5.9. If your application does not inherit
+The POM targets Java 25 and Spring Boot 4.0.10. If your application does not inherit
 the Spring Boot parent, import the matching `spring-boot-dependencies` BOM.
+This platform change applies to the candidate source, not the published 26.10.3 artifact.
+Both Maven and Gradle builds require JDK 25. Android is not supported: the legacy
+Android plugin cannot configure on the supported Gradle/JDK toolchain.
+
+The client retains its public Jackson 2 `ObjectMapper` methods and nullable model
+support. Its explicit JSON codecs coexist with Boot's Jackson 3 mapper. Spring
+7 deprecates these Jackson 2 codecs; a future mapper API migration needs a separate
+compatibility change. Spring Framework, Reactor, Netty, and Jackson versions come
+from the Boot BOM; do not override them with the previous Boot 3 versions.
 
 ## Call a generated resource
 
@@ -100,9 +109,19 @@ task openapi-snapshot
 task sdk:java
 # Then:
 cd sdks/java
-mvn verify
+mvn install
+bash gradlew build
+# Validate a separate application against the locally installed Maven artifact:
+mvn -f consumer-test/pom.xml test
+# Validate the Gradle publication and its exposed API dependencies:
+bash gradlew publishToMavenLocal
+bash gradlew -p consumer-test test
 ```
 
-Handwritten files are preserved by `.openapi-generator-ignore`. Read the
+The curated POM, Gradle build and wrapper, `ApiClient` transport, and handwritten
+wrapper are preserved by `.openapi-generator-ignore`. Regeneration updates resource
+and model classes without restoring old platform dependencies. The consumer tests
+exercise a Boot application with Jackson 3 present, actual loopback HTTP requests,
+nullable fields, dates, custom Jackson 2 encoding, and HTTP error propagation. Read the
 [SDK overview](../../docs/sdks.md) for scope, versioning and the Python client.
 Licensed under Apache 2.0. Copyright Firefly Software Foundation.

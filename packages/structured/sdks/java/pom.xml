@@ -7,7 +7,7 @@
     <name>flyquery-sdk</name>
     <version>26.10.4</version>
     <url>https://github.com/fireflyframework/flyquery</url>
-    <description>Java SDK for flyquery -- Operational Structured-Data Intelligence. Auto-generated from the flyquery OpenAPI 3.1 spec. Targets Java 25 + Spring Boot 3.5.9 + WebFlux.</description>
+    <description>Java SDK for flyquery -- Operational Structured-Data Intelligence. Auto-generated from the flyquery OpenAPI 3.1 spec. Targets Java 25 + Spring Boot 4.0 + WebFlux.</description>
     <scm>
         <connection>scm:git:git@github.com:fireflyframework/flyquery.git</connection>
         <developerConnection>scm:git:git@github.com:fireflyframework/flyquery.git</developerConnection>
@@ -71,6 +71,25 @@
         </plugins>
     </build>
 
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.junit</groupId>
+                <artifactId>junit-bom</artifactId>
+                <version>${junit-version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-dependencies</artifactId>
+                <version>${spring-boot-version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
     <dependencies>
 
         <!-- @Nullable annotation -->
@@ -83,37 +102,31 @@
         <dependency>
             <groupId>io.projectreactor</groupId>
             <artifactId>reactor-core</artifactId>
-            <version>${reactor-version}</version>
         </dependency>
 
         <!-- HTTP client: Springboot starter WebFlux -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webflux</artifactId>
-            <version>${spring-boot-version}</version>
         </dependency>
 
         <dependency>
             <groupId>io.projectreactor.netty</groupId>
             <artifactId>reactor-netty-http</artifactId>
-            <version>${reactor-netty-version}</version>
         </dependency>
 
         <!-- JSON processing: jackson -->
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-core</artifactId>
-            <version>${jackson-version}</version>
         </dependency>
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-annotations</artifactId>
-            <version>${jackson-annotations-version}</version>
         </dependency>
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
-            <version>${jackson-version}</version>
         </dependency>
         <dependency>
             <groupId>org.openapitools</groupId>
@@ -124,7 +137,6 @@
         <dependency>
             <groupId>com.fasterxml.jackson.datatype</groupId>
             <artifactId>jackson-datatype-jsr310</artifactId>
-            <version>${jackson-version}</version>
         </dependency>
         <dependency>
             <groupId>jakarta.annotation</groupId>
@@ -148,15 +160,11 @@
              .github/workflows/publish-sdks.yaml). -->
         <java.version>25</java.version>
         <maven.compiler.release>${java.version}</maven.compiler.release>
-        <jackson-version>2.21.1</jackson-version>
-        <jackson-annotations-version>2.21</jackson-annotations-version>
         <jackson-databind-nullable-version>0.2.10</jackson-databind-nullable-version>
-        <!-- Spring Boot 3.5.x requires Java 17+, Jakarta EE 10
-             (jakarta.* not javax.*), and Reactor 2023.x. -->
-        <spring-boot-version>3.5.9</spring-boot-version>
+        <!-- Keep Spring, Reactor, Netty, and both Jackson generations aligned
+             with the platform. The SDK public mapper API remains Jackson 2. -->
+        <spring-boot-version>4.0.10</spring-boot-version>
         <jakarta-annotation-version>3.0.0</jakarta-annotation-version>
-        <reactor-version>3.7.4</reactor-version>
-        <reactor-netty-version>1.2.4</reactor-netty-version>
         <junit-version>5.14.3</junit-version>
     </properties>
     <distributionManagement>
