@@ -1,0 +1,16 @@
+# Copyright 2026 Firefly Software Foundation
+# SPDX-License-Identifier: Apache-2.0
+[Unit]
+Description=Check authenticated Chroma readiness and disk capacity
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/koinon/chroma.env
+WorkingDirectory=/opt/koinon
+ExecStart=/usr/bin/python3 /opt/koinon/deploy/chroma/monitor.py --webhook-file ${CHROMA_WEBHOOK_FILE} --minimum-free-bytes ${CHROMA_MIN_FREE} --maximum-capacity-bytes ${CHROMA_DISK_LIMIT}
+TimeoutStartSec=45
+NoNewPrivileges=true
+ProtectSystem=strict
+PrivateTmp=true
+UMask=0077

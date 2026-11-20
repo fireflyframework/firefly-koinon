@@ -4,6 +4,12 @@ name: Release assembly
 on:
   workflow_dispatch:
     inputs:
+      operation:
+        description: Assemble a release or freeze native Chroma candidates for review
+        required: true
+        type: choice
+        options: [assemble, qualify-chroma]
+        default: assemble
       source_commit:
         description: Full 40-character merged product commit with successful exact-source CI
         required: true
@@ -13,6 +19,7 @@ on:
         required: true
         type: string
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths: ['tools/release/**', '.github/workflows/release-assembly.yml']
 
 permissions:
@@ -25,6 +32,7 @@ concurrency:
 
 jobs:
   operator-tests:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -40,8 +48,116 @@ jobs:
           PYTHONDONTWRITEBYTECODE: '1'
         run: python -m unittest discover -s tools/release/tests -v
 
+  chroma-candidates:
+    name: Chroma reference (${{ matrix.arch }})
+    if: github.event_name == 'workflow_dispatch' && inputs.operation == 'qualify-chroma' && github.ref == 'refs/heads/main'
+    needs: operator-tests
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+            syft_sha: 1c2493cfcf52d3367d6cb25780d9190c111c2219c34c820574c43e8bae15c528
+            trivy_asset: 64bit
+            trivy_sha: c7cbe3137fb8a48a17574bede3dd6beb16742d1e9772929940fc90082c39d9c0
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            syft_sha: ace61b9397ae28189c674ae332d67a8074dafd71e87724dfb8b22412d8253bb5
+            trivy_asset: ARM64
+            trivy_sha: e174dff2a6dba5e3ae41f8d0537a6324405bd08132497340304c6b20e0f16a1f
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 240
+    env:
+      ARCH: ${{ matrix.arch }}
+      SOURCE_COMMIT: ${{ inputs.source_commit }}
+      RELEASE_VERSION: ${{ inputs.version }}
+      DOCKER_CONTEXT: default
+      BUILDX_METADATA_PROVENANCE: max
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: operator
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.source_commit }}
+          path: source
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Admit the merged product commit before executing its code
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python operator/tools/release/hosted_release.py preflight \
+            --source source --commit "$SOURCE_COMMIT" --version "$RELEASE_VERSION" \
+            --receipt "$RUNNER_TEMP/source-ci.json"
+      - name: Record runner capacity and install pinned scanners
+        env:
+          SYFT_SHA: ${{ matrix.syft_sha }}
+          TRIVY_SHA: ${{ matrix.trivy_sha }}
+          TRIVY_ASSET: ${{ matrix.trivy_asset }}
+        run: |
+          df -h "$RUNNER_TEMP"
+          free -h
+          cd "$RUNNER_TEMP"
+          mkdir -p scanner-bin
+          curl -fsSLo syft.tar.gz "https://github.com/anchore/syft/releases/download/v1.56.0/syft_1.56.0_linux_${ARCH}.tar.gz"
+          curl -fsSLo trivy.tar.gz "https://github.com/aquasecurity/trivy/releases/download/v0.76.1/trivy_0.76.1_Linux-${TRIVY_ASSET}.tar.gz"
+          printf '%s  %s\n' "$SYFT_SHA" syft.tar.gz "$TRIVY_SHA" trivy.tar.gz | sha256sum --check --strict
+          tar -xzf syft.tar.gz -C scanner-bin syft
+          tar -xzf trivy.tar.gz -C scanner-bin trivy
+          echo "$RUNNER_TEMP/scanner-bin" >> "$GITHUB_PATH"
+      - name: Provision dedicated reference filesystems
+        run: |
+          volumes="$RUNNER_TEMP/chroma-volumes"
+          mkdir "$volumes"
+          for role in data restore; do
+            mkdir "$volumes/$role"
+            truncate --size=1G "$volumes/$role.ext4"
+            mkfs.ext4 -q "$volumes/$role.ext4"
+            sudo mount -o loop,nodev,nosuid "$volumes/$role.ext4" "$volumes/$role"
+            sudo install -d -o 65534 -g 65534 -m 0700 "$volumes/$role/content"
+          done
+      - name: Build and qualify the native Docker candidates
+        run: |
+          python -m pip install uv==0.11.19
+          export UV_PROJECT_ENVIRONMENT="$RUNNER_TEMP/canon-environment"
+          uv sync --project source/packages/canon --locked --extra dev
+          export KOINON_CHROMA_REFERENCE_VOLUMES="$RUNNER_TEMP/chroma-volumes"
+          export KOINON_CHROMA_TEST_PYTHON="$UV_PROJECT_ENVIRONMENT/bin/python"
+          (cd source && python deploy/chroma/qualify.py --platform "linux/$ARCH" --output "$RUNNER_TEMP/chroma")
+          python operator/tools/release/chroma_release.py collect \
+            --source source --commit "$SOURCE_COMMIT" --arch "$ARCH" --directory "$RUNNER_TEMP/chroma" --export "$RUNNER_TEMP/chroma-public"
+      - name: Unmount reference filesystems
+        if: always()
+        run: |
+          for role in restore data; do
+            volume="$RUNNER_TEMP/chroma-volumes/$role"
+            if mountpoint -q "$volume"; then sudo umount "$volume"; fi
+          done
+      - name: Retain immutable native images and public evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: chroma-${{ inputs.source_commit }}-${{ matrix.arch }}-${{ github.run_attempt }}
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+          path: ${{ runner.temp }}/chroma-public/
+      - name: Record remaining native builder capacity
+        if: always()
+        run: |
+          df -h "$RUNNER_TEMP"
+          free -h
+          docker system df
+
   assemble:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.operation != 'qualify-chroma'
     needs: operator-tests
     runs-on: ubuntu-24.04
     timeout-minutes: 120
@@ -51,7 +167,7 @@ jobs:
       PYTHONDONTWRITEBYTECODE: '1'
     services:
       postgres:
-        image: pgvector/pgvector:pg17@sha256:7d0a41464797aeb9862dfdc0bbf1526b82cfd324cdd8036df19e3545f4a9ccb8
+        image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
         ports:
@@ -93,6 +209,12 @@ jobs:
           python operator/tools/release/hosted_release.py preflight \
             --source "$GITHUB_WORKSPACE/source" --commit "$SOURCE_COMMIT" --version "$RELEASE_VERSION" \
             --receipt "$RUNNER_TEMP/source-ci.json"
+      - name: Retrieve the reviewed native Chroma candidates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python operator/tools/release/chroma_release.py fetch --source source --commit "$SOURCE_COMMIT" \
+            --directory "$RUNNER_TEMP/native-candidates"
       - name: Prepare explicit build and documentation tools
         run: |
           python -m pip install uv==0.11.19 jsonschema==4.26.0
@@ -108,6 +230,9 @@ jobs:
           python operator/tools/release/verify_delivery.py \
             --checkout "$GITHUB_WORKSPACE/source" --delivery "$RUNNER_TEMP/assembled-v1" \
             > "$RUNNER_TEMP/assembled-v1/evidence/independent-delivery.json"
+          if test -d "$RUNNER_TEMP/native-candidates"; then
+            mv "$RUNNER_TEMP/native-candidates" "$RUNNER_TEMP/assembled-v1/evidence/chroma"
+          fi
       - name: Install exact wheels into a source-free environment
         run: |
           python -c 'import shutil; assert shutil.disk_usage(".").free >= 16*1024**3, "16 GiB disk floor"'
@@ -154,6 +279,7 @@ jobs:
           retention-days: 14
           compression-level: 0
           path: |
+            ${{ runner.temp }}/assembled-v1/evidence/chroma/**
             ${{ runner.temp }}/assembled-v1/assets/*
             ${{ runner.temp }}/assembled-v1/evidence/*.json
             ${{ runner.temp }}/assembled-v1/evidence/*.log

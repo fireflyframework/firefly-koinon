@@ -13,6 +13,7 @@ import sys
 import tomllib
 from pathlib import Path
 
+from chroma_release import production_gate, requires_chroma, retain_reviews
 from package_release import WHEELS, clean_commit, pin, verify_versions
 
 REQUIRED_WORKFLOWS = {"Product", "Headless SDKs", "Integrations", "Documentation"}
@@ -63,8 +64,9 @@ def validate_runs(runs, commit):
         )
 
 
-def validate_gate_receipts(gates, commit):
-    require(set(gates) == REQUIRED_GATES, "Incomplete or unknown release gates")
+def validate_gate_receipts(gates, commit, *, production_chroma=False):
+    required = REQUIRED_GATES | ({"production_chroma"} if production_chroma else set())
+    require(set(gates) == required, "Incomplete or unknown release gates")
     for name, value in gates.items():
         require(
             value["source_commit"] == commit and value["status"] == "passed",
@@ -259,6 +261,28 @@ def preflight(args):
     )
 
 
+def angular_consumer_command(build, assets, version, work):
+    """Use the reviewed operator helper and only the admitted release archives."""
+    require(
+        bool(re.fullmatch(r"\d{2}\.\d{1,2}\.\d+", version)), "Final CalVer required"
+    )
+    helper = Path(__file__).resolve().parents[2] / "frontend/scripts/smoke-consumer.mjs"
+    return [
+        "node",
+        str(helper),
+        "--angular-archive",
+        str((assets / f"fireflyframework-koinon-angular-{version}.tgz").resolve()),
+        "--sdk-archive",
+        str((assets / f"fireflyframework-koinon-sdk-{version}.tgz").resolve()),
+        "--version",
+        version,
+        "--host",
+        str((build / "frontend/smoke/angular-host").resolve()),
+        "--work-dir",
+        str(work.resolve()),
+    ]
+
+
 def consumers(args):
     delivery = args.delivery
     build = delivery / "build" / ("koinon-" + args.version)
@@ -313,41 +337,21 @@ def consumers(args):
             env=env,
         )
     )
-    frontend = build / "frontend"
-    host = frontend / "smoke/angular-host"
-    # Preserve the source fixture lock. Explicit archive install is the existing consumer workflow.
+    consumer_work = delivery / "build/angular-consumer"
     records.append(
         command(
-            [
-                "npm",
-                "install",
-                "--ignore-scripts",
-                "--no-save",
-                "--no-package-lock",
-                "--no-audit",
-                "--no-fund",
-                str(assets / f"fireflyframework-koinon-angular-{args.version}.tgz"),
-                str(assets / f"fireflyframework-koinon-sdk-{args.version}.tgz"),
-            ],
-            host,
-            evidence / "angular-consumer-install.log",
+            angular_consumer_command(build, assets, args.version, consumer_work),
+            delivery,
+            evidence / "angular-consumer.log",
             env=env,
         )
     )
+    shutil.copyfile(
+        consumer_work / "consumer-receipt.json",
+        evidence / "angular-consumer-receipt.json",
+    )
     from package_release import members
 
-    angular = members(assets / f"fireflyframework-koinon-angular-{args.version}.tgz")
-    installed = host / "node_modules/@fireflyframework/koinon-angular"
-    for name, data in angular.items():
-        require(
-            (installed / name.removeprefix("package/")).read_bytes() == data,
-            "Angular installed payload differs",
-        )
-    records.append(
-        command(
-            ["npm", "run", "build"], host, evidence / "angular-consumer.log", env=env
-        )
-    )
     records.append(
         command(
             ["npm", "test"],
@@ -506,6 +510,9 @@ def finalize(args):
     source_tree = clean_commit(args.source, args.commit)
     evidence = args.delivery / "evidence"
     assets = args.delivery / "assets"
+    chroma = None
+    if requires_chroma(args.source, args.commit):
+        chroma = production_gate(evidence / "chroma", args.commit, source_tree)
     initial = json.loads((evidence / "inventory.json").read_text())
     require(
         initial["source_commit"] == args.commit
@@ -550,7 +557,9 @@ def finalize(args):
         "source_ci": source_ci,
         "independent_delivery": independent,
     }
-    validate_gate_receipts(gates, args.commit)
+    if chroma is not None:
+        gates["production_chroma"] = chroma
+    validate_gate_receipts(gates, args.commit, production_chroma=chroma is not None)
     tools_commit = subprocess.check_output(
         ["git", "-C", str(Path(__file__).parent), "rev-parse", "HEAD"], text=True
     ).strip()
@@ -595,6 +604,11 @@ def finalize(args):
                     "externalParameters": {
                         "source_commit": args.commit,
                         "version": args.version,
+                        **(
+                            {"chroma": gates["production_chroma"]}
+                            if chroma is not None
+                            else {}
+                        ),
                     },
                     "resolvedDependencies": [
                         {
@@ -625,6 +639,8 @@ def finalize(args):
         {path.name for path in assets.iterdir()} == finalized_names(args.version),
         "Final release must contain exactly the eighteen named assets",
     )
+    if chroma is not None:
+        retain_reviews(evidence / "chroma", args.commit, chroma)
     write_json(
         evidence / "qualification.json",
         {

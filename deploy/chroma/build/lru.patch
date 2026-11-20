@@ -1,0 +1,33 @@
+From b9bca3492d75139097df3b018b6abdf5825ee868 Mon Sep 17 00:00:00 2001
+From: Paolo Barbolini <paolo.barbolini@m4ss.net>
+Date: Wed, 7 Jan 2026 09:05:01 +0100
+Subject: [PATCH 1/2] Fix stacked borrows violation in `IterMut::next` and
+ `IterMut::next_back`
+
+---
+ src/lib.rs | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/src/lib.rs b/src/lib.rs
+index df52963..f96ff32 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -1733,7 +1733,7 @@ impl<'a, K, V> Iterator for IterMut<'a, K, V> {
+             return None;
+         }
+ 
+-        let key = unsafe { &mut (*(*self.ptr).key.as_mut_ptr()) as &mut K };
++        let key = unsafe { &(*(*self.ptr).key.as_ptr()) as &K };
+         let val = unsafe { &mut (*(*self.ptr).val.as_mut_ptr()) as &mut V };
+ 
+         self.len -= 1;
+@@ -1757,7 +1757,7 @@ impl<'a, K, V> DoubleEndedIterator for IterMut<'a, K, V> {
+             return None;
+         }
+ 
+-        let key = unsafe { &mut (*(*self.end).key.as_mut_ptr()) as &mut K };
++        let key = unsafe { &(*(*self.end).key.as_ptr()) as &K };
+         let val = unsafe { &mut (*(*self.end).val.as_mut_ptr()) as &mut V };
+ 
+         self.len -= 1;
+

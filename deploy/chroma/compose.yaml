@@ -1,0 +1,62 @@
+# Copyright 2026 Firefly Software Foundation
+# SPDX-License-Identifier: Apache-2.0
+x-restrictions: &restrictions
+  user: "65534:65534"
+  platform: ${CHROMA_PLATFORM:?set the qualified platform}
+  pull_policy: never
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  restart: unless-stopped
+  logging:
+    driver: local
+    options: {max-size: 5m, max-file: "3"}
+services:
+  chroma:
+    <<: *restrictions
+    image: ${CHROMA_IMAGE:?set the qualified server image}
+    cpus: 1.0
+    mem_limit: 768m
+    memswap_limit: 768m
+    pids_limit: 128
+    stop_grace_period: 30s
+    environment: {ANONYMIZED_TELEMETRY: "False"}
+    command: [run, /profile/chroma.yaml]
+    volumes:
+      - data:/data
+      - config:/profile:ro
+    tmpfs: ["/tmp:rw,nosuid,nodev,noexec,size=64m"]
+    networks: [backend]
+  ingress:
+    <<: *restrictions
+    image: ${CHROMA_INGRESS_IMAGE:?set the qualified ingress image}
+    cpus: 0.25
+    mem_limit: 64m
+    memswap_limit: 64m
+    pids_limit: 32
+    command: [-c, /tls/nginx.conf, -g, daemon off;]
+    volumes: [tls:/tls:ro]
+    tmpfs: ["/tmp:rw,nosuid,nodev,noexec,size=16m"]
+    networks: [backend, edge]
+    ports: ["127.0.0.1:${CHROMA_PORT:-0}:8443"]
+    depends_on:
+      chroma: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, sh, /tls/ready.sh]
+      interval: 10s
+      start_period: 3s
+      timeout: 5s
+      retries: 3
+networks:
+  backend: {internal: true}
+  edge: {}
+volumes:
+  data:
+    external: true
+    name: ${CHROMA_DATA_VOLUME:?set the external data volume}
+  config:
+    external: true
+    name: ${CHROMA_CONFIG_VOLUME:?set the external config volume}
+  tls:
+    external: true
+    name: ${CHROMA_TLS_VOLUME:?set the external credentials volume}
