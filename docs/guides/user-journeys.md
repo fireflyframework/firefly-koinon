@@ -8,6 +8,7 @@ Choose the work you need to complete, then follow its steps through the resultin
 | --- | --- | --- |
 | Read knowledge or ask a dataset question | [Reader and analyst](#read-knowledge-and-inspect-an-answer) | Authorized sources, recorded values and the answer's audit. |
 | Import, update or curate knowledge | [Knowledge editor](#import-and-maintain-knowledge) | Processing, current availability and retained original versions. |
+| Keep a cloud folder up to date in the Library | [Synchronize a Google Drive or SharePoint folder](#synchronize-a-google-drive-or-sharepoint-folder) | Next check, run history, and the outcome for each file. |
 | Configure people, models and communications | [Organization administrator](#administer-an-organization) | Saved configuration and the operation it enables, using an end-user account too. |
 | Install or change protected infrastructure | [Deployment operator](#operate-the-installation) | Migrations, grants, storage, workers and a representative functional exercise. |
 | Connect an application or external agent | [Integration owner](#connect-an-application) | Its own authenticated read, permitted mutation and revocation checks. |
@@ -36,6 +37,32 @@ Keep personal conversation memory and private attachments separate from shared k
 ![Retained uploads with an explicitly selected batch](../assets/screenshots/retained-uploads-1440.png)
 
 This is controlled example data from the [recorded screenshot provenance](../assets/screenshots/retained-uploads.provenance.json). It illustrates the workflow, not a live deployment's recovery result.
+
+## Synchronize a Google Drive or SharePoint folder
+
+Use one synchronization for a client folder containing reports, presentations, and spreadsheets. Koinon imports copies into a Library folder where you can add knowledge. It leaves the originals in the provider. Your operator must enable content sources and synchronization, configure the provider, and run the worker. Both features default to off. If **Synchronization** is missing from **Library**, ask your operator whether content sources are enabled. When **New synchronization** is disabled, you can still open existing synchronizations. The current candidate keeps this button disabled while folder activation is being qualified.
+
+1. In **Library**, open **Synchronization**. Open **Connected sources**, choose **Connect account** for the provider and complete sign-in with an account that can read the folder. Return to **Synchronization** and choose **New synchronization**.
+2. Under **Choose content**, choose the **Connected account**. For Google Drive, open the drive and browse to the folder. For SharePoint, use **Find a SharePoint site**, open the site and its document library, then browse to the folder. Choose **Use this folder**. Turn on **Include subfolders** to include descendants. Use **Exclude** for individual files or folders you want to leave out.
+3. Under **File formats**, check the extensions you want. Each has a processing label. **Documents** extracts passages from files such as PDF, Word DOCX, and PowerPoint PPTX. **Tables** imports data from files such as Excel XLSX and CSV for queries. Google Docs, Slides, and Sheets use the corresponding DOCX, PPTX, and XLSX exports when those formats are enabled and selected. One rule can cover all three kinds of content. The formats offered depend on the installation.
+4. Under **Structure**, select the writable **Destination folder** in Koinon. For example, if the source is `Client A` and the destination is `Engagement`, **Keep folder structure** places `Client A/Reports/Brief.pdf` at `Engagement/Reports/Brief.pdf`. **Put files in one folder** places it at `Engagement/Brief.pdf`. If two files resolve to the same path, change the selection or structure and review again. Your operator manages the storage bucket separately.
+5. Under **Updates**, choose **Only when I start a sync**, **Every…** for an interval in minutes, or **Daily** or **Weekly** for a local time and time zone. Weekly also takes weekdays. This sets when the worker checks for changes. Processing and indexing can finish later. Under **When a file leaves the selection**, choose **Pause for review** or **Retire its imported copy**.
+6. Choose **Review synchronization**. If preparation is still running, use **Check status**, then **Review prepared selection** when available. Inspect the destination paths, formats, exclusions, conflicts, and **Next scheduled check**. Resolve any blocking conflicts and choose **Approve and start sync**. If the rules were approved and the page offers **Start sync**, use it to start the first run.
+
+### Follow later changes and recover a file
+
+New matching files are picked up on the next manual or scheduled check. A changed source file can update its imported copy. If Koinon detects a local edit or needs to match changed workbook tables to existing ones, it keeps the previous content for review. To change the selection, schedule, or handling of removals, open **View synchronization**, then **Edit rules** and review the new settings.
+
+Open **View synchronization** to check **Last complete source check**, **Last successful synchronization**, and, for scheduled updates, **Next scheduled check**. Use **Sync now** to request a check. Under **Run history**, choose **View run** and locate the file by its relative path. A run marked **Completed with issues** can include successful files. Each row shows its own status and, when available, its processing type, format, and last update.
+
+| What you see | What to do |
+| --- | --- |
+| **Processing** or **Synchronized** | Check again for **Searchable** before using the file in an answer. Readers also need Koinon access and a source account that can verify their current access to the original. |
+| **Skipped** or **Needs attention** | Read the reason. Check the selected format, source access, or conflicting destination. For a workbook that needs table matching, use **Review tables** to match existing tables, add new ones, and confirm any removals before approving. |
+| **Failed** or **Reconnect required** | Inspect the affected items. For an account issue, open **Connected sources** and **Reconnect account** with the same provider account. Use **Retry eligible items** when the run offers it. |
+| **Checking the result**, or a request whose outcome is unknown | Reopen the same run and use **Check status**, or **Check request** for an uncertain command, before starting another import. |
+
+To stop future checks, use **Pause synchronization**. Work already accepted may finish. **Cancel run** stops the selected run and keeps completed copies. **Retire synchronization** makes its imported copies unavailable and retains the internal history.
 
 ## Administer an organization
 
