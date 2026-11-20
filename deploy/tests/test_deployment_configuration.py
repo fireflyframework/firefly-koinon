@@ -42,10 +42,62 @@ def test_generated_configuration_separates_migration_authority_and_encryption_ke
         == 5
     )
     assert stat.S_IMODE(directory.stat().st_mode) == 0o700
-    assert all(stat.S_IMODE(path.stat().st_mode) == 0o600 for path in directory.iterdir())
+    assert all(stat.S_IMODE(path.stat().st_mode) == 0o600 for path in directory.iterdir() if path.is_file())
     with pytest.raises(FileExistsError):
         module.generate(directory)
     assert (directory / "runtime.env").read_text().startswith("KOINON_OIDC_ISSUER=")
+
+
+def test_compose_stages_only_service_credentials_and_preserves_existing_configuration(
+    tmp_path,
+):
+    directory = module.generate(tmp_path / "private")
+    expected = {
+        "database_admin_password",
+        "keycloak_database_password",
+        "keycloak_admin_password",
+        "demo_password",
+        "oidc_client_secret",
+    }
+    staging = directory / "compose"
+    originals = {name: (directory / name).read_bytes() for name in expected}
+    assert {entry.name for entry in staging.iterdir()} == expected
+    assert stat.S_IMODE(staging.stat().st_mode) == 0o700
+    for name, original in originals.items():
+        assert (staging / name).read_bytes() == original
+        assert stat.S_IMODE((staging / name).stat().st_mode) == 0o444
+    # Upgrade an existing installation, including a second run with active bind mounts.
+    for file in staging.iterdir():
+        file.unlink()
+    staging.rmdir()
+    module.stage_compose(directory)
+    inode = (staging / "keycloak_database_password").stat().st_ino
+    module.stage_compose(directory)
+    assert (staging / "keycloak_database_password").stat().st_ino == inode
+    assert {name: (directory / name).read_bytes() for name in expected} == originals
+
+
+def test_compose_refuses_to_stage_insecure_or_empty_credentials(tmp_path):
+    directory = module.generate(tmp_path / "private")
+    directory.chmod(0o755)
+    with pytest.raises(ValueError, match="private"):
+        module.stage_compose(directory)
+    directory.chmod(0o700)
+    path = directory / "keycloak_database_password"
+    path.write_bytes(b"")
+    with pytest.raises(ValueError, match="empty"):
+        module.stage_compose(directory)
+
+
+def test_compose_keeps_mounted_files_unchanged_when_credentials_differ(tmp_path):
+    directory = module.generate(tmp_path / "private")
+    original = directory / "demo_password"
+    mounted = directory / "compose" / original.name
+    before = mounted.read_bytes()
+    original.write_bytes(b"changed")
+    with pytest.raises(ValueError, match="differs"):
+        module.stage_compose(directory)
+    assert mounted.read_bytes() == before
 
 
 def test_fresh_structured_bootstrap_has_no_executable_default_password():
@@ -142,11 +194,15 @@ def test_proof_role_configuration_requires_two_isolated_process_urls(monkeypatch
     monkeypatch.delenv("KOINON_ANSWER_PUBLISHER_DATABASE_URL", raising=False)
     monkeypatch.delenv("KOINON_ANSWER_MAINTENANCE_DATABASE_URL", raising=False)
     assert roles.proof_process_urls(None, None) == ([], None, None)
-    monkeypatch.setenv("KOINON_ANSWER_PUBLISHER_DATABASE_URL", "postgresql://publisher:fixture@localhost/app")
+    monkeypatch.setenv(
+        "KOINON_ANSWER_PUBLISHER_DATABASE_URL",
+        "postgresql://publisher:fixture@localhost/app",
+    )
     with pytest.raises(ValueError, match="both"):
         roles.proof_process_urls(None, None)
     monkeypatch.setenv(
-        "KOINON_ANSWER_MAINTENANCE_DATABASE_URL", "postgresql://maintenance:fixture@localhost/app"
+        "KOINON_ANSWER_MAINTENANCE_DATABASE_URL",
+        "postgresql://maintenance:fixture@localhost/app",
     )
     urls, publisher, maintenance = roles.proof_process_urls(None, None)
     assert (publisher, maintenance) == ("publisher", "maintenance")

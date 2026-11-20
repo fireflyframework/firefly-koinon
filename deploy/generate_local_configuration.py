@@ -4,23 +4,74 @@
 
 import argparse
 import base64
+import errno
 import os
 import secrets
+import stat
+import tempfile
 from pathlib import Path
+
+COMPOSE_CREDENTIALS = (
+    "database_admin_password",
+    "keycloak_database_password",
+    "keycloak_admin_password",
+    "demo_password",
+    "oidc_client_secret",
+)
+
+
+def _require_private_directory(path: Path):
+    info = path.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700:
+        raise ValueError(f"Expected an owner-only private directory: {path}")
+
+
+def stage_compose(directory: Path):
+    """Prepare read-only bind sources for containers running under separate UIDs."""
+    _require_private_directory(directory)
+    credentials = {}
+    for name in COMPOSE_CREDENTIALS:
+        source = directory / name
+        info = source.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+            raise ValueError(f"Expected a private credential file: {source}")
+        value = source.read_bytes()
+        if not value.rstrip(b"\n"):
+            raise ValueError(f"Credential is empty: {source}")
+        credentials[name] = value
+
+    stage = directory / "compose"
+    if not stage.exists():
+        with tempfile.TemporaryDirectory(dir=directory) as temp:
+            prepared = Path(temp)
+            for name, value in credentials.items():
+                target = prepared / name
+                target.write_bytes(value)
+                target.chmod(0o444)
+            try:
+                prepared.rename(stage)
+            except OSError as exc:
+                if exc.errno not in (errno.ENOTEMPTY, errno.EEXIST):
+                    raise
+    _require_private_directory(stage)
+    if {entry.name for entry in stage.iterdir()} != set(COMPOSE_CREDENTIALS):
+        raise ValueError(f"Unexpected entries in staged credential directory: {stage}")
+    for name, value in credentials.items():
+        target = stage / name
+        info = target.lstat()
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or info.st_uid != os.getuid()
+            or stat.S_IMODE(info.st_mode) != 0o444
+            or target.read_bytes() != value
+        ):
+            raise ValueError(f"Staged credential differs from its protected source: {name}")
+    return stage
 
 
 def generate(directory: Path):
     directory.mkdir(mode=0o700, parents=True, exist_ok=False)
-    values = {
-        name: secrets.token_urlsafe(36)
-        for name in (
-            "database_admin_password",
-            "keycloak_database_password",
-            "keycloak_admin_password",
-            "demo_password",
-            "oidc_client_secret",
-        )
-    }
+    values = {name: secrets.token_urlsafe(36) for name in COMPOSE_CREDENTIALS}
 
     def write(name, value):
         descriptor = os.open(directory / name, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -90,16 +141,26 @@ def generate(directory: Path):
     migration["KOINON_ANSWER_PUBLISHER_DATABASE_URL"] = worker["KOINON_DATABASE_URL"]
     migration.update(maintenance)
     write("worker.env", "\n".join(f"{key}={value}" for key, value in worker.items()))
-    write("maintenance.env", "\n".join(f"{key}={value}" for key, value in maintenance.items()))
+    write(
+        "maintenance.env",
+        "\n".join(f"{key}={value}" for key, value in maintenance.items()),
+    )
     write("runtime.env", "\n".join(f"{key}={value}" for key, value in runtime.items()))
     write("migration.env", "\n".join(f"{key}={value}" for key, value in migration.items()))
+    stage_compose(directory)
     return directory
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
-    print(
-        "Private local configuration generated at",
-        generate(parser.parse_args().directory),
+    parser.add_argument(
+        "--stage-compose",
+        action="store_true",
+        help="Stage an existing installation's Docker credentials",
     )
+    args = parser.parse_args()
+    if args.stage_compose:
+        print("Compose credentials staged at", stage_compose(args.directory))
+    else:
+        print("Private local configuration generated at", generate(args.directory))
