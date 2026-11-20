@@ -12,11 +12,28 @@ backend/.venv/bin/python deploy/run.py --env-file /private/migration.env -- back
 backend/.venv/bin/python deploy/run.py --env-file /private/migration.env -- backend/.venv/bin/python deploy/provision_roles.py --check
 ```
 
+For folder-processing qualification on a shared PostgreSQL database, pass `--native-ack-role koinon_native_ack` to both post-migration `provision_roles.py --grant` and `provision_roles.py --check`. Use a dedicated role name for each deployment. The grant command creates a non-login role and assigns it ownership of the trigger that verifies a document or dataset receipt. The primary API and both native runtimes keep their separate roles. Qualified folder acknowledgements require this owner, the relevant native evidence, and the native root lock through commit.
+
 The initial operator must install vector/pgcrypto extensions and create roles. Restrict that authority to the migration job. Inherited role bootstrap now creates NOLOGIN roles without executable default passwords; generated runtime credentials are separate. The intentional patch and upstream hash are recorded in the Structured knowledge package provenance directory.
 
 Provisioning refuses an existing role with conflicting superuser/RLS privileges. Review mismatches explicitly. Grants cover scoped table families/sequences, exclude migration-version tables and do not grant schema creation. Reapply grants after adding tables. `--check` verifies role boundaries; also verify application CRUD and RLS using runtime credentials.
 
 An unqualified `alembic_version` table requires reviewed history mapping. Do not stamp, delete version rows or replay migrations to bypass this guard. This deployment does not automatically adopt a separate installation's data. Back up first, test the exact upgrade on a restored copy, then schedule migration and restart separately. Automatic downgrade is disabled; use a reviewed recovery plan.
+
+## Enable mixed-folder processing
+
+Use the same installation ingestion profile for the API and every worker. It determines the file formats, parser limits and processing revisions shown during folder review. Set up the versioned, retained object store before starting workers. A worker checks that it can retain and read an exact version.
+
+Before switching writers, finish in-flight work and stop older API, worker, and maintenance processes that write Canon or Structured data. Verify all three migration heads and the dedicated acknowledgement role with the commands above. With the migration identity, enable both writer guards in one transaction in the shared product database.
+
+```sql
+BEGIN;
+SELECT canon_revision.enforce_writers(true);
+SELECT structured_revision.enforce_writers(true);
+COMMIT;
+```
+
+Both functions lock the affected tables while switching guards. A lock timeout rolls back the transaction. Drain the remaining writer before retrying. Start the updated API and workers. In **Synchronizations**, choose a folder containing a supported document and spreadsheet. Check both files and their processing types in the preview, approve the review, then start a sync and open its run history. If processing is unavailable, the review stays available for retry. Check that a worker uses the same ingestion settings, that its database role is provisioned, and that its retained object store is accessible.
 
 ## Preserve personal preferences during an upgrade
 
