@@ -16,7 +16,6 @@ package com.firefly.flycanon.sdk;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -25,8 +24,15 @@ class CanonClientAutoConfigurationTest {
 
     private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(
-                    JacksonAutoConfiguration.class,
                     CanonClientAutoConfiguration.class));
+
+    @Test
+    void createsClientWithoutApplicationJackson2Mapper() {
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(CanonClientAutoConfiguration.class))
+                .withPropertyValues("flycanon.base-url=http://localhost:8500")
+                .run(context -> assertThat(context).hasSingleBean(CanonClient.class));
+    }
 
     @Test
     void wiresCanonClientBeanByDefault() {

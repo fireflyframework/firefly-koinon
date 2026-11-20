@@ -15,7 +15,7 @@ under the Apache License 2.0, the same license as the service itself
 | SDK | Highlights | Read it when… |
 |-----|------------|---------------|
 | [**Python**](python/README.md) | Async-first, `httpx` + Pydantic. Python ≥ 3.11. | You're integrating from Python and want non-blocking IO with typed request / response models. |
-| [**Java**](java/README.md)     | **Spring Boot 3.5.9 + Spring `RestClient` + Jackson. Java 25 (LTS). `groupId = com.firefly`.** Ships an `@AutoConfiguration`. | You're integrating from a Spring Boot 3.5.x application — declare the dependency and inject the `CanonClient` bean. |
+| [**Java**](java/README.md)     | **Spring Boot 4 + Spring `RestClient` + Jackson. Java 25 (LTS). `groupId = com.firefly`.** Ships an `@AutoConfiguration`. | Inject the `CanonClient` bean into a Spring Boot 4 application. |
 
 Each SDK pins its version to the service's CalVer (`YY.MM.PP`), so
 `flycanon-sdk@26.5.4` is the matching client for service version

@@ -23,6 +23,7 @@ import com.firefly.flycanon.sdk.model.Models;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
+import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.ResourceAccessException;
@@ -105,6 +106,9 @@ public final class CanonClient {
         RestClient.Builder rcb = (builder.restClientBuilder != null
                 ? builder.restClientBuilder
                 : RestClient.builder())
+                // Keep the public Jackson 2 mapper authoritative when Jackson 3 is also present.
+                .messageConverters(converters -> converters.add(0,
+                        new MappingJackson2HttpMessageConverter(mapper)))
                 .baseUrl(builder.baseUrl)
                 .defaultHeader(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE)
                 .defaultHeader(HttpHeaders.USER_AGENT, "flycanon-sdk-java/" + SDK_VERSION);
