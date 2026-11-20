@@ -35,6 +35,19 @@ COMMIT;
 
 Both functions lock the affected tables while switching guards. A lock timeout rolls back the transaction. Drain the remaining writer before retrying. Start the updated API and workers. In **Synchronizations**, choose a folder containing a supported document and spreadsheet. Check both files and their processing types in the preview, approve the review, then start a sync and open its run history. If processing is unavailable, the review stays available for retry. Check that a worker uses the same ingestion settings, that its database role is provisioned, and that its retained object store is accessible.
 
+## Verify retained answers after cutover
+
+Use the maintenance connection provisioned for this deployment in `KOINON_ANSWER_MAINTENANCE_DATABASE_URL`. Obtain `coverage_epoch` from the operator's completed release-proof cutover. Run the following commands from the repository root with the installed backend environment. Keep the same job name, tenant scope and epoch when resuming.
+
+```bash
+backend/.venv/bin/python deploy/backfill_answer_release_proofs.py --job retained-answers --coverage-epoch "$coverage_epoch"
+backend/.venv/bin/python deploy/backfill_answer_release_proofs.py --job retained-answers --coverage-epoch "$coverage_epoch" --audit
+```
+
+Run the first command in batches until it reports `state=complete`, then run the audit. Each invocation prints one JSON report. Exit code 2 means work remains. Check the reported state and retry delay before resuming. An audit requested before discovery completes returns `coverage_pending` and leaves the discovery job available to its worker. Exit code 1 means the command could not complete. Check the maintenance role, migrations and claim lease.
+
+For the selected scope, a successful audit reports `state=complete` and `coverage_ready=true`. A later change to protected records invalidates that evidence. Rerun the audit before using the result for a rollout. The maintenance command leaves endpoint activation under separate deployment control.
+
 ## Preserve personal preferences during an upgrade
 
 Native revision `koinon_0042_profile_preferences` follows `koinon_0041_email_recovery` and adds an initialization marker to existing profiles. Apply it before starting application code that uses device-based regional preferences. An image-only application update does not apply this migration.
