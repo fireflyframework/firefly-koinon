@@ -282,8 +282,4 @@ requirements.txt
 setup.cfg
 setup.py
 test-requirements.txt
-test/__init__.py
-test/test_agent_glossary_api.py
-test/test_agent_semantic_dimensions_api.py
-test/test_agent_semantic_metrics_api.py
 tox.ini
