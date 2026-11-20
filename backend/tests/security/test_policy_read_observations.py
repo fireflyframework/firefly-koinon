@@ -9,7 +9,7 @@ from pyfly.data.transaction import TransactionTemplate
 from pyfly.security.context import SecurityContext
 from pyfly.security.context_holder import SecurityContextHolder
 from sqlalchemy import update
-from test_primary_authority import ISSUER, NOW, SUBJECT, TOKEN_ID
+from test_primary_authority import ISSUER, SUBJECT, TOKEN_ID
 from test_primary_authority import authority as authority
 
 from koinon.catalog.entities import Membership
@@ -49,7 +49,7 @@ async def test_managed_membership_expiry_is_checked_even_in_a_fixed_snapshot(aut
     class Later(datetime):
         @classmethod
         def now(cls, tz=UTC):
-            return NOW + timedelta(hours=2)
+            return authority.seeded_at + timedelta(hours=2)
 
     with pytest.raises(AccessDenied):
         async with primary_authority():
@@ -86,7 +86,7 @@ async def test_observed_token_still_expires_inside_the_same_snapshot(authority, 
     class Later(datetime):
         @classmethod
         def now(cls, tz=UTC):
-            return NOW + timedelta(hours=2)
+            return authority.seeded_at + timedelta(hours=2)
 
     with token_context(), pytest.raises(AccessDenied, match="no longer valid"):
         async with primary_authority():
@@ -111,7 +111,7 @@ async def test_writer_observes_token_revocation_in_its_own_transaction(authority
     with token_context(), pytest.raises(AccessDenied):
         async with TransactionTemplate("primary").transaction() as writer:
             assert (await authority.restriction.grant(SUBJECT)).id == TOKEN_ID
-            await writer.resource.execute(update(PersonalToken).values(revoked_at=NOW))
+            await writer.resource.execute(update(PersonalToken).values(revoked_at=authority.seeded_at))
             await authority.restriction.grant(SUBJECT)
 
 
@@ -121,6 +121,6 @@ async def test_token_observations_end_with_the_policy_snapshot(authority):
         async with primary_authority():
             assert (await authority.restriction.grant(SUBJECT)).id == TOKEN_ID
         async with TransactionTemplate("primary").transaction() as writer:
-            await writer.resource.execute(update(PersonalToken).values(revoked_at=NOW))
+            await writer.resource.execute(update(PersonalToken).values(revoked_at=authority.seeded_at))
         with pytest.raises(AccessDenied):
             await authority.restriction.grant(SUBJECT)
