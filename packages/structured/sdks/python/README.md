@@ -6,7 +6,7 @@
   <img src="../../docs/assets/brand/banner-light.svg" alt="flyquery by Firefly" width="100%">
 </picture>
 
-### Python SDK · asyncio · Python 3.9+
+### Python SDK · asyncio · Python 3.10+
 </div>
 
 The Python SDK connects applications to [flyquery](https://github.com/fireflyframework/flyquery).
@@ -261,6 +261,14 @@ Interpret the SSE frames described in the [query pipeline](../../docs/pipeline.m
 `stream_with_http_info` preloads the body and is not a streaming context manager.
 
 ## Develop and verify
+
+The SDK and direct pytest suite support Python 3.10 and newer. Optional tox
+environment management requires Python 3.11 or newer because its patched locking
+dependency no longer supports Python 3.10. On Python 3.10, run pytest directly with
+the `dev` extra; the test requirements omit tox on that interpreter.
+
+Pytest and tox run the behavioral suite in `tests/`. The generated files in
+`test/` are generator scaffolding and do not count as verified test coverage.
 
 ```bash
 cd sdks/python

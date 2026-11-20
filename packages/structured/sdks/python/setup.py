@@ -22,13 +22,17 @@ from setuptools import setup, find_packages  # noqa: H301
 # http://pypi.python.org/pypi/setuptools
 NAME = "flyquery-sdk"
 VERSION = "26.10.4"
-PYTHON_REQUIRES = ">= 3.9"
+PYTHON_REQUIRES = ">= 3.10"
 REQUIRES = [
     "python-dateutil >= 2.8.2",
-    "aiohttp >= 3.8.4",
+    "aiohttp >= 3.14.5",
     "aiohttp-retry >= 2.8.3",
     "pydantic >= 2.11",
     "typing-extensions >= 4.7.1",
+    "httpx >= 0.28",
+    "anyio >= 4.14.2",
+    "certifi >= 2026.10.23",
+    "idna >= 3.20",
 ]
 
 setup(
