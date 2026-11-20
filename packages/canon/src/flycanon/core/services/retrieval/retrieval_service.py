@@ -213,8 +213,7 @@ class RetrievalService:
             queries = await self._query_expander.expand(query, n=self._query_expansion_n)
             if len(queries) > 1:
                 logger.info(
-                    "query expansion query=%s variants=%d",
-                    query[:60],
+                    "query expansion variants=%d",
                     len(queries),
                 )
 
@@ -341,8 +340,7 @@ class RetrievalService:
         await provenance.authorize_document_pins(provenance.hit_pins(hydrated))
         elapsed_ms = int((time.perf_counter() - start) * 1000)
         logger.info(
-            "retrieval query=%s hits=%d elapsed_ms=%d",
-            query[:80],
+            "retrieval hits=%d elapsed_ms=%d",
             len(hydrated),
             elapsed_ms,
         )

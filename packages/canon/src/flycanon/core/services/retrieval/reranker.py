@@ -100,7 +100,7 @@ class CohereReranker:
                 response.raise_for_status()
                 data = response.json()
         except Exception as exc:  # noqa: BLE001
-            logger.warning("Cohere rerank failed; returning fused order: %s", exc)
+            logger.warning("Cohere rerank failed; returning fused order error_type=%s", type(exc).__name__)
             return hits
 
         order = [int(item["index"]) for item in data.get("results", [])]
@@ -145,7 +145,7 @@ class VoyageReranker:
                 response.raise_for_status()
                 data = response.json()
         except Exception as exc:  # noqa: BLE001
-            logger.warning("Voyage rerank failed; returning fused order: %s", exc)
+            logger.warning("Voyage rerank failed; returning fused order error_type=%s", type(exc).__name__)
             return hits
         order = [int(item["index"]) for item in data.get("data", [])]
         return [hits[i] for i in order]

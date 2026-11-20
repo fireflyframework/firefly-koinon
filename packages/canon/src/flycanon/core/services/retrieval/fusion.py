@@ -139,7 +139,7 @@ class HybridRetriever:
                     rankings.append([h.chunk_id for h in bm25_hits])
                 except Exception as exc:  # noqa: BLE001
                     self.complete = False
-                    logger.warning("bm25 failed for query %r: %s", text, exc)
+                    logger.warning("bm25 failed error_type=%s", type(exc).__name__)
 
             # Vector -- always.
             try:
@@ -148,7 +148,7 @@ class HybridRetriever:
                 rankings.append([h.document.id for h in vec_hits])
             except Exception as exc:  # noqa: BLE001
                 self.complete = False
-                logger.warning("vector search failed for query %r: %s", text, exc)
+                logger.warning("vector search failed error_type=%s", type(exc).__name__)
 
         if not any(rankings):
             return []

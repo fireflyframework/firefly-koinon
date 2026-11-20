@@ -174,7 +174,7 @@ class _FakeEmbedResult:
         self.embeddings = list(embeddings)
 
 
-def _make_retrieval_service(*, corpus, vector_store) -> RetrievalService:
+def _make_retrieval_service(*, corpus, vector_store, **options) -> RetrievalService:
     """Build a RetrievalService over mock corpora + repositories.
 
     Only the surface ``search`` exercises is wired; the rest are
@@ -203,6 +203,7 @@ def _make_retrieval_service(*, corpus, vector_store) -> RetrievalService:
         default_top_k=5,
         default_per_query_k=20,
         rrf_k=60,
+        **options,
     )
 
 
@@ -256,3 +257,24 @@ class TestSearchThreading:
         )
         with pytest.raises(MissingTenantContext):
             await svc.search(query="hello", tenant_id="", workspace_id="", top_k=5)
+
+
+@pytest.mark.asyncio
+async def test_retrieval_logs_operational_outcomes_without_query_or_provider_content(caplog):
+    query = "synthetic private search phrase"
+    variant = "synthetic private paraphrase"
+    detail = "synthetic private remote detail"
+    corpus = _FakeScopeAwareCorpus()
+    vectors = _FakeScopeAwareVectorStore()
+    corpus.bm25_search = AsyncMock(side_effect=ValueError(detail))
+    vectors.search = AsyncMock(side_effect=ValueError(detail))
+    expander = MagicMock()
+    expander.expand = AsyncMock(return_value=[query, variant])
+    service = _make_retrieval_service(
+        corpus=corpus, vector_store=vectors, query_expander=expander, query_expansion_n=2
+    )
+    with caplog.at_level("INFO", logger="flycanon"):
+        result = await service.search(query=query, tenant_id="acme", workspace_id="ws-a")
+    assert not result.hits
+    assert "elapsed_ms=" in caplog.text and "bm25" in caplog.text and "vector search" in caplog.text
+    assert all(private not in caplog.text for private in (query, variant, detail))
