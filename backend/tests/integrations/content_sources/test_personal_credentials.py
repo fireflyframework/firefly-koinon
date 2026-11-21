@@ -57,9 +57,10 @@ def test_missing_vault_key_fails_closed_without_creating_ephemeral_credentials()
         ("validation-checkpoint", 1048576),
         ("validation-walk", 8388608),
         ("validation-entry", 16384),
+        ("sync-feed-v1", 1048576),
     ],
 )
-def test_validation_envelopes_apply_the_exact_ciphertext_bound_without_widening_other_purposes(
+def test_source_envelopes_apply_the_exact_ciphertext_bound_without_widening_other_purposes(
     purpose, maximum
 ):
     import json

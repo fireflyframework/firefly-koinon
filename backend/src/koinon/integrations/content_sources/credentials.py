@@ -28,6 +28,7 @@ class SourceCredentialVault:
             "validation-checkpoint": 1048576,
             "validation-walk": 8388608,
             "validation-entry": 16384,
+            "sync-feed-v1": 1048576,
         }.get(purpose)
         if envelope is None:
             return 262144, 524288
