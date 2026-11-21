@@ -82,12 +82,10 @@ def storage_configuration(minio, monkeypatch):
                 },
             ],
         )
-    for key, value in {
-        "AWS_ACCESS_KEY_ID": creds["AccessKeyId"],
-        "AWS_SECRET_ACCESS_KEY": creds["SecretAccessKey"],
-        "AWS_SESSION_TOKEN": creds["SessionToken"],
-    }.items():
-        monkeypatch.setenv(key, value)
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", creds["AccessKeyId"])
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", creds["SecretAccessKey"])
+    monkeypatch.setenv("AWS_SESSION_TOKEN", creds["SessionToken"])
+    monkeypatch.setattr(boto3, "DEFAULT_SESSION", None)
     settings = dict(
         backend="s3",
         s3_bucket=bucket,
@@ -113,6 +111,24 @@ def storage_configuration(minio, monkeypatch):
         installation_sha256=marker_hash,
     )
     return settings, writer
+
+
+async def test_each_installation_reads_its_own_storage_marker(minio, monkeypatch):
+    monkeypatch.setattr(boto3, "DEFAULT_SESSION", None)
+    for _ in range(2):
+        settings, writer = storage_configuration(minio, monkeypatch)
+        await writer.close()
+        reader = S3ObjectStore(
+            settings["s3_bucket"],
+            settings["s3_prefix"],
+            region=settings["s3_region"],
+            endpoint_url=settings["s3_endpoint_url"],
+        )
+        try:
+            marker = await reader.get(".koinon/installation")
+        finally:
+            await reader.close()
+        assert sha256(marker).hexdigest() == settings["s3_installation_sha256"]
 
 
 async def historical_answer(context, db, roles, writer):
