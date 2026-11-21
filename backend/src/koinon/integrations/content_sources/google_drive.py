@@ -10,6 +10,7 @@ from urllib.parse import urlencode
 from pyfly.client.ports.outbound import StreamingHttpClientPort
 
 from koinon.integrations.content_sources.dtos import (
+    MAX_CHILDREN_PER_PAGE,
     Change,
     ChangePage,
     Cursor,
@@ -19,22 +20,12 @@ from koinon.integrations.content_sources.dtos import (
     SourceScope,
 )
 from koinon.integrations.content_sources.errors import SourceError
+from koinon.integrations.content_sources.export_formats import export_format, requires_export
 from koinon.integrations.content_sources.parsing import identifier, path_id, resume, rows, size, text
 from koinon.integrations.content_sources.ports import AsyncByteSink, DelegatedTokenSource
 from koinon.integrations.content_sources.transport import SourceTransport
 
 _FIELDS = "id,name,mimeType,size,version,parents,driveId,trashed,modifiedTime,capabilities(canDownload)"
-_EXPORTS = {
-    "application/vnd.google-apps.document": (
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-    ),
-    "application/vnd.google-apps.spreadsheet": (
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-    ),
-    "application/vnd.google-apps.presentation": (
-        "application/vnd.openxmlformats-officedocument.presentationml.presentation"
-    ),
-}
 
 
 class GoogleDriveSource:
@@ -183,7 +174,7 @@ class GoogleDriveSource:
             self._url(
                 "files",
                 q=f"'{escaped}' in parents and trashed = false",
-                pageSize=200,
+                pageSize=MAX_CHILDREN_PER_PAGE,
                 supportsAllDrives="true",
                 includeItemsFromAllDrives="true",
                 corpora="drive" if self._drive() else "user",
@@ -244,9 +235,10 @@ class GoogleDriveSource:
         current = await self.check_access(item.item_id)
         if item.version is None or current.version != item.version:
             raise SourceError("version_changed")
-        native = current.mime_type.startswith("application/vnd.google-apps.")
+        native = requires_export(current)
         if native:
-            if export_mime is None or _EXPORTS.get(current.mime_type) != export_mime:
+            representation = export_format(current)
+            if representation is None or representation.export_mime != export_mime:
                 raise SourceError("unsupported")
             url = self._url("files/" + path_id(item.item_id) + "/export", mimeType=export_mime)
             max_bytes = min(max_bytes, 10_000_000)

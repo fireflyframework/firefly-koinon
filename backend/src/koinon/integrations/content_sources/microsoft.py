@@ -11,6 +11,7 @@ from urllib.parse import unquote, urlsplit
 from pyfly.client.ports.outbound import StreamingHttpClientPort
 
 from koinon.integrations.content_sources.dtos import (
+    MAX_CHILDREN_PER_PAGE,
     Change,
     ChangePage,
     Cursor,
@@ -146,7 +147,7 @@ class _GraphSource:
         token = resume(cursor, self.scope, operation)
         if token is not None:
             self._continuation(token, path, operation)
-        document = await self._http.json(token or path + "?$top=200")
+        document = await self._http.json(token or f"{path}?$top={MAX_CHILDREN_PER_PAGE}")
         return ItemPage(
             tuple(self._item(row) for row in rows(document.get("value"))),
             self._continuation(document.get("@odata.nextLink"), path, operation),

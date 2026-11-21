@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 Provider = Literal["sharepoint", "onedrive", "google_drive"]
+MAX_CHILDREN_PER_PAGE = 100
 
 
 def bounded(value: object, *, limit: int = 1024) -> str:
