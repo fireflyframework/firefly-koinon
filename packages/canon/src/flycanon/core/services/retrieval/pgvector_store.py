@@ -78,6 +78,7 @@ from pyfly.agentic.vectorstores.pgvector_store import (
 )
 from pyfly.agentic.vectorstores.scoped import parse_scope_namespace
 from pyfly.agentic.vectorstores.types import SearchFilter, SearchResult, VectorDocument
+from pyfly.data.transaction.context import current_state
 
 from flycanon.core.agents.model_bindings import current_scope
 from flycanon.core.services.embeddings.embedding_sets import (
@@ -508,7 +509,10 @@ class RlsPgVectorVectorStore(PgVectorVectorStore):
                 """,
                 rows,
             )
-        await self.ensure_set_index(binding, namespace=namespace)
+        # A joined document transaction still holds its vector-table write lock.
+        # An index build here would upgrade that lock against other publishers.
+        if self._manager is None or current_state().target(self._manager.datasource) is None:
+            await self.ensure_set_index(binding, namespace=namespace)
 
     async def _search(
         self,
