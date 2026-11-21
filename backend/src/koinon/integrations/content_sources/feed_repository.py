@@ -9,7 +9,7 @@ from typing import cast
 from uuid import uuid4
 
 from pyfly.kernel import ConflictException, RateLimitException
-from sqlalchemy import func, literal, or_, select, tuple_
+from sqlalchemy import func, literal, or_, select, text, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -33,6 +33,22 @@ from .feed_ports import (
 )
 from .mapping_entities import SourceObject
 from .sync_entities import SourceFolderBinding, SourceSyncRun
+
+# Minimum and maximum cover the full active set with two index probes. PostgreSQL
+# sorts nulls first in descending order, so a never-seen member also blocks recovery.
+_STALE_MEMBERSHIP = text("""
+    SELECT EXISTS (
+        SELECT 1 FROM (
+            (SELECT last_complete_scan_generation FROM public.koinon_content_objects
+             WHERE tenant_id=:tenant AND mapping_id=:mapping AND state IN ('pending','imported','failed')
+             ORDER BY last_complete_scan_generation LIMIT 1)
+            UNION ALL
+            (SELECT last_complete_scan_generation FROM public.koinon_content_objects
+             WHERE tenant_id=:tenant AND mapping_id=:mapping AND state IN ('pending','imported','failed')
+             ORDER BY last_complete_scan_generation DESC LIMIT 1)
+        ) edges WHERE last_complete_scan_generation IS DISTINCT FROM :generation
+    )
+""")
 
 _MAX_ENVELOPE = 1048576
 
@@ -675,22 +691,15 @@ class FeedRepository:
             for row in bounded
             if row.object_id is None and row.affects_descendants and row.item_id == expected.scope.root_id
         }
-        if roots:
-            stale_member = await self.session.scalar(
-                select(SourceObject.id)
-                .where(
-                    *_key(SourceObject, expected.scope),
-                    SourceObject.state.in_(("pending", "imported", "failed")),
-                    or_(
-                        SourceObject.last_complete_scan_generation.is_(None),
-                        SourceObject.last_complete_scan_generation < baseline_generation,
-                        SourceObject.last_complete_scan_generation > baseline_generation,
-                    ),
-                )
-                .limit(1)
-            )
-            if stale_member is not None:
-                roots.clear()
+        if roots and await self.session.scalar(
+            _STALE_MEMBERSHIP,
+            {
+                "tenant": expected.scope.tenant_id,
+                "mapping": expected.scope.mapping_id,
+                "generation": baseline_generation,
+            },
+        ):
+            roots.clear()
         obsolete = [
             row
             for row in bounded

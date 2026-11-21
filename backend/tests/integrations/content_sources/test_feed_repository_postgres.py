@@ -584,3 +584,94 @@ async def test_resumed_inventory_keeps_generation_of_first_run(feed, source_data
         assert await repo.generation_for(resumed, "successor") == 1
         await repo.append(resumed, page([], terminal=True), "successor")
         await repo.close_cycle(await repo.snapshot(scope))
+
+
+def test_recovery_indexes_resume_online_and_bound_sparse_membership_lookups(source_database):
+    import psycopg
+    from psycopg import sql
+    from sqlalchemy import event
+    from sqlalchemy.dialects.postgresql.asyncpg import dialect
+    from test_source_migration_postgres import load
+    from test_sync_schema_postgres import seed_operational_mapping
+
+    from koinon.integrations.content_sources import feed_repository
+
+    target, role, engine = source_database
+    uri = target.render_as_string(hide_password=False)
+    upgrade_sources(engine, "koinon_0099_folder_heartbeat")
+    with psycopg.connect(uri) as db:
+        seed_operational_mapping(db)
+        db.execute("""INSERT INTO koinon_content_objects
+            (id,tenant_id,mapping_id,item_id,generation,mapping_revision,state,updated_at,
+             remote_ancestry_json,last_complete_scan_generation)
+            SELECT 'scale-'||lpad(i::text,6,'0'),'retained','mapping','scale-'||i,1,1,'imported',now(),
+                 CASE WHEN i=9999 THEN '["needle"]' ELSE '["root"]' END::json,1
+            FROM generate_series(1,10000) i""")
+        load("deploy/provision_roles.py").grant_table(db, "koinon_content_objects", role)
+        db.execute(sql.SQL("GRANT USAGE ON SCHEMA public TO {}").format(sql.Identifier(role)))
+        db.execute("ANALYZE koinon_content_objects")
+        acl_before = db.execute(
+            "SELECT relacl::text FROM pg_class WHERE oid='koinon_content_objects'::regclass"
+        ).fetchone()
+
+    def interrupt(connection, cursor, statement, *args):
+        if statement.startswith("CREATE INDEX CONCURRENTLY") and "ix_content_object_ancestry" in statement:
+            raise RuntimeError("interrupt before building ancestry index")
+
+    event.listen(engine, "before_cursor_execute", interrupt)
+    try:
+        with pytest.raises(RuntimeError, match="interrupt before building ancestry index"):
+            upgrade_sources(engine)
+    finally:
+        event.remove(engine, "before_cursor_execute", interrupt)
+    with psycopg.connect(uri, autocommit=True) as db:
+        membership = db.execute("SELECT 'ix_content_object_scan_generation'::regclass::oid").fetchone()
+        # A canceled concurrent build leaves an invalid catalog entry. A failed unique
+        # build creates that PostgreSQL state without race-sensitive cancellation timing.
+        with pytest.raises(psycopg.errors.UniqueViolation):
+            db.execute(
+                "CREATE UNIQUE INDEX CONCURRENTLY ix_content_object_ancestry ON koinon_content_objects(state)"
+            )
+        assert db.execute(
+            "SELECT indisvalid FROM pg_index WHERE indexrelid='ix_content_object_ancestry'::regclass"
+        ).fetchone() == (False,)
+    upgrade_sources(engine)
+    with psycopg.connect(uri) as db:
+        assert (
+            db.execute("SELECT 'ix_content_object_scan_generation'::regclass::oid").fetchone() == membership
+        )
+        assert db.execute(
+            "SELECT count(*) FROM pg_index WHERE indisvalid AND indisready AND indexrelid IN "
+            "('ix_content_object_scan_generation'::regclass, 'ix_content_object_ancestry'::regclass)"
+        ).fetchone() == (2,)
+        assert (
+            db.execute(
+                "SELECT relacl::text FROM pg_class WHERE oid='koinon_content_objects'::regclass"
+            ).fetchone()
+            == acl_before
+        )
+        assert db.execute("SELECT count(*) FROM koinon_content_objects").fetchone() == (10000,)
+        db.execute(sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(role)))
+        db.execute("SET LOCAL plan_cache_mode = force_generic_plan")
+        bounds = feed_repository._STALE_MEMBERSHIP.compile(dialect=dialect())
+        assert bounds.positiontup == ["tenant", "mapping", "generation"]
+        db.execute("PREPARE stale_member(text,text,int) AS " + str(bounds))
+        db.execute("""PREPARE descendants(text,text,text,jsonb) AS SELECT id FROM koinon_content_objects
+            WHERE tenant_id=$1 AND mapping_id=$2 AND id > $3
+            AND remote_ancestry_json::jsonb @> $4 ORDER BY id LIMIT 101""")
+        for statement, index in (
+            ("EXECUTE stale_member('retained','mapping',1)", "ix_content_object_scan_generation"),
+            (
+                """EXECUTE descendants('retained','mapping','scale-000000','["needle"]')""",
+                "ix_content_object_ancestry",
+            ),
+        ):
+            plan = "\n".join(row[0] for row in db.execute("EXPLAIN (ANALYZE, BUFFERS) " + statement))
+            assert index in plan and "Seq Scan" not in plan, plan
+        db.execute(
+            "UPDATE koinon_content_objects SET last_complete_scan_generation=2 WHERE id='scale-009999'"
+        )
+        assert db.execute("EXECUTE stale_member('retained','mapping',1)").fetchone() == (True,)
+        assert db.execute(
+            """EXECUTE descendants('retained','mapping','scale-000000','["needle"]')"""
+        ).fetchall() == [("scale-009999",)]
