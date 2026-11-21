@@ -75,6 +75,7 @@ class Provider:
     def __init__(self):
         self.entries = {}
         self.history = []
+        self.graph_history_start = 0
         self.requests = []
         self.page_limit = 1000
 
@@ -150,6 +151,8 @@ class Provider:
     def changes(self, google, query):
         token = query.get("pageToken" if google else "token")
         offset = len(self.history) if token == "latest" else int(token)
+        if not google and offset < self.graph_history_start:
+            return web.json_response({"error": {"code": "resyncRequired"}}, status=410)
         rows = []
         for identifier, entry in self.history[offset : offset + self.page_limit]:
             if google:

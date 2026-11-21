@@ -15,6 +15,7 @@ from test_source_migration_postgres import source_database as source_database
 from test_sync_publication_service import source_files as source_files
 
 from koinon.integrations.content_sources.dtos import Account, SourceScope
+from koinon.integrations.content_sources.errors import SourceError
 from koinon.integrations.content_sources.provider_ports import OperationToken
 from koinon.integrations.content_sources.sync_walk import walk_page
 
@@ -49,6 +50,29 @@ class Buffer:
 
     async def write(self, chunk):
         self.data.extend(chunk)
+
+
+@pytest.mark.parametrize("provider", ["onedrive", "sharepoint"])
+async def test_expired_graph_checkpoint_requires_a_new_folder_scan(provider_http, provider):
+    scope = SourceScope(Account(provider, "reader"), "drive")
+    grant = OperationToken(scope.account, "access-one")
+    async with provider_http.source(scope, grant) as source:
+        old = await source.start_cursor()
+    guide = Entry("guide", "Guide.pdf", "selected", PDF, b"first")
+    provider_http.put(guide)
+    provider_http.graph_history_start = len(provider_http.history)
+
+    async with provider_http.source(scope, grant) as source:
+        with pytest.raises(SourceError) as expired:
+            await source.changes(old)
+        assert expired.value.code == "resync_required"
+        fresh = await source.start_cursor()
+        listing = await source.children("selected")
+        assert [item.item_id for item in listing.items] == ["guide"]
+        provider_http.put(replace(guide, name="Revised.pdf"))
+        changes = await source.changes(fresh)
+    assert changes.checkpoint is not None
+    assert [(change.kind, change.item.name) for change in changes.changes] == [("upsert", "Revised.pdf")]
 
 
 @pytest.mark.parametrize("provider", PROVIDERS)
