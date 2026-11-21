@@ -76,6 +76,7 @@ class Provider:
         self.entries = {}
         self.history = []
         self.graph_history_start = 0
+        self.graph_snapshots = {}
         self.requests = []
         self.page_limit = 1000
 
@@ -148,11 +149,47 @@ class Provider:
                 )
         return web.json_response(result)
 
+    def graph_inventory(self, token, query):
+        if token is None:
+            revision = len(self.history)
+            offset = 0
+            self.graph_snapshots[revision] = tuple(self.entries.values())
+        else:
+            page = re.fullmatch(r"snapshot-(\d+)-(\d+)", token)
+            if not page or int(page[1]) not in self.graph_snapshots:
+                raise web.HTTPBadRequest()
+            revision, offset = int(page[1]), int(page[2])
+        if revision < self.graph_history_start:
+            return self.expired_graph_cursor()
+        inventory = self.graph_snapshots[revision]
+        limit = min(self.page_limit, int(query.get("$top", self.page_limit)))
+        rows = inventory[offset : offset + limit]
+        end = offset + len(rows)
+        if end < len(inventory):
+            continuation = {
+                "@odata.nextLink": f"{GRAPH}/root/delta?$top={limit}&token=snapshot-{revision}-{end}"
+            }
+        else:
+            continuation = {"@odata.deltaLink": f"{GRAPH}/root/delta?token={revision}"}
+        return web.json_response({"value": [entry.metadata(False) for entry in rows], **continuation})
+
+    @staticmethod
+    def expired_graph_cursor():
+        return web.json_response(
+            {"error": {"code": "resyncChangesApplyDifferences"}},
+            status=410,
+            headers={"Location": f"{GRAPH}/root/delta"},
+        )
+
     def changes(self, google, query):
         token = query.get("pageToken" if google else "token")
+        if not google and (token is None or token.startswith("snapshot-")):
+            return self.graph_inventory(token, query)
+        if token != "latest" and (not token or not token.isdecimal()):
+            raise web.HTTPBadRequest()
         offset = len(self.history) if token == "latest" else int(token)
         if not google and offset < self.graph_history_start:
-            return web.json_response({"error": {"code": "resyncRequired"}}, status=410)
+            return self.expired_graph_cursor()
         rows = []
         for identifier, entry in self.history[offset : offset + self.page_limit]:
             if google:

@@ -52,6 +52,28 @@ class Buffer:
         self.data.extend(chunk)
 
 
+async def test_graph_initial_delta_pages_do_not_lose_intervening_edits(provider_http):
+    scope = SourceScope(Account("sharepoint", "reader"), "drive")
+    grant = OperationToken(scope.account, "access-one")
+    guide = Entry("guide", "Guide.pdf", "selected", PDF, b"first")
+    provider_http.put(guide)
+    provider_http.page_limit = 2
+    async with provider_http.source(scope, grant) as source:
+        first = await source.changes()
+    assert first.next_cursor is not None and first.checkpoint is None
+    provider_http.put(replace(guide, name="Revised.pdf"))
+
+    async with provider_http.source(scope, grant) as restarted:
+        last = await restarted.changes(first.next_cursor)
+        assert last.next_cursor is None and last.checkpoint is not None
+        snapshot = [change.item for change in (*first.changes, *last.changes)]
+        assert [(item.item_id, item.name) for item in snapshot if item.item_id == "guide"] == [
+            ("guide", "Guide.pdf")
+        ]
+        edited = await restarted.changes(last.checkpoint)
+    assert [(change.item_id, change.item.name) for change in edited.changes] == [("guide", "Revised.pdf")]
+
+
 @pytest.mark.parametrize("provider", ["onedrive", "sharepoint"])
 async def test_expired_graph_checkpoint_requires_a_new_folder_scan(provider_http, provider):
     scope = SourceScope(Account(provider, "reader"), "drive")
