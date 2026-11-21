@@ -278,8 +278,24 @@ async def test_single_file_publication_keeps_actual_parent_separate_from_relativ
             assert identifier == "file"
             return selected
 
+    active_scope = None
+
     @asynccontextmanager
-    async def remote(*args, **kwargs):
+    async def publication_connections(requested):
+        nonlocal active_scope
+        assert requested == scope
+        active_scope = requested
+        try:
+            yield
+        finally:
+            active_scope = None
+
+    async def remote_capture(*_):
+        assert active_scope == scope
+
+    @asynccontextmanager
+    async def remote(requested, _):
+        assert requested == active_scope
         yield Source()
 
     @asynccontextmanager
@@ -311,8 +327,8 @@ async def test_single_file_publication_keeps_actual_parent_separate_from_relativ
     )
     grant = SimpleNamespace(revision=1, token="local-test-token")
     mappings = SimpleNamespace(
-        remote_capture=AsyncMock(),
-        browser=SimpleNamespace(source=remote),
+        remote_capture=remote_capture,
+        browser=SimpleNamespace(source=remote, publication_connections=publication_connections),
         connections=SimpleNamespace(read_grant=AsyncMock(return_value=grant), confirm_read_grant=AsyncMock()),
     )
     writer = source_publication.SourcePublicationWriter(
@@ -345,6 +361,7 @@ async def test_single_file_publication_keeps_actual_parent_separate_from_relativ
     else:
         await writer._fresh(admission, object())
         mappings.connections.confirm_read_grant.assert_awaited_once()
+    assert active_scope is None
 
 
 async def test_replacement_fence_binds_exact_command_and_current_run_lease(

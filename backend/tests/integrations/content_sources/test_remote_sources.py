@@ -3,9 +3,11 @@
 """Provider HTTP contract tests; these do not establish live delegated acceptance."""
 
 import hashlib
+from contextlib import nullcontext
 
 import httpx
 import pytest
+from provider_http_fixture import provider_http as provider_http
 from pyfly.client import HttpxClientAdapter
 
 from koinon.integrations.content_sources.dtos import Account, Cursor, SourceScope
@@ -850,3 +852,101 @@ async def test_malformed_download_redirect_is_a_typed_failure_before_external_io
         with pytest.raises(SourceError, match="unsafe_url"):
             await source.download(await source.get_item("f1"), Sink(), max_bytes=10)
     assert all(request.url.host == "graph.microsoft.com" for request in seen)
+
+
+@pytest.fixture
+def publication_http(monkeypatch, provider_http):
+    from provider_http_fixture import LoopbackTransport
+
+    from koinon.integrations.content_sources import transport
+
+    clients = []
+    streams = []
+
+    class CountSockets(LoopbackTransport):
+        async def handle_async_request(self, request):
+            response = await super().handle_async_request(request)
+            streams.append(response.extensions["network_stream"])
+            return response
+
+    def new_client(**options):
+        client = HttpxClientAdapter(
+            **options,
+            transport=CountSockets(provider_http.port, "graph.microsoft.com"),
+            owns_transport=True,
+        )
+        clients.append(client)
+        return client
+
+    monkeypatch.setattr(transport, "HttpxClientAdapter", new_client)
+    return clients, streams
+
+
+async def test_publication_reuses_connections_and_observes_changed_provider_state(
+    provider_http, publication_http
+):
+    from provider_http_fixture import Entry
+
+    from koinon.integrations.content_sources.provider_factory import DelegatedSourceFactory
+    from koinon.integrations.content_sources.provider_ports import OperationToken
+    from koinon.integrations.content_sources.settings import ContentSourceSettings
+
+    clients, streams = publication_http
+    factory = DelegatedSourceFactory(ContentSourceSettings())
+    account = Account("onedrive", "reader")
+    scope = SourceScope(account, "drive")
+    open_connections = getattr(factory, "publication_connections", nullcontext)
+    async with open_connections(scope):
+        for version in ("v1", "v2"):
+            provider_http.put(Entry("selected", "Selected", "drive", version=version))
+            async with factory.source(scope, OperationToken(account, "access-one")) as adapter:
+                assert (await adapter.get_item("selected")).version == version
+        with pytest.raises(SourceError) as denied:
+            async with factory.source(scope, OperationToken(account, "revoked")) as adapter:
+                await adapter.get_item("selected")
+        assert denied.value.http_status == 401
+    assert len(provider_http.requests) == 3
+    assert len(clients) == len(set(streams)) == 1
+    assert clients[0]._client.is_closed
+
+
+async def test_cancelled_publication_releases_only_its_own_connection(publication_http):
+    import asyncio
+
+    from koinon.integrations.content_sources.provider_factory import DelegatedSourceFactory
+    from koinon.integrations.content_sources.provider_ports import OperationToken
+    from koinon.integrations.content_sources.settings import ContentSourceSettings
+
+    clients, streams = publication_http
+    factory = DelegatedSourceFactory(ContentSourceSettings())
+    scope = SourceScope(Account("onedrive", "reader"), "drive")
+    token = OperationToken(scope.account, "access-one")
+    ready = asyncio.Event()
+    open_connections = getattr(factory, "publication_connections", nullcontext)
+
+    async def request(target):
+        async with factory.source(target, OperationToken(target.account, "access-one")) as adapter:
+            await adapter.get_item("selected")
+
+    async def other_preparation():
+        async with open_connections(scope):
+            await request(scope)
+            ready.set()
+            await asyncio.Future()
+
+    async with open_connections(scope):
+        async with factory.source(scope, token) as adapter:
+            await adapter.get_item("selected")
+        other = asyncio.create_task(other_preparation())
+        try:
+            await asyncio.wait_for(ready.wait(), 5)
+        finally:
+            other.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await other
+        assert clients[1]._client.is_closed
+        await request(SourceScope(Account("onedrive", "another-reader"), "drive"))
+        await request(scope)
+    assert len(clients) == len(set(streams)) == 3
+    assert streams[0] is streams[-1]
+    assert all(client._client.is_closed for client in clients)

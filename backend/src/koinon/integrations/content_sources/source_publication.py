@@ -35,6 +35,7 @@ from koinon.integrations.content_sources.mapping_v2_dtos import (
     require_mapping_processing,
 )
 from koinon.integrations.content_sources.processing_presentation import SourceProcessing
+from koinon.integrations.content_sources.provider_ports import publication_connections
 from koinon.integrations.content_sources.publication_authority import PublicationMappingReads
 from koinon.integrations.content_sources.publication_baselines import SourcePublicationBaselines
 from koinon.integrations.content_sources.publication_entities import (
@@ -794,16 +795,23 @@ class SourcePublicationWriter(SourceIntakeWriter):
                 if observation is None:
                     raise _denied()
                 expected.append((objects[pin.object_id].item_id, pin.remote_version, observation.event_json))
-        await mappings.remote_capture(admission.owner, admission.tenant_id, mapping_snapshot, policy_snapshot)
         account = Account(
             mapping_snapshot.provider, mapping_snapshot.external_subject, mapping_snapshot.external_tenant
         )
+        scope = SourceScope(account, mapping_snapshot.drive_id)
+        async with publication_connections(mappings.browser, scope):
+            await self._verify_provider(
+                admission, mappings, mapping_snapshot, policy_snapshot, scope, expected
+            )
+
+    async def _verify_provider(self, admission, mappings, mapping_snapshot, policy_snapshot, scope, expected):
+        account = scope.account
+        await mappings.remote_capture(admission.owner, admission.tenant_id, mapping_snapshot, policy_snapshot)
         grant = await mappings.connections.read_grant(
             admission.owner, admission.tenant_id, mapping_snapshot.connection_id, account
         )
         if grant.revision != admission.connection_revision:
             raise _denied()
-        scope = SourceScope(account, mapping_snapshot.drive_id)
         slots = asyncio.Semaphore(4)
 
         async def check(item_id, version, event):

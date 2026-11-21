@@ -148,6 +148,10 @@ def checked_hosts(hosts: frozenset[str]) -> frozenset[str]:
     return hosts
 
 
+def source_http_client(timeout: float) -> StreamingHttpClientPort:
+    return HttpxClientAdapter(trust_env=False, follow_redirects=False, timeout=timedelta(seconds=timeout))
+
+
 class SourceTransport:
     def __init__(
         self,
@@ -188,11 +192,7 @@ class SourceTransport:
         self._lifecycle = ClientLifecycle()
         self._operation_deadlines: list[_OperationDeadline] = []
         self.client: StreamingHttpClientPort = (
-            http_client
-            if http_client is not None
-            else HttpxClientAdapter(
-                trust_env=False, follow_redirects=False, timeout=timedelta(seconds=timeout)
-            )
+            http_client if http_client is not None else source_http_client(timeout)
         )
 
     async def aclose(self) -> None:

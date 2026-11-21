@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """Outbound ports for an account's locations and a selected drive's content."""
 
-from contextlib import AbstractAsyncContextManager
+from contextlib import AbstractAsyncContextManager, nullcontext
 from dataclasses import dataclass, field
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 from koinon.integrations.content_sources.discovery_dtos import DiscoveryCursor, LocationPage
 from koinon.integrations.content_sources.dtos import Account, SourceScope
@@ -26,6 +26,21 @@ class ContentSourceFactory(Protocol):
     def discovery(
         self, account: Account, tokens: DelegatedTokenSource
     ) -> AbstractAsyncContextManager[SourceDiscovery]: ...
+
+
+@runtime_checkable
+class PublicationConnectionScope(Protocol):
+    """Optional connection pooling for one drive and one publication preparation."""
+
+    def publication_connections(self, scope: SourceScope) -> AbstractAsyncContextManager[None]: ...
+
+
+def publication_connections(
+    factory: ContentSourceFactory, scope: SourceScope
+) -> AbstractAsyncContextManager[None]:
+    if isinstance(factory, PublicationConnectionScope):
+        return factory.publication_connections(scope)
+    return nullcontext()
 
 
 @dataclass(frozen=True, slots=True)
