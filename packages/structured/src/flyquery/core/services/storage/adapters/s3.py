@@ -25,6 +25,8 @@ from urllib.parse import urlparse
 
 import aiobotocore.session
 from botocore.config import Config
+from koinon_storage.retained_s3 import RetainedS3Originals
+from koinon_storage.retention import RetainedOriginals
 
 from flyquery.core.services.storage.object_store import ObjectMeta
 
@@ -59,6 +61,11 @@ class S3ObjectStore:
         self._region = region
         self._presign_ttl_s = presign_ttl_s
         self._session = aiobotocore.session.get_session()
+
+    def retained_originals(self, *, kms_key_uri: str | None = None) -> RetainedOriginals:
+        return RetainedS3Originals.for_async_client(
+            self._client, self._bucket, self._prefix, kms_key=kms_key_uri
+        )
 
     def _full_key(self, key: str) -> str:
         # Reject path traversal

@@ -30,6 +30,8 @@ from functools import partial
 from typing import Any
 
 from koinon_storage.client_lifecycle import ClientLifecycle
+from koinon_storage.retained_s3 import RetainedS3Originals
+from koinon_storage.retention import RetainedOriginals
 from pyfly.context.lifecycle import pre_destroy
 
 from flycanon.core.services.storage.object_store import ObjectStore, ObjectTooLargeError
@@ -76,6 +78,11 @@ class S3ObjectStore(ObjectStore):
             assert boto3 is not None
             client = boto3.client("s3", endpoint_url=endpoint_url, region_name=region)
         self._client = client
+
+    def retained_originals(self) -> RetainedOriginals:
+        return RetainedS3Originals.for_sync_client(
+            lambda: self._client, self._lifecycle, self._bucket, self._prefix
+        )
 
     def _full_key(self, key: str) -> str:
         if ".." in key.split("/") or key.startswith("/"):

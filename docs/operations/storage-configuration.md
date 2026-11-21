@@ -117,6 +117,27 @@ The structured S3 profile uses the `s3://bucket/prefix` root. Its shipped factor
 
 The retained structured adapter performs `head_bucket` and attempts `create_bucket` after a head failure. Pre-provision and qualify the intended bucket and metadata permissions; do not grant bucket provisioning authority merely to work around denied access. The document/private S3 adapters do not provision buckets. Native document S3 constructs a boto3 client when its store is built, so credential-chain resolution may occur then. Private S3 resolves its client lazily. These distinctions matter for startup, IAM and emulator qualification.
 
+### Test synchronized originals with local MinIO
+
+Google Drive and SharePoint provide the source folders. When a worker processes a file, it reserves an original in PostgreSQL and writes the bytes to a separate versioned bucket with S3 Object Lock. The worker can recover that version after a restart, including when the upload succeeds but its response is lost. The cloud connectors and the retained-original store have separate ports and credentials.
+
+Run the backend storage tests from the repository root with Docker running and uv installed. The backend lockfile includes the synchronous and asynchronous S3 clients in the `minio-tests` dependency group. The fixture builds the repository's pinned MinIO image, binds it to a random loopback port, enables Object Lock on a disposable bucket and stops the container when the module finishes.
+
+```bash
+uv run --project backend --locked --extra dev --group minio-tests \
+  python -m pytest -q backend/tests/storage/test_version_retention_minio.py
+```
+
+For worker recovery tests, set `KOINON_CONTENT_SOURCES_TEST_PG_URL` to the administrator connection URL for a disposable PostgreSQL instance on `127.0.0.1` with an explicit port. Use the project's PostgreSQL image with the native extensions. The fixture creates per-test databases and roles and keeps them for inspection until you remove the disposable instance.
+
+```bash
+uv run --project backend --locked --extra dev --group minio-tests python -m pytest -q \
+  backend/tests/integrations/content_sources/test_retained_originals.py \
+  backend/tests/integrations/content_sources/test_replacement_retained_originals.py
+```
+
+To reuse a previously built fixture image across test modules, set `FLYQUERY_TEST_MINIO_IMAGE` to its local tag. Each module still starts an isolated MinIO server. These tests exercise version recovery and permissions against local MinIO. Production storage permissions and retention need verification against the selected deployment.
+
 ## Azure Blob Storage
 
 ```yaml
