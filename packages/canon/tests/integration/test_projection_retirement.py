@@ -4,7 +4,7 @@
 
 import json
 from dataclasses import asdict, replace
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from uuid import UUID, uuid4
 
 import psycopg
@@ -72,8 +72,14 @@ def maintenance(route):
             admin.execute(sql.SQL("DROP ROLE {}").format(name))
 
 
+@pytest.fixture
+def release_time(maintenance):
+    # PostgreSQL enforces the deadline, including when it runs on a separate host.
+    return maintenance.execute("SELECT clock_timestamp()").fetchone()[0]
+
+
 async def test_retirement_requires_explicit_release_and_resumes_an_interrupted_delete(
-    route, chroma, retirement, maintenance
+    route, chroma, retirement, maintenance, release_time
 ):
     from flycanon.core.services.retrieval.chroma_store import ChromaContractError
 
@@ -87,19 +93,18 @@ async def test_retirement_requires_explicit_release_and_resumes_an_interrupted_d
         *SCOPE, UUID(first.generation_id), 1, "blue", UUID(config["collection_id"])
     )
     remote = retirement.ChromaGenerationRemoval(config)
-    now = datetime.now(UTC)
     with psycopg.connect(db) as conn:
         runtime(conn, role)
         pin = journal(conn, "pin", *SCOPE, [source], 1, "blue", 60)
-    assert not retirement.release(maintenance, address, now)
+    assert not retirement.release(maintenance, address, release_time)
     current, current_rows = await stage_and_promote(db, role, embedding_set, source, config)
     assert not await retirement.collect(maintenance, address, remote)
-    assert not retirement.release(maintenance, replace(address, incarnation="stale"), now)
-    assert retirement.release(maintenance, address, now + timedelta(days=1))
+    assert not retirement.release(maintenance, replace(address, incarnation="stale"), release_time)
+    assert retirement.release(maintenance, address, release_time + timedelta(days=1))
     assert not await retirement.collect(maintenance, address, remote)
     assert retirement.hold(maintenance, address)
     assert not await retirement.collect(maintenance, address, remote)
-    assert retirement.release(maintenance, address, now)
+    assert retirement.release(maintenance, address, release_time)
     assert not await retirement.collect(maintenance, address, remote)
     with psycopg.connect(db) as conn:
         runtime(conn, role)
@@ -171,7 +176,7 @@ def promote_empty(conn, role, target, body):
         journal(conn, "activate", descriptor, fence, target.manifest_digest, 0)
 
 
-def test_pending_replay_keeps_its_predecessor_generation(route, retirement, maintenance):
+def test_pending_replay_keeps_its_predecessor_generation(route, retirement, maintenance, release_time):
     db, role, embedding_set = route
     source = str(uuid4())
 
@@ -185,7 +190,7 @@ def test_pending_replay_keeps_its_predecessor_generation(route, retirement, main
             new, body = prepare(admin, embedding_set, source, empty=True)
         promote_empty(admin, role, new, body)
         address = retirement.Generation(*SCOPE, UUID(old.generation_id), 1, "blue", uuid4())
-        assert retirement.release(maintenance, address, datetime.now(UTC))
+        assert retirement.release(maintenance, address, release_time)
         with maintenance.transaction():
             scope(maintenance)
             token = maintenance.execute(
@@ -204,7 +209,7 @@ def test_pending_replay_keeps_its_predecessor_generation(route, retirement, main
 
 
 async def test_deleted_source_generation_respects_existing_readers_and_retention(
-    route, chroma, retirement, maintenance
+    route, chroma, retirement, maintenance, release_time
 ):
     from flycanon.core.services.retrieval.chroma_store import ChromaContractError
 
@@ -229,7 +234,7 @@ async def test_deleted_source_generation_respects_existing_readers_and_retention
         runtime(conn, role)
         assert conn.execute("DELETE FROM public.canon_sources WHERE id=%s", (source,)).rowcount == 1
         conn.rollback()
-    assert not retirement.release(maintenance, address, datetime.now(UTC))
+    assert not retirement.release(maintenance, address, release_time)
     with psycopg.connect(db) as conn:
         runtime(conn, role)
         assert conn.execute("DELETE FROM public.canon_sources WHERE id=%s", (source,)).rowcount == 1
@@ -238,7 +243,7 @@ async def test_deleted_source_generation_respects_existing_readers_and_retention
         runtime(conn, role)
         assert journal(conn, "lookup", *SCOPE, target.operation_id)["state"] == "retired"
     assert not await retirement.collect(maintenance, address, removal)
-    assert retirement.release(maintenance, address, datetime.now(UTC))
+    assert retirement.release(maintenance, address, release_time)
     assert not await retirement.collect(maintenance, address, removal)
     with psycopg.connect(db) as conn:
         runtime(conn, role)
@@ -271,7 +276,9 @@ async def test_deleted_source_generation_respects_existing_readers_and_retention
             )
 
 
-def test_operator_retires_a_preexisting_orphan_by_exact_generation(route, maintenance, retirement):
+def test_operator_retires_a_preexisting_orphan_by_exact_generation(
+    route, maintenance, retirement, release_time
+):
     db, role, embedding_set = route
     source = str(uuid4())
     with psycopg.connect(db, autocommit=True) as admin:
@@ -294,9 +301,9 @@ def test_operator_retires_a_preexisting_orphan_by_exact_generation(route, mainte
             runtime(admin, role)
             assert journal(admin, "lookup", *SCOPE, target.operation_id)["state"] == "ready"
         address = retirement.Generation(*SCOPE, UUID(target.generation_id), 1, "blue", uuid4())
-        assert not retirement.release(maintenance, replace(address, workspace="other"), datetime.now(UTC))
-        assert not retirement.release(maintenance, replace(address, revision=9), datetime.now(UTC))
-        assert retirement.release(maintenance, address, datetime.now(UTC))
+        assert not retirement.release(maintenance, replace(address, workspace="other"), release_time)
+        assert not retirement.release(maintenance, replace(address, revision=9), release_time)
+        assert retirement.release(maintenance, address, release_time)
         with admin.transaction():
             runtime(admin, role)
             entry = journal(admin, "lookup", *SCOPE, target.operation_id)
@@ -313,7 +320,9 @@ def test_operator_retires_a_preexisting_orphan_by_exact_generation(route, mainte
             )
 
 
-def test_invalidation_remains_recoverable_until_its_source_is_deleted(route, maintenance, retirement):
+def test_invalidation_remains_recoverable_until_its_source_is_deleted(
+    route, maintenance, retirement, release_time
+):
     db, role, embedding_set = route
     source = str(uuid4())
     with psycopg.connect(db, autocommit=True) as admin:
@@ -325,9 +334,9 @@ def test_invalidation_remains_recoverable_until_its_source_is_deleted(route, mai
             runtime(admin, role)
             assert journal(admin, "invalidate", Jsonb(asdict(target)))
         address = retirement.Generation(*SCOPE, UUID(target.generation_id), 1, "blue", uuid4())
-        assert not retirement.release(maintenance, address, datetime.now(UTC))
+        assert not retirement.release(maintenance, address, release_time)
         admin.execute("DELETE FROM public.canon_sources WHERE id=%s", (source,))
-        assert retirement.release(maintenance, address, datetime.now(UTC))
+        assert retirement.release(maintenance, address, release_time)
         with admin.transaction():
             runtime(admin, role)
             assert journal(admin, "lookup", *SCOPE, target.operation_id)["state"] == "retired"
