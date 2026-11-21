@@ -598,10 +598,13 @@ class SqlReplacementAttempts:
                     if plan[0] != identity:
                         raise changed()
                     async with updates.knowledge.domains.model_connections(
-                        admission.owner,
+                        "structured",
                         admission.tenant_id,
-                        admission.destination[0],
+                        str(identity.workspace_id),
+                        admission.owner,
+                        purpose="ingest",
                         roles=("structured.embedding",),
+                        catalog_workspace_id=admission.destination[0],
                     ):
                         prepared = await pipeline.prepare_replacement(
                             replacement,

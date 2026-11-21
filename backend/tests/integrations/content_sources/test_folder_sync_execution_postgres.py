@@ -682,8 +682,11 @@ async def test_one_folder_publishes_real_pdf_and_workbook_and_recovers_without_r
     local_edit,
     folder_projection,
 ):
+    from unittest.mock import create_autospec
+
     from koinon.integrations.content_sources.publication_entities import SourcePublicationBaseline
     from koinon.jobs.entities import Job
+    from koinon.knowledge.adapters import NativeDomains
     from koinon.knowledge.bulk.native import NativeBulkIntake
 
     value, files = mixed_intake.producer, mixed_intake.files
@@ -702,6 +705,10 @@ async def test_one_folder_publishes_real_pdf_and_workbook_and_recovers_without_r
             port, calls, _ = await dataset_native(
                 current, source_database, tmp_path, monkeypatch, enforce_writers=True
             )
+            domains = port.facade().domains
+            model_connections = create_autospec(NativeDomains, instance=True).model_connections
+            model_connections.side_effect = domains.model_connections
+            domains.model_connections = model_connections
         else:
             port, calls, _ = await document_native(
                 current, source_database, tmp_path, enforce_writers=True, folder_projection=folder_projection
@@ -1260,10 +1267,16 @@ async def dataset_native(
     monkeypatch.setattr(embed, "build_embedder", lambda settings: Embedder())
 
     @asynccontextmanager
-    async def connections(*args, **kwargs):
+    async def connections(
+        domain, tenant_id, workspace_id, actor, *, purpose, roles, catalog_workspace_id=None
+    ):
         _no_remote_unit()
-        assert kwargs["roles"] == ("structured.embedding",)
-        with native_scope("structured", lease.tenant_id, current.native_workspace, lease.subject):
+        assert domain == "structured" and purpose == "ingest"
+        assert roles == ("structured.embedding",)
+        assert (tenant_id, actor) == (lease.tenant_id, lease.subject)
+        assert workspace_id == current.native_workspace
+        assert catalog_workspace_id == lease.destination.workspace_id
+        with native_scope(domain, tenant_id, workspace_id, actor):
             yield
 
     port = native_port(current)
