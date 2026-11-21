@@ -175,20 +175,17 @@ class QueryRepository:
         *,
         tenant_id: str,
         workspace_id: uuid.UUID,
+        policy_only: bool = False,
     ) -> dict[str, Any] | None:
-        """Read a single query row scoped to ``(tenant, workspace)``.
-
-        The full row is returned (every column from ``flyquery_queries``)
-        so the controller can expose candidates, retries, model
-        identifiers, error envelopes, and clarification frames in one
-        round-trip.
-        """
+        """Read a scoped query and authorize its consumers before returning it."""
+        projection = (
+            "SELECT dataset_id,execution_status,consumer_context FROM flyquery_queries "
+            if policy_only
+            else "SELECT * FROM flyquery_queries "
+        )
         async with infrastructure_unit(self._factory) as s:
             result = await s.execute(
-                sa.text(
-                    "SELECT * FROM flyquery_queries "
-                    "WHERE id = :id AND tenant_id = :tenant AND workspace_id = :ws"
-                ),
+                sa.text(projection + "WHERE id = :id AND tenant_id = :tenant AND workspace_id = :ws"),
                 {"id": query_id, "tenant": tenant_id, "ws": workspace_id},
             )
             row = result.mappings().one_or_none()

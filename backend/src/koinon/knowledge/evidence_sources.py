@@ -260,7 +260,7 @@ class NativeSourceResolver(SourceResolverPort):
         with native_scope("structured", tenant_id, binding.native_workspace_id, subject):
             if query_id:
                 query = await self.domains._resolve(QueryRepository).get_query(
-                    query_id, tenant_id=tenant_id, workspace_id=workspace
+                    query_id, tenant_id=tenant_id, workspace_id=workspace, policy_only=True
                 )
                 if (
                     not query
@@ -276,16 +276,16 @@ class NativeSourceResolver(SourceResolverPort):
                     code="DOMAIN_PREREQUISITE_REQUIRED",
                 ) from error
             async with infrastructure_unit(datasource) as session:
-                tables = list(
-                    await session.scalars(
-                        select(Table).where(
+                tables = (
+                    await session.execute(
+                        select(Table.id, Table.current_snapshot_id).where(
                             Table.tenant_id == tenant_id,
                             Table.workspace_id == workspace,
                             Table.dataset_id == dataset,
                             Table.is_active.is_(True),
                         )
                     )
-                )
+                ).all()
                 current = sorted((str(row.id), str(row.current_snapshot_id)) for row in tables)
                 revision = (
                     sha256(json.dumps(current, separators=(",", ":")).encode()).hexdigest()
@@ -294,14 +294,16 @@ class NativeSourceResolver(SourceResolverPort):
                 )
                 availability = "available" if current and reference.quote is None else "unverified"
                 if snapshot:
-                    pinned = await session.scalar(
-                        select(SchemaSnapshot).where(
-                            SchemaSnapshot.id == snapshot,
-                            SchemaSnapshot.tenant_id == tenant_id,
-                            SchemaSnapshot.workspace_id == workspace,
-                            SchemaSnapshot.dataset_id == dataset,
+                    pinned = (
+                        await session.execute(
+                            select(SchemaSnapshot.table_id, SchemaSnapshot.status).where(
+                                SchemaSnapshot.id == snapshot,
+                                SchemaSnapshot.tenant_id == tenant_id,
+                                SchemaSnapshot.workspace_id == workspace,
+                                SchemaSnapshot.dataset_id == dataset,
+                            )
                         )
-                    )
+                    ).one_or_none()
                     if pinned is None:
                         raise unavailable()
                     table = next((row for row in tables if row.id == pinned.table_id), None)
