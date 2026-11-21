@@ -8,21 +8,21 @@ import subprocess
 import tempfile
 import zipfile
 from pathlib import Path
+from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[2]
 SDK = ROOT / "sdk/java"
 
 
 def main() -> None:
-    archives = list((SDK / "target").glob("koinon-sdk-*.jar"))
-    archives = [
-        path
-        for path in archives
-        if not path.name.endswith(("-sources.jar", "-javadoc.jar"))
-    ]
-    if len(archives) != 1:
-        raise SystemExit("Build one SDK JAR with Maven before checking its consumer")
-    archive = archives[0]
+    project = ElementTree.parse(SDK / "pom.xml").getroot()
+    artifact = project.findtext("{http://maven.apache.org/POM/4.0.0}artifactId")
+    version = project.findtext("{http://maven.apache.org/POM/4.0.0}version")
+    if not artifact or not version:
+        raise SystemExit("The SDK POM must declare its artifact ID and version")
+    archive = SDK / "target" / f"{artifact}-{version}.jar"
+    if not archive.is_file():
+        raise SystemExit(f"Build {archive.name} with Maven before checking its consumer")
     with zipfile.ZipFile(archive) as package:
         for name in ("LICENSE", "NOTICE"):
             assert package.read("META-INF/" + name) == (ROOT / name).read_bytes()
