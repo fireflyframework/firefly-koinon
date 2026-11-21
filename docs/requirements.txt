@@ -2,3 +2,6 @@
 # SPDX-License-Identifier: Apache-2.0
 mkdocs==1.6.1
 mkdocs-material==9.8.0
+# Keep the documentation HTTP client's trust and IDNA dependencies patched.
+certifi==2026.10.18
+idna==3.15
