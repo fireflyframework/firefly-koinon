@@ -850,6 +850,10 @@ def test_pin_fingerprint_guard_has_a_causal_mutation_probe(proof_database):
     assert compare(db, case) == []
     mutant = BATCH_CONTEXT_SQL.replace("WHERE p.valid", "WHERE true")
     assert mutant != BATCH_CONTEXT_SQL
+    with psycopg.connect(str(db.url)) as owner:
+        installed_compare = owner.execute(
+            "SELECT pg_get_functiondef('public.koinon_compare_release_context(jsonb)'::regprocedure)"
+        ).fetchone()[0]
     try:
         with psycopg.connect(str(db.url)) as owner:
             owner.execute(mutant)
@@ -858,7 +862,7 @@ def test_pin_fingerprint_guard_has_a_causal_mutation_probe(proof_database):
             assert compare(db, case) == []
     finally:
         with psycopg.connect(str(db.url)) as owner:
-            owner.execute(BATCH_CONTEXT_SQL)
+            owner.execute(installed_compare)
     assert compare(db, case) == []
 
 
