@@ -49,7 +49,8 @@ from koinon.tokens.service import PersonalTokenService
 from koinon.tokens.settings import TokenSettings
 
 pytestmark = pytest.mark.skipif(
-    not os.getenv("KOINON_APPLICATIONS_POSTGRES_URL"), reason="dedicated owned PostgreSQL"
+    not (os.getenv("KOINON_APPLICATIONS_POSTGRES_URL") or os.getenv("KOINON_CONTENT_SOURCES_TEST_PG_URL")),
+    reason="dedicated owned PostgreSQL",
 )
 
 OBSERVATIONS = []
@@ -81,12 +82,43 @@ def require_native21(head, registry_table, columns):
     assert all(kind in {"json", "jsonb"} for _, _, kind in columns)
 
 
+def check_registration_schema(connection):
+    require_native21(
+        connection.scalar(text("SELECT version_num FROM koinon_native_version")),
+        connection.scalar(text("SELECT to_regclass('public.koinon_mcp_oauth_clients') IS NOT NULL")),
+        connection.execute(
+            text(
+                "SELECT table_name,column_name,data_type FROM information_schema.columns "
+                "WHERE table_schema='public' AND column_name='client_registration' "
+                "AND table_name IN ('koinon_mcp_authorizations','koinon_authorized_applications')"
+            )
+        ).all(),
+    )
+
+
+@pytest.fixture(scope="module")
+def application_database(tmp_path_factory):
+    if external := os.getenv("KOINON_APPLICATIONS_POSTGRES_URL"):
+        yield qualification_target(external), True
+        return
+
+    from tests.historical_postgres import deployed_test_roles, historical_control_database
+
+    with historical_control_database(
+        "koinon_applications_source13_", "koinon_0021_mcp_oauth_clients"
+    ) as engine:
+        with engine.connect() as connection:
+            check_registration_schema(connection)
+        with deployed_test_roles(engine, tmp_path_factory.mktemp("application-roles")) as urls:
+            yield urls["KOINON_DATABASE_URL"].set(drivername="postgresql+asyncpg"), False
+
+
 @pytest.fixture
-async def pg_applications(monkeypatch):
+async def pg_applications(monkeypatch, application_database):
     from pyfly.agentic.models import ModelFactory
 
-    url = os.environ["KOINON_APPLICATIONS_POSTGRES_URL"]
-    target = qualification_target(url)
+    target, historical = application_database
+    url = target.render_as_string(hide_password=False)
     context = ApplicationContext(
         Config(
             {
@@ -144,21 +176,8 @@ async def pg_applications(monkeypatch):
             )
         ).one() == (False, False)
         assert await session.scalar(text("SELECT current_database()")) == target.database
-        require_native21(
-            await session.scalar(text("SELECT version_num FROM koinon_native_version")),
-            await session.scalar(text("SELECT to_regclass('public.koinon_mcp_oauth_clients') IS NOT NULL")),
-            set(
-                (
-                    await session.execute(
-                        text(
-                            "SELECT table_name,column_name,data_type FROM information_schema.columns "
-                            "WHERE table_schema='public' AND column_name='client_registration' "
-                            "AND table_name IN ('koinon_mcp_authorizations','koinon_authorized_applications')"
-                        )
-                    )
-                ).all()
-            ),
-        )
+        if historical:
+            await session.run_sync(check_registration_schema)
     monkeypatch.setattr(
         ModelFactory,
         "build_with_secret",

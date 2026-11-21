@@ -2,20 +2,18 @@
 # SPDX-License-Identifier: Apache-2.0
 """Owned PostgreSQL service composition; no HTTP or model-provider acceptance claim."""
 
-import os
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
+from test_curated_source_scope_postgres import curated_database_urls as curated_database_urls
 from test_curated_source_scope_postgres import pg_scope as pg_scope
-
-pytestmark = pytest.mark.skipif(not os.getenv("KOINON_CURATED_SCOPE_PRIMARY_URL"), reason="owned PostgreSQL")
 
 
 @pytest.fixture
-async def pg_curated(pg_scope, monkeypatch):
+async def pg_curated(pg_scope, curated_database_urls, monkeypatch):
     from flycanon.config import CanonSettings
     from flycanon.core.services.audit import AuditService
     from flycanon.core.services.knowledge import KnowledgeService
@@ -27,7 +25,6 @@ async def pg_curated(pg_scope, monkeypatch):
     from pyfly.context import ApplicationContext
     from pyfly.core import Config
     from pyfly.data.relational.datasource_registry import DataSourceRegistry
-    from sqlalchemy.engine import make_url
     from test_policy_runtime_scope import snapshot as knowledge_snapshot
 
     from koinon.catalog.entities import Membership, Tenant
@@ -43,16 +40,9 @@ async def pg_curated(pg_scope, monkeypatch):
     from koinon.tokens.authorization import TokenRestriction
     from koinon.tokens.repositories import PersonalTokenRepository
 
-    primary_target = make_url(os.environ["KOINON_CURATED_SCOPE_PRIMARY_URL"])
-    native_target = make_url(os.environ["KOINON_CURATED_SCOPE_POSTGRES_URL"])
-    if not (
-        primary_target.host == native_target.host == "127.0.0.1"
-        and primary_target.port == native_target.port == 18783
-        and primary_target.database == native_target.database
-        and (primary_target.database or "").startswith("koinon_index_qualification_curated_")
-    ):
-        pytest.fail("Primary consent fixtures require the same dedicated owned PostgreSQL database")
-
+    native_url, primary_url = curated_database_urls
+    if not primary_url:
+        pytest.skip("Requires the dedicated primary database role for curated consent")
     context = ApplicationContext(
         Config(
             {
@@ -62,10 +52,8 @@ async def pg_curated(pg_scope, monkeypatch):
                         "relational": {
                             "enabled": True,
                             "ddl-auto": "none",
-                            "url": os.environ["KOINON_CURATED_SCOPE_PRIMARY_URL"],
-                            "datasources": {
-                                "canon": {"url": os.environ["KOINON_CURATED_SCOPE_POSTGRES_URL"]}
-                            },
+                            "url": primary_url,
+                            "datasources": {"canon": {"url": native_url}},
                         }
                     },
                 }
@@ -106,9 +94,7 @@ async def pg_curated(pg_scope, monkeypatch):
         NoAmbient(),
         settings,
     )
-    domains = pg_scope.domains
-    resolve = domains._resolve
-    domains._resolve = lambda kind: lifecycle if kind is KnowledgeService else resolve(kind)
+    domains = pg_scope.bind_domains(source, {KnowledgeService: lifecycle})
     catalog = context.get_bean(CatalogService)
     bindings = context.get_bean(DomainBindingRepository)
     facade = KnowledgeFacade(
@@ -174,11 +160,23 @@ async def pg_curated(pg_scope, monkeypatch):
         ),
     )
 
+    selected_output = snapshot
+
     class Snapshots:
         async def snapshot(self, *args):
             return snapshot
 
-    authority.snapshots = SimpleNamespace(get=lambda: Snapshots())
+        async def authorize_output(self, subject, tenant_id, thread_id, message_ids, *, snapshot=None):
+            assert (subject, tenant_id, thread_id, tuple(message_ids)) == (
+                selected_output.owner_subject,
+                selected_output.tenant_id,
+                selected_output.thread_id,
+                tuple(message.id for message in selected_output.messages),
+            )
+            assert snapshot == selected_output
+
+    conversation = Snapshots()
+    authority.snapshots = authority.outputs = SimpleNamespace(get=lambda: conversation)
     try:
         yield SimpleNamespace(
             context=context,

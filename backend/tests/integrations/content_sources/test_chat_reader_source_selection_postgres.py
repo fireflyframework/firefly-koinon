@@ -15,31 +15,13 @@ from test_source_migration_postgres import ROOT, load, upgrade_sources
 from test_source_migration_postgres import source_database as source_database
 
 from koinon.catalog.entities import Tenant as Tenant
+from tests.historical_postgres import seed_conversation
 
 pytestmark = pytest.mark.integration
 LOCAL = {"version": 1, "mode": "local_only", "revision": None, "connections": []}
 CHOICE = {"provider": "google_drive", "connection_id": "personal"}
 EXPLICIT = {"version": 1, "mode": "explicit", "revision": None, "connections": [CHOICE]}
 SAVED = {"version": 1, "mode": "saved", "revision": 7, "connections": [CHOICE]}
-
-
-def seed_conversation(connection):
-    connection.execute("""INSERT INTO koinon_providers
-        (id,tenant_id,name,kind,base_url,model_ids,enabled,validated_revision,checks,revision,
-         created_at,updated_at)
-        VALUES('provider','retained','Local','openai','https://model.invalid','[]',true,1,'[]',1,
-               now(),now())""")
-    connection.execute("""INSERT INTO koinon_agents
-        (id,tenant_id,provider_id,name,description,model_id,tools,scope,instructions,enabled,
-         revision,created_at,updated_at)
-        VALUES('agent','retained','provider','Assistant','','model','[]','{}','',true,1,now(),now())""")
-    connection.execute("""INSERT INTO koinon_chat_threads
-        (id,tenant_id,subject,title,scope,created_at,updated_at)
-        VALUES('thread','retained','issuer|reader','Retained conversation','{}',now(),now())""")
-    connection.execute("""INSERT INTO koinon_chat_messages
-        (id,thread_id,role,text,status,presentation,citations,artifacts,created_at)
-        VALUES('question','thread','user','Question','completed','{}','[]','[]',now()),
-              ('answer','thread','assistant','','pending','{}','[]','[]',now())""")
 
 
 def insert_run(connection, selection, identifier="run"):
@@ -337,7 +319,9 @@ def test_runtime_role_cannot_rewrite_or_disable_selection_guards(run_database):
     with psycopg.connect(uri) as owner:
         load("deploy/provision_roles.py").grant_table(owner, "koinon_chat_runs", role)
         owner.execute(sql.SQL("GRANT USAGE ON SCHEMA public TO {}").format(sql.Identifier(role)))
-    with psycopg.connect(uri, user=role) as runtime:
+    with psycopg.connect(uri) as runtime:
+        runtime.execute(sql.SQL("SET ROLE {}").format(sql.Identifier(role)))
+        assert runtime.execute("SELECT current_user").fetchone() == (role,)
         insert_run(runtime, Json(SAVED))
         runtime.execute("UPDATE koinon_chat_runs SET status='running' WHERE id='run'")
         with pytest.raises(psycopg.errors.CheckViolation, match="immutable"), runtime.transaction():
