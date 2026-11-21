@@ -108,6 +108,17 @@ active leases globally and two per organization. Four replicas serving a single 
 therefore use at most two of those leases. Check the per-organization limit and the number of
 organizations with ready work before adding replicas.
 
+Each queue rotates among eligible organizations. A file supervisor can skip a locked batch or item
+and claim work for another organization. Query supervisors use their own rotation. Reserve capacity
+for both kinds of supervisor when both queues have latency targets. The shared lease limit alone
+does not allocate a minimum share to either queue.
+
+Apply the worker fairness migration before rolling out the supervisors. It creates the queue indexes
+concurrently and preserves configured quotas. On a local PostgreSQL queue with 100,000 jobs, median
+claim time fell from 249 ms to 9 ms. With another 100,000 idle organizations the median fell from
+241 ms to 8 ms. These measurements cover selecting and claiming work. Measure parsing, storage and
+embedding separately when sizing a deployment.
+
 Two local runs each drained 120 prequeued Word documents of 36,702 bytes across two organizations,
 with deterministic local embeddings. Each document produced one native version on its first attempt.
 

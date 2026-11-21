@@ -138,6 +138,31 @@ uv run --project backend --locked --extra dev --group minio-tests python -m pyte
 
 To reuse a previously built fixture image across test modules, set `FLYQUERY_TEST_MINIO_IMAGE` to its local tag. Each module still starts an isolated MinIO server. These tests exercise version recovery and permissions against local MinIO. Production storage permissions and retention need verification against the selected deployment.
 
+### Historical reads of synchronized documents
+
+When Canon serves an earlier publication, it verifies the exact object versions for that
+publication and checks the reader's current authorization. Configure the document S3 profile
+with versioning and Object Lock in compliance mode. Use the same endpoint, region, bucket and
+prefix for ingestion and reads. Koinon includes all four in the storage identity.
+
+1. With a provisioning identity, write a UTF-8 JSON object to
+   `<prefix>/.koinon/installation`. Give it exactly two fields, `account` (a printable account
+   identifier of 1–128 characters) and `installation` (the canonical lowercase UUID for this
+   installation). Keep the complete object within 1,024 bytes.
+2. Record the version ID returned by the store and the lowercase SHA-256 digest of the
+   **exact bytes uploaded**. Set `koinon.storage.documents.s3_installation_version` and
+   `koinon.storage.documents.s3_installation_sha256` to those values.
+3. Give the reader `s3:GetObject`, `s3:GetObjectVersion` and `s3:GetObjectRetention`
+   on the document prefix. Restrict marker writes to provisioning. Configure compliance
+   retention for the marker, originals and derived artifacts for as long as those publications
+   must remain readable, with enough time left to finish verification.
+
+Replacing the marker changes the storage identity. Keep it stable across restarts. A missing
+version, changed marker or insufficient retention prevents the historical read. To check a
+deployment, publish a document, replace its contents, then read the earlier publication as an
+authorized reader and confirm it returns the original text. Revoke the reader's access and
+confirm the same historical read is denied.
+
 ## Azure Blob Storage
 
 ```yaml
