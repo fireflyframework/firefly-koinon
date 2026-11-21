@@ -71,7 +71,7 @@ The exact published Agent Plugins 1.0.0 schemas are preserved under `schemas/`, 
 
 There is a current schema discrepancy: the OpenAI documentation places provided-client authentication in a server's `extensions.com.openai.auth`, while the published Agent Plugins 1.0.0 MCP schema rejects additional server properties. The generated portable OAuth profile therefore receives **two separate checks**: the exact portable MCP base, and a strict bounded local contract for the documented host extension. `BUILD.json` explicitly does not claim full MCP standard conformance for that variant. The OAuth configuration remains present in the package. See [the official provided-client fields](https://developers.openai.com/plugins/build/plugins).
 
-Local qualification with Claude Code 2.1.260 accepts the manifest with an `icon` warning. The [current reference](https://code.claude.com/docs/en/plugins-reference) documents that field, and notes that older validators warn and lack newer MCP checks. This is not proof of import, account linking or tools working in a real client.
+Claude Code 2.1.329 installed and enabled the Koinon plugin from the repository marketplace in a fresh local profile. The installed package contained the canonical `koinon-evidence` skill. Hosted OAuth account linking and tool invocation still require a deployment with a registered client. [Qualification record](../../docs/operations/qualification.md).
 
 Gemini validation checks the documented native manifest structure, public OAuth profile, bounded package inventory and absence of undeclared executable components. `BUILD.json` records that installed-host acceptance was not performed. Offline package tests do not establish live account linking or graphical MCP Apps review support in Gemini CLI.
 
