@@ -66,10 +66,11 @@ async def test_worker_recovers_minio_version_after_lost_write_and_missing_stagin
     mixed_intake, source_database, tmp_path, monkeypatch, managed_originals, minio
 ):
     from botocore.client import BaseClient
-    from koinon_storage.retention import RetentionUnavailable
+    from koinon_storage.retention import RetentionTransportUnavailable
 
     from koinon.knowledge.bulk.execution import BulkExecutor
     from koinon.knowledge.bulk.native import NativeBulkIntake
+    from koinon.knowledge.bulk.retained_originals import OriginalRetentionDeferred
 
     admin, _ = minio
     real_call = BaseClient._make_api_call
@@ -119,8 +120,9 @@ async def test_worker_recovers_minio_version_after_lost_write_and_missing_stagin
         first_store = managed_originals()
         native.retained = _provider(first_store)
         lose_reply = True
-        with pytest.raises(RetentionUnavailable):
+        with pytest.raises(OriginalRetentionDeferred) as deferred:
             await native.execute(lease, current.content)
+        assert isinstance(deferred.value.__cause__, RetentionTransportUnavailable)
         assert not calls
         damaged = current.content[:-1] + bytes([current.content[-1] ^ 1])
         with pytest.raises(ConflictException) as mismatch:
