@@ -535,11 +535,20 @@ _FEED_UPDATES = {
 
 
 _FEED_RESOLUTIONS = "koinon_content_feed_resolutions"
-_FEED_API_READ = ("tenant_id", "mapping_id", "item_id", "object_id", "state",
-                  "blocks_publication", "blocks_read", "affects_descendants")
+_FEED_PUBLICATION_COLUMNS = ("tenant_id", "mapping_id", "item_id", "object_id", "state",
+                             "blocks_publication", "affects_descendants")
 
 
-def check_provider_feed_grants(connection, primary, publisher=None):
+def feed_decision_readers(primary, writer, executor):
+    readers = {}
+    if executor and executor != writer:
+        readers[executor] = _FEED_PUBLICATION_COLUMNS
+    if primary != writer:
+        readers[primary] = (*_FEED_PUBLICATION_COLUMNS, "blocks_read")
+    return readers
+
+
+def check_provider_feed_grants(connection, primary, publisher=None, executor=None):
     """Verify the exact non-owner ACL, including individual columns and delegation rights."""
     rows = connection.execute(
         """
@@ -566,8 +575,8 @@ def check_provider_feed_grants(connection, primary, publisher=None):
         expected.add((table, None, writer, "SELECT"))
         expected.add((table, None, writer, "INSERT"))
         expected.update((table, column, writer, "UPDATE") for column in columns)
-    if primary != writer:
-        expected.update((_FEED_RESOLUTIONS, column, primary, "SELECT") for column in _FEED_API_READ)
+    for role, columns in feed_decision_readers(primary, writer, executor).items():
+        expected.update((_FEED_RESOLUTIONS, column, role, "SELECT") for column in columns)
     actual = set()
     for table, column, grantee, action, grantable in rows:
         if action is None:
@@ -579,7 +588,7 @@ def check_provider_feed_grants(connection, primary, publisher=None):
         raise RuntimeError("Provider feed grants differ from the required process privileges")
 
 
-def provision_provider_feed(connection, primary, publisher, *, configured_roles, check):
+def provision_provider_feed(connection, primary, publisher, executor, *, configured_roles, check):
     if not check:
         tables = {row[0] for row in connection.execute(
             "SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename=ANY(%s)",
@@ -601,12 +610,12 @@ def provision_provider_feed(connection, primary, publisher, *, configured_roles,
                 if role != writer:
                     _clear_folder_table(connection, table, role, clear_public=False)
             grant_table(connection, table, writer)
-        if primary != writer:
+        for role, columns in feed_decision_readers(primary, writer, executor).items():
             connection.execute(sql.SQL("GRANT SELECT ({}) ON {} TO {}").format(
-                sql.SQL(", ").join(map(sql.Identifier, _FEED_API_READ)),
-                sql.Identifier("public", _FEED_RESOLUTIONS), sql.Identifier(primary),
+                sql.SQL(", ").join(map(sql.Identifier, columns)),
+                sql.Identifier("public", _FEED_RESOLUTIONS), sql.Identifier(role),
             ))
-    check_provider_feed_grants(connection, primary, publisher)
+    check_provider_feed_grants(connection, primary, publisher, executor)
 
 
 def grant_table(connection, table, role, *, document_control=False):
@@ -1708,6 +1717,7 @@ _EXECUTOR_INSERT = (
     "koinon_content_imported_versions",
 )
 _EXECUTOR_SELECT_COLUMNS = {
+    _FEED_RESOLUTIONS: _FEED_PUBLICATION_COLUMNS,
     "koinon_knowledge_indexes": ("id", "tenant_id", "domain", "native_workspace_id", "status"),
     "koinon_content_connections": (
         "id", "tenant_id", "owner", "provider", "external_subject", "external_tenant",
@@ -1824,6 +1834,9 @@ def grant_claimed_executor_role(connection, role, *, check=False):
         | set(_EXECUTOR_LOCK_ONLY)
         | set(_EXECUTOR_SELECT_COLUMNS)
     )
+    # Migration 0098 introduces the resolution index.
+    if not connection.execute("SELECT to_regclass(%s)", ("public." + _FEED_RESOLUTIONS,)).fetchone()[0]:
+        tables.remove(_FEED_RESOLUTIONS)
     for name in tables:
         relation = sql.Identifier("public", name)
         updates = (
@@ -2424,7 +2437,7 @@ def provision(
                 grant_release_proof_role(connection, role, kind=kind, check=check)
         if grants or check:
             provision_provider_feed(
-                connection, urls[0][0].username, answer_publisher_role,
+                connection, urls[0][0].username, answer_publisher_role, claimed_executor_role,
                 configured_roles=(other_roles | {native_ack_role}) - {admin.username, None}, check=check,
             )
             provision_intake_capacity(

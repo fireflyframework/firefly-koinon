@@ -267,6 +267,15 @@ def test_deployed_provider_feed_roles_isolate_checkpoints(source_database, tmp_p
                 ).fetchone()
             assert access(publisher) == (True, True, True)
             assert access(api) == (False, False, True)
+            executor = urls["KOINON_CLAIMED_DATABASE_URL"]
+            assert access(executor.username) == (False, False, False)
+            with psycopg.connect(executor.set(drivername="postgresql").render_as_string(hide_password=False)) as child:
+                assert child.execute(
+                    "SELECT item_id FROM koinon_content_feed_resolutions "
+                    "WHERE tenant_id=%s AND mapping_id=%s AND state='pending' AND blocks_publication "
+                    "AND (object_id=%s OR (affects_descendants AND item_id=%s))",
+                    ("tenant", "mapping", "object", "parent"),
+                ).fetchall() == []
             for role in (maintenance, "flyquery_admin", "flyquery_app"):
                 assert access(role) == (False, False, False)
         # Run the same read-only capability verification that follows --grant at deployment.
