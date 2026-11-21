@@ -37,6 +37,7 @@ def reserve_document(
     catalog_name=None,
     content_sha256="d" * 64,
     content_size=7,
+    has_intake_capacity=True,
 ):
     policy(connection, policy_json={"request": request} if request else None)
     job_and_run(connection, "first")
@@ -99,7 +100,8 @@ def reserve_document(
             "UPDATE koinon_bulk_quotas SET reserved_bytes=reserved_bytes+%s WHERE id='tenant:retained'",
             (content_size,),
         )
-        connection.execute("SELECT intake_capacity.charge_batch('retained', %s)", (batch["id"],))
+        if has_intake_capacity:
+            connection.execute("SELECT intake_capacity.charge_batch('retained', %s)", (batch["id"],))
     else:
         connection.execute("UPDATE lattice_catalog SET status='pending' WHERE id IN ('source','asset')")
     connection.execute(

@@ -78,6 +78,7 @@ def prepare(
     request=None,
     catalog_name=None,
     acknowledgement=None,
+    has_intake_capacity=True,
 ):
     if initial:
         connection.execute(
@@ -88,7 +89,11 @@ def prepare(
     if acknowledgement is None:
         if dataset_count is None:
             source, asset, _ = reserve_document(
-                connection, request=request, event=initial, catalog_name=catalog_name
+                connection,
+                request=request,
+                event=initial,
+                catalog_name=catalog_name,
+                has_intake_capacity=has_intake_capacity,
             )
             pin(connection, source, "source")
             pin(connection, asset, "asset")
@@ -905,7 +910,19 @@ def preceding_structure_guard(monkeypatch):
             command.upgrade(config, "koinon_0069_native_ack")
             connection.commit()
 
+    async def reserve_bytes_before_intake_capacity(session, tenant, batch):
+        # Revision 0069 accounts for reservations before per-batch capacity charges exist.
+        await session.execute(
+            sa.text(
+                "INSERT INTO koinon_bulk_quotas (id, reserved_bytes, active_uploads) VALUES (:id, :size, 0)"
+            ),
+            {"id": f"tenant:{tenant}", "size": batch["total_bytes"]},
+        )
+
     monkeypatch.setattr(test_source_concurrency_postgres, "upgrade_sources", upgrade_before_folder_structure)
+    monkeypatch.setattr(
+        test_source_concurrency_postgres, "charge_seeded_batch", reserve_bytes_before_intake_capacity
+    )
 
 
 async def test_worker_attests_flattened_move_without_catalog_updates(
@@ -921,6 +938,7 @@ async def test_worker_attests_flattened_move_without_catalog_updates(
             current=metadata_event("File.pdf", "new", "application/pdf"),
             request={"hierarchy": "flatten", "formats": [".pdf"], "mode": "document"},
             catalog_name="File.pdf",
+            has_intake_capacity=False,
         )
         load("deploy/provision_roles.py").grant_source_structure_role(connection, worker, worker=True)
         # Acknowledged content and worker grants already exist when 0070 replaces the guard.
