@@ -12,7 +12,6 @@ from uuid import uuid4
 
 from pyfly.container import service
 
-from koinon.integrations.content_sources.browse import PersonalSourceBrowser
 from koinon.integrations.content_sources.dtos import Account, SourceScope
 from koinon.integrations.content_sources.errors import SourceError
 from koinon.integrations.content_sources.lifecycle import SourceConnectionService, _no_remote_unit
@@ -20,6 +19,7 @@ from koinon.integrations.content_sources.mapping_ancestry import FolderAncestry,
 from koinon.integrations.content_sources.mapping_dtos import MappingReviewInput, MappingReviewOutput
 from koinon.integrations.content_sources.mapping_entities import SourceMapping
 from koinon.integrations.content_sources.mapping_repository import SourceMappingRepository
+from koinon.integrations.content_sources.provider_ports import ContentSourceFactory
 from koinon.integrations.content_sources.reader_access import _OperationToken
 from koinon.knowledge.bulk.authority import BulkAuthority
 from koinon.security.authority import primary_authority
@@ -31,7 +31,7 @@ class SourceMappingReviews:
         self,
         authority: BulkAuthority,
         connections: SourceConnectionService,
-        browser: PersonalSourceBrowser,
+        browser: ContentSourceFactory,
         records: SourceMappingRepository,
     ):
         self.authority, self.connections = authority, connections
@@ -82,7 +82,7 @@ class SourceMappingReviews:
             async with (
                 asyncio.timeout(120),
                 self._slots,
-                self.browser._source(scope, _OperationToken(account, grant.token)) as adapter,
+                self.browser.source(scope, _OperationToken(account, grant.token)) as adapter,
             ):
                 proof = await FolderAncestry(adapter, scope).capture(roots)
                 from koinon.integrations.content_sources.mapping_validation import effective_selection

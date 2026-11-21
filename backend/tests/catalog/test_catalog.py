@@ -56,6 +56,63 @@ async def test_persisted_membership_controls_authority(catalog):
         await service.authorize("issuer|reader", "north", "ingest:write")
 
 
+async def test_bulk_exact_candidates_preserve_resource_token_policy(catalog):
+    from datetime import UTC, datetime, timedelta
+
+    from pyfly.security.context import SecurityContext
+    from pyfly.security.context_holder import SecurityContextHolder
+
+    from koinon.catalog.errors import AccessDenied
+    from koinon.tokens.authorization import TokenRestriction
+    from koinon.tokens.entities import PersonalToken
+    from koinon.tokens.repositories import PersonalTokenRepository
+
+    service, session, _ = catalog
+    parent = None
+    for kind in ("workspace", "project", "collection", "source", "dataset"):
+        entry = await service.create("issuer|alice", "north", kind=kind, name=kind, parent_id=parent)
+        parent = entry.id
+    tokens = PersonalTokenRepository(PersonalToken, session)
+    await tokens.save(
+        PersonalToken(
+            id="exact-token",
+            subject="issuer|reader",
+            tenant_id="north",
+            name="Exact resource",
+            token_hash="0" * 64,
+            prefix="fixture",
+            scopes=["catalog:read"],
+            workspace_ids=[entry.workspace_id],
+            asset_ids=[entry.id],
+            expires_at=datetime.now(UTC) + timedelta(hours=1),
+        )
+    )
+    await session.commit()
+    service.restriction = TokenRestriction(tokens, service.catalog_repository)
+    with SecurityContextHolder.using(
+        SecurityContext(user_id="reader", attributes={"koinon_token_id": "exact-token"})
+    ):
+        assert (await service.get_identity("issuer|reader", "north", entry.id)).id == entry.id
+        await service.authorize_identities("issuer|reader", "north", (entry.id,))
+        with pytest.raises(AccessDenied) as scalar:
+            await service.get_identity("issuer|reader", "north", entry.parent_id)
+        with pytest.raises(AccessDenied) as paths:
+            await service.authorized_identity_paths("issuer|reader", "north", (entry.id,))
+        assert scalar.value.code == paths.value.code == "TOKEN_SCOPE_DENIED"
+
+
+@pytest.mark.parametrize("tenant,missing", [("north", "missing"), ("south", "foreign")])
+async def test_bulk_candidates_reject_partial_and_foreign_roots(catalog, tenant, missing):
+    from koinon.catalog.errors import AccessDenied
+
+    service, _, _ = catalog
+    workspace = await service.create("issuer|alice", "north", kind="workspace", name="Visible")
+    await service.authorize_identities("issuer|alice", "north", (workspace.id,))
+    roots = (workspace.id, missing) if tenant == "north" else (workspace.id,)
+    with pytest.raises(AccessDenied):
+        await service.authorize_identities("issuer|alice", tenant, roots)
+
+
 async def test_every_hierarchy_ancestor_is_checked(catalog):
     from koinon.catalog.errors import AccessDenied, InvalidHierarchy
 
@@ -657,3 +714,42 @@ async def test_legacy_folders_can_move_archive_and_delete_without_losing_scope(c
     await service.archive("issuer|alice", "north", moved.id)
     await service.restore("issuer|alice", "north", moved.id)
     await service.delete("issuer|alice", "north", moved.id)
+
+
+def test_optional_managed_membership_lookup_follows_live_bindings_without_name_searches():
+    import cProfile
+
+    from pyfly.container import Scope
+    from pyfly.container.scanner import scan_package
+    from pyfly.context import ApplicationContext
+    from pyfly.core import Config
+
+    from koinon.catalog.ports import ManagedMembershipReader
+    from koinon.catalog.repositories import CatalogRepository, MembershipRepository, TenantRepository
+    from koinon.catalog.service import CatalogService
+
+    context = ApplicationContext(Config({}))
+    container = context.container
+    scan_package("koinon.catalog", container)
+    for repository in (TenantRepository, MembershipRepository, CatalogRepository):
+        container.register_instance(repository, repository())
+    catalog = context.get_bean(CatalogService)
+    with cProfile.Profile() as profile:
+        assert catalog.managed_memberships is None
+        assert catalog.managed_memberships is None
+
+    class Directory:
+        pass
+
+    container.register(Directory, scope=Scope.TRANSIENT)
+    container.bind(ManagedMembershipReader, Directory)
+    first = catalog.managed_memberships
+    assert isinstance(first, Directory)
+    assert catalog.managed_memberships is not first
+    explicit = Directory()
+    container.register_instance(ManagedMembershipReader, explicit)
+    assert catalog.managed_memberships is explicit
+    assert not any(
+        getattr(stat.code, "co_name", None) == "_get_similar_type_names"
+        for stat in profile.getstats()
+    ), "An unconfigured membership directory should not trigger a search for spelling suggestions"

@@ -12,8 +12,7 @@ from pyfly.data.transaction import TransactionManagerRegistry, current_unit_of_w
 from pyfly.data.transaction.registry import bind_registry
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-from test_release_proof_postgres import proof_database as proof_database
-from test_release_proof_postgres import seed
+from test_release_proof_postgres import _proof_database, seed
 
 from koinon.answers.configuration import AnswerProofProcess, verify_process_role
 from koinon.answers.release_proof_repository import AnswerReleaseProofRepository
@@ -28,6 +27,11 @@ from koinon.assistants.repositories import ChatRunRepository
 from koinon.assistants.run_sources import run_source_unit
 
 pytestmark = pytest.mark.integration
+
+
+@pytest.fixture(scope="module")
+def proof_database():
+    yield from _proof_database("heads")
 
 
 @asynccontextmanager
@@ -57,7 +61,8 @@ async def worker(db):
     try:
         with bind_registry(registry):
             assistants = SimpleNamespace(runs=ChatRunRepository(), source_reader=None)
-            yield assistants, AnswerReleaseProofPublisher(AnswerReleaseProofRepository())
+            publisher = AnswerReleaseProofPublisher(AnswerReleaseProofRepository())
+            yield assistants, publisher
     finally:
         await engine.dispose()
 
@@ -67,7 +72,7 @@ async def test_native_only_publication_commits_or_rolls_back_with_answer(proof_d
     import psycopg
 
     db = proof_database
-    case = seed(db)
+    case = seed(db, catalog=True)
     with psycopg.connect(str(db.url)) as connection:
         original = connection.execute(
             "SELECT text FROM koinon_chat_messages WHERE id=%s", (case.ids["message"],)
@@ -82,7 +87,7 @@ async def test_native_only_publication_commits_or_rolls_back_with_answer(proof_d
                 "worker",
                 write=True,
                 purpose="release_answer",
-                publish_proof=True,
+                proof_publisher=publisher,
             ):
                 admission = current_publication()
                 release_id = admission.release_id
@@ -112,6 +117,9 @@ async def test_native_only_publication_commits_or_rolls_back_with_answer(proof_d
             "SELECT count(*) FROM koinon_chat_tool_results WHERE id=%s", (release_id,)
         ).fetchone()[0] == (0 if abort else 1)
         assert connection.execute(
+            "SELECT count(*) FROM koinon_answer_memory_attestations WHERE release_result_id=%s", (release_id,)
+        ).fetchone()[0] == (0 if abort else 1)
+        assert connection.execute(
             "SELECT text FROM koinon_chat_messages WHERE id=%s", (case.ids["message"],)
         ).fetchone()[0] == ("" if abort else original)
 
@@ -120,7 +128,7 @@ async def test_original_verifier_rejects_tampered_persisted_answer(proof_databas
     import psycopg
 
     db = proof_database
-    case = seed(db)
+    case = seed(db, catalog=True)
     async with worker(db) as (assistants, publisher):
         with pytest.raises(PublicationRejected):
             async with run_source_unit(
@@ -129,7 +137,7 @@ async def test_original_verifier_rejects_tampered_persisted_answer(proof_databas
                 "worker",
                 write=True,
                 purpose="release_answer",
-                publish_proof=True,
+                proof_publisher=publisher,
             ):
                 admission = current_publication()
                 session = current_unit_of_work("primary").resource
@@ -186,7 +194,7 @@ async def test_bounded_backfill_classifies_original_verifier_and_retains_history
     from koinon.answers.release_backfill import AnswerReleaseBackfill
 
     db = proof_database
-    case = seed(db)
+    case = seed(db, catalog=True)
     with psycopg.connect(str(db.url)) as connection:
         insert_release(connection, case)
         if tampered:
@@ -223,7 +231,7 @@ async def test_bounded_backfill_classifies_original_verifier_and_retains_history
         ).fetchone()[0] == int(not tampered)
 
 
-async def test_backfill_lock_timeout_keeps_cursor_and_retries_after_rollback(proof_database):
+async def test_backfill_lock_timeout_preserves_candidate_until_retry(proof_database):
     from uuid import uuid4
 
     import psycopg
@@ -232,7 +240,7 @@ async def test_backfill_lock_timeout_keeps_cursor_and_retries_after_rollback(pro
     from koinon.answers.release_backfill import AnswerReleaseBackfill
 
     db = proof_database
-    case = seed(db)
+    case = seed(db, catalog=True)
     with psycopg.connect(str(db.url)) as connection:
         insert_release(connection, case)
     job = uuid4().hex
@@ -244,16 +252,29 @@ async def test_backfill_lock_timeout_keeps_cursor_and_retries_after_rollback(pro
         holder.execute("SELECT id FROM koinon_chat_runs WHERE id=%s FOR UPDATE", (case.ids["run"],))
         runner = AnswerReleaseBackfill.for_database(async_sessionmaker(engine), db.roles["maintenance"])
         blocked = await runner.run(job, tenant_id=case.ids["tenant"])
-        assert blocked.state == "blocked" and blocked.blocked == 1
+        assert blocked.state == "pending" and blocked.blocked == blocked.unresolved == 1
         with psycopg.connect(str(db.url)) as connection:
-            assert (
-                connection.execute(
-                    "SELECT cursor_release_id FROM koinon_answer_release_projection_jobs WHERE job_id=%s",
-                    (job,),
-                ).fetchone()[0]
-                is None
-            )
+            assert connection.execute(
+                "SELECT release_result_id FROM koinon_answer_release_projection_retries WHERE job_id=%s",
+                (job,),
+            ).fetchall() == [(case.ids["release"],)]
+            assert connection.execute(
+                "SELECT count(*) FROM koinon_answer_release_proofs WHERE release_result_id=%s",
+                (case.ids["release"],),
+            ).fetchone() == (0,)
         holder.rollback()
+        with psycopg.connect(str(db.url)) as connection:
+            connection.execute("SET LOCAL ROLE koinon_release_proof_owner")
+            connection.execute(
+                "UPDATE koinon_answer_release_projection_jobs SET claim_until=clock_timestamp() "
+                "WHERE job_id=%s",
+                (job,),
+            )
+            connection.execute(
+                "UPDATE koinon_answer_release_projection_retries SET next_retry_at=clock_timestamp() "
+                "WHERE job_id=%s",
+                (job,),
+            )
         done = await runner.run(job, tenant_id=case.ids["tenant"])
         assert done.state == "complete" and done.projected == 1
     finally:
@@ -272,7 +293,7 @@ async def test_publication_rechecks_live_worker_and_selector(proof_database, cha
     from koinon.assistants.entities import ChatEvent, ChatRun
 
     db = proof_database
-    case = seed(db)
+    case = seed(db, catalog=True)
     async with worker(db) as (assistants, publisher):
         with pytest.raises(ConflictException):
             async with run_source_unit(
@@ -281,7 +302,7 @@ async def test_publication_rechecks_live_worker_and_selector(proof_database, cha
                 "worker",
                 write=True,
                 purpose="release_answer",
-                publish_proof=True,
+                proof_publisher=publisher,
             ):
                 admission = current_publication()
                 session = current_unit_of_work("primary").resource
@@ -346,6 +367,7 @@ def provisioned_processes(proof_database, tmp_path, monkeypatch):
         )
         urls[key] = url
         monkeypatch.setenv(key, url.render_as_string(hide_password=False))
+    monkeypatch.setenv("KOINON_CLAIMED_DATABASE_ROLE", urls["KOINON_CLAIMED_DATABASE_URL"].username)
     monkeypatch.setenv("KOINON_MIGRATION_DATABASE_URL", db.url.render_as_string(hide_password=False))
     try:
         db.provisioner.provision(grants=True)
@@ -372,7 +394,7 @@ def test_generated_roles_serialize_memory_inserts_on_parent_and_deny_mutation(
     from psycopg.types.json import Json
 
     db = proof_database
-    case = seed(db)
+    case = seed(db, catalog=True)
     worker_url = provisioned_processes["KOINON_ANSWER_PUBLISHER_DATABASE_URL"].set(drivername="postgresql")
     values = (
         uuid4().hex,
@@ -418,159 +440,175 @@ def test_generated_roles_serialize_memory_inserts_on_parent_and_deny_mutation(
                 contender.execute(statement, (values[0],))
 
 
-async def test_audit_blocks_valid_missing_proof_and_never_writes_one(proof_database):
-    from uuid import uuid4
+@pytest.fixture
+def audit_database():
+    # Cutover affects the whole installation, so each rollout has its own database.
+    yield from _proof_database("heads")
 
+
+def cutover(db):
     import psycopg
-    from test_release_proof_postgres import insert_release
 
+    with psycopg.connect(str(db.url)) as operator:
+        return operator.execute("SELECT public.koinon_cutover_release_proofs(%s)", ("a" * 64,)).fetchone()[0]
+
+
+@asynccontextmanager
+async def maintenance(db):
     from koinon.answers.release_backfill import AnswerReleaseBackfill
 
-    db = proof_database
-    case = seed(db)
-    with psycopg.connect(str(db.url)) as connection:
-        insert_release(connection, case)
-    engine = create_async_engine(
-        db.url.set(drivername="postgresql+asyncpg", username=db.roles["maintenance"])
-    )
+    role = db.roles["maintenance"]
+    engine = create_async_engine(db.url.set(drivername="postgresql+asyncpg", username=role))
     try:
         sessions = async_sessionmaker(engine)
-        auditor = AnswerReleaseBackfill.for_database(sessions, db.roles["maintenance"], audit=True)
-        audit_job = uuid4().hex
-        missing = await auditor.run(audit_job, tenant_id=case.ids["tenant"])
-        assert missing.state == "blocked" and missing.projected == 0
-        assert missing.classifications[0]["classification"] == "valid_release_missing_current_proof"
-        with psycopg.connect(str(db.url)) as connection:
-            assert (
-                connection.execute(
-                    "SELECT count(*) FROM koinon_answer_release_proofs WHERE release_result_id=%s",
-                    (case.ids["release"],),
-                ).fetchone()[0]
-                == 0
-            )
-        backfill = AnswerReleaseBackfill.for_database(sessions, db.roles["maintenance"])
-        assert (await backfill.run(uuid4().hex, tenant_id=case.ids["tenant"])).projected == 1
-        done = await auditor.run(audit_job, tenant_id=case.ids["tenant"])
-        assert done.state == "complete" and done.projected == 0 and done.processed == 1
-        assert done.classifications[0]["classification"] == "verified"
-        assert done.rollout_unprojected == ()
-    finally:
-        await engine.dispose()
-
-
-async def test_coverage_tail_finds_unprojected_arrival_after_empty_high_water(proof_database):
-    from uuid import uuid4
-
-    import psycopg
-    from test_release_proof_postgres import insert_release
-
-    from koinon.answers.release_backfill import AnswerReleaseBackfill
-
-    db = proof_database
-    case = seed(db)
-    engine = create_async_engine(
-        db.url.set(drivername="postgresql+asyncpg", username=db.roles["maintenance"])
-    )
-    try:
-        auditor = AnswerReleaseBackfill.for_database(
-            async_sessionmaker(engine), db.roles["maintenance"], audit=True
+        yield (
+            AnswerReleaseBackfill.for_database(sessions, role),
+            AnswerReleaseBackfill.for_database(sessions, role, audit=True),
         )
-        async with auditor.unit_factory() as unit:
-            claim = await unit.acquire(uuid4().hex, case.ids["tenant"])
-            assert claim.state == "complete"
-        with psycopg.connect(str(db.url)) as connection:
-            insert_release(connection, case)
-        async with auditor.unit_factory() as unit:
-            tail, more = await unit.rollout_tail(claim)
-        assert tail == (case.ids["release"],) and more is False
     finally:
         await engine.dispose()
 
 
-async def test_coverage_detects_older_release_committed_after_audit_high_water(proof_database):
+async def test_audit_leaves_unstarted_and_running_backfills_untouched(audit_database):
+    import psycopg
+
+    db = audit_database
+    from test_release_proof_postgres import insert_release
+
+    case = seed(db, catalog=True)
+    with psycopg.connect(str(db.url)) as operator:
+        insert_release(operator, case)
+    scope = {"coverage_epoch": cutover(db)}
+    with psycopg.connect(str(db.url), autocommit=True) as operator:
+
+        def lease(job):
+            return operator.execute(
+                "SELECT claim_token,revision,claim_until FROM koinon_answer_release_projection_jobs "
+                "WHERE job_id=%s",
+                (job,),
+            ).fetchone()
+
+        async with maintenance(db) as (_, audit):
+            pending = await audit.run("unstarted", **scope)
+            assert not pending.coverage_ready and pending.processed == 0
+            assert lease("unstarted") is None
+            operator.execute(
+                "SELECT koinon_claim_release_coverage('in-progress','live-owner',NULL,%s)",
+                (scope["coverage_epoch"],),
+            )
+            before = lease("in-progress")
+            assert before and before[0] == "live-owner"
+            pending = await audit.run("in-progress", **scope)
+            assert not pending.coverage_ready and pending.processed == 0
+            assert lease("in-progress") == before
+
+
+async def test_audit_reports_missing_proof_without_writing_one(audit_database):
     from uuid import uuid4
 
     import psycopg
     from test_release_proof_postgres import insert_release
 
-    from koinon.answers.release_backfill import AnswerReleaseBackfill
+    db = audit_database
+    case = seed(db, catalog=True)
+    with psycopg.connect(str(db.url)) as operator:
+        insert_release(operator, case)
+        operator.execute("UPDATE koinon_chat_messages SET text='stale' WHERE id=%s", (case.ids["message"],))
+    scope = {"tenant_id": case.ids["tenant"], "coverage_epoch": cutover(db)}
+    job = uuid4().hex
+    async with maintenance(db) as (backfill, audit):
+        report = await backfill.run(job, **scope)
+        assert report.invalid == 1 and report.state == "complete"
+        with psycopg.connect(str(db.url)) as operator:
+            operator.execute(
+                "UPDATE koinon_chat_messages SET text='Answer' WHERE id=%s", (case.ids["message"],)
+            )
+        missing = await audit.run(job, **scope)
+        assert missing.state == "pending" and not missing.coverage_ready
+        assert missing.rollout_unprojected == (case.ids["release"],)
+        with psycopg.connect(str(db.url)) as operator:
+            assert operator.execute(
+                "SELECT count(*) FROM koinon_answer_release_proofs WHERE release_result_id=%s",
+                (case.ids["release"],),
+            ).fetchone() == (0,)
+        assert (await backfill.run(uuid4().hex, **scope)).projected == 1
+        done = await audit.run(job, **scope)
+        assert done.coverage_ready and done.projected == 0 and not done.rollout_unprojected
 
-    db = proof_database
-    earlier, later = seed(db), seed(db)
+
+async def test_empty_discovery_does_not_certify_a_new_arrival_without_cutover(audit_database):
+    from uuid import uuid4
+
+    import psycopg
+    from test_release_proof_postgres import insert_release
+
+    db = audit_database
+    case = seed(db, catalog=True)
+    job = uuid4().hex
+    async with maintenance(db) as (backfill, audit):
+        assert (await backfill.run(job)).state == "complete"
+        with psycopg.connect(str(db.url)) as owner:
+            insert_release(owner, case)
+        uncertified = await audit.run(job)
+        assert not uncertified.coverage_ready and uncertified.state == "coverage_pending"
+        scope = {"coverage_epoch": cutover(db)}
+        next_job = uuid4().hex
+        assert (await backfill.run(next_job, **scope)).projected == 1
+        assert (await audit.run(next_job, **scope)).coverage_ready
+
+
+async def test_cutover_drains_an_earlier_release_before_audit_can_certify(audit_database):
+    from uuid import uuid4
+
+    import psycopg
+    from test_release_proof_postgres import insert_release
+
+    db = audit_database
+    earlier, later = seed(db, catalog=True), seed(db, catalog=True)
     assert earlier.now < later.now
-    engine = create_async_engine(
-        db.url.set(drivername="postgresql+asyncpg", username=db.roles["maintenance"])
-    )
-    try:
-        sessions = async_sessionmaker(engine)
-        auditor = AnswerReleaseBackfill.for_database(sessions, db.roles["maintenance"], audit=True)
-        with psycopg.connect(
-            str(db.url), options="-c statement_timeout=5000 -c lock_timeout=1000"
-        ) as pending:
+    with psycopg.connect(str(db.url)) as committed:
+        insert_release(committed, later)
+    async with maintenance(db) as (backfill, audit):
+        original_job = uuid4().hex
+        assert (await backfill.run(original_job)).projected == 1
+        with psycopg.connect(str(db.url)) as pending:
             insert_release(pending, earlier)
-            with psycopg.connect(
-                str(db.url), options="-c statement_timeout=5000 -c lock_timeout=1000"
-            ) as committed:
-                insert_release(committed, later)
-            backfill = AnswerReleaseBackfill.for_database(sessions, db.roles["maintenance"])
-            assert (await backfill.run(uuid4().hex)).projected == 1
-            job_id = uuid4().hex
-            assert (await auditor.run(job_id)).state == "complete"
-            pending.commit()
-        async with auditor.unit_factory() as unit:
-            missing, more = await unit.rollout_tail(SimpleNamespace(job_id=job_id))
-        assert missing == (earlier.ids["release"],)
-        assert more is False
-    finally:
-        await engine.dispose()
+            with pytest.raises(psycopg.errors.LockNotAvailable):
+                cutover(db)
+            assert not (await audit.run(original_job)).coverage_ready
+        epoch = cutover(db)
+        job = uuid4().hex
+        repaired = await backfill.run(job, coverage_epoch=epoch)
+        assert repaired.projected == 1 and repaired.processed == 2
+        done = await audit.run(job, coverage_epoch=epoch)
+        assert done.coverage_ready and done.processed == 2
+        assert done.coverage_epoch == epoch
 
 
-async def test_completed_audit_resumes_coverage_after_budget_exhaustion(proof_database):
+async def test_audit_resumes_after_timeout_and_rejects_scope_changes(audit_database):
     from uuid import uuid4
 
     import psycopg
-    from sqlalchemy.exc import DBAPIError
     from test_release_proof_postgres import insert_release
 
     from koinon.answers.release_backfill import AnswerReleaseBackfill
 
-    db = proof_database
-    case = seed(db)
-    with psycopg.connect(str(db.url)) as connection:
-        insert_release(connection, case)
-    engine = create_async_engine(
-        db.url.set(drivername="postgresql+asyncpg", username=db.roles["maintenance"])
-    )
-    try:
-        sessions = async_sessionmaker(engine)
-        backfill = AnswerReleaseBackfill.for_database(sessions, db.roles["maintenance"])
-        assert (await backfill.run(uuid4().hex, tenant_id=case.ids["tenant"])).projected == 1
-        auditor = AnswerReleaseBackfill.for_database(sessions, db.roles["maintenance"], audit=True)
-        ticks = iter((0.0, 0.1, 5.0, 5.0))
-        bounded = AnswerReleaseBackfill(auditor.unit_factory, audit=True, clock=lambda: next(ticks))
-        job_id = uuid4().hex
-        pending = await bounded.run(job_id, tenant_id=case.ids["tenant"])
-        assert pending.state == "coverage_pending" and pending.processed == 1
-        with psycopg.connect(str(db.url)) as connection:
-            revision = connection.execute(
-                "SELECT revision FROM koinon_answer_release_projection_jobs WHERE job_id=%s",
-                (job_id,),
-            ).fetchone()[0]
-        resumed = await auditor.run(job_id, tenant_id=case.ids["tenant"])
-        assert resumed.state == "complete" and resumed.processed == 0
-        assert resumed.rollout_unprojected == ()
-        async with auditor.unit_factory() as unit:
-            marker = await unit.acquire(job_id, case.ids["tenant"])
-            assert not any(hasattr(marker, field) for field in ("claim_token", "revision", "claim_until"))
-        with pytest.raises(DBAPIError, match="job scope conflict"):
-            await auditor.run(job_id, tenant_id="other-tenant")
-        with psycopg.connect(str(db.url)) as connection:
-            assert connection.execute(
-                "SELECT revision FROM koinon_answer_release_projection_jobs WHERE job_id=%s",
-                (job_id,),
-            ).fetchone()[0] == revision
-    finally:
-        await engine.dispose()
+    db = audit_database
+    case = seed(db, catalog=True)
+    with psycopg.connect(str(db.url)) as operator:
+        insert_release(operator, case)
+    job = uuid4().hex
+    scope = {"tenant_id": case.ids["tenant"], "coverage_epoch": cutover(db)}
+    async with maintenance(db) as (backfill, audit):
+        assert (await backfill.run(job, **scope)).projected == 1
+        ticks = iter((0.0, 5.1, 5.1))
+        timed = AnswerReleaseBackfill(audit.unit_factory, audit=True, clock=lambda: next(ticks))
+        pending = await timed.run(job, **scope)
+        assert not pending.coverage_ready and pending.state == "coverage_pending"
+        done = await audit.run(job, **scope)
+        assert done.state == "complete" and done.coverage_ready and done.processed == 1
+        with pytest.raises(ValueError, match="scope"):
+            await audit.run(job, tenant_id="different-tenant", coverage_epoch=scope["coverage_epoch"])
 
 
 @pytest.mark.parametrize("abort", [False, True])
@@ -586,7 +624,7 @@ async def test_generated_worker_publishes_without_extra_database_grants(
     from koinon.answers.configuration import register_release_proofs
 
     db = proof_database
-    case = seed(db)
+    case = seed(db, catalog=True)
     with psycopg.connect(str(db.url)) as admin:
         admin.execute("UPDATE koinon_chat_messages SET text='' WHERE id=%s", (case.ids["message"],))
     worker_url = provisioned_processes["KOINON_ANSWER_PUBLISHER_DATABASE_URL"]
@@ -619,8 +657,8 @@ async def test_generated_worker_publishes_without_extra_database_grants(
     release_id = None
     try:
         await context.start()
-        assistants = SimpleNamespace(runs=context.get_bean(ChatRunRepository), source_reader=None)
         publisher = context.get_bean(AnswerReleaseProofPublisher)
+        assistants = SimpleNamespace(runs=context.get_bean(ChatRunRepository), source_reader=None)
         with pytest.raises(RuntimeError, match="controlled precommit crash") if abort else nullcontext():
             async with run_source_unit(
                 assistants,
@@ -628,7 +666,7 @@ async def test_generated_worker_publishes_without_extra_database_grants(
                 "worker",
                 write=True,
                 purpose="release_answer",
-                publish_proof=True,
+                proof_publisher=publisher,
             ):
                 admission = current_publication()
                 release_id = admission.release_id
@@ -689,7 +727,7 @@ async def test_backfill_hydrates_only_original_verifier_message_columns(proof_da
     from koinon.answers.release_backfill import AnswerReleaseBackfill
 
     db = proof_database
-    case = seed(db)
+    case = seed(db, catalog=True)
     role = db.roles["maintenance"]
     with psycopg.connect(str(db.url)) as admin:
         insert_release(admin, case)

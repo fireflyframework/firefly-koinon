@@ -196,6 +196,7 @@ async def test_cross_workspace_and_pagination_bounds(history):
 async def test_public_service_rechecks_binding_before_returning_retained_content():
     from koinon.catalog.errors import AccessDenied
     from koinon.knowledge.document_history.service import DocumentHistoryService
+    from koinon.knowledge.service import KnowledgeFacade
 
     changed = False
     calls = []
@@ -221,11 +222,12 @@ async def test_public_service_rechecks_binding_before_returning_retained_content
             predecessor_source_version_id=None,
         )
 
-    service = DocumentHistoryService(
-        SimpleNamespace(authorize_document_read=document), SimpleNamespace(version=version)
-    )
-    with pytest.raises(AccessDenied):
+    knowledge = KnowledgeFacade(catalog=None, bindings=None, domains=None, settings=None)
+    knowledge.authorize_document_read = document
+    service = DocumentHistoryService(knowledge, SimpleNamespace(version=version))
+    with pytest.raises(AccessDenied, match="binding changed") as failure:
         await service.version("reader", "tenant", "document", "version")
+    assert failure.value.code == "DOCUMENT_SCOPE_MISMATCH"
     assert calls == ["reader", "reader"]
 
 

@@ -8,15 +8,15 @@ from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from http_fixtures import bearer
-from http_fixtures import client as client
-from http_fixtures import oauth_client as oauth_client
 from starlette.testclient import TestClient
 from test_mcp_http import HEADERS, create_pat
 from test_mcp_legacy_sessions import initialize, legacy_call
 from test_mcp_review_http import proposal
 
 from koinon.app import create_application
+from tests.mcp.http_fixtures import bearer
+from tests.mcp.http_fixtures import client as client
+from tests.mcp.http_fixtures import oauth_client as oauth_client
 
 
 @contextmanager

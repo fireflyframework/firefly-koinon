@@ -7,7 +7,7 @@ from typing import cast
 
 from pyfly.container import repository
 from pyfly.data.relational.sqlalchemy import Repository
-from sqlalchemy import select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.engine import CursorResult
 
 from koinon.integrations.content_sources.entities import (
@@ -162,24 +162,65 @@ class SourceConnectionRepository(Repository[PersonalSourceConnection, str]):
 
 @repository(name="content_sources.challenge_repository")
 class SourceChallengeRepository(Repository[SourceAuthorizationChallenge, str]):
-    async def complete(self, tenant, owner, identifier, session_hash):
-        result = await self._require_session().execute(
-            update(SourceAuthorizationChallenge)
+    async def bound_transaction(self, seconds: float = 5) -> None:
+        if not 0 < seconds <= 5:
+            raise ValueError("Source authorization transaction exceeds its deadline")
+        session = self._require_session()
+        if session.get_bind().dialect.name == "postgresql":
+            # PostgreSQL 17 bounds even cancellation-shielded native completion.
+            limit = f"{max(1, int(seconds * 1000))}ms"
+            await session.execute(
+                select(
+                    func.set_config("transaction_timeout", limit, True),
+                    func.set_config("statement_timeout", limit, True),
+                    func.set_config("lock_timeout", limit, True),
+                )
+            )
+
+    async def database_time(self) -> datetime:
+        session = self._require_session()
+        if session.get_bind().dialect.name == "postgresql":
+            return (await session.execute(select(func.clock_timestamp()))).scalar_one()
+        return datetime.now(UTC)
+
+    async def complete(
+        self, tenant, owner, identifier, session_hash, *, connection_id, revision, config_fingerprint
+    ):
+        row = await self._require_session().scalar(
+            select(SourceAuthorizationChallenge)
             .where(
                 SourceAuthorizationChallenge.id == identifier,
                 SourceAuthorizationChallenge.tenant_id == tenant,
                 SourceAuthorizationChallenge.owner == owner,
                 SourceAuthorizationChallenge.session_hash == session_hash,
+                SourceAuthorizationChallenge.connection_id == connection_id,
+                SourceAuthorizationChallenge.connection_revision == revision,
+                SourceAuthorizationChallenge.config_fingerprint == config_fingerprint,
                 SourceAuthorizationChallenge.status == "exchanging",
-                SourceAuthorizationChallenge.expires_at > datetime.now(UTC),
             )
-            .values(status="completed", secret_ciphertext=None)
+            .with_for_update()
+            .execution_options(populate_existing=True)
         )
-        return cast(CursorResult, result).rowcount == 1
+        if row is None or row.expires_at <= await self.database_time():
+            return False
+        row.status, row.secret_ciphertext = "completed", None
+        return True
 
-    async def consume(self, tenant, owner, identifier, session_hash, state_hash, config_fingerprint):
-        result = await self._require_session().execute(
-            update(SourceAuthorizationChallenge)
+    async def consume(
+        self,
+        tenant,
+        owner,
+        identifier,
+        session_hash,
+        state_hash,
+        config_fingerprint,
+        *,
+        connection_id,
+        revision,
+    ) -> SourceAuthorizationChallenge | None:
+        """Lock the exact challenge; its caller decrypts and clears before committing."""
+        row = await self._require_session().scalar(
+            select(SourceAuthorizationChallenge)
             .where(
                 SourceAuthorizationChallenge.id == identifier,
                 SourceAuthorizationChallenge.tenant_id == tenant,
@@ -187,9 +228,58 @@ class SourceChallengeRepository(Repository[SourceAuthorizationChallenge, str]):
                 SourceAuthorizationChallenge.session_hash == session_hash,
                 SourceAuthorizationChallenge.state_hash == state_hash,
                 SourceAuthorizationChallenge.config_fingerprint == config_fingerprint,
+                SourceAuthorizationChallenge.connection_id == connection_id,
+                SourceAuthorizationChallenge.connection_revision == revision,
                 SourceAuthorizationChallenge.status == "pending",
-                SourceAuthorizationChallenge.expires_at > datetime.now(UTC),
             )
-            .values(status="exchanging")
+            .with_for_update()
+            .execution_options(populate_existing=True)
         )
-        return cast(CursorResult, result).rowcount == 1
+        # A lock wait may cross expiry; transaction-start time is not an authority clock.
+        if row is None or row.expires_at <= await self.database_time():
+            return None
+        return row
+
+    @staticmethod
+    def _unusable(now):
+        return (
+            SourceAuthorizationChallenge.secret_ciphertext.is_not(None),
+            or_(
+                SourceAuthorizationChallenge.expires_at <= now,
+                SourceAuthorizationChallenge.status.in_(("exchanging", "completed")),
+            ),
+        )
+
+    async def cleanup_backlog(self) -> tuple[int, float]:
+        now = await self.database_time()
+        count, oldest = (
+            await self._require_session().execute(
+                select(func.count(), func.min(SourceAuthorizationChallenge.expires_at)).where(
+                    *self._unusable(now)
+                )
+            )
+        ).one()
+        return count, max(0.0, (now - oldest).total_seconds()) if oldest is not None else 0.0
+
+    async def clear_unusable_secrets(self, limit: int) -> int:
+        if type(limit) is not int or not 1 <= limit <= 1000:
+            raise ValueError("Source authorization cleanup exceeds installation bounds")
+        identifiers = list(
+            await self._require_session().scalars(
+                select(SourceAuthorizationChallenge.id)
+                .where(*self._unusable(await self.database_time()))
+                .order_by(SourceAuthorizationChallenge.expires_at, SourceAuthorizationChallenge.id)
+                .limit(limit)
+                .with_for_update(skip_locked=True)
+            )
+        )
+        if not identifiers:
+            return 0
+        # Never hydrate ciphertext in the maintenance worker; the locked IDs are enough.
+        result = await self._require_session().execute(
+            update(SourceAuthorizationChallenge)
+            .where(SourceAuthorizationChallenge.id.in_(identifiers))
+            .values(secret_ciphertext=None)
+            .execution_options(synchronize_session=False)
+        )
+        return cast(CursorResult, result).rowcount

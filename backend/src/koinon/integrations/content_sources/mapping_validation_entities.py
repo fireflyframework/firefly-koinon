@@ -8,9 +8,11 @@ from uuid import UUID
 from pyfly.data.relational.sqlalchemy import Base, UtcDateTime
 from sqlalchemy import (
     BigInteger,
+    CheckConstraint,
     ForeignKey,
     ForeignKeyConstraint,
     Index,
+    SmallInteger,
     String,
     UniqueConstraint,
     Uuid,
@@ -22,6 +24,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 class SourceMappingValidation(Base):
     __tablename__ = "koinon_content_mapping_validations"
     __table_args__ = (
+        CheckConstraint("api_version IN (1,2)", name="ck_content_validation_api_family"),
         UniqueConstraint("tenant_id", "id", name="uq_content_validation_scope"),
         UniqueConstraint("tenant_id", "owner", "operation_id", name="uq_content_validation_operation"),
         ForeignKeyConstraint(
@@ -43,6 +46,7 @@ class SourceMappingValidation(Base):
             name="fk_content_validation_mapping",
         ),
         Index("ix_content_validation_owner", "tenant_id", "owner", "created_at", "id"),
+        Index("ix_content_validation_family", "tenant_id", "owner", "api_version", "created_at", "id"),
         Index("ix_content_validation_connection", "connection_id"),
         Index("ix_content_validation_mapping", "mapping_id"),
         Index("ix_content_validation_expiry", "expires_at", "tenant_id", "id"),
@@ -58,6 +62,7 @@ class SourceMappingValidation(Base):
     tenant_id: Mapped[str] = mapped_column(ForeignKey("lattice_tenants.id"))
     owner: Mapped[str] = mapped_column(String(512))
     operation_id: Mapped[UUID] = mapped_column(Uuid)
+    api_version: Mapped[int] = mapped_column(SmallInteger, default=1, server_default="1")
     session_hash: Mapped[str] = mapped_column(String(64))
     request_sha256: Mapped[str] = mapped_column(String(64))
     request_ciphertext: Mapped[bytes | None]
@@ -101,6 +106,7 @@ class SourceMappingValidation(Base):
     created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=lambda: datetime.now(UTC))
     updated_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=lambda: datetime.now(UTC))
     expires_at: Mapped[datetime] = mapped_column(UtcDateTime())
+    processing_revision: Mapped[str | None] = mapped_column(String(64))
 
 
 class SourceMappingValidationEntry(Base):

@@ -3,7 +3,7 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, nullcontext
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import timedelta
 from uuid import uuid4
 
 from pyfly.container import Provider, service
@@ -16,35 +16,25 @@ from pyfly.security.context_holder import SecurityContextHolder
 from koinon.knowledge.bulk.authority import BulkAuthority, execution_context
 from koinon.knowledge.bulk.dtos import BulkDestination
 from koinon.knowledge.bulk.entities import BulkTableReservation
-from koinon.knowledge.bulk.ports import SourceIntakeWriter, SourcePublicationFence
-from koinon.knowledge.bulk.recovery_intent import NativeFailureProof, recovery_failure, recovery_operation
+from koinon.knowledge.bulk.ports import (
+    BulkLease,
+    NativeCommit,
+    ReceiptPublicationBusy,
+    SourceIntakeWriter,
+    SourcePublicationFence,
+)
+from koinon.knowledge.bulk.recovery_intent import (
+    RECEIPT_PENDING,
+    committed_digest,
+    pending_receipt,
+    recovery_failure,
+    recovery_operation,
+)
 from koinon.knowledge.bulk.repositories import BulkRepository
+from koinon.knowledge.bulk.retained_originals import OriginalRetentionDeferred
 from koinon.knowledge.bulk.settings import BulkSettings
 from koinon.knowledge.bulk.structured_dtos import StructuredTablePlan
 from koinon.security.authority import primary_authority
-
-
-@dataclass(frozen=True)
-class BulkLease:
-    job_id: str
-    item_id: str
-    batch_id: str
-    tenant_id: str
-    subject: str
-    token_id: str | None
-    worker_id: str
-    attempt: int
-    source_id: str
-    asset_id: str
-    filename: str
-    size_bytes: int
-    sha256: str
-    mode: str
-    destination: BulkDestination
-    expires_at: datetime | None = None
-    recovery_operation: str | None = None
-    attempt_started_at: datetime | None = None
-    recovery_failure: NativeFailureProof | None = None
 
 
 @dataclass(frozen=True)
@@ -101,6 +91,17 @@ class BulkQueue:
         return self._lease(*claimed)
 
     @staticmethod
+    def _retention_route(job, item):
+        route = (job.result or {}).get("source_retention_route")
+        if route is None and item.error_code != OriginalRetentionDeferred.code:
+            return None
+        if not isinstance(route, str) or len(route) != 64 or any(c not in "0123456789abcdef" for c in route):
+            raise ConflictException(
+                "Source retention route is missing or invalid", code="SOURCE_RETENTION_CHANGED"
+            )
+        return route
+
+    @staticmethod
     def _lease(job, item, batch) -> BulkLease:
         return BulkLease(
             job_id=job.id,
@@ -112,6 +113,8 @@ class BulkQueue:
             worker_id=job.worker_id or "",
             attempt=job.attempts,
             recovery_operation=recovery_operation(job, item, batch),
+            committed_receipt_sha256=pending_receipt(job, item),
+            retention_route=BulkQueue._retention_route(job, item),
             attempt_started_at=job.updated_at,
             recovery_failure=recovery_failure(job, item, batch),
             source_id=item.source_id,
@@ -266,6 +269,10 @@ class BulkQueue:
             job, item, batch = await self.records.fenced(
                 lease.tenant_id, lease.item_id, lease.worker_id, lease.attempt
             )
+            if BulkQueue._retention_route(job, item) != lease.retention_route:
+                raise ConflictException("Source retention route changed", code="SOURCE_RETENTION_CHANGED")
+            if pending_receipt(job, item) != lease.committed_receipt_sha256:
+                raise ConflictException("Pending native receipt changed", code="BULK_NATIVE_RECEIPT_CONFLICT")
             if recovery_operation(job, item, batch) != lease.recovery_operation:
                 raise ConflictException("Recovery action changed", code="BULK_RECOVERY_STATE_CHANGED")
             if recovery_failure(job, item, batch) != lease.recovery_failure:
@@ -344,6 +351,14 @@ class BulkQueue:
             upload.object_reference_json,
         )
 
+    async def acknowledge_source(self, lease, writer, admission, receipt, location, write_primary):
+        async def write():
+            await self._check(lease, _source_admission=admission)
+            return await write_primary()
+
+        with SecurityContextHolder.using(execution_context(lease.subject, lease.token_id)):
+            return await writer.acknowledgement_for(location).acknowledge(admission, lease, receipt, write)
+
     @asynccontextmanager
     async def publication(self, lease: BulkLease) -> AsyncIterator:
         # Native publication crosses datasource transaction boundaries, which end repository operation scopes.
@@ -365,10 +380,65 @@ class BulkQueue:
             await self.records.fenced(lease.tenant_id, lease.item_id, lease.worker_id, lease.attempt)
 
     @transactional(propagation=Propagation.REQUIRES_NEW)
+    async def defer_receipt(
+        self, lease: BulkLease, receipt: NativeCommit, *, source_retention: bool = False
+    ) -> bool:
+        job, item, batch = await self.records.fenced(
+            lease.tenant_id, lease.item_id, lease.worker_id, lease.attempt
+        )
+        if await self.records.source_owned(lease.tenant_id, lease.item_id) != source_retention:
+            return False
+        digest = committed_digest(lease, receipt)
+        expected = lease.committed_receipt_sha256
+        if pending_receipt(job, item) != expected or expected not in (None, digest):
+            raise ConflictException("Pending native receipt changed", code="BULK_NATIVE_RECEIPT_CONFLICT")
+        # Surrender the worker immediately. The existing expiry queue and quota keep retries bounded.
+        job.result = {**(job.result or {}), "committed_receipt_sha256": digest}
+        if job.attempts >= job.max_attempts:
+            code = "SOURCE_RETENTION_EVIDENCE_REQUIRED" if source_retention else ReceiptPublicationBusy.code
+            self._mark_failed(job, item, batch, code=code, unknown=True)
+            await self.records.flush()
+            return True
+        job.error = None
+        job.worker_id = None
+        delay = min(30, 5 * job.attempts)
+        job.lease_until = min(job.lease_until, await self.records.clock() + timedelta(seconds=delay))
+        item.error_code = RECEIPT_PENDING
+        batch.revision += 1
+        await self.records.flush()
+        return True
+
+    @transactional(propagation=Propagation.REQUIRES_NEW)
+    async def defer_original(self, lease: BulkLease, route: str) -> None:
+        job, item, batch = await self.records.fenced(
+            lease.tenant_id, lease.item_id, lease.worker_id, lease.attempt
+        )
+        if not await self.records.source_owned(lease.tenant_id, lease.item_id):
+            raise ConflictException("Source original admission is required", code="SOURCE_RETENTION_CHANGED")
+        if self._retention_route(job, item) not in (None, route):
+            raise ConflictException("Source retention route changed", code="SOURCE_RETENTION_CHANGED")
+        job.result = {**(job.result or {}), "source_retention_route": route}
+        if job.attempts >= job.max_attempts:
+            self._mark_failed(job, item, batch, code=OriginalRetentionDeferred.code, unknown=False)
+        else:
+            # The claimed executor may shorten its lease. Only the supervisor can schedule a new job.
+            job.worker_id = None
+            delay = timedelta(seconds=min(30, 5 * job.attempts))
+            job.lease_until = min(job.lease_until, await self.records.clock() + delay)
+            item.error_code = OriginalRetentionDeferred.code
+            batch.revision += 1
+        await self.records.flush()
+
+    @transactional(propagation=Propagation.REQUIRES_NEW)
     async def failed(self, lease: BulkLease, *, code: str, unknown: bool) -> None:
         job, item, batch = await self.records.fenced(
             lease.tenant_id, lease.item_id, lease.worker_id, lease.attempt
         )
+        self._mark_failed(job, item, batch, code=code, unknown=unknown)
+        await self.records.flush()
+
+    @staticmethod
+    def _mark_failed(job, item, batch, *, code: str, unknown: bool) -> None:
         item.status = "reconciling" if unknown else "failed"
         item.error_code = (
             code
@@ -380,4 +450,3 @@ class BulkQueue:
         job.lease_until = None
         job.worker_id = None
         batch.revision += 1
-        await self.records.flush()

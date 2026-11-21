@@ -60,13 +60,15 @@
     >
       <h3>
         {{
-          (action === 'abandon'
-            ? 'Abandon preparation? This stops preparation and cancels its pending review. Accepted synchronization rules and original files stay unchanged.'
-            : action === 'cancel'
-              ? 'Cancel this run? Completed copies stay in Koinon. No more items will be published by this run.'
-              : action === 'pause'
-                ? 'Pause synchronization? New work will not start. Work already accepted may finish. Source permissions still apply.'
-                : 'Retire synchronization? It will stop updating Koinon, and its imported copies will become unavailable. Internal history and audit records will be retained. Original files will not change.'
+          (action === 'cancel-verification'
+            ? 'Cancel verification of existing imports? The synchronization will stay paused.'
+            : action === 'abandon'
+              ? 'Abandon preparation? This stops preparation and cancels its pending review. Accepted synchronization rules and original files stay unchanged.'
+              : action === 'cancel'
+                ? 'Cancel this run? Completed copies stay in Koinon. No more items will be published by this run.'
+                : action === 'pause'
+                  ? 'Pause synchronization? New work will not start. Work already accepted may finish. Source permissions still apply.'
+                  : 'Retire synchronization? It will stop updating Koinon, and its imported copies will become unavailable. Internal history and audit records will be retained. Original files will not change.'
           ) | ffkText
         }}
       </h3>
@@ -79,13 +81,15 @@
           (click)="confirmChange()"
         >
           {{
-            (action === 'abandon'
-              ? 'Abandon preparation'
-              : action === 'cancel'
-                ? 'Cancel run'
-                : action === 'pause'
-                  ? 'Pause synchronization'
-                  : 'Retire synchronization'
+            (action === 'cancel-verification'
+              ? 'Cancel verification'
+              : action === 'abandon'
+                ? 'Abandon preparation'
+                : action === 'cancel'
+                  ? 'Cancel run'
+                  : action === 'pause'
+                    ? 'Pause synchronization'
+                    : 'Retire synchronization'
             ) | ffkText
           }}
         </button>
@@ -214,6 +218,11 @@
         @if (state.run(); as run) {
           <section [attr.aria-label]="'Run details' | ffkText">
             <h3>{{ 'Run status' | ffkText }}: {{ phaseLabel(run.status) | ffkText }}</h3>
+            <div role="status">
+              @if (capacityMessage(run.counters); as message) {
+                <p>{{ message }}</p>
+              }
+            </div>
             @if (state.refreshError()) {
               <p role="status">{{ state.refreshError() | ffkText }}</p>
             }
@@ -453,6 +462,15 @@
               {{ 'Resume synchronization' | ffkText }}
             </button>
           }
+          @if (canUpgrade(mapping)) {
+            <button
+              type="button"
+              (click)="edit(true)"
+              [disabled]="state.loading() || state.uncertain() || !!state.replacement()"
+            >
+              {{ 'Review file processing' | ffkText }}
+            </button>
+          }
           <button
             type="button"
             [disabled]="state.loading() || state.uncertain() || !!state.replacement()"
@@ -480,6 +498,9 @@
             <div>
               <strong>{{ phaseLabel(run.status) | ffkText }}</strong
               ><small>{{ run.created_at | ffkDate: undefined : 'datetime' }}</small>
+              @if (capacityMessage(run.counters); as message) {
+                <span>{{ message }}</span>
+              }
             </div>
             <button type="button" (click)="state.openRun(run.id)" [disabled]="state.loading()">
               {{ 'View run' | ffkText }}
@@ -510,9 +531,11 @@
             <h2>{{ 'Choose content' | ffkText }}</h2>
             <p>
               {{
-                (legacy()
-                  ? 'Existing synchronization keeps its original source and processing mode.'
-                  : 'Choose one source folder. Compatible files in that folder are synchronized together.'
+                (upgrading()
+                  ? 'Review how documents and tables in this folder will be processed. The synchronization stays paused until you resume it.'
+                  : legacy()
+                    ? 'Existing synchronization keeps its original source and processing mode.'
+                    : 'Choose one source folder. Compatible files in that folder are synchronized together.'
                 ) | ffkText
               }}
             </p>
@@ -607,42 +630,46 @@
             </fieldset>
           } @else if (screen() === 'structure') {
             <h2>{{ 'Destination folder' | ffkText }}</h2>
-            <p>{{ 'Only folders where you can add knowledge are selectable.' | ffkText }}</p>
-            <ffk-folder-tree
-              [entries]="destinations()"
-              [currentId]="destination()?.parent_id || ''"
-              [contextKey]="state.identity()"
-              [loadChildren]="loadChildren"
-              [canSelect]="canSelect"
-              [selectableKinds]="['collection', 'corpus']"
-              (selected)="chooseDestination($event)"
-            />
+            @if (!upgrading()) {
+              <p>{{ 'Only folders where you can add knowledge are selectable.' | ffkText }}</p>
+              <ffk-folder-tree
+                [entries]="destinations()"
+                [currentId]="destination()?.parent_id || ''"
+                [contextKey]="state.identity()"
+                [loadChildren]="loadChildren"
+                [canSelect]="canSelect"
+                [selectableKinds]="['collection', 'corpus']"
+                (selected)="chooseDestination($event)"
+              />
+            }
             @if (destination()) {
               <p>
                 <strong>{{ 'Selected destination' | ffkText }}</strong
                 >: {{ destinationName() }}
               </p>
-              <details>
-                <summary>{{ 'Create folder' | ffkText }}</summary>
-                <form (submit)="$event.preventDefault(); createFolder()">
-                  <label
-                    >{{ 'Folder name' | ffkText
-                    }}<input
-                      name="folderName"
-                      [value]="folderName"
-                      (input)="folderName = $any($event.target).value"
-                      maxlength="255"
-                      required /></label
-                  ><button type="submit" [disabled]="creating()">
-                    {{ 'Create folder' | ffkText }}
-                  </button>
-                </form>
-                @if (createdFolder(); as folder) {
-                  <button type="button" (click)="chooseDestination(folder.id)">
-                    {{ 'Use this folder' | ffkText }}: {{ folder.name }}
-                  </button>
-                }
-              </details>
+              @if (!upgrading()) {
+                <details>
+                  <summary>{{ 'Create folder' | ffkText }}</summary>
+                  <form (submit)="$event.preventDefault(); createFolder()">
+                    <label
+                      >{{ 'Folder name' | ffkText
+                      }}<input
+                        name="folderName"
+                        [value]="folderName"
+                        (input)="folderName = $any($event.target).value"
+                        maxlength="255"
+                        required /></label
+                    ><button type="submit" [disabled]="creating()">
+                      {{ 'Create folder' | ffkText }}
+                    </button>
+                  </form>
+                  @if (createdFolder(); as folder) {
+                    <button type="button" (click)="chooseDestination(folder.id)">
+                      {{ 'Use this folder' | ffkText }}: {{ folder.name }}
+                    </button>
+                  }
+                </details>
+              }
             }
             <fieldset>
               <legend>{{ 'Structure' | ffkText }}</legend>
@@ -749,7 +776,140 @@
           } @else if (screen() === 'review') {
             <h2>{{ 'Review synchronization' | ffkText }}</h2>
             @if (!state.review()) {
-              @if (state.preparation(); as preparation) {
+              @if (state.upgrade() && !state.upgrade()?.renewal) {
+                <section class="verification" [attr.aria-label]="'Existing imports' | ffkText">
+                  <h3 id="verification-heading" tabindex="-1">
+                    {{ 'Existing imports' | ffkText }}
+                  </h3>
+                  <p>
+                    {{
+                      'The synchronization stays paused while Koinon checks files it previously imported.'
+                        | ffkText
+                    }}
+                  </p>
+                  @if (state.verification(); as status) {
+                    <p role="status">{{ verificationLabel(status.state) | ffkText }}</p>
+                    @if (status.sealed && status.total > 0) {
+                      <label
+                        >{{ 'Imports verified' | ffkText }}
+                        <progress [value]="status.verified" [max]="status.total"></progress>
+                        {{ status.verified }} / {{ status.total }}
+                      </label>
+                    }
+                    <p>
+                      {{ 'Last verification update' | ffkText }}:
+                      <time [attr.datetime]="status.updated_at">{{
+                        status.updated_at | ffkDate: undefined : 'datetime'
+                      }}</time>
+                    </p>
+                    @if (status.failed > 0) {
+                      <p>{{ 'Imports needing attention' | ffkText }}: {{ status.failed }}</p>
+                    }
+                  } @else if (!state.upgrade()?.operationId && !state.loading()) {
+                    <p role="status">
+                      {{
+                        'Verification start is unconfirmed. Retry the same request to continue.'
+                          | ffkText
+                      }}
+                    </p>
+                  }
+                  <div class="actions">
+                    @if (state.verification()?.state === 'ready') {
+                      <button
+                        type="button"
+                        class="primary"
+                        [disabled]="state.loading()"
+                        (click)="reviewPreparation()"
+                      >
+                        {{ 'Review prepared selection' | ffkText }}
+                      </button>
+                    }
+                    <button
+                      type="button"
+                      [disabled]="state.loading()"
+                      (click)="checkVerification()"
+                    >
+                      {{
+                        (state.upgrade()?.operationId
+                          ? 'Check verification'
+                          : 'Retry verification request'
+                        ) | ffkText
+                      }}
+                    </button>
+                    @if (
+                      state.upgrade()?.operationId && state.verification()?.state !== 'applied'
+                    ) {
+                      <button
+                        type="button"
+                        [disabled]="state.loading()"
+                        (click)="prepareVerificationAgain()"
+                      >
+                        {{ 'Prepare folder again' | ffkText }}
+                      </button>
+                    }
+                    @if (state.verification(); as status) {
+                      @if (
+                        status.state === 'enumerating' ||
+                        status.state === 'verifying' ||
+                        status.state === 'ready'
+                      ) {
+                        <button
+                          type="button"
+                          [disabled]="state.loading()"
+                          (click)="confirm('cancel-verification', $event)"
+                        >
+                          {{ 'Cancel verification' | ffkText }}
+                        </button>
+                      } @else {
+                        <button
+                          type="button"
+                          [disabled]="state.loading()"
+                          (click)="finishVerification()"
+                        >
+                          {{ 'View synchronization' | ffkText }}
+                        </button>
+                      }
+                    }
+                  </div>
+                  @if (state.verification()) {
+                    <details>
+                      <summary>{{ 'Verification by file' | ffkText }}</summary>
+                      <button
+                        type="button"
+                        [disabled]="state.loading()"
+                        (click)="state.loadVerificationItems()"
+                      >
+                        {{ 'Show file status' | ffkText }}
+                      </button>
+                      @if (state.verificationItems(); as files) {
+                        <ul class="verification-files" aria-live="polite" aria-atomic="true">
+                          @for (file of files.items; track $index) {
+                            <li>
+                              <span>{{ verificationItemLabel(file.state) | ffkText }}</span>
+                              @if (file.object_id) {
+                                <span>{{ 'File reference' | ffkText }}: {{ file.object_id }}</span>
+                              } @else {
+                                <span>{{ 'File details unavailable' | ffkText }}</span>
+                              }
+                            </li>
+                          } @empty {
+                            <li>{{ 'No files on this page.' | ffkText }}</li>
+                          }
+                        </ul>
+                        @if (files.next_cursor) {
+                          <button
+                            type="button"
+                            [disabled]="state.loading()"
+                            (click)="state.loadVerificationItems(true)"
+                          >
+                            {{ 'Next page of files' | ffkText }}
+                          </button>
+                        }
+                      }
+                    </details>
+                  }
+                </section>
+              } @else if (state.preparation(); as preparation) {
                 @if (!state.preparationUncertain()) {
                   <p role="status">{{ phaseLabel(preparation.state) | ffkText }}</p>
                 }
@@ -767,9 +927,22 @@
                       type="button"
                       [class.primary]="!state.uncertain()"
                       [disabled]="state.loading() || state.uncertain()"
-                      (click)="reviewPreparation()"
+                      (click)="
+                        state.upgrade()?.renewal
+                          ? renewVerification()
+                          : upgrading()
+                            ? startVerification()
+                            : reviewPreparation()
+                      "
                     >
-                      {{ 'Review prepared selection' | ffkText }}
+                      {{
+                        (state.upgrade()?.renewal
+                          ? 'Renew verification'
+                          : upgrading()
+                            ? 'Verify existing imports'
+                            : 'Review prepared selection'
+                        ) | ffkText
+                      }}
                     </button>
                   }
                   <button type="button" [disabled]="state.loading()" (click)="checkPreparation()">
@@ -1077,18 +1250,22 @@
                   (click)="
                     review.normalized_policy.replacement_resolutions?.length
                       ? returnToTables()
-                      : state.preparationComplete()
-                        ? reviewPreparation()
-                        : show('content')
+                      : state.upgrade()
+                        ? checkVerification()
+                        : state.preparationComplete()
+                          ? reviewPreparation()
+                          : show('content')
                   "
                   [disabled]="state.loading() || state.uncertain()"
                 >
                   {{
                     (review.normalized_policy.replacement_resolutions?.length
                       ? 'Review tables'
-                      : state.preparationComplete() && review.can_apply
-                        ? 'Review prepared selection'
-                        : 'Edit selection'
+                      : state.upgrade()
+                        ? 'Check verification'
+                        : state.preparationComplete() && review.can_apply
+                          ? 'Review prepared selection'
+                          : 'Edit selection'
                     ) | ffkText
                   }}
                 </button>
@@ -1100,19 +1277,32 @@
                 (click)="approve()"
                 [disabled]="!state.canApprove()"
               >
-                {{ 'Approve and start sync' | ffkText }}
+                {{
+                  (upgrading() ? 'Apply changes and keep paused' : 'Approve and start sync')
+                    | ffkText
+                }}
               </button>
             }
           }
           <div class="actions">
-            <button
-              type="button"
-              (click)="back()"
-              [disabled]="state.loading() || state.uncertain()"
-            >
-              {{ (screen() === 'content' && editingId() ? 'Cancel changes' : 'Back') | ffkText }}
-            </button>
-            @if (editingId() && screen() !== 'content') {
+            @if (state.upgrade()) {
+              <button
+                type="button"
+                (click)="show('list')"
+                [disabled]="state.loading() || state.uncertain()"
+              >
+                {{ 'Back to synchronizations' | ffkText }}
+              </button>
+            } @else {
+              <button
+                type="button"
+                (click)="back()"
+                [disabled]="state.loading() || state.uncertain()"
+              >
+                {{ (screen() === 'content' && editingId() ? 'Cancel changes' : 'Back') | ffkText }}
+              </button>
+            }
+            @if (editingId() && screen() !== 'content' && !state.upgrade()) {
               <button
                 type="button"
                 (click)="cancelEdit()"

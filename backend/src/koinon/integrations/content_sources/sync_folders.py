@@ -2,19 +2,22 @@
 # SPDX-License-Identifier: Apache-2.0
 """Publish remote hierarchy as canonical collections with retained source provenance."""
 
-import hashlib
-import json
 from datetime import UTC, datetime
 from uuid import uuid4
 
 from pyfly.container import service
-from pyfly.kernel import ConflictException
 from sqlalchemy import Text, cast, func, select
 
 from koinon.catalog.entities import CatalogEntry
 from koinon.catalog.hierarchy_service import CatalogHierarchyService
-from koinon.integrations.content_sources.mapping_dtos import MappingReviewInput
+from koinon.integrations.content_sources.folder_publication import (
+    FolderPublications,
+    ObservedFolder,
+    conflict,
+    folder_hash,
+)
 from koinon.integrations.content_sources.mapping_entities import SourceMapping, SourceObject
+from koinon.integrations.content_sources.mapping_v2_dtos import parse_mapping_policy
 from koinon.integrations.content_sources.source_publication import (
     SourcePublicationWriter,
     SourceWriteOperation,
@@ -30,14 +33,6 @@ from koinon.integrations.content_sources.sync_entities import (
 from koinon.integrations.content_sources.sync_runs import SourceRunLease
 from koinon.knowledge.bulk.ports import SourceIntakeAdmission
 from koinon.security.authority import primary_authority
-
-
-def folder_hash(name, parent, workspace, project, kind):
-    return hashlib.sha256(
-        json.dumps(
-            ["koinon.folder-fields.v1", name, parent, workspace, project, kind], ensure_ascii=False
-        ).encode()
-    ).hexdigest()
 
 
 def stored_folder_hash():
@@ -62,12 +57,8 @@ def stored_folder_hash():
     )
 
 
-def conflict():
-    return ConflictException("Source hierarchy or local folder changed", code="SOURCE_FOLDER_CONFLICT")
-
-
 @service(name="content_sources.folders")
-class SourceFolders:
+class SourceFolders(FolderPublications):
     def __init__(self, writer: SourcePublicationWriter):
         self.writer = writer
 
@@ -87,30 +78,18 @@ class SourceFolders:
             policy = await session.get(SourceMappingPolicy, run.policy_id)
             observation = await session.get(SourceSyncObservation, pin.observation_id)
             work = await session.get(SourceSyncWork, pin.work_id)
-            request = MappingReviewInput.model_validate(policy.policy_json["request"])
-            event = observation.event_json
-            item, ancestry = event.get("item", {}), event.get("ancestry", [])
-            name = item.get("name")
-            if (
-                request.hierarchy != "preserve"
-                or item.get("kind") != "folder"
-                or not isinstance(name, str)
-                or not name.strip()
-                or len(name.strip()) > 255
-                or not ancestry
-                or item.get("parents") != [ancestry[-1]]
-                or origin.remote_kind != "folder"
-                or work.attempt_id is not None
-            ):
-                raise conflict()
+            request = parse_mapping_policy(policy.policy_json["request"])
+            folder = ObservedFolder.from_event(
+                request.hierarchy, observation.event_json, origin.remote_kind, work.attempt_id
+            )
             parent = mapping.parent_id
-            if ancestry[-1] != mapping.root_id:
+            if folder.parent_id != mapping.root_id:
                 parent_binding = await session.get(
                     SourceFolderBinding,
                     (
                         admission.tenant_id,
                         admission.mapping_id,
-                        ancestry[-1],
+                        folder.parent_id,
                     ),
                 )
                 if parent_binding is None:
@@ -137,11 +116,12 @@ class SourceFolders:
                 .limit(1)
             )
             catalog = self.writer.authority.catalog
+            local, moving = None, False
             if previous is None:
                 if binding is not None or origin.published_local_revision is not None:
                     raise conflict()
                 target, kind = str(uuid4()), "collection"
-                changes = dict(kind=kind, name=name.strip(), description="", metadata={})
+                changes = dict(kind=kind, name=folder.name, description="", metadata={})
                 operation = SourceWriteOperation("create", target, parent, changes)
                 operations = (operation,)
             else:
@@ -171,7 +151,7 @@ class SourceFolders:
                 if previous.observation_id == observation.id:
                     return target
                 kind = local[2]
-                changes = {"name": name.strip()}
+                changes = {"name": folder.name}
                 moving = local[1] != parent
                 operation = SourceWriteOperation("update", target, parent, changes, local[0] + int(moving))
                 operations = (
@@ -193,6 +173,8 @@ class SourceFolders:
                         _source_write=permit,
                     )
                 else:
+                    if local is None:
+                        raise conflict()
                     if moving:
                         await CatalogHierarchyService(catalog).move(
                             admission.owner,
@@ -211,7 +193,7 @@ class SourceFolders:
                         _source_parent_id=parent,
                         _source_write=permit,
                     )
-                digest = folder_hash(name.strip(), parent, *admission.destination[:2], kind)
+                digest = folder_hash(folder.name, parent, *admission.destination[:2], kind)
                 publication = SourceFolderPublication(
                     id=str(uuid4()),
                     tenant_id=admission.tenant_id,
@@ -248,19 +230,19 @@ class SourceFolders:
                         remote_folder_id=origin.item_id,
                         local_folder_id=target,
                         local_parent_id=parent,
-                        remote_parent_id=ancestry[-1],
-                        ancestry_json=ancestry,
+                        remote_parent_id=folder.parent_id,
+                        ancestry_json=list(folder.ancestry),
                         revision=1,
                     )
                     session.add(binding)
                 else:
-                    binding.local_parent_id, binding.remote_parent_id = parent, ancestry[-1]
-                    binding.ancestry_json, binding.revision = ancestry, binding.revision + 1
+                    binding.local_parent_id, binding.remote_parent_id = parent, folder.parent_id
+                    binding.ancestry_json, binding.revision = list(folder.ancestry), binding.revision + 1
                     binding.updated_at = datetime.now(UTC)
                 origin.state, origin.published_local_revision = "imported", str(node.mutation_revision)
                 origin.published_sha256, origin.published_native_version_id = digest, None
-                origin.remote_name, origin.remote_parent_id = item["name"], ancestry[-1]
-                origin.remote_ancestry_json = ancestry
+                origin.remote_name, origin.remote_parent_id = folder.remote_name, folder.parent_id
+                origin.remote_ancestry_json = list(folder.ancestry)
                 work.status, work.error_code = "imported", None
                 await session.flush()
             return target

@@ -58,6 +58,15 @@ methods and `folderX` TypeScript/Java methods select `/api/v2` while preserving
 the installation mount path and credentials. Custom TypeScript transports must
 honor `RequestOptions.apiVersion: 2` using that same origin and mount path.
 
+Updating a paused synchronization requires the owner's current browser session for every
+verification request, including progress reads. A bearer-only call can return
+`SOURCE_BROWSER_SESSION_REQUIRED`. Open the synchronization in the signed-in workbench
+to continue. Use the operation ID returned by the start request to read status or a page
+of items. Pass the opaque `next_cursor` to fetch the following page. An item with
+`object_id: null` has no identity available for display to the current reader. Review
+and apply the selected policy after verification completes, then resume the folder
+when it should process changes.
+
 Import Python folder models from `koinon_sdk.folder_sources`. Versioned validation
 and revision inputs serialize as flat objects, without a `root` envelope.
 Discriminate mapping responses by `schema_version`: version 2 contains one folder

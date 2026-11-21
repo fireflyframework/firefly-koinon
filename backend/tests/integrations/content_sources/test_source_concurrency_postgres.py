@@ -3,6 +3,7 @@
 """Opposing connections exercise the migrated schema using the restricted runtime role."""
 
 import asyncio
+import secrets
 from datetime import UTC, datetime, timedelta
 
 import psycopg
@@ -29,6 +30,7 @@ from koinon.integrations.content_sources.mapping_repository import SourceMapping
 from koinon.integrations.content_sources.repositories import SourceConnectionRepository
 from koinon.jobs.entities import Job as Job
 from koinon.knowledge.bulk.entities import BulkBatch, BulkItem
+from tests.integrations.content_sources.retained_reader_fixture import charge_seeded_batch, single_item_batch
 
 pytestmark = pytest.mark.integration
 TENANT, OWNER = "retained", "issuer|alice"
@@ -109,42 +111,40 @@ async def source_sessions(source_database):
                 state="pending",
             )
         )
-        session.add(
-            BulkBatch(
-                id="batch",
-                tenant_id=TENANT,
-                subject=OWNER,
-                workspace_id="workspace",
-                project_id="project",
-                parent_id="folder",
-                key_hash="b" * 64,
-                request_hash="c" * 64,
-                request_json={},
-                total_bytes=7,
-                expires_at=datetime.now(UTC) + timedelta(days=1),
-            )
+        batch = single_item_batch(
+            "batch",
+            OWNER,
+            client_item_id="remote-file",
+            filename="report.docx",
+            mode="document",
+            size_bytes=7,
+            sha256="d" * 64,
         )
+        session.add(BulkBatch(**batch, tenant_id=TENANT, expires_at=datetime.now(UTC) + timedelta(days=1)))
         await session.flush()
         session.add(
             BulkItem(
                 id="item",
                 batch_id="batch",
                 ordinal=0,
-                client_item_id="remote-file",
-                filename="report.docx",
-                mode="document",
-                size_bytes=7,
-                sha256="d" * 64,
+                **batch["request_json"]["items"][0],
                 source_id="source",
                 asset_id="asset",
                 status="awaiting_upload",
                 native_workspace_id="native-space",
             )
         )
+        await session.flush()
+        await charge_seeded_batch(session, TENANT, batch)
     await owner_engine.dispose()
     uri = target.set(drivername="postgresql").render_as_string(hide_password=False)
     roles = load("deploy/provision_roles.py")
+    password = secrets.token_urlsafe(32)
     with psycopg.connect(uri) as owner:
+        verifier = owner.pgconn.encrypt_password(password.encode(), role.encode(), b"scram-sha-256").decode()
+        owner.execute(
+            sql.SQL("ALTER ROLE {} PASSWORD {}").format(sql.Identifier(role), sql.Literal(verifier))
+        )
         owner.execute(sql.SQL("GRANT USAGE ON SCHEMA public TO {}").format(sql.Identifier(role)))
         for table in (
             *TABLES,
@@ -154,7 +154,7 @@ async def source_sessions(source_database):
             "koinon_bulk_items",
         ):
             roles.grant_table(owner, table, role)
-    runtime = target.set(drivername="postgresql+asyncpg", username=role, password=None)
+    runtime = target.set(drivername="postgresql+asyncpg", username=role, password=password)
     runtime_engine = create_async_engine(runtime)
     try:
         yield async_sessionmaker(runtime_engine, expire_on_commit=False), uri

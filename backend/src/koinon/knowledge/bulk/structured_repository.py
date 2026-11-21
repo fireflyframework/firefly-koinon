@@ -12,6 +12,7 @@ from flyquery.models.entities.dataset import Dataset
 from flyquery.models.entities.file import File
 from flyquery.models.entities.schema import SchemaSnapshot
 from flyquery.models.entities.table import Table
+from flyquery.native_writers import claim_dataset_writes
 from pydantic import ValidationError
 from pyfly.container import Provider, repository
 from pyfly.data.relational.datasource_registry import DataSource
@@ -157,6 +158,9 @@ class StructuredBulkUnit:
             StructuredBulkOperation.actor == identity.actor,
         )
         if lock:
+            await claim_dataset_writes(
+                self._session, identity.tenant_id, identity.workspace_id, [identity.dataset_id]
+            )
             statement = statement.with_for_update()
         row = await self._session.scalar(statement.execution_options(populate_existing=True))
         if row is not None and operation_identity(row) != identity:

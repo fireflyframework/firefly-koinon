@@ -116,7 +116,7 @@ def tls_config(collection, identity, token):
         raise ValueError("Expected a 256-bit lowercase hex token")
     paths = [("GET", f"{COLLECTIONS}/{collection}")] + [
         ("POST", f"{COLLECTIONS}/{ident}/{operation}")
-        for operation in ("upsert", "query", "delete")
+        for operation in ("add", "get", "upsert", "query", "delete")
     ]
     rules = "\n".join(f"        ~^{method}:{path}$ 1;" for method, path in paths)
     nginx = f"""worker_processes 1;

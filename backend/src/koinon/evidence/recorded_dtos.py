@@ -21,7 +21,7 @@ class RecordedMessageSelection(Frozen):
 
     @field_validator("message_ids")
     @classmethod
-    def distinct_messages(cls, value):
+    def distinct_messages(cls, value: list[Identifier]) -> list[Identifier]:
         if len(set(value)) != len(value):
             raise ValueError("Choose distinct messages")
         return value
@@ -41,9 +41,11 @@ class RecordedShareContext(RecordedMessageSelection):
 
     @field_validator("reader_source_connections")
     @classmethod
-    def distinct_choices(cls, value):
+    def distinct_choices(
+        cls, value: list[ReaderSourceSelection] | None
+    ) -> list[ReaderSourceSelection] | None:
         if value is not None:
-            validate_selections(value)
+            validate_selections(tuple(value))
         return value
 
 

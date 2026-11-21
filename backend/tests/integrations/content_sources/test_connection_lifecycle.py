@@ -49,7 +49,8 @@ async def lifecycle(tmp_path, monkeypatch, request):
                             "url": url,
                         }
                     },
-                }
+                },
+                "koinon": {"knowledge": {"ingestion": {"scratch_max_bytes": 268435456}}},
             }
         )
     )
@@ -62,15 +63,31 @@ async def lifecycle(tmp_path, monkeypatch, request):
     )
     for package in ("koinon.catalog", "koinon.jobs", "koinon.integrations.content_sources"):
         scan_package(package, context.container)
+    from flycanon.config import CanonSettings
+    from flyquery.config import FlyquerySettings
+
     from koinon.authorized_applications.entities import AuthorizedApplication  # noqa: F401
     from koinon.knowledge.bulk.authority import BulkAuthority
     from koinon.knowledge.bulk.repositories import BulkRepository
+    from koinon.knowledge.bulk.service import FileBatches
+    from koinon.knowledge.bulk.settings import BulkSettings
+    from koinon.knowledge.bulk.storage import BulkStorage
+    from koinon.storage.scratch import ScratchAdmission
     from koinon.workers.admission import WorkAdmission, WorkAdmissionSettings
 
     context.register_bean(BulkAuthority)
     context.register_bean(BulkRepository)
     context.register_bean(WorkAdmissionSettings)
     context.register_bean(WorkAdmission)
+    staging = tmp_path / "private-staging"
+    staging.mkdir(mode=0o700)
+    context.container.register_instance(
+        BulkSettings, BulkSettings(storage_root=str(staging)), name="knowledge.bulk.settings"
+    )
+    context.container.register_instance(CanonSettings, CanonSettings(), name="canon.settings")
+    context.container.register_instance(FlyquerySettings, FlyquerySettings(), name="structured.settings")
+    for cls in (ScratchAdmission, BulkStorage, FileBatches):
+        context.register_bean(cls)
     await context.start()
     settings = context.get_bean(ContentSourceSettings)
     settings.master_key = base64.b64encode(bytes(range(32))).decode()
@@ -256,6 +273,52 @@ async def test_unknown_exchange_is_not_replayed(lifecycle):
     calls["during"] = timeout
     with pytest.raises(SourceError):
         await complete(service, start, state)
+    with pytest.raises(SourceError):
+        await complete(service, start, state)
+    assert calls["calls"] == ["exchange"]
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("lifecycle", ["postgres"], indirect=True)
+@pytest.mark.parametrize("outcome", ["success", "timeout", "cancelled"])
+async def test_consumed_secret_is_gone_before_provider_io(lifecycle, outcome, monkeypatch):
+    import asyncio
+
+    from koinon.security.authority import primary_authority
+
+    service, _, calls, _ = lifecycle
+    start, state = await begin(service)
+    observed = []
+    exchanges = []
+    consume = service._consume
+
+    async def capture_context(*args):
+        context = await consume(*args)
+        exchanges.append(context)
+        return context
+
+    monkeypatch.setattr(service, "_consume", capture_context)
+
+    async def inspect_committed_challenge():
+        async with primary_authority(fresh=True):
+            row = await service.challenges.find_by_id(start.challenge_id)
+            observed.append((row.status, row.secret_ciphertext is None))
+        if outcome == "timeout":
+            raise TimeoutError("Unknown remote outcome")
+        if outcome == "cancelled":
+            raise asyncio.CancelledError
+
+    calls["during"] = inspect_committed_challenge
+    if outcome == "success":
+        assert (await complete(service, start, state)).status == "connected"
+    else:
+        with pytest.raises(asyncio.CancelledError if outcome == "cancelled" else SourceError):
+            await complete(service, start, state)
+    assert observed == [("exchanging", True)]
+    assert len(exchanges) == 1 and exchanges[0].private == {}
+    async with primary_authority():
+        row = await service.challenges.find_by_id(start.challenge_id)
+        assert row.secret_ciphertext is None
     with pytest.raises(SourceError):
         await complete(service, start, state)
     assert calls["calls"] == ["exchange"]

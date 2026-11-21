@@ -3,7 +3,7 @@
 """Scoped immutable ledger reads, separate from mutable source projections."""
 
 import json
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from hashlib import sha256
 from pathlib import Path
 
@@ -174,14 +174,22 @@ class DocumentHistoryRepository:
                         source_parts.c.id == source_part_id,
                     )
                 )
-            parts = await WholeDocumentReader(lineage).resolve_parts(
-                native,
-                source_id=source,
-                source_version_id=source_version_id,
-                extraction_id=extraction_id,
-                part_ids=(source_part_id,),
+            from flycanon.core.services.sources.lineage.recorded_parts import collect_part_artifacts
+
+            from koinon.knowledge.source_integrity_storage import HistoricalPartStorage
+
+            fence = HistoricalPartStorage.for_part(
+                **scope, source_version_id=source_version_id,
+                extraction_id=extraction_id, source_part_id=source_part_id
             )
-            row = parts[0]
+            with collect_part_artifacts(lineage) if fence else nullcontext() as capture:
+                parts = await WholeDocumentReader(lineage).resolve_parts(
+                    native, source_id=source, source_version_id=source_version_id,
+                    extraction_id=extraction_id, part_ids=(source_part_id,),
+                )
+                row = parts[0]
+                if fence is not None and capture is not None:
+                    fence.storage = lineage.store, capture.finish(row, kind)
             if len(row.text) > 1_000_000 or len(row.text.encode("utf-8")) > 1_048_576:
                 raise PayloadTooLargeException(
                     "The exact part exceeds the content read limit", code="DOCUMENT_PART_TOO_LARGE"

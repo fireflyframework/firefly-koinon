@@ -23,6 +23,7 @@ from typing import Any, Protocol
 
 from pyfly.container import service as service_bean
 
+from flyquery.core.services.glossary.authored import GlossaryWriteScope
 from flyquery.core.services.glossary.glossary_repository import GlossaryRepository
 from flyquery.interfaces.glossary import GlossaryTermCreate, GlossaryTermUpdate
 
@@ -39,7 +40,13 @@ class _Repo(Protocol):
     ) -> list[dict[str, Any]]: ...
     async def get(self, term_id: uuid.UUID) -> dict[str, Any] | None: ...
     async def update(self, term_id: uuid.UUID, **fields: Any) -> dict[str, Any]: ...
-    async def delete(self, term_id: uuid.UUID, *, expected_updated_at: datetime | None = None) -> None: ...
+    async def delete(
+        self,
+        term_id: uuid.UUID,
+        *,
+        expected_updated_at: datetime | None = None,
+        authoring: GlossaryWriteScope | None = None,
+    ) -> None: ...
 
 
 @service_bean(name="structured.GlossaryService")
@@ -54,6 +61,8 @@ class GlossaryService:
         tenant_id: str,
         workspace_id: uuid.UUID,
         body: GlossaryTermCreate,
+        *,
+        authoring: GlossaryWriteScope | None = None,
     ) -> dict[str, Any]:
         """Insert a new glossary term.
 
@@ -72,6 +81,7 @@ class GlossaryService:
             tags_json=body.tags_json,
             related_columns_json=body.related_columns_json,
             related_metrics_json=body.related_metrics_json,
+            **({"authoring": authoring} if authoring is not None else {}),
         )
 
     async def list(
@@ -90,7 +100,12 @@ class GlossaryService:
         return await self._repo.get(term_id)
 
     async def update(
-        self, term_id: uuid.UUID, body: GlossaryTermUpdate, *, expected_updated_at: datetime | None = None
+        self,
+        term_id: uuid.UUID,
+        body: GlossaryTermUpdate,
+        *,
+        expected_updated_at: datetime | None = None,
+        authoring: GlossaryWriteScope | None = None,
     ) -> dict[str, Any]:
         """Sparse-update a glossary term."""
         fields = body.model_dump(exclude_unset=True, exclude_none=False)
@@ -98,11 +113,20 @@ class GlossaryService:
             term_id,
             **{k: v for k, v in fields.items() if v is not None},
             **({"expected_updated_at": expected_updated_at} if expected_updated_at is not None else {}),
+            **({"authoring": authoring} if authoring is not None else {}),
         )
 
-    async def delete(self, term_id: uuid.UUID, *, expected_updated_at: datetime | None = None) -> None:
+    async def delete(
+        self,
+        term_id: uuid.UUID,
+        *,
+        expected_updated_at: datetime | None = None,
+        authoring: GlossaryWriteScope | None = None,
+    ) -> None:
         """Hard-delete a glossary term."""
-        if expected_updated_at is None:
+        if authoring is not None:
+            await self._repo.delete(term_id, expected_updated_at=expected_updated_at, authoring=authoring)
+        elif expected_updated_at is None:
             await self._repo.delete(term_id)
         else:
             await self._repo.delete(term_id, expected_updated_at=expected_updated_at)

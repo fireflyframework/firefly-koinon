@@ -2,9 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 from pyfly.container import repository
 from pyfly.data.relational.sqlalchemy import Repository
-from sqlalchemy import select
+from pyfly.kernel import ConflictException
+from sqlalchemy import select, text
 
 from koinon.catalog.entities import AuditEvent, Tenant
+from koinon.knowledge.bulk.ports import current_claimed_file
 from koinon.knowledge.connections.entities import KnowledgeConnection
 
 
@@ -16,6 +18,30 @@ class KnowledgeConnectionRepository(Repository[KnowledgeConnection, str]):
         await self._require_session().scalar(select(Tenant).where(Tenant.id == tenant_id).with_for_update())
 
     async def find_conflicting_embedding_history(self, tenant_id, role, spaces, fingerprint):
+        session = self._require_session()
+        claim = current_claimed_file()
+        if claim is not None and session.get_bind().dialect.name == "postgresql":
+            item, worker, attempt = claim
+            conflict = await session.scalar(
+                text(
+                    "SELECT public.koinon_claimed_embedding_conflict("
+                    ":item,:worker,:attempt,:tenant,:role,CAST(:spaces AS text[]),:fingerprint)"
+                ),
+                dict(
+                    item=item,
+                    worker=worker,
+                    attempt=attempt,
+                    tenant=tenant_id,
+                    role=role,
+                    spaces=list(spaces),
+                    fingerprint=fingerprint,
+                ),
+            )
+            if conflict is None:
+                raise ConflictException(
+                    "The admitted embedding configuration changed", code="BULK_CONNECTION_CHANGED"
+                )
+            return conflict
         statement = (
             select(AuditEvent.id)
             .where(
@@ -27,11 +53,9 @@ class KnowledgeConnectionRepository(Repository[KnowledgeConnection, str]):
             )
             .limit(1)
         )
-        return await self._require_session().scalar(statement)
+        return await session.scalar(statement)
 
     async def pending_index(self, tenant_id, domain, workspace_id):
-        from sqlalchemy import text
-
         session = self._require_session()
         if session.get_bind().dialect.name == "postgresql":
             exists = await session.scalar(text("SELECT to_regclass('public.koinon_knowledge_indexes')"))

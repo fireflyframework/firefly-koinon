@@ -7,7 +7,7 @@ import json
 from contextlib import contextmanager
 
 from pyfly.container import service
-from pyfly.data.relational.sqlalchemy import LockMode, transactional
+from pyfly.data.relational.sqlalchemy import LockMode
 from pyfly.kernel import ConflictException, InvalidRequestException, ServiceUnavailableException
 from pyfly.security.context import SecurityContext
 from pyfly.security.context_holder import SecurityContextHolder
@@ -19,6 +19,13 @@ from koinon.assistants.proposal_dtos import (
     CatalogProposalBefore,
     CatalogProposalPatch,
     ProposalConfirmation,
+)
+from koinon.assistants.proposal_sources import (
+    identity_policy,
+    owned_proposal_run,
+    prepare_mutation,
+    proposal_source_unit,
+    record_change,
 )
 from koinon.assistants.queue import AssistantQueue
 from koinon.assistants.service import AssistantService
@@ -56,7 +63,10 @@ class CatalogProposals:
             yield
 
     async def target(self, subject, run, asset_id, *, write):
-        entry = await self.assistants.catalog.get(subject, run.tenant_id, asset_id)
+        catalog = self.assistants.catalog
+        identity = identity_policy(subject, run.tenant_id)
+        entry_reader = catalog.get_identity if identity is not None else catalog.get
+        entry = await entry_reader(subject, run.tenant_id, asset_id)
         if entry.kind not in {"document", "dataset"} or entry.status == "archived":
             raise InvalidRequestException(
                 "Choose an active document or dataset", code="PROPOSAL_TARGET_UNSUPPORTED"
@@ -67,11 +77,24 @@ class CatalogProposals:
                 subject, run.tenant_id, "catalog:write", entry.workspace_id
             )
             if self.assistants.catalog.restriction:
-                await self.assistants.catalog.restriction.resource(subject, entry, write=True)
+                await self.assistants.catalog.restriction.resource(
+                    subject,
+                    entry,
+                    write=True,
+                    **(
+                        {
+                            "parent_reader": lambda identifier: catalog.catalog_repository.identity(
+                                run.tenant_id, identifier
+                            )
+                        }
+                        if identity is not None
+                        else {}
+                    ),
+                )
         return entry
 
     async def load(self, subject, tenant_id, run_id, proposal_id, *, write=False, lock=False):
-        run = await self.assistants.owned_run(subject, tenant_id, run_id, lock=lock)
+        run = await owned_proposal_run(self.assistants, subject, tenant_id, run_id, lock=lock)
         row = await self.assistants.results.find_by_id(
             proposal_id, lock=LockMode.PESSIMISTIC_WRITE if lock else None
         )
@@ -89,12 +112,12 @@ class CatalogProposals:
             await self.target(subject, run, value.asset_id, write=write)
         return run, row, value
 
-    @transactional
+    @proposal_source_unit
     async def propose(self, run_id: str, worker_id: str, asset_id: str, changes: dict) -> CatalogProposal:
         patch = CatalogProposalPatch.model_validate(changes)
         run = await self.queue.locked(run_id, worker_id)
         thread = await self.assistants.threads.find_by_id(run.thread_id)
-        await self.assistants.owned_run(thread.subject, run.tenant_id, run_id)
+        await owned_proposal_run(self.assistants, thread.subject, run.tenant_id, run_id)
         entry = await self.target(thread.subject, run, asset_id, write=True)
         with self.origin(run, thread.subject):
             await self.target(thread.subject, run, asset_id, write=True)
@@ -126,17 +149,18 @@ class CatalogProposals:
             expected_catalog_digest=digest,
             created_at=timestamp(),
         )
+        payload = {
+            "data": value.model_dump(mode="json"),
+            "asset_ids": [asset_id],
+            "attempt": run.attempts,
+            "origin_token_id": run.access_token_id,
+        }
         await self.assistants.results.save(
             ToolResult(
                 id=value.id,
                 run_id=run_id,
                 kind="proposal",
-                payload={
-                    "data": value.model_dump(mode="json"),
-                    "asset_ids": [asset_id],
-                    "attempt": run.attempts,
-                    "origin_token_id": run.access_token_id,
-                },
+                payload=payload,
             )
         )
         artifact = {
@@ -148,15 +172,16 @@ class CatalogProposals:
         }
         message = await self.assistants.message_repository.find_by_id(run.message_id)
         message.artifacts = [*message.artifacts, artifact]
+        record_change(value.id, payload, artifacts=message.artifacts)
         await self.assistants.message_repository.save(message)
         await self.assistants.record_event(run, "openui_delta", {"artifact": artifact})
         return value
 
-    @transactional(read_only=True)
+    @proposal_source_unit
     async def get(self, subject, tenant_id, run_id, proposal_id) -> CatalogProposal:
         return (await self.load(subject, tenant_id, run_id, proposal_id))[2]
 
-    @transactional
+    @proposal_source_unit
     async def confirm(
         self, subject, tenant_id, run_id, proposal_id, confirmation: ProposalConfirmation
     ) -> CatalogProposal:
@@ -181,6 +206,7 @@ class CatalogProposals:
             )
         with self.origin(run, subject):
             await self.target(subject, run, value.asset_id, write=True)
+            prepare_mutation(value.changes.model_dump(exclude_unset=True))
             await self.assistants.catalog.update(
                 subject, tenant_id, value.asset_id, value.changes.model_dump(exclude_unset=True)
             )
@@ -192,6 +218,7 @@ class CatalogProposals:
             "data": updated.model_dump(mode="json"),
             "applied_from_revision": value.revision,
         }
+        record_change(value.id, row.payload, patch=value.changes.model_dump(exclude_unset=True))
         await self.assistants.results.save(row)
         await self.assistants.record_event(
             run,
@@ -200,7 +227,7 @@ class CatalogProposals:
         )
         return updated
 
-    @transactional
+    @proposal_source_unit
     async def cancel(
         self, subject, tenant_id, run_id, proposal_id, *, expected_revision: int
     ) -> CatalogProposal:
@@ -219,6 +246,7 @@ class CatalogProposals:
             "data": updated.model_dump(mode="json"),
             "cancelled_from_revision": value.revision,
         }
+        record_change(value.id, row.payload)
         await self.assistants.results.save(row)
         await self.assistants.record_event(
             run,

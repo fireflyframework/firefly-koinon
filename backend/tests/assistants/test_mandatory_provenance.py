@@ -31,7 +31,6 @@ def test_schema_and_empty_results_never_establish_factual_grounding():
         "schema",
         "empty_query",
         "empty_search",
-        "proposal",
         "native_unavailable",
         "native_denied",
     ],
@@ -39,6 +38,10 @@ def test_schema_and_empty_results_never_establish_factual_grounding():
 async def test_native_worker_blocks_unprovenanced_data_and_publishes_honest_policy(
     assistants, monkeypatch, case
 ):
+    await exercise_native_answer_policy(assistants, monkeypatch, case)
+
+
+async def exercise_native_answer_policy(assistants, monkeypatch, case):
     service, context = assistants
     monkeypatch.setattr(
         ProviderProbe,

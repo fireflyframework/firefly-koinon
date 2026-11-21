@@ -18,7 +18,32 @@ from pathlib import Path
 from koinon_storage.client_lifecycle import ClientLifecycle
 from koinon_storage.cloud import validate_endpoint, validate_key
 from koinon_storage.files import FILE_CHUNK_BYTES, VerifiedSink, source_file
-from koinon_storage.retention import OriginalIdentity, RetainedVersion, RetentionUnavailable
+from koinon_storage.retention import (
+    OriginalIdentity,
+    RetainedVersion,
+    RetentionTransportUnavailable,
+    RetentionUnavailable,
+)
+
+
+def _temporary_provider_failure(error):
+    if isinstance(error, (ConnectionError, TimeoutError)):
+        return True
+    try:
+        from botocore.exceptions import (
+            ClientError,
+            ConnectionClosedError,
+            ConnectTimeoutError,
+            EndpointConnectionError,
+            ReadTimeoutError,
+        )
+    except ImportError:
+        return False
+    if isinstance(error, ClientError):
+        return error.response.get("ResponseMetadata", {}).get("HTTPStatusCode") in {429, 500, 502, 503, 504}
+    return isinstance(
+        error, (ConnectionClosedError, ConnectTimeoutError, EndpointConnectionError, ReadTimeoutError)
+    )
 
 
 def _version(value):
@@ -101,6 +126,8 @@ class RetainedS3Originals:
         except RetentionUnavailable:
             raise
         except Exception as error:
+            if _temporary_provider_failure(error):
+                raise RetentionTransportUnavailable("Retained storage is temporarily unavailable") from error
             raise RetentionUnavailable(
                 "The provider could not establish retained original evidence"
             ) from error
@@ -111,6 +138,13 @@ class RetainedS3Originals:
         key_hash = hashlib.sha256(original.key.encode()).hexdigest()
         leaf = f"retained-originals/{original.operation_id.hex}/{key_hash}"
         return validate_key(f"{self._prefix}/{leaf}" if self._prefix else leaf)
+
+    async def require_empty(self, original: OriginalIdentity) -> None:
+        key = self._key(original)
+        async with self._provider_session() as (_, call, _):
+            page = await call("list_object_versions", Bucket=self._bucket, Prefix=key, MaxKeys=2)
+            if page.get("IsTruncated") is not False or page.get("Versions") or page.get("DeleteMarkers"):
+                raise RetentionUnavailable("A new retained original requires an empty version history")
 
     async def create(self, original: OriginalIdentity, body: bytes) -> RetainedVersion:
         key = self._key(original)

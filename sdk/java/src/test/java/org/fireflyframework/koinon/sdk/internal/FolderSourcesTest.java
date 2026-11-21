@@ -53,6 +53,13 @@ final class FolderSourcesTest {
   }
 
   @Test
+  void verificationPagesRoundTripHiddenFileAndLastPage() throws Exception {
+    var wire = "{\"items\":[{\"state\":\"checking\",\"object_id\":null}],\"next_cursor\":null}";
+    var page = codec.decode(wire.getBytes(StandardCharsets.UTF_8), codec.type(FolderUpgradeItemsOutput.class));
+    assertEquals(codec.tree(wire.getBytes(StandardCharsets.UTF_8)), codec.tree(codec.encode(page)));
+  }
+
+  @Test
   void versionedMethodsRetainMountEscapingAndLegacyFamily() throws Exception {
     var paths = new ArrayList<String>();
     var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);

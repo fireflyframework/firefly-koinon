@@ -2,10 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 import json
 
-from http_fixtures import bearer
-from http_fixtures import client as client
-from http_fixtures import oauth_client as oauth_client
 from test_mcp_http import call, create_pat
+
+from tests.mcp.http_fixtures import bearer
+from tests.mcp.http_fixtures import client as client
+from tests.mcp.http_fixtures import oauth_client as oauth_client
 
 
 def proposal(client):

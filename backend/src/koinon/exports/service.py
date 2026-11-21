@@ -338,7 +338,11 @@ class KnowledgeExports:
             raise ServiceUnavailableException(
                 "Source reader is unavailable", code="SOURCE_READER_UNAVAILABLE"
             )
-        operation = await reader.begin(subject, tenant_id, body.reader_source_connections) if reader else None
+        operation = (
+            await reader.begin(subject, tenant_id, body.reader_source_connections, browse=True)
+            if reader
+            else None
+        )
         cursors = self.cursors.get() if self.cursors is not None else None
         cursors = cursors or SourceBrowseCursors()
         binding = sha256(

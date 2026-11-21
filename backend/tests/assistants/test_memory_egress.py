@@ -13,6 +13,34 @@ from koinon.catalog.errors import AccessDenied
 from koinon.tokens.entities import PersonalToken
 
 
+async def test_identity_origin_policy_uses_real_grants_without_catalog_body_hydration(
+    assistants, monkeypatch
+):
+    from types import SimpleNamespace
+
+    service, _ = assistants
+    engine = await native_tokens(assistants, [token_row("identity-origin", ["catalog:read", "chat:use"])])
+    parent = None
+    for kind in ("workspace", "project", "collection", "source", "document"):
+        parent = await service.catalog.create(
+            "issuer|admin", "north", kind=kind, name=kind, parent_id=parent.id if parent else None
+        )
+    origin = SimpleNamespace(access_token_id="identity-origin", scope={"asset_ids": [parent.id]})
+    rows = (SimpleNamespace(payload={"asset_ids": [parent.id], "origin_token_id": "identity-origin"}),)
+
+    async def forbidden_body(*args, **kwargs):
+        pytest.fail("Identity admission loaded a protected catalog body")
+
+    monkeypatch.setattr(service.catalog, "get", forbidden_body)
+    await service.origin_authority("issuer|admin", "north", origin, rows, identities_only=True)
+    async with engine.begin() as connection:
+        await connection.execute(
+            update(PersonalToken).where(PersonalToken.id == "identity-origin").values(revoked_at=timestamp())
+        )
+    with pytest.raises(AccessDenied):
+        await service.origin_authority("issuer|admin", "north", origin, rows, identities_only=True)
+
+
 @pytest.mark.parametrize("retry", [False, True])
 async def test_saved_answer_egress_pins_generation_after_reset_and_origin_revocation(assistants, retry):
     engine = await native_tokens(assistants, [token_row("remembered-origin", ["catalog:read", "chat:use"])])

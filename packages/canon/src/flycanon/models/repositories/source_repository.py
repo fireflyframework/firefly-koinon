@@ -21,6 +21,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from contextlib import asynccontextmanager
 from typing import Any
+from uuid import uuid4
 
 from pyfly.data.relational.datasource_registry import DataSourceRegistry
 from pyfly.data.transaction import infrastructure_unit
@@ -29,6 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from flycanon.models.entities.source import SourceRow
 from flycanon.models.repositories._engine import build_session_factory
+from flycanon.models.repositories.native_writers import claim_source_writes
 
 
 class SourceRepository:
@@ -225,6 +227,9 @@ class SourceRepository:
 
     async def add(self, row: SourceRow) -> SourceRow:
         async with self.session() as session:
+            if row.id is None:
+                row.id = str(uuid4())
+            await claim_source_writes(session, row.tenant_id, row.workspace_id, [row.id])
             session.add(row)
             await session.flush()
             await session.refresh(row)
@@ -232,6 +237,7 @@ class SourceRepository:
 
     async def update(self, row: SourceRow) -> SourceRow:
         async with self.session() as session:
+            await claim_source_writes(session, row.tenant_id, row.workspace_id, [row.id])
             merged = await session.merge(row)
             await session.flush()
             return merged
@@ -242,5 +248,6 @@ class SourceRepository:
         check has already run before anything is removed.
         """
         async with self.session() as session:
+            await claim_source_writes(session, row.tenant_id, row.workspace_id, [row.id])
             merged = await session.merge(row)
             await session.delete(merged)

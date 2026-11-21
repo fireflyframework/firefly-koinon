@@ -9,6 +9,7 @@ koinon:
       enabled: false
       api_role: koinon_catalog
       publisher_role: koinon_answer_publisher
+      executor_role: koinon_bulk_executor
   security:
     issuer: ${KOINON_OIDC_ISSUER}
     client_id: ${KOINON_OIDC_CLIENT_ID}

@@ -3,16 +3,17 @@
 """Fresh remote checks for bounded, locally admitted candidates; not a reusable grant."""
 
 import asyncio
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from pyfly.container import service
 
-from koinon.integrations.content_sources.browse import PersonalSourceBrowser
 from koinon.integrations.content_sources.dtos import Account, Provider, SourceScope, bounded
 from koinon.integrations.content_sources.errors import SourceError
 from koinon.integrations.content_sources.lifecycle import SourceConnectionService, _no_remote_unit
 from koinon.integrations.content_sources.mapping_ancestry import FolderAncestry
+from koinon.integrations.content_sources.provider_ports import ContentSourceFactory
+from koinon.integrations.content_sources.provider_ports import OperationToken as _OperationToken
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,20 +68,9 @@ class RemoteReadObservation:
     connection_revision: int
 
 
-@dataclass(frozen=True, slots=True)
-class _OperationToken:
-    account: Account
-    token: str = field(repr=False)
-
-    async def access_token(self, account: Account) -> str:
-        if account != self.account:
-            raise SourceError("access_denied")
-        return self.token
-
-
 @service(name="content_sources.reader_access")
 class PersonalSourceAccess:
-    def __init__(self, browser: PersonalSourceBrowser, connections: SourceConnectionService):
+    def __init__(self, browser: ContentSourceFactory, connections: SourceConnectionService):
         self.browser, self.connections = browser, connections
         self._slots = asyncio.Semaphore(4)
 
@@ -127,7 +117,7 @@ class PersonalSourceAccess:
                 try:
                     scope = SourceScope(account, target.drive_id)
                     folder = isinstance(target, RemoteFolderReadTarget)
-                    async with self._slots, self.browser._source(scope, tokens) as adapter:
+                    async with self._slots, self.browser.source(scope, tokens) as adapter:
                         item = (
                             await adapter.get_item(target.item_id)
                             if folder
@@ -182,7 +172,7 @@ class PersonalSourceAccess:
                 )
             )
             try:
-                async with self._slots, self.browser._source(scope, tokens) as adapter:
+                async with self._slots, self.browser.source(scope, tokens) as adapter:
                     proof = await FolderAncestry(
                         adapter, scope, max_roots=200, max_depth=256, max_nodes=remaining
                     ).capture(roots)

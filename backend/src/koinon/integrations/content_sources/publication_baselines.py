@@ -15,6 +15,9 @@ from koinon.integrations.content_sources.publication_entities import (
     SourcePublicationBaseline,
     SourcePublicationTarget,
 )
+from koinon.integrations.content_sources.structure_publication_entities import SourceStructurePublication
+from koinon.integrations.content_sources.structure_publication_repository import SourceStructurePublications
+from koinon.integrations.content_sources.sync_entities import SourceFileProcessingResolution
 from koinon.knowledge.bulk.dataset_dtos import DatasetReservation
 from koinon.knowledge.bulk.entities import BulkItem, BulkTableReservation
 from koinon.knowledge.bulk.ports import SourceIntakeAdmission, SourcePublicationBinding
@@ -51,6 +54,53 @@ class CanonicalPublicationPin:
 class SourcePublicationBaselines:
     def __init__(self, session: AsyncSession):
         self.session = session
+
+    async def processing_evidence(self, attempt):
+        if attempt.processing_resolution_id is None:
+            return {}
+        row = await self.session.get(SourceFileProcessingResolution, attempt.processing_resolution_id)
+        if row is None or (row.tenant_id, row.mapping_id, row.object_id, row.generation) != (
+            attempt.tenant_id,
+            attempt.mapping_id,
+            attempt.object_id,
+            attempt.generation,
+        ):
+            raise conflict()
+        return dict(
+            evidence_version=2, processing_resolution_id=row.id, resolution_sha256=row.resolution_sha256
+        )
+
+    async def publication_binding(self, attempt, header) -> SourcePublicationBinding:
+        if header.evidence_version != 2 or header.producer_kind not in {
+            "initial_document",
+            "replace_document",
+        }:
+            return SourcePublicationBinding(attempt.id, header.descriptor_sha256)
+        resolution = await self.session.get(SourceFileProcessingResolution, header.processing_resolution_id)
+        descriptor = header.descriptor_json
+        if resolution is None or (
+            resolution.tenant_id,
+            resolution.mapping_id,
+            resolution.object_id,
+            resolution.generation,
+            resolution.id,
+            resolution.resolution_sha256,
+            resolution.remote_version,
+            resolution.resolved_mode,
+        ) != (
+            attempt.tenant_id,
+            attempt.mapping_id,
+            attempt.object_id,
+            attempt.generation,
+            attempt.processing_resolution_id,
+            descriptor["resolution_sha256"],
+            descriptor["content"]["remote_version"],
+            "document",
+        ):
+            raise conflict()
+        return SourcePublicationBinding(
+            attempt.id, header.descriptor_sha256, resolution.remote_version, resolution.processing_revision
+        )
 
     async def _committed_header(self, attempt, receipt):
         header = await self.session.scalar(
@@ -117,7 +167,10 @@ class SourcePublicationBaselines:
         ):
             raise conflict()
         header.acknowledgement_json = {
-            "schema": "koinon.source-publication-acknowledgement.v1",
+            "schema": "koinon.source-publication-acknowledgement.v2"
+            if header.evidence_version == 2
+            else "koinon.source-publication-acknowledgement.v1",
+            **({"resolution_sha256": header.resolution_sha256} if header.evidence_version == 2 else {}),
             "attempt_id": attempt.id,
             "descriptor_sha256": header.descriptor_sha256,
             "native_receipt": encoded,
@@ -156,14 +209,23 @@ class SourcePublicationBaselines:
     async def current_origin(self, tenant, mapping_id, destination, origin):
         """Compare current canonical state with immutable acknowledged publication evidence."""
         revision = origin.published_local_revision
-        if not isinstance(revision, str) or not revision.startswith("cpv1:"):
+        if not isinstance(revision, str) or not revision.startswith(("cpv1:", "spv1:")):
             raise conflict()
+        structure = None
+        digest = revision[5:]
+        if revision.startswith("spv1:"):
+            structure = await SourceStructurePublications(self.session).resolve(
+                tenant, mapping_id, origin.id, revision
+            )
+            if structure is None:
+                raise conflict()
+            digest = structure.content_acknowledgement_sha256
         header = await self.session.scalar(
             select(SourcePublicationBaseline).where(
                 SourcePublicationBaseline.tenant_id == tenant,
                 SourcePublicationBaseline.mapping_id == mapping_id,
                 SourcePublicationBaseline.object_id == origin.id,
-                SourcePublicationBaseline.acknowledgement_sha256 == revision[5:],
+                SourcePublicationBaseline.acknowledgement_sha256 == digest,
             )
         )
         if header is None or not header.acknowledgement_json:
@@ -173,7 +235,7 @@ class SourcePublicationBaselines:
         expected_version = (
             receipt["source_version_id"] if receipt["domain"] == "canon" else receipt["file_version_id"]
         )
-        live = acknowledgement["live_vector"]
+        live = json.loads(structure.effective_vector_json) if structure else acknowledgement["live_vector"]
         if (
             not 2 <= len(live) <= 19
             or origin.published_native_version_id != expected_version
@@ -202,6 +264,34 @@ class SourcePublicationBaselines:
                 raise conflict()
         return header
 
+    async def previous_structure_id(self, previous, origin):
+        revision = origin.published_local_revision
+        if revision == "cpv1:" + previous.acknowledgement_sha256:
+            return None
+        resolved = await SourceStructurePublications(self.session).resolve(
+            previous.tenant_id, previous.mapping_id, origin.id, revision
+        )
+        if (
+            resolved is None
+            or resolved.content_attempt_id != previous.attempt_id
+            or not resolved.structure_publication_id
+        ):
+            raise conflict()
+        return resolved.structure_publication_id
+
+    async def _structure_predecessor(self, header):
+        if header.previous_structure_publication_id is None:
+            return None
+        proof = await self.session.get(SourceStructurePublication, header.previous_structure_publication_id)
+        if proof is None:
+            raise conflict()
+        resolved = await SourceStructurePublications(self.session).resolve(
+            header.tenant_id, header.mapping_id, header.object_id, "spv1:" + proof.proof_sha256
+        )
+        if resolved is None or resolved.content_attempt_id != header.previous_attempt_id:
+            raise conflict()
+        return resolved
+
     async def pin_existing_targets(self, header, previous, *, members=()):
         """Copy only the acknowledged live predecessor; database checks INSERT provenance."""
         if (
@@ -212,7 +302,13 @@ class SourcePublicationBaselines:
         ):
             raise conflict()
         plans = {member.catalog_table_id: member for member in members}
-        for pin in previous.acknowledgement_json["live_vector"]:
+        structure = await self._structure_predecessor(header)
+        live = (
+            json.loads(structure.effective_vector_json)
+            if structure
+            else previous.acknowledgement_json["live_vector"]
+        )
+        for pin in live:
             retained = dict(pin)
             retained["disposition"] = plans[pin["catalog_id"]].action if pin["role"] == "member" else "retain"
             if pin["role"] == "new_index":
@@ -324,8 +420,17 @@ class SourcePublicationBaselines:
             )
         }
         identity.update(generation=attempt.generation, mapping_revision=attempt.mapping_revision)
+        if header.evidence_version == 2:
+            identity.update(
+                evidence_version=2,
+                processing_resolution_id=header.processing_resolution_id,
+                resolution_sha256=header.resolution_sha256,
+            )
         descriptor = {
-            "schema": "koinon.source-publication-descriptor.v1",
+            "schema": "koinon.source-publication-descriptor.v3"
+            if header.evidence_version == 2
+            else "koinon.source-publication-descriptor.v1",
+            **({"resolution_sha256": header.resolution_sha256} if header.evidence_version == 2 else {}),
             "identity": identity,
             "producer": {"intake_item_id": attempt.intake_item_id, "content_operation_id": None},
             "observation": {
@@ -356,7 +461,7 @@ class SourcePublicationBaselines:
             raise conflict()
         if not header.descriptor_sha256:
             raise conflict()
-        return SourcePublicationBinding(attempt.id, header.descriptor_sha256)
+        return await self.publication_binding(attempt, header)
 
     async def freeze_replacement(self, attempt, admission) -> SourcePublicationBinding:
         header = await self.session.scalar(
@@ -491,8 +596,24 @@ class SourcePublicationBaselines:
             )
         }
         identity.update(generation=attempt.generation, mapping_revision=attempt.mapping_revision)
+        if header.evidence_version == 2:
+            identity.update(
+                evidence_version=2,
+                processing_resolution_id=header.processing_resolution_id,
+                resolution_sha256=header.resolution_sha256,
+            )
+        structure = await self._structure_predecessor(header)
+        if structure:
+            identity["previous_structure_publication_id"] = structure.structure_publication_id
         descriptor = {
-            "schema": "koinon.source-publication-descriptor.v1",
+            "schema": "koinon.source-publication-descriptor.v3"
+            if header.evidence_version == 2
+            else (
+                "koinon.source-publication-descriptor.v2"
+                if structure
+                else "koinon.source-publication-descriptor.v1"
+            ),
+            **({"resolution_sha256": header.resolution_sha256} if header.evidence_version == 2 else {}),
             "identity": identity,
             "producer": {"intake_item_id": None, "content_operation_id": attempt.content_operation_id},
             "observation": {
@@ -506,6 +627,14 @@ class SourcePublicationBaselines:
                 "size_bytes": attempt.size_bytes,
             },
             "previous_acknowledgement_sha256": previous.acknowledgement_sha256,
+            **(
+                {
+                    "previous_effective_revision": structure.effective_revision,
+                    "previous_structure_sha256": structure.effective_revision[5:],
+                }
+                if structure
+                else {}
+            ),
             "native": {
                 "domain": domain,
                 "workspace_id": native["native_workspace_id"],
@@ -560,6 +689,7 @@ class SourcePublicationBaselines:
             source_id=attempt.source_id,
             asset_id=attempt.asset_id,
             producer_kind="initial_" + item.mode,
+            **await self.processing_evidence(attempt),
         )
         self.session.add(header)
         await self.session.flush()

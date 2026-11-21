@@ -9,7 +9,7 @@ from uuid import UUID, uuid4
 from pyfly.container import repository
 from pyfly.data.relational.sqlalchemy import Repository
 from pyfly.kernel import RateLimitException
-from sqlalchemy import delete, exists, func, or_, select, text
+from sqlalchemy import delete, exists, func, or_, select, text, tuple_
 
 from koinon.catalog.entities import Tenant
 from koinon.integrations.content_sources.errors import SourceError
@@ -71,16 +71,47 @@ class SourceMappingValidationRepository(Repository[Validation, UUID]):
             .execution_options(populate_existing=True)
         )
 
+    async def owned_page(self, tenant, actor, *, after=None, limit=26, api_version=1):
+        """Read only recovery metadata; encrypted preparation payloads stay unloaded."""
+        if type(limit) is not int or not 1 <= limit <= 101:
+            raise ValueError("Preparation discovery must be bounded")
+        statement = select(
+            Validation.id,
+            Validation.revision,
+            Validation.state,
+            Validation.session_hash,
+            Validation.created_at,
+            Validation.expires_at,
+        ).where(
+            Validation.tenant_id == tenant,
+            Validation.owner == actor,
+            Validation.api_version == api_version,
+        )
+        if after is not None:
+            statement = statement.where(tuple_(Validation.created_at, Validation.id) < after)
+        return (
+            await self._require_session().execute(
+                statement.order_by(Validation.created_at.desc(), Validation.id.desc()).limit(limit)
+            )
+        ).all()
+
     async def admit(self, row: Validation) -> Validation:
         await self.tenant_lock(row.tenant_id)
         previous = await self.operation(row.tenant_id, row.owner, row.operation_id)
         if previous is not None:
             if (
+                previous.api_version,
                 previous.request_sha256,
                 previous.session_hash,
                 previous.mapping_id,
                 previous.expected_revision,
-            ) != (row.request_sha256, row.session_hash, row.mapping_id, row.expected_revision):
+            ) != (
+                row.api_version,
+                row.request_sha256,
+                row.session_hash,
+                row.mapping_id,
+                row.expected_revision,
+            ):
                 raise _conflict("IDEMPOTENCY_CONFLICT")
             return previous
         headers = (

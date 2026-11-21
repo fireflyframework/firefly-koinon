@@ -47,6 +47,7 @@ from flyquery.core.services.storage.jsonb_normalize import (
     normalize_governance_json,
     normalize_synonyms_json,
 )
+from flyquery.native_writers import claim_dataset_writes
 
 _SYNTHETIC_HEADER = re.compile(r"(?i)^(column|col|unnamed|field|sheet)[\s_:.\-]*\d*$")
 
@@ -217,6 +218,7 @@ async def run_reconcile(
         scoped(lineage.StructuredStagePhase.RECONCILE_WRITE, snapshot_id),
         infrastructure_unit(session_factory) as s,
     ):
+        await claim_dataset_writes(s, tenant_id, workspace_id, [dataset_id])
         await s.execute(
             sa.text(
                 """

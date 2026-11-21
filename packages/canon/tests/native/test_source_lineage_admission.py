@@ -191,7 +191,9 @@ def intake_fixture(lineage, repositories, normalized=b"normalized text", *, norm
             embeddings=SimpleNamespace(
                 model="controlled", embed=AsyncMock(side_effect=lambda texts: [[1.0] for _ in texts])
             ),
-            indexer=SimpleNamespace(replace_for_source=AsyncMock(return_value=1)),
+            indexer=SimpleNamespace(
+                supports_source_publication=True, replace_for_source=AsyncMock(return_value=1)
+            ),
             metadata_extractor=SimpleNamespace(
                 extract=Mock(return_value=SimpleNamespace(to_dict=lambda: {}))
             ),

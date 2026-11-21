@@ -340,6 +340,8 @@ class NativeDomains:
         validate_publication=None,
         content_file=None,
         _source_publication=None,
+        source_revision: str | None = None,
+        processor_revision: str | None = None,
     ):
         from flycanon.core.services.sources.intake_service import IntakeService
         from flycanon.interfaces.dtos.source import SourceMetadata, SubmitSourceRequest
@@ -364,6 +366,11 @@ class NativeDomains:
                 logical_source_key=source_catalog_id,
                 operation_id=f"upload:{source_catalog_id}",
                 authorize_commit=authorize_commit,
+                **(
+                    {"source_revision": source_revision, "processor_revision": processor_revision}
+                    if source_revision is not None
+                    else {}
+                ),
                 **({"source_publication": _source_publication} if _source_publication is not None else {}),
                 **(
                     {
@@ -918,6 +925,8 @@ class NativeDomains:
         expected_extraction_id=None,
         _publication_guard=None,
         _source_publication=None,
+        source_revision: str | None = None,
+        processor_revision: str | None = None,
     ):
         if _source_publication is not None and (
             not logical_source_key or not operation_id or _publication_guard is None
@@ -943,6 +952,8 @@ class NativeDomains:
                 expected_source_version_id=expected_source_version_id,
                 expected_extraction_id=expected_extraction_id,
                 **({"_publication_guard": _publication_guard} if _publication_guard is not None else {}),
+                source_revision=source_revision,
+                processor_revision=processor_revision,
                 **({"_source_publication": _source_publication} if _source_publication is not None else {}),
             )
         from flycanon.core.services.sources.intake_service import IntakeService

@@ -47,6 +47,29 @@ import type {
 } from './mapping-contracts';
 import { policyFormats } from './mapping-contracts';
 registerKoinonSpanish(SOURCE_SPANISH);
+const capacityMessages = [
+  {
+    code: 'BULK_RETAINED_ITEM_LIMIT',
+    guidance: 'Ask an administrator to review the retained item limit.',
+    usage: 'Retained files: {used} of {limit}.',
+  },
+  {
+    code: 'BULK_HISTORY_LIMIT',
+    guidance: 'Batch history is full. Ask an administrator to review the recorded batches.',
+    usage: 'Batch history slots used: {used} of {limit}.',
+  },
+  {
+    code: 'BULK_BATCH_LIMIT',
+    guidance: 'Wait for active imports to finish before more files can be imported.',
+    usage: 'Active batches: {used} of {limit}.',
+  },
+  {
+    code: 'BULK_QUOTA_EXCEEDED',
+    guidance:
+      'This import would exceed the storage limit. Ask an administrator to review storage capacity.',
+    usage: 'Storage used: {used} of {limit} bytes.',
+  },
+];
 type Screen = 'list' | 'detail' | 'content' | 'structure' | 'updates' | 'review';
 interface SynchronizationDraft {
   authority: string;
@@ -57,6 +80,7 @@ interface SynchronizationDraft {
     connectionId: string;
     destination: Destination | null;
     mode: 'document' | 'dataset';
+    upgradeProcessing?: boolean;
     hierarchy: 'preserve' | 'flatten';
     recursive: boolean;
     formats: string[];
@@ -130,7 +154,9 @@ export class KoinonSynchronizationPage {
   folderName = '';
   private confirmationTrigger?: HTMLElement;
   private tableReviewTrigger?: HTMLElement;
-  readonly confirmation = signal<'pause' | 'retire' | 'abandon' | 'cancel' | null>(null);
+  readonly confirmation = signal<
+    'pause' | 'retire' | 'abandon' | 'cancel' | 'cancel-verification' | null
+  >(null);
   readonly account = computed(
     () => this.accounts.page().items.find((row) => row.id === this.connectionId()) ?? null,
   );
@@ -142,6 +168,45 @@ export class KoinonSynchronizationPage {
   }
   readonly policyFormats = policyFormats;
   readonly legacy = computed(() => this.retainedPolicy()?.schema_version === 1);
+  readonly upgrading = computed(
+    () =>
+      this.state.detail()?.policy.schema_version === 1 &&
+      (this.retainedPolicy()?.schema_version === 2 ||
+        this.state.review()?.normalized_policy.schema_version === 2),
+  );
+  canUpgrade(mapping: SourceMapping) {
+    return (
+      mapping.status === 'paused' &&
+      mapping.policy.schema_version === 1 &&
+      mapping.compatibility === 'legacy_single_mode' &&
+      !!mapping.presentation.source_root &&
+      !mapping.presentation.unavailable_reason &&
+      this.state.canReviewFolder()
+    );
+  }
+  private upgradePolicy(mapping: SourceMapping): MappingPolicy | null {
+    const routes = this.state.capabilities()?.folder_processing;
+    if (!this.canUpgrade(mapping) || mapping.policy.schema_version !== 1 || !routes) return null;
+    const current = mapping.policy;
+    return {
+      connection_id: current.connection_id,
+      drive_id: current.drive_id,
+      root_id: current.root_id,
+      destination: current.destination,
+      recursive: current.recursive,
+      hierarchy: current.hierarchy,
+      excluded_ids: [...current.excluded_ids],
+      removal_policy: current.removal_policy,
+      schedule: current.schedule,
+      schema_version: 2,
+      source_kind: 'folder',
+      processing_policy: {
+        kind: 'by_file_type',
+        routing_revision: routes.routing_revision,
+        included_formats: routes.routes.map((route) => route.format),
+      },
+    };
+  }
   readonly availableFormats = computed(() =>
     this.legacy()
       ? (this.accounts.capabilities()?.formats.filter((format) => format.mode === this.mode()) ??
@@ -205,6 +270,24 @@ export class KoinonSynchronizationPage {
         controller.abort();
       });
     });
+    effect((onCleanup) => {
+      const status = this.state.verification();
+      if (
+        !this.visible() ||
+        !this.authorized() ||
+        this.screen() !== 'review' ||
+        this.state.upgrade()?.renewal ||
+        this.state.review() ||
+        this.state.verificationItems() ||
+        (status?.state !== 'enumerating' && status?.state !== 'verifying')
+      )
+        return;
+      const delay = Math.max(15000, (status.retry_after ?? 0) * 1000);
+      // A long server retry deadline leaves the manual check available without overflowing a browser timer.
+      if (delay > 2147483647) return;
+      const timer = setInterval(() => void this.state.verificationRequest('status'), delay);
+      onCleanup(() => clearInterval(timer));
+    });
     effect(() => {
       this.state.identity();
       this.f.context();
@@ -266,36 +349,57 @@ export class KoinonSynchronizationPage {
       if (this.accounts.capabilities()?.synchronization_available) {
         await this.state.load();
         const restoredMapping = await this.state.restoreRecovery();
-        const policy = this.state.preparedPolicy();
-        if (policy) {
-          this.connectionId.set(policy.connection_id);
-          if (policy.schema_version === 1) this.mode.set(policy.mode);
-          this.hierarchy.set(policy.hierarchy);
-          this.recursive.set(policy.recursive);
-          this.formats.set([...policyFormats(policy)]);
-          this.removal.set(policy.removal_policy);
-          this.destination.set(policy.destination);
-          this.scheduleKind.set(
-            policy.schedule.kind === 'calendar'
-              ? policy.schedule.weekdays.length === 7
-                ? 'daily'
-                : 'weekly'
-              : policy.schedule.kind,
-          );
-          if (policy.schedule.kind === 'interval')
-            this.intervalMinutes.set(policy.schedule.seconds / 60);
-          if (policy.schedule.kind === 'calendar') {
-            this.timezone.set(policy.schedule.timezone);
-            this.localTime.set(policy.schedule.time);
-            this.weekdays.set([...policy.schedule.weekdays]);
-          }
-        }
-        if (this.state.preparation() || this.state.preparationUncertain() || this.state.review())
+        this.restorePreparedInputs(restoredMapping);
+        if (
+          this.state.upgrade() ||
+          this.state.preparation() ||
+          this.state.preparationUncertain() ||
+          this.state.review()
+        )
           this.show('review');
         else if (this.state.detail()) this.show('detail');
         await this.restoreReturnDraft(restoredMapping);
       }
     });
+  }
+  private restorePreparedInputs(restoredMapping: SourceMapping | null) {
+    const policy = this.state.preparedPolicy();
+    if (policy) {
+      if (restoredMapping) {
+        this.editingId.set(restoredMapping.id);
+        this.legacyFile.set(restoredMapping.compatibility === 'legacy_file');
+        this.retainedPolicy.set(policy);
+        this.retainedPresentation.set(restoredMapping.presentation);
+        if (policy.destination.parent_id === restoredMapping.policy.destination.parent_id) {
+          this.destinationName.set(
+            restoredMapping.presentation.destination?.segments
+              .map((segment) => segment.name)
+              .join(' / ') ?? '',
+          );
+        }
+      }
+      this.connectionId.set(policy.connection_id);
+      if (policy.schema_version === 1) this.mode.set(policy.mode);
+      this.hierarchy.set(policy.hierarchy);
+      this.recursive.set(policy.recursive);
+      this.formats.set([...policyFormats(policy)]);
+      this.removal.set(policy.removal_policy);
+      this.destination.set(policy.destination);
+      this.scheduleKind.set(
+        policy.schedule.kind === 'calendar'
+          ? policy.schedule.weekdays.length === 7
+            ? 'daily'
+            : 'weekly'
+          : policy.schedule.kind,
+      );
+      if (policy.schedule.kind === 'interval')
+        this.intervalMinutes.set(policy.schedule.seconds / 60);
+      if (policy.schedule.kind === 'calendar') {
+        this.timezone.set(policy.schedule.timezone);
+        this.localTime.set(policy.schedule.time);
+        this.weekdays.set([...policy.schedule.weekdays]);
+      }
+    }
   }
   private resetDraft() {
     this.draftIdentity.set(this.state.identity());
@@ -520,6 +624,69 @@ export class KoinonSynchronizationPage {
       if (!(await this.state.resumePreparation())) break;
     }
   }
+  private focusVerification() {
+    afterNextRender(
+      () => this.host.nativeElement.querySelector<HTMLElement>('#verification-heading')?.focus(),
+      { injector: this.injector },
+    );
+  }
+  startVerification() {
+    this.tasks.run(async () => {
+      if (await this.state.startVerification()) this.focusVerification();
+    });
+  }
+  checkVerification() {
+    this.tasks.run(() =>
+      this.state.verificationRequest(this.state.upgrade()?.operationId ? 'status' : 'start'),
+    );
+  }
+  renewVerification() {
+    this.tasks.run(async () => {
+      if (await this.state.verificationRequest('renew')) this.focusVerification();
+    });
+  }
+  finishVerification() {
+    this.tasks.run(async () => {
+      if (await this.state.finishVerification()) {
+        this.show('detail');
+        await this.state.loadRuns();
+      }
+    });
+  }
+  prepareVerificationAgain() {
+    this.tasks.run(async () => {
+      if (await this.state.prepareVerificationAgain()) await this.continuePreparation();
+    });
+  }
+  verificationItemLabel(state: string) {
+    const labels: Record<string, string> = {
+      pending: 'Waiting to verify',
+      checking: 'Checking file',
+      retrying: 'Waiting to retry',
+      verified: 'Verified',
+      stopped: 'Stopped',
+      access_required: 'Access required',
+      needs_review: 'Needs review',
+      expired: 'Expired',
+      canceled: 'Canceled',
+    };
+    return labels[state] ?? 'Status unavailable';
+  }
+  verificationLabel(state: string) {
+    const labels: Record<string, string> = {
+      enumerating: 'Finding existing imports…',
+      verifying: 'Verifying existing imports…',
+      ready: 'Verification complete. Review the proposed changes.',
+      needs_review:
+        'The existing imports have changed or need attention. Check the imported files before preparing again.',
+      access_required:
+        'Access to existing imports is required. Restore access before preparing again.',
+      canceled: 'Verification canceled. The synchronization is paused.',
+      expired: 'Verification expired. Prepare the folder again.',
+      applied: 'Processing updated. Resume the synchronization when you are ready.',
+    };
+    return labels[state] ?? 'Check verification';
+  }
   reviewPreparation() {
     this.tasks.run(() => this.state.reviewPreparation());
   }
@@ -529,7 +696,11 @@ export class KoinonSynchronizationPage {
   confirmChange() {
     const action = this.confirmation();
     this.confirmation.set(null);
-    if (action === 'abandon') this.tasks.run(() => this.state.abandonPreparation());
+    if (action === 'cancel-verification')
+      this.tasks.run(async () => {
+        if (await this.state.verificationRequest('cancel')) this.focusVerification();
+      });
+    else if (action === 'abandon') this.tasks.run(() => this.state.abandonPreparation());
     else if (action === 'cancel') this.tasks.run(() => this.state.runCommand('cancel'));
     else if (action) this.command(action);
   }
@@ -574,15 +745,33 @@ export class KoinonSynchronizationPage {
       SOURCE_LOCAL_EDIT: 'Local changes were found. Koinon will keep them.',
       SOURCE_CHANGED: 'The selection changed. Prepare it again.',
       SOURCE_AUTHORITY_CHANGED: 'Access changed. Check your account and try again.',
-      SOURCE_SCAN_LIMIT_EXCEEDED:
-        'The selection exceeds the preparation limit. Choose fewer files.',
+      SOURCE_SCAN_LIMIT_EXCEEDED: this.editingId()
+        ? 'This selection exceeds the preparation limit. Ask an administrator to review the limit.'
+        : 'This folder exceeds the preparation limit. Choose a smaller subfolder.',
       SOURCE_VALIDATION_CAPACITY:
         'Preparation capacity is full. Check your existing preparation before trying again.',
       SOURCE_UNAVAILABLE: 'Source access could not be checked. Try again.',
       SOURCE_VALIDATION_REFRESH_REQUIRED: 'The selection changed. Prepare it again.',
-      SOURCE_INVALID_SELECTION: 'Choose a supported file or folder.',
+      SOURCE_INVALID_SELECTION: this.editingId()
+        ? 'Check that your connected account can still access the original source.'
+        : 'Choose a source folder your connected account can access.',
     };
     return reasons[reason ?? ''] ?? '';
+  }
+  capacityMessage(counters: Record<string, number> | undefined) {
+    if (!counters) return '';
+    const capacity = capacityMessages.find(({ code }) => counters[code] > 0);
+    if (!capacity) return '';
+    const message = this.i18n.text(capacity.guidance);
+    const used = counters['capacity_used'],
+      limit = counters['capacity_limit'];
+    if (!Number.isSafeInteger(used) || !Number.isSafeInteger(limit)) return message;
+    const usage = this.i18n.text(capacity.usage);
+    return (
+      message +
+      ' ' +
+      usage.replace('{used}', this.i18n.value(used)).replace('{limit}', this.i18n.value(limit))
+    );
   }
   itemReason(code: string | null | undefined) {
     const reasons: Record<string, string> = {
@@ -639,6 +828,12 @@ export class KoinonSynchronizationPage {
   open(id: string) {
     this.tasks.run(async () => {
       if (await this.state.open(id)) {
+        const restored = await this.state.restoreRecovery(id);
+        if (restored && this.state.upgrade()) {
+          this.restorePreparedInputs(restored);
+          this.show('review');
+          return;
+        }
         this.show('detail');
         await this.state.loadRuns();
       }
@@ -674,6 +869,7 @@ export class KoinonSynchronizationPage {
       connectionId: this.connectionId(),
       destination: this.destination() ? { ...this.destination()! } : null,
       mode: this.mode(),
+      upgradeProcessing: this.upgrading(),
       hierarchy: this.hierarchy(),
       recursive: this.recursive(),
       formats: [...this.formats()],
@@ -698,7 +894,8 @@ export class KoinonSynchronizationPage {
     this.returnDraftConsumed.emit();
     if (this.state.uncertain()) return;
     const resumeReview =
-      draft.screen === 'review' && !!(this.state.preparation() || this.state.review());
+      draft.screen === 'review' &&
+      !!(this.state.upgrade() || this.state.preparation() || this.state.review());
     const inputs = resumeReview ? this.draftInputs() : draft.inputs;
     const preparedPolicy = resumeReview ? this.state.preparedPolicy() : null;
     const context = this.f.context();
@@ -725,8 +922,13 @@ export class KoinonSynchronizationPage {
       }
       this.editingId.set(mapping.id);
       this.legacyFile.set(mapping.compatibility === 'legacy_file');
+      const draftPolicy = inputs.upgradeProcessing ? this.upgradePolicy(mapping) : mapping.policy;
+      if (!draftPolicy) {
+        this.show('detail');
+        return;
+      }
       this.retainedPolicy.set({
-        ...structuredClone(mapping.policy),
+        ...structuredClone(draftPolicy),
         excluded_ids: [...(preparedPolicy?.excluded_ids ?? mapping.policy.excluded_ids)],
       });
       this.retainedPresentation.set(mapping.presentation);
@@ -768,7 +970,7 @@ export class KoinonSynchronizationPage {
     this.sourceRecheck.set(!mapping && !!draft.selection);
     this.show(resumeReview ? 'review' : 'content');
   }
-  edit() {
+  edit(upgradeProcessing = false) {
     const current = this.state.detail();
     if (!current || this.state.loading() || this.state.uncertain()) return;
     const identity = this.state.identity(),
@@ -784,8 +986,13 @@ export class KoinonSynchronizationPage {
       )
         return;
       this.editingId.set(fresh.id);
+      const policy = upgradeProcessing ? this.upgradePolicy(fresh) : fresh.policy;
+      if (!policy) {
+        this.show('detail');
+        return;
+      }
       this.legacyFile.set(fresh.compatibility === 'legacy_file');
-      this.retainedPolicy.set(structuredClone(fresh.policy));
+      this.retainedPolicy.set(structuredClone(policy));
       this.retainedPresentation.set(fresh.presentation);
       this.destination.set({ ...fresh.policy.destination });
       this.destinationName.set(
@@ -795,7 +1002,7 @@ export class KoinonSynchronizationPage {
       if (fresh.policy.schema_version === 1) this.mode.set(fresh.policy.mode);
       this.hierarchy.set(fresh.policy.hierarchy);
       this.recursive.set(fresh.policy.recursive);
-      this.formats.set([...policyFormats(fresh.policy)]);
+      this.formats.set([...policyFormats(policy)]);
       this.removal.set(fresh.policy.removal_policy);
       const schedule = fresh.policy.schedule;
       this.scheduleKind.set(
@@ -819,7 +1026,7 @@ export class KoinonSynchronizationPage {
     this.resetDraft();
     this.show('detail');
   }
-  confirm(action: 'pause' | 'retire' | 'abandon' | 'cancel', event: Event) {
+  confirm(action: 'pause' | 'retire' | 'abandon' | 'cancel' | 'cancel-verification', event: Event) {
     this.confirmationTrigger = event.currentTarget as HTMLElement;
     this.confirmation.set(action);
   }

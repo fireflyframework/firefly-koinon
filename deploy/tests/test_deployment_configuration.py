@@ -185,6 +185,14 @@ def test_fresh_environment_uses_isolated_proof_process_credentials(tmp_path):
     assert maintenance_url.password not in (directory / "runtime.env").read_text()
     assert maintenance_url.password not in (directory / "worker.env").read_text()
     assert "KOINON_MASTER_KEY" not in maintenance
+    claimed = make_url(worker["KOINON_CLAIMED_DATABASE_URL"])
+    assert claimed.username == "koinon_bulk_executor"
+    assert claimed.password not in {api_url.password, worker_url.password, maintenance_url.password}
+    assert migration["KOINON_CLAIMED_DATABASE_URL"] == worker["KOINON_CLAIMED_DATABASE_URL"]
+    assert "KOINON_CLAIMED_DATABASE_URL" not in api
+    assert "KOINON_CLAIMED_DATABASE_URL" not in maintenance
+    unit = (DEPLOY / "production/conversation-worker.service").read_text()
+    assert "EnvironmentFile=/etc/koinon/worker.env" in unit
 
 
 def test_proof_role_configuration_requires_two_isolated_process_urls(monkeypatch):

@@ -69,12 +69,25 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 240
     env:
+      KOINON_CONTENT_SOURCES_TEST_PG_URL: postgresql://postgres@127.0.0.1:5439/postgres
       ARCH: ${{ matrix.arch }}
       SOURCE_COMMIT: ${{ inputs.source_commit }}
       RELEASE_VERSION: ${{ inputs.version }}
       DOCKER_CONTEXT: default
       BUILDX_METADATA_PROVENANCE: max
       PYTHONDONTWRITEBYTECODE: '1'
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - '127.0.0.1:5439:5432'
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -122,13 +135,13 @@ jobs:
             truncate --size=1G "$volumes/$role.ext4"
             mkfs.ext4 -q "$volumes/$role.ext4"
             sudo mount -o loop,nodev,nosuid "$volumes/$role.ext4" "$volumes/$role"
-            sudo install -d -o 65534 -g 65534 -m 0700 "$volumes/$role/content"
+            sudo install -d -o 65534 -g 65534 -m 0700 "$volumes/$role/content" "$volumes/$role/projection"
           done
       - name: Build and qualify the native Docker candidates
         run: |
           python -m pip install uv==0.11.19
-          export UV_PROJECT_ENVIRONMENT="$RUNNER_TEMP/canon-environment"
-          uv sync --project source/packages/canon --locked --extra dev
+          export UV_PROJECT_ENVIRONMENT="$RUNNER_TEMP/projection-environment"
+          uv sync --project source/backend --locked --extra dev --group minio-tests
           export KOINON_CHROMA_REFERENCE_VOLUMES="$RUNNER_TEMP/chroma-volumes"
           export KOINON_CHROMA_TEST_PYTHON="$UV_PROJECT_ENVIRONMENT/bin/python"
           (cd source && python deploy/chroma/qualify.py --platform "linux/$ARCH" --output "$RUNNER_TEMP/chroma")

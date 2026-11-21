@@ -82,6 +82,12 @@ class Observer:
         if self.revoked:
             raise ServiceUnavailableException("Evidence authorization ended", code="SCOPE_REVOKED")
 
+    async def authorize_document_pins(self, pins):
+        expected = provenance.DocumentCandidatePin("", "source", "fixture-version", "fixture-extraction")
+        assert pins == (expected,)
+        if self.revoked:
+            raise ServiceUnavailableException("Evidence authorization ended", code="SCOPE_REVOKED")
+
     def document_origin(self, *args):
         pass
 

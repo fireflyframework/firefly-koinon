@@ -134,6 +134,7 @@ def area_for(operation: dict[str, Any]) -> str:
         "FolderMappingController",
         "FolderMappingValidationController",
         "FolderCapabilitiesController",
+        "FolderUpgradeController",
     }:
         return "sources"
     if controller == "KnowledgeController":

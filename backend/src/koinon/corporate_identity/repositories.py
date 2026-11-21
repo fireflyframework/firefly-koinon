@@ -102,6 +102,7 @@ class CorporateGrantRepository(Repository[CorporateGrant, str]):
                     CorporateMapping.workspace_id == CorporateGrant.workspace_id,
                 ),
             )
+            .execution_options(populate_existing=True)
         )
         return list((await self._require_session().execute(statement)).all())
 

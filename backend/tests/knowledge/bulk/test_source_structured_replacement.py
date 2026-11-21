@@ -507,7 +507,7 @@ async def native_replacement(tmp_path, monkeypatch, record_property):
     if not uri:
         pytest.skip("Requires the explicitly owned source PostgreSQL fixture")
     base = make_url(uri)
-    assert base.host == "127.0.0.1" and base.port == 55439
+    assert base.host == "127.0.0.1" and base.port not in (None, 18783)
     database = "replacement_native_" + uuid4().hex[:12]
     with psycopg.connect(uri, autocommit=True) as admin:
         admin.execute(

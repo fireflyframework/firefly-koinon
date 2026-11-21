@@ -25,6 +25,23 @@ from koinon.catalog.history_entities import RetainedTransactionId
 class SourcePublicationBaseline(Base):
     __tablename__ = "koinon_content_publication_baselines"
     __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "mapping_id", "object_id", "processing_resolution_id"],
+            [
+                "koinon_content_file_processing_resolutions.tenant_id",
+                "koinon_content_file_processing_resolutions.mapping_id",
+                "koinon_content_file_processing_resolutions.object_id",
+                "koinon_content_file_processing_resolutions.id",
+            ],
+            name="fk_content_publication_resolution",
+            use_alter=True,
+        ),
+        CheckConstraint(
+            "(evidence_version=1 AND processing_resolution_id IS NULL AND resolution_sha256 IS NULL) OR "
+            "(evidence_version=2 AND processing_resolution_id IS NOT NULL AND resolution_sha256 IS NOT NULL)",
+            name="ck_content_publication_resolution",
+        ),
+        Index("ix_content_publication_resolution", "processing_resolution_id"),
         UniqueConstraint("attempt_id", "tenant_id", name="uq_content_publication_scope"),
         Index("ix_content_publication_object", "tenant_id", "object_id", "attempt_id"),
         Index("ix_content_publication_previous", "previous_attempt_id"),
@@ -66,6 +83,9 @@ class SourcePublicationBaseline(Base):
     source_id: Mapped[str] = mapped_column(String(64))
     asset_id: Mapped[str] = mapped_column(String(64))
     producer_kind: Mapped[str] = mapped_column(String(32))
+    evidence_version: Mapped[int] = mapped_column(default=1, server_default="1")
+    processing_resolution_id: Mapped[str | None] = mapped_column(String(64))
+    resolution_sha256: Mapped[str | None] = mapped_column(String(64))
     previous_attempt_id: Mapped[str | None] = mapped_column(
         String(64), ForeignKey("koinon_content_publication_baselines.attempt_id"), nullable=True
     )

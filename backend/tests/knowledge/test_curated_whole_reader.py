@@ -11,6 +11,7 @@ from test_curated_whole_views import _inputs
 
 from koinon.catalog.errors import AccessDenied
 from koinon.knowledge.capture_dtos import NativeDatabaseContext
+from koinon.knowledge.curated.reads import CuratedKnowledgeReads
 from koinon.knowledge.curated.release_dtos import CuratedReleaseStamp
 
 
@@ -32,11 +33,13 @@ def _reader():
         serving_version=1,
         serving_operation_id="approved-operation",
     )
-    reads = SimpleNamespace(
-        scope=AsyncMock(return_value=(entry, state)),
-        version=AsyncMock(return_value=value),
-        authority=SimpleNamespace(catalog=SimpleNamespace(authorize=AsyncMock())),
+    reads = CuratedKnowledgeReads(
+        SimpleNamespace(catalog=SimpleNamespace(authorize=AsyncMock())),
+        native=None,
+        datasources=None,
     )
+    reads.scope = AsyncMock(return_value=(entry, state))
+    reads.version = AsyncMock(return_value=value)
     projection = dtos.CuratedProjection(parts, NativeDatabaseContext("sqlite", None, None, None))
     repository = SimpleNamespace(assert_serving=AsyncMock(), read=AsyncMock(return_value=projection))
     cls = import_module("koinon.knowledge.curated.whole").CuratedWholeVersionReader

@@ -26,13 +26,20 @@ def _local_factory(tmp: Path):
     return LocalFsObjectStore(base=str(tmp), presign_ttl_s=60)
 
 
+@pytest.fixture(autouse=True)
+def configure_env(monkeypatch):
+    """Exercise the storage adapter directly without starting the application or database."""
+    monkeypatch.setenv("FLYQUERY_RUN_MIGRATIONS", "false")
+
+
 @pytest.fixture(params=["local", "s3", "gcs", "azure"])
-def store(request, tmp_path, minio_container, fake_gcs_container, azurite_container):
+def store(request, tmp_path):
     if request.param == "local":
         return _local_factory(tmp_path)
     if request.param == "s3":
         from flyquery.core.services.storage.adapters.s3 import S3ObjectStore
 
+        minio_container = request.getfixturevalue("minio_container")
         cfg = minio_container.get_config()
         return S3ObjectStore(
             base="s3://flyquery-test",
@@ -42,6 +49,7 @@ def store(request, tmp_path, minio_container, fake_gcs_container, azurite_contai
             presign_ttl_s=60,
         )
     if request.param == "gcs":
+        fake_gcs_container = request.getfixturevalue("fake_gcs_container")
         if fake_gcs_container is None:
             pytest.skip("fake-gcs-server container unavailable")
         pytest.importorskip("google.cloud.storage", reason="[gcs] extra not installed")
@@ -67,9 +75,8 @@ def store(request, tmp_path, minio_container, fake_gcs_container, azurite_contai
             presign_ttl_s=60,
         )
     if request.param == "azure":
-        if azurite_container is None:
-            pytest.skip("Azurite container unavailable")
         pytest.importorskip("azure.storage.blob", reason="[azure] extra not installed")
+        azurite_container = request.getfixturevalue("azurite_container")
         from azure.core.exceptions import ResourceExistsError
         from azure.storage.blob import BlobServiceClient
 
@@ -152,6 +159,16 @@ async def test_copy(store) -> None:
 async def test_rejects_path_traversal(store) -> None:
     with pytest.raises(ValueError):
         await store.put("../escape/secret", b"x", content_type="text/plain")
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_local_object_names_are_relative_to_the_store(tmp_path):
+    store = _local_factory(tmp_path)
+    key = "reports/quarter.pdf"
+    assert await store.presign_get(key, ttl_s=60) == (tmp_path / key).as_uri()
+    with pytest.raises(ValueError):
+        await store.presign_get(str(tmp_path / key), ttl_s=60)
 
 
 @pytest.mark.integration

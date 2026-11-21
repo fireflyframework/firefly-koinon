@@ -33,6 +33,196 @@ from koinon.jobs.entities import Job
 from koinon.security.authority import primary_authority
 
 
+@pytest.mark.integration
+@pytest.mark.parametrize("lifecycle", ["postgres"], indirect=True)
+@pytest.mark.parametrize("supported", [True, False])
+async def test_completion_evidence_is_bounded_and_unsupported_is_not_intentional_exclusion(
+    empty_listing, supported
+):
+    from sqlalchemy import func
+
+    from koinon.integrations.content_sources.dtos import RemoteItem, SourceScope
+    from koinon.integrations.content_sources.sync_checkpoints import SourceCheckpoints
+    from koinon.integrations.content_sources.sync_entities import SourceSyncCompletionEvidence
+    from koinon.integrations.content_sources.sync_runs import SourceRunRepository
+    from koinon.integrations.content_sources.sync_walk import WalkItem, WalkPage
+
+    review = empty_listing
+    policies, mappings = review.context.get_bean(SourcePolicies), review.context.get_bean(SourceMappings)
+    reviewed = await policies.review(
+        "issuer|alice",
+        "tenant",
+        "browser-a",
+        SourcePolicyReviewInput(
+            **{**review.request.model_dump(), "formats": [".txt"]},
+            operation_id=str(uuid4()),
+        ),
+    )
+    await policies.apply(
+        "issuer|alice",
+        "tenant",
+        "browser-a",
+        reviewed.mapping_id,
+        SourcePolicyApplyInput(
+            operation_id=str(uuid4()),
+            expected_revision=1,
+            review_id=reviewed.policy_id,
+            review_digest=reviewed.review_digest,
+        ),
+    )
+    queued = await mappings.execute(
+        "issuer|alice",
+        "tenant",
+        reviewed.mapping_id,
+        "sync",
+        SourceControlInput(operation_id=str(uuid4()), expected_revision=1),
+    )
+    assert review.connection.account is not None
+    scope = SourceScope(review.connection.account, "drive")
+    async with primary_authority(read_only=False):
+        session = review.records._require_session()
+        lease = await SourceRunRepository(session=session).claim(
+            "tenant", "issuer|alice", queued.run_id, "worker"
+        )
+        state = await session.get(SourceSyncState, reviewed.mapping_id)
+        state.scan_max_items, state.scan_observed_count = 500, 0
+        state.revision += 1
+        await session.flush()
+        for page, size in enumerate((100, 100, 1)):
+            entries = tuple(
+                WalkItem(
+                    RemoteItem(
+                        scope,
+                        f"file-{page}-{index}",
+                        "Skip.pdf" if supported else "Unknown.exe",
+                        "file",
+                        "v1",
+                        1,
+                        "application/octet-stream",
+                        ("selected",),
+                        True,
+                    ),
+                    ("selected",),
+                )
+                for index in range(size)
+            )
+            await SourceCheckpoints(session=session).append(
+                lease,
+                page,
+                WalkPage(entries, None if page == 2 else {"next": True}, page == 2, size),
+                cursor_ciphertext=None if page == 2 else b"encrypted",
+            )
+        mapping, _, policy = await mappings._scope("issuer|alice", "tenant", reviewed.mapping_id)
+    capture = await mappings.remote_capture("issuer|alice", "tenant", mapping, policy)
+    for index in range(3 if supported else 1):
+        async with primary_authority(read_only=False):
+            session = review.records._require_session()
+            finished = await SourceRunRepository(session=session).finish(lease, capture=capture)
+            count = await session.scalar(
+                select(func.count())
+                .select_from(SourceSyncCompletionEvidence)
+                .where(SourceSyncCompletionEvidence.run_id == queued.run_id)
+            )
+            assert count == (min(201, (index + 1) * 100) if supported else 0)
+            assert finished is (not supported or index == 2)
+    async with primary_authority():
+        run = await review.records._require_session().get(SourceSyncRun, queued.run_id)
+        assert run.source_checked_at is not None
+        assert run.completion_outcome == ("no_changes" if supported else None)
+        assert run.status == ("succeeded" if supported else "partial")
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("lifecycle", ["postgres"], indirect=True)
+async def test_empty_complete_run_publishes_atomic_no_changes_fact_and_current_projection(empty_listing):
+    from koinon.integrations.content_sources.sync_checkpoints import SourceCheckpoints
+    from koinon.integrations.content_sources.sync_runs import SourceRunRepository
+    from koinon.integrations.content_sources.sync_walk import WalkPage
+
+    review = empty_listing
+    policies, mappings = review.context.get_bean(SourcePolicies), review.context.get_bean(SourceMappings)
+    reviewed = await policies.review(
+        "issuer|alice",
+        "tenant",
+        "browser-a",
+        SourcePolicyReviewInput(
+            **review.request.model_dump(),
+            operation_id=str(uuid4()),
+        ),
+    )
+    await policies.apply(
+        "issuer|alice",
+        "tenant",
+        "browser-a",
+        reviewed.mapping_id,
+        SourcePolicyApplyInput(
+            operation_id=str(uuid4()),
+            expected_revision=1,
+            review_id=reviewed.policy_id,
+            review_digest=reviewed.review_digest,
+        ),
+    )
+    queued = await mappings.execute(
+        "issuer|alice",
+        "tenant",
+        reviewed.mapping_id,
+        "sync",
+        SourceControlInput(operation_id=str(uuid4()), expected_revision=1),
+    )
+    async with primary_authority(read_only=False):
+        session = review.records._require_session()
+        records = SourceRunRepository(session=session)
+        lease = await records.claim("tenant", "issuer|alice", queued.run_id, "worker")
+        state = await session.get(SourceSyncState, reviewed.mapping_id)
+        state.scan_max_items, state.scan_observed_count = 100, 0
+        state.revision += 1
+        await session.flush()
+        await SourceCheckpoints(session=session).append(
+            lease, 0, WalkPage((), None, True, 0), cursor_ciphertext=None
+        )
+        mapping, _, policy = await mappings._scope("issuer|alice", "tenant", reviewed.mapping_id)
+    capture = await mappings.remote_capture("issuer|alice", "tenant", mapping, policy)
+    async with primary_authority(read_only=False):
+        assert await SourceRunRepository(session=review.records._require_session()).finish(
+            lease, capture=capture
+        )
+    detail = await mappings.get("issuer|alice", "tenant", reviewed.mapping_id)
+    assert detail.operational.current_run is None
+    assert detail.operational.last_complete_check.run_id == queued.run_id
+    assert detail.operational.last_successful_sync.outcome == "no_changes"
+    run = await mappings.run("issuer|alice", "tenant", queued.run_id)
+    assert run.completion_outcome == "no_changes" and run.counters == {} and run.outcomes is None
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("lifecycle", ["postgres"], indirect=True)
+async def test_preparation_processing_revision_blocks_changed_installation_before_review(
+    validation_service, review
+):
+    from flycanon.config import CanonSettings
+
+    from koinon.integrations.content_sources.mapping_validation_entities import SourceMappingValidation
+    from koinon.jobs.errors import JobConflict
+
+    service, body, state = validation_service
+    prepared = await finish_preparation(
+        service, await service.begin_validation("issuer|alice", "tenant", "browser-a", body)
+    )
+    original = service.processing.require(body.mode).revision
+    async with primary_authority():
+        row = await service.records._require_session().get(SourceMappingValidation, prepared.validation_id)
+        assert row.processing_revision == original
+    review.context.get_bean(CanonSettings).chunk_size_tokens += 1
+    calls = state["opens"]
+    request = SourcePolicyReviewInput(
+        **body.selection().model_dump(), operation_id=str(uuid4()), validation_id=prepared.validation_id
+    )
+    with pytest.raises(JobConflict) as caught:
+        await review.context.get_bean(SourcePolicies).review("issuer|alice", "tenant", "browser-a", request)
+    assert caught.value.code == "SOURCE_PROCESSING_CHANGED"
+    assert state["opens"] == calls
+
+
 async def test_policy_deadline_cancels_pending_native_session_read(monkeypatch):
     import asyncio
 
@@ -600,7 +790,7 @@ async def test_mapping_presentation_rechecks_local_access_after_provider_reads(e
 
 @pytest.fixture
 def empty_listing(review, monkeypatch):
-    original = review.service.browser._source
+    original = review.service.browser.source
 
     @asynccontextmanager
     async def source(scope, tokens):
@@ -612,7 +802,7 @@ def empty_listing(review, monkeypatch):
             adapter.children = children
             yield adapter
 
-    monkeypatch.setattr(review.service.browser, "_source", source)
+    monkeypatch.setattr(review.service.browser, "source", source)
     return review
 
 
@@ -625,7 +815,7 @@ async def test_conflicted_review_is_visible_and_cannot_be_applied(review, monkey
     from koinon.catalog.service import CatalogService
     from koinon.integrations.content_sources.dtos import RemoteItem
 
-    original = review.service.browser._source
+    original = review.service.browser.source
 
     @asynccontextmanager
     async def source(scope, tokens):
@@ -650,7 +840,7 @@ async def test_conflicted_review_is_visible_and_cannot_be_applied(review, monkey
             adapter.get_item, adapter.children = read, children
             yield adapter
 
-    monkeypatch.setattr(review.service.browser, "_source", source)
+    monkeypatch.setattr(review.service.browser, "source", source)
     if conflict == "destination_name":
         await review.context.get_bean(CatalogService).create(
             "issuer|alice",

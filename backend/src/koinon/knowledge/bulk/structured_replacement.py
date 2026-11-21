@@ -6,10 +6,12 @@ import hashlib
 import json
 from collections import Counter
 from dataclasses import dataclass
+from pathlib import Path
 from uuid import UUID, uuid5
 
 from flyquery.core.services.ingestion.reader import ProposedTable
 from flyquery.core.services.ingestion.readers.excel_reader import ExcelReader
+from flyquery.core.services.ingestion.stages.parse import _sanitise_name
 from pyfly.kernel import ConflictException
 
 from koinon.integrations.content_sources.mapping_dtos import ReplacementResolutionInput
@@ -102,11 +104,17 @@ def _reliable(key: str) -> bool:
         return False
 
 
+def materialized_table_name(filename: str, proposed_name: str, table_count: int) -> str:
+    """Use the same name as native parsing without changing structural discovery."""
+    return _sanitise_name(Path(filename).stem if table_count == 1 else proposed_name)
+
+
 def plan_members(
     operation_id: UUID,
     baseline: tuple[dict, ...],
     discovered: tuple[DiscoveredMember, ...],
     *,
+    filename: str,
     resolution: ReplacementResolutionInput | None = None,
     object_id: str | None = None,
     remote_version: str | None = None,
@@ -164,7 +172,7 @@ def plan_members(
                 else str(uuid5(operation_id, "catalog:" + item.locator)),
                 snapshot_id=uuid5(operation_id, "snapshot:" + item.locator),
                 ordinal=item.ordinal,
-                name=item.name,
+                name=materialized_table_name(filename, item.name, len(discovered)),
             )
         )
     for identifier in removed:

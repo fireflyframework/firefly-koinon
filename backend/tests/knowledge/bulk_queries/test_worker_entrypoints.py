@@ -4,7 +4,7 @@ import asyncio
 import importlib
 import runpy
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 
@@ -29,11 +29,20 @@ async def test_module_entrypoint_resolves_canonical_managed_worker_without_start
     container.register_instance(worker_type, worker)
     container.register_instance(queue_type, SimpleNamespace())
     context = SimpleNamespace(start=AsyncMock(), stop=AsyncMock(), get_bean=container.resolve)
-    monkeypatch.setattr(
-        koinon.app, "create_application", lambda _: SimpleNamespace(state=SimpleNamespace(context=context))
-    )
+    create = Mock(return_value=SimpleNamespace(state=SimpleNamespace(context=context)))
+    monkeypatch.setattr(koinon.app, "create_application", create)
     monkeypatch.setattr(koinon.operations.configuration, "environment_configuration", lambda: {})
     with pytest.raises(asyncio.CancelledError):
         await namespace["run_worker"]()
+    create.assert_called_once()
+    assert create.call_args.kwargs["role"] == "supervisor"
+    settings = create.call_args.args[0]
+    assert settings["koinon"]["process"]["role"] == "supervisor"
+    assert settings["pyfly"]["scheduling"]["enabled"] is False
+    assert settings["koinon"]["knowledge"]["bulk"] == {
+        "worker_enabled": False,
+        "query_worker_enabled": False,
+    }
+    context.start.assert_awaited_once()
     worker.tick.assert_awaited_once()
     context.stop.assert_awaited_once()

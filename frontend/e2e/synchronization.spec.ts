@@ -124,7 +124,7 @@ const reviewedFolderPolicy = {
     included_formats: ['.pdf', '.docx', '.xlsx'],
   },
 };
-async function service(page: Page, locale = 'en-US') {
+async function service(page: Page, locale = 'en-US', existingFolder = false) {
   const selectedProcessing = { available: true };
   await mockService(page);
   await page.route('**/bff/api/v1/branding/defaults', (route) => route.fulfill({ json: {} }));
@@ -161,8 +161,42 @@ async function service(page: Page, locale = 'en-US') {
   );
   const writes: { path: string; body: Record<string, unknown> }[] = [];
   let policy: Record<string, unknown> | null = null;
+  let validationId = 'validation';
   let active = false;
+  const upgradePath = '/mappings/mapping/upgrade-operations';
+  const upgradeId = '495cfe91-b8cd-4892-ab4e-74a3db377706';
+  const operation = { state: 'enumerating', verified: 0 };
   let started = false;
+  let resumed = false;
+  const priorRun = {
+    id: 'previous-run',
+    mapping_id: 'mapping',
+    policy_revision: 3,
+    control_revision: 8,
+    status: 'succeeded',
+    stopping: false,
+    retry_of_run_id: null,
+    counters: { published: 1 },
+    enumeration_complete: true,
+    created_at: '2026-11-10T00:00:00Z',
+    finished_at: '2026-11-10T00:01:00Z',
+    can_cancel: false,
+    can_retry: false,
+  };
+  const legacyPolicy = {
+    schema_version: 1,
+    mode: 'document',
+    formats: ['.pdf'],
+    connection_id: 'account',
+    drive_id: 'drive',
+    root_id: 'root',
+    destination: reviewedFolderPolicy.destination,
+    recursive: true,
+    hierarchy: 'preserve',
+    excluded_ids: [],
+    removal_policy: 'pause_for_review',
+    schedule: { kind: 'manual' },
+  };
   await page.route('**/content-sources/**', async (route) => {
     const request = route.request(),
       path = new URL(request.url()).pathname.split('/content-sources')[1];
@@ -187,9 +221,11 @@ async function service(page: Page, locale = 'en-US') {
       });
     if (path === '/mapping-validations' || path.startsWith('/mapping-validations/')) {
       const complete = path !== '/mapping-validations';
+      if (!complete && writes.filter((entry) => entry.path === path).length > 1)
+        validationId = 'renewed-validation';
       return route.fulfill({
         json: {
-          validation_id: 'validation',
+          validation_id: validationId,
           revision: complete ? 2 : 1,
           state: complete ? 'complete' : 'scanning',
           expires_at: '2099-01-01T00:00:00Z',
@@ -202,8 +238,12 @@ async function service(page: Page, locale = 'en-US') {
         },
       });
     }
-    if (path === '/mappings/mapping/runs')
-      return route.fulfill({ json: { items: [], next_cursor: null } });
+    if (path === '/mappings/mapping/runs') {
+      const runs = existingFolder ? [priorRun] : [];
+      if (existingFolder && started)
+        runs.unshift({ ...priorRun, id: 'run', status: 'running', policy_revision: 4 });
+      return route.fulfill({ json: { items: runs, next_cursor: null } });
+    }
     if (path === '/runs/run')
       return route.fulfill({
         json: {
@@ -245,7 +285,44 @@ async function service(page: Page, locale = 'en-US') {
           next_cursor: null,
         },
       });
-    if (path === '/mapping-reviews') {
+    if (path === upgradePath + '/' + upgradeId + '/items') {
+      const query = new URL(request.url()).searchParams;
+      if (query.get('limit') !== '25') return route.fulfill({ status: 400, json: {} });
+      return route.fulfill({
+        json:
+          query.get('cursor') === 'opaque-cursor'
+            ? { items: [{ object_id: null, state: 'access_required' }], next_cursor: null }
+            : {
+                items: [{ object_id: 'visible-file-reference', state: 'verified' }],
+                next_cursor: 'opaque-cursor',
+              },
+      });
+    }
+    if (
+      path === upgradePath ||
+      path === upgradePath + '/' + upgradeId ||
+      path === upgradePath + '/' + upgradeId + '/renew' ||
+      path === upgradePath + '/' + upgradeId + '/cancel'
+    ) {
+      if (path.endsWith('/cancel')) operation.state = 'canceled';
+      return route.fulfill({
+        status: path === upgradePath ? 202 : 200,
+        json: {
+          operation_id: upgradeId,
+          ...operation,
+          total: 3,
+          failed: 0,
+          sealed: operation.state !== 'enumerating',
+          updated_at: '2026-11-20T12:00:00Z',
+          expires_at: '2099-01-01T00:00:00Z',
+        },
+      });
+    }
+    if (
+      path === '/mapping-reviews' ||
+      path === '/mappings/mapping/reviews' ||
+      path === upgradePath + '/' + upgradeId + '/review'
+    ) {
       policy = request.postDataJSON();
       return route.fulfill({ json: receipt });
     }
@@ -299,7 +376,12 @@ async function service(page: Page, locale = 'en-US') {
           destination,
         },
       });
-    if (path === '/mappings' && request.method() === 'POST') {
+    if (
+      (path === '/mappings' ||
+        path === '/mappings/mapping/apply' ||
+        path === upgradePath + '/' + upgradeId + '/apply') &&
+      request.method() === 'POST'
+    ) {
       active = true;
       return route.fulfill({
         json: {
@@ -310,7 +392,34 @@ async function service(page: Page, locale = 'en-US') {
         },
       });
     }
-    if (path === '/mappings') return route.fulfill({ json: { items: [], next_cursor: null } });
+    if (path === '/mappings')
+      return route.fulfill({
+        json: {
+          items: existingFolder
+            ? [
+                {
+                  id: 'mapping',
+                  status: 'paused',
+                  presentation: { source_root: root, destination },
+                },
+              ]
+            : [],
+          next_cursor: null,
+        },
+      });
+    if (path === '/mappings/mapping/resume') {
+      resumed = true;
+      return route.fulfill({
+        json: {
+          operation_id: request.postDataJSON().operation_id,
+          receipt_id: 'resume',
+          action: 'resume',
+          control_revision: 10,
+          run_id: null,
+          disposition: 'accepted',
+        },
+      });
+    }
     if (path === '/mappings/mapping/sync') {
       started = true;
       return route.fulfill({
@@ -329,17 +438,19 @@ async function service(page: Page, locale = 'en-US') {
         json: {
           id: 'mapping',
           revision: 4,
-          policy_revision: active ? 4 : null,
-          latest_review_revision: 4,
+          schema_version: existingFolder && !active ? 1 : 2,
+          ...(existingFolder && !active ? { compatibility: 'legacy_single_mode' } : {}),
+          policy_revision: active ? 4 : existingFolder ? 3 : null,
+          latest_review_revision: existingFolder && !active ? 3 : 4,
           control_revision: started ? 10 : 9,
           connection_id: 'account',
-          policy,
-          status: 'active',
+          policy: existingFolder && !active ? legacyPolicy : policy,
+          status: existingFolder && !resumed ? 'paused' : 'active',
           next_run_at: null,
-          can_pause: true,
-          can_resume: false,
+          can_pause: !existingFolder || resumed,
+          can_resume: existingFolder && !resumed,
           can_retire: true,
-          can_sync: active && !started,
+          can_sync: active && !started && (!existingFolder || resumed),
           presentation: {
             source_root: { name: root.name, relative_path: [] },
             destination,
@@ -352,7 +463,7 @@ async function service(page: Page, locale = 'en-US') {
       json: { detail: 'No controlled source fixture matches this operation.' },
     });
   });
-  return { writes, selectedProcessing };
+  return { writes, selectedProcessing, operation, upgradePath: upgradePath + '/' + upgradeId };
 }
 async function capture(page: Page, name: string) {
   const directory = process.env['KOINON_E2E_CAPTURE_DIR'];
@@ -649,6 +760,251 @@ for (const width of [1440, 390, 320])
       expect(errors).toEqual([]);
     });
   }
+for (const width of [390, 1440]) {
+  for (const theme of ['light', 'dark'] as const) {
+    test(`paused folder upgrades processing and resumes explicitly at ${width}px ${theme}`, async ({
+      page,
+    }) => {
+      const es = theme === 'dark';
+      const t = (en: string, spanish: string) => (es ? spanish : en);
+      const button = (en: string, spanish: string) =>
+        page.getByRole('button', { name: t(en, spanish), exact: true });
+      const errors: string[] = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      page.on('console', (message) => {
+        if (message.type() === 'error') errors.push(message.text());
+      });
+      await page.setViewportSize({ width, height: 900 });
+      await page.addInitScript((theme) => localStorage.setItem('koinon-theme', theme), theme);
+      const { writes, operation, upgradePath } = await service(page, es ? 'es-ES' : 'en-US', true);
+      await page.goto('/library/synchronization');
+      await button('View synchronization', 'Ver sincronización').click();
+      await expect(button('View run', 'Ver ejecución')).toHaveCount(1);
+      const upgrade = button('Review file processing', 'Revisar el procesamiento de archivos');
+      await upgrade.focus();
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('checkbox', { name: /\.xlsx/ })).toBeChecked();
+      await expect(page.getByRole('checkbox', { name: /\.pdf/ })).toBeChecked();
+      expect(writes).toEqual([]);
+      await button('Continue', 'Continuar').click();
+      await expect(page.getByRole('tree')).toHaveCount(0);
+      await expect(page.locator('.wizard-main')).toContainText('Reference library');
+      await expect(
+        page
+          .locator('.wizard-main details summary')
+          .filter({ hasText: t('Create folder', 'Crear carpeta') }),
+      ).toHaveCount(0);
+      await button('Continue', 'Continuar').click();
+      await button('Review synchronization', 'Revisar sincronización').click();
+      await button('Verify existing imports', 'Verificar importaciones anteriores').click();
+      await expect(
+        page.getByRole('status').filter({
+          hasText: t('Finding existing imports…', 'Buscando importaciones anteriores…'),
+        }),
+      ).toBeVisible();
+      await capture(page, `verification-${width}-${theme}`);
+      const writesBeforeReload = writes.length;
+      operation.state = 'verifying';
+      operation.verified = 1;
+      await page.reload();
+      await expect(page.getByRole('progressbar')).toHaveAttribute('value', '1');
+      expect(writes).toHaveLength(writesBeforeReload);
+      await page
+        .getByText(t('Verification by file', 'Verificación por archivo'), { exact: true })
+        .click();
+      await button('Show file status', 'Consultar el estado de los archivos').click();
+      await expect(page.getByText(/visible-file-reference/)).toBeVisible();
+      await button('Next page of files', 'Página siguiente de archivos').click();
+      await expect(
+        page.getByText(t('File details unavailable', 'Detalles del archivo no disponibles'), {
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(page.getByText(/visible-file-reference/)).toHaveCount(0);
+      await expect(button('Next page of files', 'Página siguiente de archivos')).toHaveCount(0);
+      expect(await page.evaluate(() => JSON.stringify(sessionStorage))).not.toMatch(
+        /opaque-cursor|visible-file-reference/,
+      );
+      await capture(page, `verification-files-${width}-${theme}`);
+      if (width === 390 && !es) {
+        await button('Back to synchronizations', 'Volver a las sincronizaciones').click();
+        await button('View synchronization', 'Ver sincronización').click();
+        await expect(page.getByRole('progressbar')).toHaveAttribute('value', '1');
+        expect(writes).toHaveLength(writesBeforeReload);
+      }
+      operation.state = 'ready';
+      operation.verified = 3;
+      await button('Check verification', 'Consultar verificación').click();
+      await button('Review prepared selection', 'Revisar selección preparada').click();
+      const approve = button(
+        'Apply changes and keep paused',
+        'Aplicar los cambios y mantener en pausa',
+      );
+      await expect(approve).toBeEnabled();
+      expect(writes.map((row) => row.path)).toEqual([
+        '/mapping-validations',
+        '/mapping-validations/validation/continue',
+        '/mappings/mapping/upgrade-operations',
+        upgradePath + '/review',
+      ]);
+      expect(writes[0].body).toMatchObject({
+        mapping_id: 'mapping',
+        expected_revision: 3,
+        root_id: 'root',
+        schema_version: 2,
+        processing_policy: reviewedFolderPolicy.processing_policy,
+      });
+      await approve.click();
+      await expect(button('Resume synchronization', 'Reanudar sincronización')).toBeEnabled();
+      await expect(
+        page.getByText(
+          t(
+            'Processing updated. Resume the synchronization when you are ready.',
+            'Procesamiento actualizado. Reanuda la sincronización cuando quieras.',
+          ),
+          { exact: true },
+        ),
+      ).toBeVisible();
+      expect(writes.at(-1)?.path).toBe(upgradePath + '/apply');
+      await button('Resume synchronization', 'Reanudar sincronización').click();
+      await expect(button('Sync now', 'Sincronizar ahora')).toBeEnabled();
+      await button('Sync now', 'Sincronizar ahora').click();
+      await expect(
+        page.getByRole('heading', { name: t('Run history', 'Historial de ejecuciones') }),
+      ).toBeVisible();
+      await button('Refresh runs', 'Actualizar ejecuciones').click();
+      await expect(button('View run', 'Ver ejecución')).toHaveCount(2);
+      await expect(page.getByText(file.name, { exact: true }).first()).toBeVisible();
+      expect(writes.slice(-2).map((row) => row.path)).toEqual([
+        '/mappings/mapping/resume',
+        '/mappings/mapping/sync',
+      ]);
+      expect(errors).toEqual([]);
+    });
+  }
+}
+test('a consultant can renew a paused-folder verification and cancel it without activating the folder', async ({
+  page,
+}) => {
+  const { writes, upgradePath } = await service(page, 'en-US', true);
+  await page.goto('/library/synchronization');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  for (const name of [
+    'View synchronization',
+    'Review file processing',
+    'Continue',
+    'Continue',
+    'Review synchronization',
+    'Verify existing imports',
+    'Prepare folder again',
+    'Renew verification',
+  ])
+    await button(name).click();
+  await expect(button('Cancel verification')).toBeEnabled();
+  expect(writes.at(-1)).toMatchObject({
+    path: upgradePath + '/renew',
+    body: {
+      validation_id: 'renewed-validation',
+      expected_revision: 3,
+      root_id: 'root',
+    },
+  });
+  await button('Cancel verification').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(button('Cancel verification')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await dialog.getByRole('button', { name: 'Cancel verification', exact: true }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Verification canceled.' }),
+  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Existing imports', exact: true })).toBeFocused();
+  await button('View synchronization').click();
+  await expect(button('Resume synchronization')).toBeEnabled();
+  expect(writes.map((entry) => entry.path).slice(-2)).toEqual([
+    upgradePath + '/renew',
+    upgradePath + '/cancel',
+  ]);
+});
+for (const [state, message] of [
+  ['expired', 'Verification expired. Prepare the folder again.'],
+  [
+    'needs_review',
+    'The existing imports have changed or need attention. Check the imported files before preparing again.',
+  ],
+  [
+    'access_required',
+    'Access to existing imports is required. Restore access before preparing again.',
+  ],
+]) {
+  test(`a ${state} folder verification explains the recovery without applying changes`, async ({
+    page,
+  }) => {
+    const { operation, writes } = await service(page, 'en-US', true);
+    operation.state = state;
+    await page.goto('/library/synchronization');
+    const button = (name: string) => page.getByRole('button', { name, exact: true });
+    for (const name of [
+      'View synchronization',
+      'Review file processing',
+      'Continue',
+      'Continue',
+      'Review synchronization',
+      'Verify existing imports',
+    ])
+      await button(name).click();
+    await expect(page.getByRole('status').filter({ hasText: message })).toBeVisible();
+    await expect(button('Review prepared selection')).toHaveCount(0);
+    await expect(button('Apply changes and keep paused')).toHaveCount(0);
+    const before = writes.length;
+    await button('Prepare folder again').click();
+    await expect(button('Verify existing imports')).toBeEnabled();
+    expect(writes.slice(before).map((request) => request.path)).toEqual([
+      '/mapping-validations',
+      '/mapping-validations/renewed-validation/continue',
+    ]);
+  });
+}
+test('unverified existing imports keep a folder paused and explain the next action', async ({
+  page,
+}) => {
+  const { writes } = await service(page, 'en-US', true);
+  await page.route('**/content-sources/mappings/mapping/upgrade-operations', (route) =>
+    route.fulfill({
+      status: 409,
+      json: {
+        code: 'SOURCE_PUBLICATION_REVIEW_REQUIRED',
+        detail: 'Existing import review required.',
+      },
+    }),
+  );
+  await page.goto('/library/synchronization');
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  for (const name of [
+    'View synchronization',
+    'Review file processing',
+    'Continue',
+    'Continue',
+    'Review synchronization',
+    'Verify existing imports',
+  ])
+    await click(name);
+  await expect(
+    page.getByText(
+      'Some existing imports could not be verified. Keep this synchronization paused and ask your administrator to check the imported files.',
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Apply changes and keep paused' })).toHaveCount(0);
+  expect(
+    writes.some(
+      (row) =>
+        row.path.endsWith('/apply') || row.path.endsWith('/resume') || row.path.endsWith('/sync'),
+    ),
+  ).toBe(false);
+});
 test('unavailable folder processing keeps setup disabled without suggesting a failed synchronization', async ({
   page,
 }) => {
@@ -1083,7 +1439,9 @@ test('live run refresh preserves focused control and scroll without repeating wr
   const scrollTop = await main.evaluate((element) => element.scrollTop);
   expect(reads).toBe(1);
   await page.clock.fastForward(15000);
-  await expect(page.getByRole('heading', { name: 'Run status: Completed', exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Run status: Completed', exact: true }),
+  ).toBeVisible();
   await expect(check).toBeFocused();
   expect(await main.evaluate((element) => element.scrollTop)).toBe(scrollTop);
   expect(reads).toBe(2);

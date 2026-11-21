@@ -7,19 +7,131 @@ from typing import Literal
 
 from pyfly.container import repository
 from pyfly.data.relational.sqlalchemy import Repository
-from sqlalchemy import or_, select
+from sqlalchemy import and_, func, or_, select, true
 
+from koinon.catalog.entities import CatalogEntry
 from koinon.integrations.content_sources.dtos import Account
 from koinon.integrations.content_sources.entities import PersonalSourceConnection
 from koinon.integrations.content_sources.errors import SourceError
+from koinon.integrations.content_sources.import_entities import SourceImportAttempt
 from koinon.integrations.content_sources.mapping_dtos import MappingCandidate
 from koinon.integrations.content_sources.mapping_entities import SourceMapping, SourceObject
+from koinon.integrations.content_sources.sync_entities import (
+    SourceImportedVersion,
+    SourceSyncCompletionEvidence,
+    SourceSyncWork,
+)
+from koinon.knowledge.bulk.entities import BulkItem
 
 ObservationState = Literal["pending", "deleted", "removed", "excluded"]
 
 
 @repository(name="content_sources.mapping_repository")
 class SourceMappingRepository(Repository[SourceMapping, str]):
+    async def run_item_states(self, tenant: str, mapping_id: str, run_id: str, identifiers: tuple[str, ...]):
+        """Resolve the producer referenced by the work or by this run's verified adoption."""
+        adoption = SourceSyncCompletionEvidence
+        return (
+            await self._require_session().execute(
+                select(
+                    SourceSyncWork,
+                    SourceObject.generation,
+                    SourceObject.remote_version,
+                    SourceObject.state,
+                    SourceObject.published_native_version_id,
+                    SourceObject.published_sha256,
+                    SourceImportAttempt.id.label("producer_attempt_id"),
+                    SourceImportAttempt.source_id,
+                    SourceImportAttempt.asset_id,
+                    SourceImportAttempt.sha256,
+                    SourceImportedVersion.native_version_id,
+                    BulkItem.status,
+                    CatalogEntry.status,
+                    BulkItem.error_code,
+                )
+                .join(SourceObject, SourceObject.id == SourceSyncWork.object_id)
+                .outerjoin(
+                    adoption,
+                    and_(
+                        adoption.run_id == run_id,
+                        adoption.work_id == SourceSyncWork.id,
+                        adoption.publication_adoption_id == SourceSyncWork.id,
+                        adoption.tenant_id == SourceSyncWork.tenant_id,
+                        adoption.mapping_id == SourceSyncWork.mapping_id,
+                        adoption.object_id == SourceSyncWork.object_id,
+                        adoption.generation == SourceSyncWork.generation,
+                        adoption.processing_resolution_id == SourceSyncWork.processing_resolution_id,
+                    ),
+                )
+                .outerjoin(
+                    SourceImportAttempt,
+                    SourceImportAttempt.id == func.coalesce(SourceSyncWork.attempt_id, adoption.attempt_id),
+                )
+                .outerjoin(SourceImportedVersion, SourceImportedVersion.attempt_id == SourceImportAttempt.id)
+                .outerjoin(BulkItem, BulkItem.id == SourceImportAttempt.intake_item_id)
+                .outerjoin(CatalogEntry, CatalogEntry.id == SourceImportAttempt.asset_id)
+                .where(
+                    SourceSyncWork.tenant_id == tenant,
+                    SourceSyncWork.mapping_id == mapping_id,
+                    SourceSyncWork.id.in_(identifiers),
+                )
+                .order_by(SourceSyncWork.id)
+            )
+        ).all()
+
+    async def file_publications(self, tenant: str, actor: str, mapping_id: str, work_ids: tuple[str, ...]):
+        """Read acknowledged publications for a bounded page of provider-authorized files."""
+        from koinon.integrations.content_sources.mapping_v2_dtos import FolderFilePublication
+
+        if not work_ids:
+            return {}
+        session = self._require_session()
+        if session.get_bind().dialect.name != "postgresql":
+            return {}
+        publication = (
+            func.public.koinon_folder_publication_status(
+                SourceSyncWork.tenant_id, SourceSyncWork.mapping_id, SourceSyncWork.object_id, actor
+            )
+            .table_valued("remote_version", "published_at", "searchable")
+            .lateral()
+        )
+        rows = await session.execute(
+            select(
+                SourceSyncWork.id,
+                publication.c.remote_version,
+                publication.c.published_at,
+                publication.c.searchable,
+            )
+            .select_from(SourceSyncWork)
+            .join(publication, true())
+            .where(
+                SourceSyncWork.tenant_id == tenant,
+                SourceSyncWork.mapping_id == mapping_id,
+                SourceSyncWork.id.in_(work_ids),
+            )
+        )
+        return {
+            row.id: FolderFilePublication(
+                remote_version=row.remote_version, published_at=row.published_at, searchable=row.searchable
+            )
+            for row in rows
+        }
+
+    async def has_folder_policy(self, tenant: str, owner: str) -> bool:
+        """Check the authorized owner population before any legacy page is selected."""
+        return (
+            await self._require_session().scalar(
+                select(SourceMapping.id)
+                .where(
+                    SourceMapping.tenant_id == tenant,
+                    SourceMapping.owner == owner,
+                    SourceMapping.schema_version == 2,
+                )
+                .limit(1)
+            )
+            is not None
+        )
+
     async def review_candidates(
         self, tenant: str, account: Account, drive_id: str, *, at: datetime
     ) -> tuple[MappingCandidate, ...]:

@@ -10,6 +10,7 @@ from uuid import uuid4
 
 import pytest
 from pyfly.kernel import ConflictException
+from sqlalchemy import select
 from test_connection_lifecycle import lifecycle as lifecycle
 from test_mapping_policy_service import empty_listing as empty_listing
 from test_mapping_review import review as review
@@ -21,8 +22,10 @@ from test_sync_publication_service import source_files as source_files
 from koinon.integrations.content_sources.account_operations import SourceAccountOperations
 from koinon.integrations.content_sources.credentials import SourceCredentialVault
 from koinon.integrations.content_sources.dtos import Cursor, ItemPage, RemoteItem, SourceScope
+from koinon.integrations.content_sources.file_intake_repository import SqlFileIntakeRecords
 from koinon.integrations.content_sources.mapping_policies import SourcePolicies
 from koinon.integrations.content_sources.mapping_service import SourceMappings
+from koinon.integrations.content_sources.replacement_repository import SqlReplacementAttempts
 from koinon.integrations.content_sources.settings import ContentSourceSettings
 from koinon.integrations.content_sources.source_publication import SourcePublicationWriter
 from koinon.integrations.content_sources.sync_dtos import (
@@ -30,13 +33,14 @@ from koinon.integrations.content_sources.sync_dtos import (
     SourcePolicyApplyInput,
     SourcePolicyReviewInput,
 )
-from koinon.integrations.content_sources.sync_entities import SourceSyncRun, SourceSyncState
+from koinon.integrations.content_sources.sync_entities import SourceSyncRun, SourceSyncState, SourceSyncWork
 from koinon.integrations.content_sources.sync_files import SourceFiles
 from koinon.integrations.content_sources.sync_folders import SourceFolders
 from koinon.integrations.content_sources.sync_heartbeat import SourceSyncHeartbeat
 from koinon.integrations.content_sources.sync_replacement import SourceReplacements
 from koinon.integrations.content_sources.sync_runs import SourceRunLease, SourceRunRepository
 from koinon.integrations.content_sources.sync_worker import SourceSyncWorker
+from koinon.integrations.content_sources.worker_repository import SqlWorkerOperations
 from koinon.jobs.entities import Job
 from koinon.knowledge.bulk.ports import SourceIntakeAdmission, SourceIntakeItem
 from koinon.security.authority import primary_authority
@@ -51,7 +55,7 @@ async def worker(empty_listing, monkeypatch, request):
     mappings = value.context.get_bean(SourceMappings)
     if getattr(request, "param", None) == "file":
         value.request = value.request.model_copy(update={"recursive": False})
-        folder_source = mappings.browser._source
+        folder_source = mappings.browser.source
 
         @asynccontextmanager
         async def selected_file(scope, tokens):
@@ -75,7 +79,7 @@ async def worker(empty_listing, monkeypatch, request):
                 adapter.get_item = get_item
                 yield adapter
 
-        monkeypatch.setattr(mappings.browser, "_source", selected_file)
+        monkeypatch.setattr(mappings.browser, "source", selected_file)
     policies = value.context.get_bean(SourcePolicies)
     accepted = await policies.review(
         "issuer|alice",
@@ -110,7 +114,7 @@ async def worker(empty_listing, monkeypatch, request):
     writer = value.context.get_bean(SourcePublicationWriter)
     capacity = WorkAdmission(WorkAdmissionSettings())
     scope = SourceScope(value.connection.account, "drive")
-    original = mappings.browser._source
+    original = mappings.browser.source
     pages, calls = [], []
 
     @asynccontextmanager
@@ -126,19 +130,21 @@ async def worker(empty_listing, monkeypatch, request):
             adapter.children = children
             yield adapter
 
-    monkeypatch.setattr(mappings.browser, "_source", source)
+    monkeypatch.setattr(mappings.browser, "source", source)
 
     def service():
+        accounts = SourceAccountOperations(mappings.connections)
         return SourceSyncWorker(
             mappings,
             SourceFolders(writer),
-            SourceFiles(writer, mappings),
-            SourceReplacements(writer, mappings, None, None),
+            SourceFiles(SqlFileIntakeRecords(writer, mappings), mappings),
+            SourceReplacements(SqlReplacementAttempts(writer, mappings, None, None)),
             capacity,
             settings,
             value.context.get_bean(SourceCredentialVault),
-            SourceAccountOperations(mappings.connections),
+            accounts,
             SourceSyncHeartbeat(SourceRunRepository(), settings),
+            SqlWorkerOperations(mappings, accounts),
         )
 
     def page(start, count, *, more=False):
@@ -175,13 +181,22 @@ async def test_worker_captures_configured_bound_and_continues_without_attempt_in
         assert (state.scan_max_items, state.scan_observed_count) == (100000, 100)
         run = await session.get(SourceSyncRun, worker.run_id)
         assert (await session.get(Job, run.job_id)).attempts == 1
-    assert await worker.worker.run_once("tenant", "issuer|alice", worker.run_id) == "succeeded"
+    assert await worker.worker.run_once("tenant", "issuer|alice", worker.run_id) == "partial"
     async with primary_authority():
         session = worker.mappings.controls._require_session()
         state = await session.get(SourceSyncState, worker.mapping_id)
         run = await session.get(SourceSyncRun, worker.run_id)
         assert state.scan_observed_count == 101 and state.last_complete_scan_generation == run.scan_generation
         assert (await session.get(Job, run.job_id)).attempts == 1
+        work = list(
+            await session.scalars(
+                select(SourceSyncWork).where(SourceSyncWork.mapping_id == worker.mapping_id)
+            )
+        )
+        assert len(work) == 101
+        assert {(item.status, item.error_code, item.attempt_id) for item in work} == {
+            ("skipped", "SOURCE_PARSER_UNAVAILABLE", None)
+        }
     assert worker.calls == [("selected", None), ("selected", "next")]
 
 
@@ -238,11 +253,9 @@ async def test_cancelled_worker_never_enumerates_another_page(worker):
 @pytest.mark.parametrize("lifecycle", ["postgres"], indirect=True)
 @pytest.mark.parametrize("worker", ["file"], indirect=True)
 async def test_single_file_worker_retains_one_actual_root_observation_without_listing_children(worker):
-    from sqlalchemy import select
-
     from koinon.integrations.content_sources.mapping_entities import SourceObject
 
-    assert await worker.worker.run_once("tenant", "issuer|alice", worker.run_id) == "succeeded"
+    assert await worker.worker.run_once("tenant", "issuer|alice", worker.run_id) == "partial"
     assert worker.calls == []
     async with primary_authority():
         session = worker.mappings.controls._require_session()
@@ -256,6 +269,12 @@ async def test_single_file_worker_retains_one_actual_root_observation_without_li
             "root",
             "selected.bin",
             [],
+        )
+        work = await session.scalar(select(SourceSyncWork).where(SourceSyncWork.object_id == origin.id))
+        assert (work.status, work.error_code, work.attempt_id) == (
+            "skipped",
+            "SOURCE_PARSER_UNAVAILABLE",
+            None,
         )
 
 
@@ -282,7 +301,7 @@ async def test_dispatch_rejects_foreign_execution_before_resolving_dependencies(
         False,
     )
     execution = replace(execution, **{field: 2 if field.endswith("revision") else "foreign"})
-    service = SourceSyncWorker(None, None, None, None, None, ContentSourceSettings(), None, None, None)
+    service = SourceSyncWorker(None, None, None, None, None, ContentSourceSettings(), None, None, None, None)
     with pytest.raises(ConflictException) as failure:
         await service.dispatch(admission, execution)
     assert failure.value.code == "SOURCE_LEASE_LOST"
@@ -304,16 +323,18 @@ async def test_retained_initial_native_work_is_not_downloaded_or_dispatched_agai
     settings = value.review.context.get_bean(ContentSourceSettings)
     settings.enabled = settings.synchronization_enabled = True
     capacity = WorkAdmission(WorkAdmissionSettings())
+    accounts = SourceAccountOperations(mappings.connections)
     service = SourceSyncWorker(
         mappings,
         SourceFolders(value.writer),
-        SourceFiles(value.writer, mappings),
-        SourceReplacements(value.writer, mappings, None, None),
+        SourceFiles(SqlFileIntakeRecords(value.writer, mappings), mappings),
+        SourceReplacements(SqlReplacementAttempts(value.writer, mappings, None, None)),
         capacity,
         settings,
         value.review.context.get_bean(SourceCredentialVault),
-        SourceAccountOperations(mappings.connections),
+        accounts,
         SourceSyncHeartbeat(SourceRunRepository(), value.review.context.get_bean(ContentSourceSettings)),
+        SqlWorkerOperations(mappings, accounts),
     )
     service._lease = value.execution
     service.worker_id = value.execution.worker_id
@@ -323,7 +344,7 @@ async def test_retained_initial_native_work_is_not_downloaded_or_dispatched_agai
         raise AssertionError("Retained initial work must not enumerate or download again")
         yield
 
-    monkeypatch.setattr(mappings.browser, "_source", forbidden_provider)
+    monkeypatch.setattr(mappings.browser, "source", forbidden_provider)
     try:
         assert await service.run_once("tenant", "issuer|alice", value.execution.run_id) == "reconciling"
         async with primary_authority():
@@ -369,7 +390,7 @@ async def test_failed_slice_defers_its_job_and_allows_a_healthy_successor(worker
         "sync",
         SourceControlInput(operation_id=str(uuid4()), expected_revision=1),
     )
-    original = worker.mappings.browser._source
+    original = worker.mappings.browser.source
 
     @asynccontextmanager
     async def failed_source(scope, tokens):
@@ -383,7 +404,7 @@ async def test_failed_slice_defers_its_job_and_allows_a_healthy_successor(worker
             adapter.children = children
             yield adapter
 
-    monkeypatch.setattr(worker.mappings.browser, "_source", failed_source)
+    monkeypatch.setattr(worker.mappings.browser, "source", failed_source)
     await worker.worker.tick()
     async with primary_authority():
         session = worker.mappings.controls._require_session()
@@ -442,16 +463,18 @@ async def test_worker_slices_do_not_starve_other_runs_while_native_receipt_is_un
         SourceControlInput(operation_id=str(uuid4()), expected_revision=1),
     )
     capacity = WorkAdmission(WorkAdmissionSettings())
+    accounts = SourceAccountOperations(mappings.connections)
     service = SourceSyncWorker(
         mappings,
         SourceFolders(value.writer),
-        SourceFiles(value.writer, mappings),
-        SourceReplacements(value.writer, mappings, None, None),
+        SourceFiles(SqlFileIntakeRecords(value.writer, mappings), mappings),
+        SourceReplacements(SqlReplacementAttempts(value.writer, mappings, None, None)),
         capacity,
         settings,
         value.review.context.get_bean(SourceCredentialVault),
-        SourceAccountOperations(mappings.connections),
+        accounts,
         SourceSyncHeartbeat(SourceRunRepository(), value.review.context.get_bean(ContentSourceSettings)),
+        SqlWorkerOperations(mappings, accounts),
     )
     service.worker_id = value.execution.worker_id
     service._lease = value.execution
@@ -497,16 +520,18 @@ async def test_nested_observations_route_to_the_published_remote_parent(producer
             cursor_ciphertext=None,
         )
     capacity = WorkAdmission(WorkAdmissionSettings())
+    accounts = SourceAccountOperations(mappings.connections)
     service = SourceSyncWorker(
         mappings,
         folders,
-        SourceFiles(value.writer, mappings),
-        SourceReplacements(value.writer, mappings, None, None),
+        SourceFiles(SqlFileIntakeRecords(value.writer, mappings), mappings),
+        SourceReplacements(SqlReplacementAttempts(value.writer, mappings, None, None)),
         capacity,
         value.review.context.get_bean(ContentSourceSettings),
         value.review.context.get_bean(SourceCredentialVault),
-        SourceAccountOperations(mappings.connections),
+        accounts,
         SourceSyncHeartbeat(SourceRunRepository(), value.review.context.get_bean(ContentSourceSettings)),
+        SqlWorkerOperations(mappings, accounts),
     )
     try:
         pending = await service._pending(value.execution)
@@ -578,7 +603,7 @@ async def test_initial_file_dispatch_queues_once_without_claiming_publication(
     mappings = value.review.context.get_bean(SourceMappings)
     catalog = value.writer.authority.catalog
     monkeypatch.setattr(catalog, "get", type(catalog).get.__get__(catalog, type(catalog)))
-    original = mappings.browser._source
+    original = mappings.browser.source
     downloads = []
 
     @asynccontextmanager
@@ -595,20 +620,28 @@ async def test_initial_file_dispatch_queues_once_without_claiming_publication(
             adapter.download = download
             yield adapter
 
-    monkeypatch.setattr(mappings.browser, "_source", source)
+    monkeypatch.setattr(mappings.browser, "source", source)
     settings = value.review.context.get_bean(ContentSourceSettings)
-    files = SourceFiles(value.writer, mappings, SimpleNamespace(get=lambda: source_files), settings)
+    batches = SimpleNamespace(get=lambda: source_files)
+    files = SourceFiles(
+        SqlFileIntakeRecords(value.writer, mappings, batches),
+        mappings,
+        batches,
+        settings,
+    )
     capacity = WorkAdmission(WorkAdmissionSettings())
+    accounts = SourceAccountOperations(mappings.connections)
     service = SourceSyncWorker(
         mappings,
         SourceFolders(value.writer),
         files,
-        SourceReplacements(value.writer, mappings, None, None),
+        SourceReplacements(SqlReplacementAttempts(value.writer, mappings, None, None)),
         capacity,
         settings,
         value.review.context.get_bean(SourceCredentialVault),
-        SourceAccountOperations(mappings.connections),
+        accounts,
         SourceSyncHeartbeat(SourceRunRepository(), value.review.context.get_bean(ContentSourceSettings)),
+        SqlWorkerOperations(mappings, accounts),
     )
     try:
         assert await service.dispatch(value.admission, value.execution) == "unresolved"
@@ -677,3 +710,214 @@ async def test_cancellation_commit_fences_concurrent_error_deferral(worker, sour
         if task is not None:
             async with asyncio.timeout(5):
                 await asyncio.gather(task, return_exceptions=True)
+
+
+async def test_scheduler_dispatches_only_the_candidate_selected_by_its_operations():
+    candidates = iter([("tenant", "user", "run"), None])
+    dispatched = []
+
+    class AvailableWork:
+        async def candidate(self, worker_id):
+            assert worker_id
+            return next(candidates)
+
+    settings = ContentSourceSettings(synchronization_enabled=True)
+    worker = SourceSyncWorker(None, None, None, None, None, settings, None, None, None, AvailableWork())
+
+    async def run_once(tenant, owner, run_id):
+        dispatched.append((tenant, owner, run_id))
+
+    worker.run_once = run_once
+    await worker.tick()
+    await worker.tick()
+    assert dispatched == [("tenant", "user", "run")]
+
+
+def test_worker_composition_preserves_alternate_persistence_adapters():
+    from pyfly.context import ApplicationContext
+    from pyfly.core import Config
+
+    from koinon.integrations.content_sources.configuration import register_source_synchronization
+    from koinon.integrations.content_sources.file_intake_port import FileIntakeRecords
+    from koinon.integrations.content_sources.folder_publication import FolderPublications
+    from koinon.integrations.content_sources.metadata_publication import MetadataPublications
+    from koinon.integrations.content_sources.worker_ports import SourceWorkerOperations
+
+    class AlternateWorker:
+        async def candidate(self, worker_id):
+            return None
+
+    class AlternateIntake:
+        async def capture(self, admission, execution):
+            raise AssertionError("Registration cannot execute intake")
+
+    class AlternateFolder:
+        async def publish(self, admission, execution):
+            raise AssertionError("Registration cannot publish a folder")
+
+    class AlternateMetadata:
+        async def capture(self, admission, execution):
+            raise AssertionError("Registration cannot publish metadata")
+
+    config = Config(
+        {
+            "koinon": {"process": {"role": "worker"}},
+            "pyfly": {
+                "data": {"relational": {"url": "postgresql://koinon_answer_publisher@localhost/koinon"}}
+            },
+        }
+    )
+    context = ApplicationContext(config)
+    context.container.register_instance(
+        ContentSourceSettings, ContentSourceSettings(enabled=True, synchronization_enabled=True)
+    )
+    adapters = (
+        (SourceWorkerOperations, AlternateWorker),
+        (FileIntakeRecords, AlternateIntake),
+        (FolderPublications, AlternateFolder),
+        (MetadataPublications, AlternateMetadata),
+    )
+    for port, adapter in adapters:
+        context.register_bean(adapter)
+        context.container.bind(port, adapter)
+    register_source_synchronization(context, controllers=False)
+    for port, adapter in adapters:
+        assert context.get_bean(port) is context.get_bean(adapter)
+
+
+async def test_worker_composition_resumes_prepared_replacement_with_alternate_adapters():
+    from pyfly.context import ApplicationContext
+    from pyfly.core import Config
+
+    from koinon.integrations.content_sources.configuration import register_source_synchronization
+    from koinon.integrations.content_sources.folder_publication import FolderPublications
+    from koinon.integrations.content_sources.replacement_operations import (
+        ReplacementAttempts,
+        SourceReplacementResult,
+    )
+    from koinon.integrations.content_sources.worker_ports import (
+        SourceWorkerOperations,
+        WorkerAccounts,
+        WorkerAdmission,
+        WorkerCheckpoints,
+        WorkerFileIntake,
+        WorkerHeartbeat,
+        WorkerMappingReads,
+        WorkerMetadata,
+    )
+    from koinon.knowledge.bulk.ports import NativeObservation
+
+    pin = SourceIntakeItem("object", 2, "v2", "observation", "work", 1, 0, "a" * 64)
+    admission = SourceIntakeAdmission("tenant", "owner", "mapping", 2, 1, "run", ("w", "p", "f"), (pin,))
+    lease = SourceRunLease(
+        "tenant",
+        "owner",
+        "mapping",
+        "run",
+        "job",
+        "worker",
+        1,
+        2,
+        1,
+        "policy",
+        datetime.now(UTC) + timedelta(minutes=1),
+        False,
+    )
+    acknowledgements = []
+    held_versions = []
+
+    class Operations:
+        async def dispatch_route(self, captured, execution):
+            assert (captured, execution) == (admission, lease)
+            return "replacement"
+
+        async def require_acknowledgement(self, execution, work_id, attempt_id):
+            acknowledgements.append((execution, work_id, attempt_id))
+
+    class Attempts:
+        def for_execution(self, captured, execution):
+            assert (captured, execution) == (admission, lease)
+            return self
+
+        async def recover(self):
+            return None
+
+        async def pending(self):
+            return self
+
+        dataset = True
+
+        async def inspect(self):
+            return NativeObservation("prepared")
+
+        async def verify_original(self):
+            held_versions.append((lease.run_id, pin.remote_version))
+
+        async def finish_prepared(self):
+            assert held_versions == [("run", "v2")]
+            return SourceReplacementResult("acknowledged", "operation", "retained-attempt")
+
+    config = Config(
+        {
+            "koinon": {"process": {"role": "worker"}},
+            "pyfly": {
+                "data": {"relational": {"url": "postgresql://koinon_answer_publisher@localhost/koinon"}}
+            },
+        }
+    )
+    context = ApplicationContext(config)
+    context.container.register_instance(
+        ContentSourceSettings, ContentSourceSettings(enabled=True, synchronization_enabled=True)
+    )
+    for port in (
+        WorkerMappingReads,
+        FolderPublications,
+        WorkerFileIntake,
+        WorkerAdmission,
+        WorkerCheckpoints,
+        WorkerAccounts,
+        WorkerHeartbeat,
+        WorkerMetadata,
+    ):
+        context.container.register_instance(port, object())
+    context.container.register_instance(ReplacementAttempts, Attempts())
+    context.container.register_instance(SourceWorkerOperations, Operations())
+    register_source_synchronization(context, controllers=False)
+    worker = context.get_bean(SourceSyncWorker)
+    assert await worker.dispatch(admission, lease) == "acknowledged"
+    assert acknowledgements == [(lease, "work", "retained-attempt")]
+
+
+async def test_writer_uses_injected_acknowledgement_transaction_owner():
+    from koinon.integrations.content_sources.source_publication import SourcePublicationWriter
+
+    class Location:
+        checked = False
+
+        async def require_shared_database(self):
+            self.checked = True
+
+    class Transactions:
+        def for_writer(self, issuer, location):
+            assert issuer is writer
+            return OwningUnit(location)
+
+    class OwningUnit:
+        def __init__(self, location):
+            self.location = location
+
+        async def acknowledge(self, admission, execution, receipt, write):
+            await self.location.require_shared_database()
+            return ("committed", await write())
+
+    location = Location()
+
+    async def write():
+        assert location.checked
+        return "saved"
+
+    writer = SourcePublicationWriter(None, None, acknowledgements=Transactions())
+    assert await writer.acknowledgement_for(location).acknowledge(None, None, None, write) == (
+        "committed",
+        "saved",
+    )

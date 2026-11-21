@@ -14,22 +14,29 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import aliased
 
 from koinon.catalog.entities import CatalogEntry
-from koinon.integrations.content_sources.browse import PersonalSourceBrowser
 from koinon.integrations.content_sources.dtos import Account, RemoteItem, SourceScope
 from koinon.integrations.content_sources.entities import PersonalSourceConnection
 from koinon.integrations.content_sources.errors import SourceError
-from koinon.integrations.content_sources.import_entities import SourceImportAttempt
+from koinon.integrations.content_sources.folder_execution_gate import prepare_folder_execution
+from koinon.integrations.content_sources.folder_execution_readiness import FolderExecutionReadiness
+from koinon.integrations.content_sources.folder_publication import FolderPublicationHistory
 from koinon.integrations.content_sources.lifecycle import SourceConnectionService, _no_remote_unit
 from koinon.integrations.content_sources.mapping_ancestry import FolderAncestry
-from koinon.integrations.content_sources.mapping_dtos import MappingReviewInput
 from koinon.integrations.content_sources.mapping_entities import SourceMapping, SourceObject
 from koinon.integrations.content_sources.mapping_repository import SourceMappingRepository
-from koinon.integrations.content_sources.read_authority import source_authority
+from koinon.integrations.content_sources.mapping_v2_dtos import (
+    FolderPolicyOperationOutput,
+    FolderPolicyReceipt,
+    parse_mapping_policy,
+)
+from koinon.integrations.content_sources.processing_presentation import SourceProcessing
+from koinon.integrations.content_sources.provider_ports import ContentSourceFactory
+from koinon.integrations.content_sources.publication_authority import MappingPublicationAuthority
 from koinon.integrations.content_sources.reader_access import _OperationToken
 from koinon.integrations.content_sources.sync_controls import (
     SourceControlRepository,
-    SyncAuthorityCapture,
     control_digest,
+    require_scheduled_command,
 )
 from koinon.integrations.content_sources.sync_dtos import (
     ControlAction,
@@ -49,7 +56,6 @@ from koinon.integrations.content_sources.sync_dtos import (
 from koinon.integrations.content_sources.sync_entities import (
     SourceControlOperation,
     SourceFolderPublication,
-    SourceImportedVersion,
     SourceMappingPolicy,
     SourcePolicyOperation,
     SourceSyncObservation,
@@ -57,31 +63,98 @@ from koinon.integrations.content_sources.sync_entities import (
     SourceSyncState,
     SourceSyncWork,
 )
+from koinon.integrations.content_sources.sync_presentation import operational_projection, operational_runs
+from koinon.integrations.content_sources.sync_scheduler_claims import ScheduledClaim
+from koinon.integrations.content_sources.sync_scheduler_repository import scheduler_transaction_limits
+from koinon.jobs.entities import Job
 from koinon.jobs.errors import JobConflict
 from koinon.knowledge.bulk.authority import BulkAuthority
 from koinon.knowledge.bulk.dtos import BulkDestination
-from koinon.knowledge.bulk.entities import BulkItem
+from koinon.knowledge.bulk.ports import INTAKE_CAPACITY_CODES
 from koinon.security.authority import primary_authority
 
 
 @service(name="content_sources.mappings")
 class SourceMappings:
+    api_version = 1
+    run_item_type = SourceRunItem
+    run_item_page_type = SourceRunItemPage
+
+    async def _run_routes(self, tenant, mapping_id, work_ids):
+        if self.api_version == 1 or not work_ids:
+            return {}
+        from koinon.integrations.content_sources.sync_entities import SourceFileProcessingResolution
+
+        resolution = SourceFileProcessingResolution
+        rows = await self.controls._require_session().execute(
+            select(SourceSyncWork.id, resolution)
+            .join(resolution, resolution.id == SourceSyncWork.processing_resolution_id)
+            .where(
+                SourceSyncWork.tenant_id == tenant,
+                SourceSyncWork.mapping_id == mapping_id,
+                SourceSyncWork.id.in_(work_ids),
+                resolution.tenant_id == tenant,
+                resolution.mapping_id == mapping_id,
+                resolution.object_id == SourceSyncWork.object_id,
+                resolution.generation == SourceSyncWork.generation,
+                resolution.remote_version == SourceSyncWork.remote_version,
+            )
+        )
+        return {
+            identifier: {
+                "resolved_mode": row.resolved_mode,
+                "resolved_format": row.resolved_format,
+                "processing_revision": row.processing_revision,
+                "export_mime": row.export_mime,
+            }
+            for identifier, row in rows
+        }
+
+    def _check_api_schema(self, mapping):
+        if self.api_version == 1 and getattr(mapping, "schema_version", 1) == 2:
+            from pyfly.kernel import ConflictException
+
+            raise ConflictException("Use the current content-source API.", code="SOURCE_API_VERSION_REQUIRED")
+
+    async def require_api_mapping(self, actor, tenant, identifier):
+        await self.authority.catalog._refresh_managed_memberships(actor)
+        async with primary_authority(fresh=True):
+            mapping, _, _, _ = await self._read_scope(actor, tenant, identifier)
+            return mapping.schema_version
+
     def __init__(
         self,
         authority: BulkAuthority,
         connections: SourceConnectionService,
-        browser: PersonalSourceBrowser,
+        browser: ContentSourceFactory,
         mappings: SourceMappingRepository,
         controls: SourceControlRepository,
+        processing: SourceProcessing,
+        execution_readiness: FolderExecutionReadiness | None = None,
+        publication_history: FolderPublicationHistory | None = None,
     ):
         self.authority, self.connections, self.browser = authority, connections, browser
+        self.processing = processing
         self.mappings, self.controls = mappings, controls
+        self.execution_readiness = execution_readiness
+        self.publication_history: FolderPublicationHistory = (
+            mappings if publication_history is None else publication_history
+        )
 
     @staticmethod
     def destination(mapping):
         return BulkDestination(
             workspace_id=mapping.workspace_id, project_id=mapping.project_id, parent_id=mapping.parent_id
         )
+
+    def _page_purpose(self):
+        return "source-status-page" if self.api_version == 1 else "v2:source-status-page"
+
+    async def _mapping_output(self, mapping, stored_policy, **values):
+        return SourceMappingOutput(**values)
+
+    def _mapping_summary(self, mapping, policy):
+        return {}
 
     def _page(self, actor, tenant, scope, cursor, limit):
         if type(limit) is not int or not 1 <= limit <= 100:
@@ -97,7 +170,7 @@ class SourceMappings:
                 tenant,
                 actor,
                 scope,
-                "source-status-page",
+                self._page_purpose(),
                 base64.b64decode(cursor, altchars=b"-_", validate=True),
             )
             if datetime.fromisoformat(payload["expires"]) <= datetime.now(UTC) or not isinstance(
@@ -114,16 +187,18 @@ class SourceMappings:
                 tenant,
                 actor,
                 scope,
-                "source-status-page",
+                self._page_purpose(),
                 {"after": after, "expires": (datetime.now(UTC) + timedelta(minutes=15)).isoformat()},
             )
         ).decode()
 
-    async def _read_scope(self, actor, tenant, identifier):
+    async def _read_scope(self, actor, tenant, identifier, *, check_api=True):
         mapping = await self.mappings.owned(tenant, actor, identifier)
         if mapping is None:
             raise SourceError("access_denied")
         await self.authority.destination(actor, tenant, self.destination(mapping), write=False)
+        if check_api:
+            self._check_api_schema(mapping)
         session = self.controls._require_session()
         state = await session.get(SourceSyncState, identifier)
         latest = await session.scalar(
@@ -144,7 +219,7 @@ class SourceMappings:
         async with primary_authority(fresh=True):
             mapping, _, policy, _ = await self._read_scope(actor, tenant, identifier)
             original = (mapping.revision, policy.id, policy.policy_sha256)
-        capture = await self.remote_capture(actor, tenant, mapping, policy)
+        capture = await self.remote_capture(actor, tenant, mapping, policy, processing_required=False)
         await self.authority.catalog._refresh_managed_memberships(actor)
         async with primary_authority(fresh=True):
             mapping, state, policy, latest = await self._read_scope(actor, tenant, identifier)
@@ -210,15 +285,27 @@ class SourceMappings:
                 )
                 .limit(1)
             )
-            return SourceMappingOutput(
+            operational = None
+            if presentation.unavailable_reason is None:
+                runs = await operational_runs(self.controls._require_session(), tenant, (mapping.id,))
+                operational = operational_projection(
+                    mapping, state, policy, runs.get(mapping.id, (None,) * 4), now=datetime.now(UTC)
+                )
+            return await self._mapping_output(
+                mapping,
+                policy,
                 id=mapping.id,
                 revision=mapping.revision,
                 policy_revision=policy.revision if state else None,
                 latest_review_revision=latest.revision,
                 control_revision=state.revision if state else None,
                 connection_id=mapping.connection_id,
-                policy=MappingReviewInput.model_validate(policy.policy_json["request"]),
+                policy=parse_mapping_policy(policy.policy_json["request"]),
                 presentation=presentation,
+                operational=operational,
+                operational_unavailable_reason=presentation.unavailable_reason
+                if operational is None
+                else None,
                 status=mapping.status,
                 next_run_at=state.next_run_at if state else None,
                 can_pause=state is not None and mapping.status == "active",
@@ -232,8 +319,16 @@ class SourceMappings:
 
     async def list(self, actor, tenant, *, cursor=None, limit=25):
         _no_remote_unit()
-        after = self._page(actor, tenant, "mappings", cursor, limit)
         await self.connections._authorize(actor, tenant)
+        if self.api_version == 1:
+            async with primary_authority(fresh=True):
+                if await self.mappings.has_folder_policy(tenant, actor):
+                    from pyfly.kernel import ConflictException
+
+                    raise ConflictException(
+                        "Use the current content-source API.", code="SOURCE_API_VERSION_REQUIRED"
+                    )
+        after = self._page(actor, tenant, "mappings", cursor, limit)
         async with primary_authority(fresh=True):
             rows = await self._mapping_page_rows(actor, tenant, after=after, limit=limit + 1)
             snapshots = {}
@@ -292,6 +387,7 @@ class SourceMappings:
             if len(current) != len(candidates):
                 raise SourceError("authority_changed")
             items = []
+            projected = await operational_runs(self.controls._require_session(), tenant, tuple(snapshots))
             for mapping, state, latest, accepted, connection in current:
                 policy = accepted if state else latest
                 snapshot = snapshots[mapping.id]
@@ -319,8 +415,16 @@ class SourceMappings:
                             )
                         }
                     )
+                operational = (
+                    operational_projection(
+                        mapping, state, policy, projected.get(mapping.id, (None,) * 4), now=datetime.now(UTC)
+                    )
+                    if presentation.unavailable_reason is None
+                    else None
+                )
                 items.append(
                     {
+                        **self._mapping_summary(mapping, policy),
                         "id": mapping.id,
                         "status": mapping.status,
                         "connection_id": mapping.connection_id,
@@ -329,6 +433,10 @@ class SourceMappings:
                         "control_revision": state.revision if state else None,
                         "next_run_at": state.next_run_at.isoformat() if state and state.next_run_at else None,
                         "presentation": presentation.model_dump(mode="json"),
+                        "operational": operational.model_dump(mode="json") if operational else None,
+                        "operational_unavailable_reason": presentation.unavailable_reason
+                        if operational is None
+                        else None,
                     }
                 )
             return {"items": items, "next_cursor": continuation}
@@ -429,7 +537,7 @@ class SourceMappings:
             raise SourceError("access_denied")
         await self.authority.catalog._refresh_managed_memberships(actor)
         async with primary_authority(fresh=True):
-            await self._read_scope(actor, tenant, mapping_id)
+            await self._read_scope(actor, tenant, mapping_id, check_api=False)
             model = SourcePolicyOperation if action in {"review", "apply"} else SourceControlOperation
             row = await self.controls._require_session().scalar(
                 select(model).where(
@@ -440,17 +548,23 @@ class SourceMappings:
                     model.action == action,
                 )
             )
-            if row is None:
+            if row is None or getattr(row, "api_version", 1) != self.api_version:
                 raise SourceError("access_denied")
             if isinstance(row, SourcePolicyOperation):
-                receipt = SourcePolicyOperationOutput.model_validate(row.result_json)
+                result_type = (
+                    FolderPolicyOperationOutput if self.api_version == 2 else SourcePolicyOperationOutput
+                )
+                receipt = result_type.model_validate(row.result_json)
                 if (receipt.mapping_id, receipt.policy_id, receipt.result_policy_revision) != (
                     row.mapping_id,
                     row.policy_id,
                     row.result_policy_revision,
                 ):
                     raise SourceError("access_denied")
-                result = SourcePolicyReceipt(receipt=receipt)
+                receipt_type = FolderPolicyReceipt if self.api_version == 2 else SourcePolicyReceipt
+                result = receipt_type.model_validate(
+                    {"receipt": receipt.model_dump(mode="json", by_alias=True)}
+                )
             else:
                 receipt = SourceControlOutput.model_validate(row.result_json)
                 if receipt.control_revision != row.result_revision:
@@ -461,7 +575,14 @@ class SourceMappings:
             return result
 
     @staticmethod
-    def _run_output(run, state):
+    def _run_output(run, state, *, job=None):
+        # Only quota facts are visible here. Raw source observation counts require item-level access.
+        counters = {}
+        pressure = (run.counters_json or {}).get("intake_capacity")
+        if isinstance(pressure, dict) and pressure.get("code") in INTAKE_CAPACITY_CODES:
+            counters[pressure["code"]] = 1
+            if type(pressure.get("used")) is int and type(pressure.get("limit")) is int:
+                counters.update(capacity_used=pressure["used"], capacity_limit=pressure["limit"])
         return SourceRunOutput(
             id=run.id,
             mapping_id=run.mapping_id,
@@ -470,12 +591,25 @@ class SourceMappings:
             status=run.status,
             stopping=run.cancel_requested_at is not None,
             retry_of_run_id=run.retry_of_run_id,
-            counters=run.counters_json,
+            counters=counters,
             enumeration_complete=run.enumeration_complete,
             created_at=run.created_at,
             finished_at=run.finished_at,
             can_cancel=run.status in {"queued", "running", "reconciling"} and run.cancel_requested_at is None,
             can_retry=run.status in {"failed", "partial", "reconnect_required", "cancelled"},
+            trigger_kind=run.trigger_kind
+            if run.trigger_kind in {"manual", "interval", "calendar", "retry"}
+            else "unknown",
+            updated_at=run.updated_at,
+            completion_outcome=run.completion_outcome,
+            source_checked_at=run.source_checked_at,
+            retry_not_before=job.available_at
+            if job is not None
+            and job.status == "queued"
+            and run.status in {"queued", "reconciling"}
+            and job.available_at > datetime.now(UTC)
+            else None,
+            outcomes=None,
         )
 
     async def run(self, actor, tenant, identifier):
@@ -485,11 +619,12 @@ class SourceMappings:
             row = await self.controls._require_session().get(SourceSyncRun, identifier)
             if row is None or state is None:
                 raise SourceError("unavailable")
-            return self._run_output(row, state)
+            job = await self.controls._require_session().get(Job, row.job_id)
+            return self._run_output(row, state, job=job)
 
     async def runs(self, actor, tenant, mapping_id, *, cursor=None, limit=25):
-        after = self._page(actor, tenant, "runs:" + mapping_id, cursor, limit)
         async with self.authorized(actor, tenant, mapping_id) as (_, state, _, _):
+            after = self._page(actor, tenant, "runs:" + mapping_id, cursor, limit)
             if state is None:
                 return {"items": [], "next_cursor": None}
             query = select(SourceSyncRun).where(
@@ -513,8 +648,8 @@ class SourceMappings:
 
     async def run_items(self, actor, tenant, run_id, *, cursor=None, limit=25):
         """Scan bounded identities first; hydrate no history for denied provider items."""
-        after = self._page(actor, tenant, "run-items:" + run_id, cursor, limit)
         mapping_id = await self.run_mapping(actor, tenant, run_id)
+        after = self._page(actor, tenant, "run-items:" + run_id, cursor, limit)
         async with self.authorized(actor, tenant, mapping_id) as (mapping, _, policy, _):
             snapshot = (mapping.revision, policy.id, policy.policy_sha256)
             account = Account(mapping.provider, mapping.external_subject, mapping.external_tenant)
@@ -561,7 +696,7 @@ class SourceMappings:
         try:
             async with (
                 asyncio.timeout(120),
-                self.browser._source(scope, _OperationToken(account, grant.token)) as adapter,
+                self.browser.source(scope, _OperationToken(account, grant.token)) as adapter,
             ):
 
                 async def read(candidate):
@@ -641,7 +776,19 @@ class SourceMappings:
             connection = await self.connections.connections.owned(tenant, actor, connection_id)
             if connection is None or connection.revision != grant.revision:
                 raise SourceError("authority_changed")
-            rows = await self._run_item_states(tenant, mapping_id, tuple(allowed))
+            rows = await self.mappings.run_item_states(tenant, mapping_id, run_id, tuple(allowed))
+            routes = await self._run_routes(tenant, mapping_id, tuple(allowed))
+            folder_history = self.api_version == 2 and mapping.schema_version == 2
+            publications = (
+                await self.publication_history.file_publications(
+                    tenant,
+                    actor,
+                    mapping_id,
+                    tuple(identifier for identifier, item in allowed.items() if item.kind == "file"),
+                )
+                if folder_history
+                else {}
+            )
             published_folders = await self._published_folders(tenant, tuple(allowed))
             expected = {candidate.id: candidate for candidate in candidates}
             output = []
@@ -660,6 +807,7 @@ class SourceMappings:
                     native_version,
                     bulk_status,
                     catalog_status,
+                    bulk_error,
                 ) = row
                 candidate, item = expected[work.id], allowed[work.id]
                 if (work.object_id, work.generation, work.remote_version) != (
@@ -679,6 +827,16 @@ class SourceMappings:
                     catalog_status,
                     origin_state,
                 )
+                detail = routes.get(work.id, {})
+                if folder_history and item.kind == "file":
+                    publication = publications.get(work.id)
+                    detail = {**detail, "last_publication": publication}
+                    if status == "searchable" and (
+                        publication is None
+                        or not publication.searchable
+                        or publication.remote_version != work.remote_version
+                    ):
+                        status = "indeterminate"
                 if item.kind == "folder" and work.status == "imported":
                     status = "synchronized" if work.id in published_folders else "indeterminate"
                 safe_codes = {
@@ -692,10 +850,29 @@ class SourceMappings:
                     "SOURCE_MEMBER_REVIEW_REQUIRED",
                     "SOURCE_METADATA_PENDING",
                     "SOURCE_PROCESSING_FAILED",
+                    "SOURCE_NO_TABLES",
                     "SOURCE_NATIVE_OUTCOME_UNRESOLVED",
+                    "SOURCE_RETENTION_EVIDENCE_REQUIRED",
+                    "SOURCE_RETENTION_UNAVAILABLE",
+                    "SOURCE_PROCESSING_KIND_CHANGED",
+                    "SOURCE_PROCESSING_CHANGED",
+                    "SOURCE_FORMAT_REVIEW_REQUIRED",
                 }
+                error_code = work.error_code
+                if (
+                    error_code is None
+                    and bulk_status in {"failed", "reconciling"}
+                    and bulk_error == "BULK_NO_TABLES"
+                ):
+                    error_code = "SOURCE_NO_TABLES"
+                if error_code is None and bulk_status == "reconciling":
+                    if bulk_error == "SOURCE_RETENTION_EVIDENCE_REQUIRED":
+                        error_code = bulk_error
+                    elif bulk_error == "BULK_PROCESSING_FAILED":
+                        error_code = "SOURCE_NATIVE_OUTCOME_UNRESOLVED"
                 output.append(
-                    SourceRunItem(
+                    self.run_item_type(
+                        **detail,
                         id=work.id,
                         object_id=work.object_id,
                         generation=work.generation,
@@ -704,10 +881,8 @@ class SourceMappings:
                         name=item.name,
                         relative_path=paths[work.id],
                         status=status,
-                        error_code=(
-                            work.error_code if work.error_code in safe_codes else "SOURCE_ITEM_FAILED"
-                        )
-                        if work.error_code
+                        error_code=(error_code if error_code in safe_codes else "SOURCE_ITEM_FAILED")
+                        if error_code
                         else None,
                         source_id=source_id,
                         asset_id=asset_id,
@@ -717,39 +892,7 @@ class SourceMappings:
                 )
             if len(output) != len(allowed):
                 raise SourceError("authority_changed")
-            return SourceRunItemPage(items=output, next_cursor=continuation)
-
-    async def _run_item_states(self, tenant, mapping_id, identifiers):
-        return (
-            await self.controls._require_session().execute(
-                select(
-                    SourceSyncWork,
-                    SourceObject.generation,
-                    SourceObject.remote_version,
-                    SourceObject.state,
-                    SourceObject.published_native_version_id,
-                    SourceObject.published_sha256,
-                    SourceImportAttempt.id,
-                    SourceImportAttempt.source_id,
-                    SourceImportAttempt.asset_id,
-                    SourceImportAttempt.sha256,
-                    SourceImportedVersion.native_version_id,
-                    BulkItem.status,
-                    CatalogEntry.status,
-                )
-                .join(SourceObject, SourceObject.id == SourceSyncWork.object_id)
-                .outerjoin(SourceImportAttempt, SourceImportAttempt.id == SourceSyncWork.attempt_id)
-                .outerjoin(SourceImportedVersion, SourceImportedVersion.attempt_id == SourceImportAttempt.id)
-                .outerjoin(BulkItem, BulkItem.id == SourceImportAttempt.intake_item_id)
-                .outerjoin(CatalogEntry, CatalogEntry.id == SourceImportAttempt.asset_id)
-                .where(
-                    SourceSyncWork.tenant_id == tenant,
-                    SourceSyncWork.mapping_id == mapping_id,
-                    SourceSyncWork.id.in_(identifiers),
-                )
-                .order_by(SourceSyncWork.id)
-            )
-        ).all()
+            return self.run_item_page_type(items=output, next_cursor=continuation)
 
     async def _published_folders(self, tenant, identifiers):
         return set(
@@ -803,11 +946,13 @@ class SourceMappings:
             return "failed"
         return "observed"
 
-    async def _scope(self, actor, tenant, identifier, *, write=False):
+    async def _scope(self, actor, tenant, identifier, *, write=False, check_api=True):
         mapping = await self.mappings.owned(tenant, actor, identifier)
         if mapping is None:
             raise SourceError("access_denied")
         await self.authority.destination(actor, tenant, self.destination(mapping), write=write)
+        if check_api:
+            self._check_api_schema(mapping)
         state = await self.controls._require_session().get(SourceSyncState, identifier)
         if state is None or state.tenant_id != tenant:
             raise SourceError("unavailable")
@@ -830,27 +975,13 @@ class SourceMappings:
             )
         )
 
-    async def remote_capture(self, actor, tenant, mapping, policy) -> SyncAuthorityCapture:
-        _no_remote_unit()
-        account = Account(mapping.provider, mapping.external_subject, mapping.external_tenant)
-        grant = await self.connections.read_grant(actor, tenant, mapping.connection_id, account)
-        scope = SourceScope(account, mapping.drive_id)
-        async with self.browser._source(scope, _OperationToken(account, grant.token)) as adapter:
-            proof = await FolderAncestry(adapter, scope).capture((mapping.root_id,))
-        await self.connections.confirm_read_grant(actor, tenant, mapping.connection_id, grant)
-        if (
-            tuple(policy.root_ancestry_json) != (mapping.root_id, *proof.ancestors(mapping.root_id))
-            or proof.root_kind(mapping.root_id) != policy.policy_json.get("root_kind", "folder")
-        ):
-            raise SourceError("authority_changed")
-        async with primary_authority(fresh=True):
-            current = await self.connections.connections.owned(tenant, actor, mapping.connection_id)
-            if current is None or current.revision != grant.revision:
-                raise SourceError("authority_changed")
-            payload, digest = source_authority(current)
-            if digest != policy.authority_sha256 or payload != policy.policy_json.get("authority"):
-                raise SourceError("authority_changed")
-        return SyncAuthorityCapture(grant.revision, digest, policy.id, policy.policy_sha256)
+    async def remote_capture(self, actor, tenant, mapping, policy, *, processing_required=True):
+        authority = MappingPublicationAuthority(
+            self.connections, self.browser, self.processing, self.connections.connections
+        )
+        return await authority.remote_capture(
+            actor, tenant, mapping, policy, processing_required=processing_required
+        )
 
     async def execute(
         self,
@@ -862,20 +993,29 @@ class SourceMappings:
         *,
         target_run_id: str | None = None,
         _occurrence: datetime | None = None,
+        _claim: ScheduledClaim | None = None,
     ) -> SourceControlOutput:
         _no_remote_unit()
         await self.authority.catalog._refresh_managed_memberships(actor)
         async with primary_authority(fresh=True):
-            mapping, _, policy = await self._scope(actor, tenant, mapping_id)
+            if _occurrence is not None:
+                await scheduler_transaction_limits(self.controls._require_session())
+            mapping, _, policy = await self._scope(actor, tenant, mapping_id, check_api=False)
+            require_scheduled_command(mapping, request, _occurrence, _claim, self.api_version)
             receipt = await self._receipt(actor, tenant, request.operation_id)
             if receipt is not None:
-                if receipt.payload_sha256 != control_digest(
-                    mapping_id, action, request, target_run_id, _occurrence
+                if receipt.api_version != self.api_version or receipt.payload_sha256 != control_digest(
+                    mapping_id, action, request, target_run_id, _occurrence, api_version=self.api_version
                 ):
                     raise JobConflict(
                         "Operation UUID belongs to another source command", code="IDEMPOTENCY_CONFLICT"
                     )
                 return SourceControlOutput.model_validate(receipt.result_json)
+            self._check_api_schema(mapping)
+        hold_folder_execution = None
+        if mapping.schema_version == 2 and action in {"sync", "resume", "retry"}:
+            selected = parse_mapping_policy(policy.policy_json["request"])
+            hold_folder_execution = await prepare_folder_execution(self.execution_readiness, selected, tenant)
         capture = (
             await self.remote_capture(actor, tenant, mapping, policy)
             if action in {"sync", "resume", "retry"}
@@ -883,6 +1023,8 @@ class SourceMappings:
         )
         await self.authority.catalog._refresh_managed_memberships(actor)
         async with primary_authority(read_only=False):
+            if _occurrence is not None:
+                await scheduler_transaction_limits(self.controls._require_session())
             await self._scope(actor, tenant, mapping_id, write=True)
             previous = await self._receipt(actor, tenant, request.operation_id)
             result = await self.controls.apply(
@@ -894,6 +1036,9 @@ class SourceMappings:
                 target_run_id=target_run_id,
                 capture=capture,
                 _occurrence=_occurrence,
+                _claim=_claim,
+                api_version=self.api_version,
+                hold_folder_execution=hold_folder_execution,
             )
             if previous is None:
                 await self.authority.catalog._audit(
@@ -908,4 +1053,6 @@ class SourceMappings:
                         "outcome": result.disposition,
                     },
                 )
+                if _claim is not None:
+                    await self.controls._verify_scheduled_expiry(_claim)
             return result

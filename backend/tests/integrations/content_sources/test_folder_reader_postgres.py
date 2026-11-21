@@ -1033,7 +1033,7 @@ async def test_reader_folder_check_requires_exact_structure_and_own_connection(a
 
     class Browser:
         @asynccontextmanager
-        async def _source(self, requested_scope, tokens):
+        async def source(self, requested_scope, tokens):
             assert requested_scope == scope
             yield self
 
@@ -1126,7 +1126,7 @@ async def test_folder_ancestor_budget_is_shared_across_drives_before_remote_read
 
     class Browser:
         @asynccontextmanager
-        async def _source(self, scope, tokens):
+        async def source(self, scope, tokens):
             yield Adapter(scope)
 
     targets = tuple(

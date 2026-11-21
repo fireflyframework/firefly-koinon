@@ -24,6 +24,29 @@ from test_sync_schema_postgres import (
 pytestmark = pytest.mark.integration
 
 
+async def test_preparation_processing_revision_is_captured_once_and_retained(source_sessions):
+    _, uri = source_sessions
+    with psycopg.connect(uri) as connection:
+        validation = begin(connection, processing_revision="a" * 64)
+        for replacement in (None, "b" * 64):
+            with pytest.raises(psycopg.errors.CheckViolation), connection.transaction():
+                advance(connection, validation, processing_revision=replacement)
+        advance(
+            connection,
+            validation,
+            state="cleaning",
+            cleanup_reason="abandoned",
+            request_ciphertext=None,
+            root_proof_ciphertext=None,
+            walk_ciphertext=None,
+            checkpoint_ciphertext=None,
+        )
+        assert connection.execute(
+            "SELECT processing_revision FROM koinon_content_mapping_validations WHERE id=%s",
+            (validation,),
+        ).fetchone() == ("a" * 64,)
+
+
 def test_model_schema_keeps_sqlite_http_fixtures_usable():
     from koinon.integrations.content_sources.mapping_validation_entities import SourceMappingValidation
     from koinon.integrations.content_sources.sync_entities import SourceSyncState
@@ -384,7 +407,7 @@ async def test_raw_scan_counter_cannot_reset_or_complete_unknown_or_over_limit(s
 async def test_runtime_role_can_prepare_and_clean_but_cannot_destroy_recovery(
     source_sessions, source_database
 ):
-    _, uri = source_sessions
+    sessions, uri = source_sessions
     _, role, _ = source_database
     roles = load("deploy/provision_roles.py")
     with psycopg.connect(uri) as owner:
@@ -393,7 +416,9 @@ async def test_runtime_role_can_prepare_and_clean_but_cannot_destroy_recovery(
             assert owner.execute(
                 "SELECT has_table_privilege(%s,%s,'TRUNCATE')", (role, table)
             ).fetchone() == (False,)
-    with psycopg.connect(uri, user=role) as connection:
+    runtime = sessions.kw["bind"].url.set(drivername="postgresql")
+    with psycopg.connect(runtime.render_as_string(hide_password=False)) as connection:
+        assert connection.execute("SELECT current_user").fetchone() == (role,)
         validation = begin(connection)
         entry(connection, validation)
         with pytest.raises(psycopg.errors.CheckViolation), connection.transaction():
@@ -454,6 +479,7 @@ async def test_cleaned_creation_tombstone_still_counts_toward_record_cap(source_
 
 def test_interrupted_expansion_rolls_back_then_retries_without_old_row_changes(source_database):
     _, _, engine = source_database
+    expansion_revision = "koinon_0055_validation_root"
     with engine.connect() as connection:
         config = load("deploy/migrate.py").history_config(
             "native", ROOT / "deploy/migrations/native_versions", connection
@@ -461,7 +487,7 @@ def test_interrupted_expansion_rolls_back_then_retries_without_old_row_changes(s
         command.upgrade(config, "koinon_0052_publication_baseline")
         connection.commit()
         before = connection.exec_driver_sql("SELECT to_jsonb(t) FROM lattice_tenants t").all()
-        command.upgrade(config, "head")
+        command.upgrade(config, expansion_revision)
         connection.rollback()
         assert (
             connection.exec_driver_sql(
@@ -474,12 +500,12 @@ def test_interrupted_expansion_rolls_back_then_retries_without_old_row_changes(s
             == "koinon_0052_publication_baseline"
         )
         connection.commit()
-        command.upgrade(config, "head")
+        command.upgrade(config, expansion_revision)
         connection.commit()
         assert connection.exec_driver_sql("SELECT to_jsonb(t) FROM lattice_tenants t").all() == before
         assert (
             connection.exec_driver_sql("SELECT version_num FROM koinon_native_version").scalar_one()
-            == "koinon_0055_validation_root"
+            == expansion_revision
         )
 
 

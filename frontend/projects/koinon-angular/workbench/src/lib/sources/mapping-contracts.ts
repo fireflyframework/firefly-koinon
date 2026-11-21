@@ -133,3 +133,37 @@ export interface ControlReceipt {
   run_id: string | null;
   disposition: 'queued' | 'paused' | 'active' | 'stopping' | 'reconciling' | 'retired';
 }
+
+export interface FolderUpgradeStatus {
+  operation_id: string;
+  state:
+    | 'enumerating'
+    | 'verifying'
+    | 'ready'
+    | 'applied'
+    | 'needs_review'
+    | 'access_required'
+    | 'canceled'
+    | 'expired';
+  total: number;
+  verified: number;
+  retry_after?: number | null;
+  failed: number;
+  sealed: boolean;
+  updated_at: string;
+  expires_at: string;
+}
+
+export interface FolderUpgradeItem {
+  state:
+    | 'pending'
+    | 'checking'
+    | 'retrying'
+    | 'verified'
+    | 'stopped'
+    | 'access_required'
+    | 'needs_review'
+    | 'expired'
+    | 'canceled';
+  object_id: string | null;
+}

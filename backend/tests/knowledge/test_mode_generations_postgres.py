@@ -3,6 +3,7 @@
 """Owned PostgreSQL qualification of statement-level authority invalidation."""
 
 import asyncio
+import os
 from contextvars import Context
 from uuid import uuid4
 
@@ -10,6 +11,7 @@ import psycopg
 import pytest
 from pyfly.data.relational.datasource_registry import DataSourceRegistry
 from sqlalchemy import inspect, text
+from sqlalchemy.engine import make_url
 
 from koinon.organization_knowledge.transitions.generation_schema_v1 import WATCHED
 from koinon.organization_knowledge.transitions.generations import ModeGenerationRepository
@@ -136,9 +138,15 @@ async def test_primary_epoch_is_deferred_until_all_content_row_locks_are_acquire
             ).fetchone()
         )[0]
         assert after == before + 2
-        assert (
-            await (await first.execute("SELECT count(*) FROM koinon_knowledge_readiness_pending")).fetchone()
-        )[0] == 0
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            await first.execute("SELECT count(*) FROM koinon_knowledge_readiness_pending")
+    admin = make_url(os.environ["KOINON_MEMORY_AUTHORITY_TEST_PG_URL"]).set(
+        database=datasource.engine.url.database
+    )
+    with psycopg.connect(admin.render_as_string(hide_password=False)) as inspection:
+        assert inspection.execute("SELECT count(*) FROM koinon_knowledge_readiness_pending").fetchone() == (
+            0,
+        )
 
 
 async def test_final_fence_rejects_its_own_uncommitted_authority_changes(pg_indexes):

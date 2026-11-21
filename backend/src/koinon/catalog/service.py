@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from urllib.parse import urlsplit
 from uuid import uuid4
@@ -18,6 +19,7 @@ from pyfly.kernel import ConflictException, InvalidRequestException
 from koinon.catalog.ancestry import MAX_ANCESTRY, MAX_FOLDER_ANCESTRY, validated_ancestry
 from koinon.catalog.entities import INTERNAL_METADATA_KEYS, AuditEvent, CatalogEntry, Membership
 from koinon.catalog.errors import AccessDenied, InvalidHierarchy
+from koinon.catalog.membership_lookup import ManagedMembershipLookup
 from koinon.catalog.ports import (
     ManagedMembershipReader,
     MembershipEventRecorder,
@@ -26,13 +28,14 @@ from koinon.catalog.ports import (
 )
 from koinon.catalog.repositories import (
     AuditRepository,
+    CatalogIdentity,
     CatalogRepository,
     MembershipRepository,
     TenantRepository,
 )
 from koinon.catalog.source_mutations import source_mutation
 from koinon.security.authority import primary_authority
-from koinon.security.policy_reads import snapshot_values
+from koinon.security.policy_reads import policy_read, snapshot_values
 from koinon.tokens.authorization import TokenRestriction
 from koinon.tokens.entities import PersonalToken
 
@@ -84,6 +87,14 @@ PARENTS: dict[str, frozenset[str | None]] = {
 }
 
 
+@dataclass(frozen=True, slots=True)
+class _MembershipObservation:
+    tenant_id: str
+    workspace_id: str | None
+    role: str
+    expires_at: datetime | None = None
+
+
 @service
 class CatalogService:
     def __init__(
@@ -97,6 +108,7 @@ class CatalogService:
         managed_provider: Provider[ManagedMembershipReader | None] | None = None,
         membership_events: MembershipEventRecorder | None = None,
         source_policy: Provider[SourceCatalogPolicy | None] | None = None,
+        managed_lookup: ManagedMembershipLookup | None = None,
     ):
         self.tenant_repository = tenant_repository
         self.membership_repository = membership_repository
@@ -104,7 +116,7 @@ class CatalogService:
         self.audit_repository = audit_repository
         self.restriction = restriction
         self._managed_memberships = managed_memberships
-        self._managed_provider = managed_provider
+        self._managed_provider = managed_lookup if managed_lookup is not None else managed_provider
         self.membership_events = membership_events
         self.source_policy = source_policy
 
@@ -178,7 +190,7 @@ class CatalogService:
 
     @staticmethod
     def _resolved_permissions(
-        memberships: Sequence[MembershipRecord],
+        memberships: Sequence[MembershipRecord | _MembershipObservation],
         tenant_id: str,
         workspace_id: str | None = None,
         grant: PersonalToken | None = None,
@@ -214,6 +226,9 @@ class CatalogService:
         await self._validate_workspace(tenant_id, workspace_id)
         memberships = await self.memberships(subject)
         grant = await self.restriction.grant(subject) if self.restriction else None
+        self._require_permission(memberships, tenant_id, permission, workspace_id, grant)
+
+    def _require_permission(self, memberships, tenant_id, permission, workspace_id, grant):
         if permission not in self._resolved_permissions(memberships, tenant_id, workspace_id, grant):
             if (
                 grant is not None
@@ -225,6 +240,71 @@ class CatalogService:
             ):
                 raise AccessDenied("API token lacks the required permission", code="TOKEN_INSUFFICIENT_SCOPE")
             raise AccessDenied("Resource is not accessible in the selected context", code="ACCESS_DENIED")
+
+    async def authorized_identity_paths(
+        self, subject: str, tenant_id: str, entry_ids: tuple[str, ...]
+    ) -> tuple[CatalogIdentity, ...]:
+        """Authorize selected entries and their parents using fresh call-local observations."""
+        await self._refresh_managed_memberships(subject)
+        async with policy_read():
+            return await self._authorize_identity_batch(subject, tenant_id, entry_ids, paths=True)
+
+    async def authorize_identities(self, subject: str, tenant_id: str, entry_ids: tuple[str, ...]) -> None:
+        """Authorize exact candidates; parents support resource checks, not additional grants."""
+        await self._refresh_managed_memberships(subject)
+        async with policy_read():
+            await self._authorize_identity_batch(subject, tenant_id, entry_ids, paths=False)
+
+    async def _authorize_identity_batch(self, subject, tenant_id, entry_ids, *, paths):
+        roots = tuple(dict.fromkeys(entry_ids))
+        if not roots:
+            return ()
+        identities = await self.catalog_repository.identity_ancestry(tenant_id, roots)
+        graph = {entry.id: entry for entry in identities}
+        if any(identifier not in graph for identifier in roots):
+            raise AccessDenied("Resource is not accessible in the selected context", code="ACCESS_DENIED")
+        checked = identities if paths else tuple(graph[identifier] for identifier in roots)
+        workspaces = {entry.id: entry.kind for entry in identities}
+        missing = tuple(
+            sorted({entry.workspace_id for entry in checked if entry.workspace_id} - workspaces.keys())
+        )
+        workspaces.update(await self.catalog_repository.workspace_kinds(tenant_id, missing))
+        native = await self.membership_repository.policy_rows(subject)
+        observations = tuple(_MembershipObservation(*row) for row in native)
+        if self.managed_memberships is not None:
+            observations += tuple(
+                _MembershipObservation(row.tenant_id, row.workspace_id, row.role, row.expires_at)
+                for row in await self.managed_memberships.load_managed_memberships(subject)
+            )
+
+        async def parent_reader(identifier):
+            return graph.get(identifier)
+
+        async def validate(entry):
+            self._require_workspace_kind(entry.workspace_id, workspaces.get(entry.workspace_id))
+            grant = await self.restriction.grant(subject) if self.restriction else None
+            now = datetime.now(UTC)
+            memberships = tuple(
+                row
+                for row in observations
+                if (grant is None or row.tenant_id == grant.tenant_id)
+                and (row.expires_at is None or row.expires_at > now)
+            )
+            self._require_permission(memberships, tenant_id, "catalog:read", entry.workspace_id, grant)
+            if self.restriction is not None:
+                await self.restriction.resource(subject, entry, parent_reader=parent_reader)
+            if entry.kind == "knowledge_item":
+                bounds = self._curated_bounds(memberships, tenant_id, grant)
+                if not await self.catalog_repository.curated_visible(tenant_id, entry.id, **bounds):
+                    raise AccessDenied("Knowledge source roots are unavailable", code="ACCESS_DENIED")
+
+        for entry in checked:
+            await validate(entry)
+        # A qualifying membership or token may expire while another resource is evaluated.
+        # Recheck every resource, using the current clock and actual credential policy.
+        for entry in checked:
+            await validate(entry)
+        return identities
 
     async def _prefetch_ancestry(self, tenant_id: str, entry_ids) -> None:
         observed = snapshot_values(self, "entries")
@@ -292,9 +372,15 @@ class CatalogService:
         return entry
 
     async def curated_read_bounds(self, subject, tenant_id):
+        memberships = await self.memberships(subject)
+        grant = await self.restriction.grant(subject) if self.restriction else None
+        return self._curated_bounds(memberships, tenant_id, grant)
+
+    @staticmethod
+    def _curated_bounds(memberships, tenant_id, grant):
         grants = [
             member
-            for member in await self.memberships(subject)
+            for member in memberships
             if member.tenant_id == tenant_id and "catalog:read" in ROLE_PERMISSIONS.get(member.role, ())
         ]
         allowed = (
@@ -302,7 +388,6 @@ class CatalogService:
             if any(member.workspace_id is None for member in grants)
             else [member.workspace_id for member in grants if member.workspace_id is not None]
         )
-        grant = await self.restriction.grant(subject) if self.restriction else None
         if grant is not None and grant.workspace_ids is not None:
             allowed = (
                 grant.workspace_ids if allowed is None else sorted(set(allowed) & set(grant.workspace_ids))
@@ -530,7 +615,7 @@ class CatalogService:
     async def _audit(self, subject: str, tenant_id: str, action: str, resource_id: str, details=None) -> None:
         if self.audit_repository is None:
             raise RuntimeError("Catalog mutations require the native audit repository")
-        await self.audit_repository.save(
+        await self.audit_repository.append(
             AuditEvent(
                 id=str(uuid4()),
                 tenant_id=tenant_id,
@@ -720,6 +805,11 @@ class CatalogService:
                 kind = await self.catalog_repository.scope_kind(tenant_id, workspace_id)
                 if observed is not None:
                     observed[key] = kind
+            self._require_workspace_kind(workspace_id, kind)
+
+    @staticmethod
+    def _require_workspace_kind(workspace_id, kind):
+        if workspace_id is not None:
             if kind is None:
                 raise AccessDenied("Resource is not accessible in the selected context", code="ACCESS_DENIED")
             if kind != "workspace":

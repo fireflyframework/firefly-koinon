@@ -105,7 +105,7 @@ async def test_heartbeat_retains_ownership_while_real_bulk_capacity_is_held(work
 @pytest.mark.parametrize("lifecycle", ["postgres"], indirect=True)
 async def test_owner_revocation_during_page_discards_checkpoint_and_renewal(worker, monkeypatch):
     entered, proceed = asyncio.Event(), asyncio.Event()
-    original = worker.mappings.browser._source
+    original = worker.mappings.browser.source
     worker.pages.append(worker.page(0, 1))
 
     @asynccontextmanager
@@ -121,7 +121,7 @@ async def test_owner_revocation_during_page_discards_checkpoint_and_renewal(work
             adapter.children = blocked_children
             yield adapter
 
-    monkeypatch.setattr(worker.mappings.browser, "_source", blocked_source)
+    monkeypatch.setattr(worker.mappings.browser, "source", blocked_source)
     task = asyncio.create_task(worker.worker.run_once("tenant", "issuer|alice", worker.run_id))
     try:
         await entered.wait()

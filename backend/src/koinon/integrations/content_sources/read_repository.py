@@ -29,7 +29,9 @@ from koinon.integrations.content_sources.sync_entities import (
     SourceImportedAsset,
     SourceImportedVersion,
     SourceMappingPolicy,
+    SourceSyncCompletionEvidence,
     SourceSyncObservation,
+    SourceSyncRun,
     SourceSyncState,
     SourceSyncWork,
 )
@@ -40,6 +42,50 @@ from koinon.knowledge.entities import DomainBinding
 
 @repository(name="content_sources.read_repository")
 class SourceReadRepository(Repository[SourceImportedAsset, str]):
+    async def document_owners(self, tenant, native_workspace, native_source, lineage):
+        """Resolve retained owners, including unacknowledged admissions, before permissions."""
+        from koinon.integrations.content_sources.publication_entities import SourcePublicationBaseline
+
+        if not lineage or len(lineage) > 1000:
+            raise SourceError("unavailable")
+        sources = {item[1] for item in lineage}
+        attempts = {item[2] for item in lineage if item[2] is not None}
+        retained = select(SourceImportedVersion.attempt_id).where(
+            SourceImportedVersion.tenant_id == tenant,
+            SourceImportedVersion.domain == "canon",
+            SourceImportedVersion.native_workspace_id == native_workspace,
+            SourceImportedVersion.native_source_id == native_source,
+        )
+        imported = SourceImportedVersion
+        baseline = SourcePublicationBaseline
+        rows = (
+            await self._require_session().execute(
+                select(
+                    SourceImportAttempt.id,
+                    SourceImportAttempt.source_id,
+                    SourceImportAttempt.asset_id,
+                    imported.native_workspace_id,
+                    imported.native_source_id,
+                    imported.native_version_id,
+                    baseline.descriptor_sha256,
+                    baseline.acknowledgement_sha256,
+                )
+                .outerjoin(imported, imported.attempt_id == SourceImportAttempt.id)
+                .outerjoin(baseline, baseline.attempt_id == SourceImportAttempt.id)
+                .where(
+                    SourceImportAttempt.tenant_id == tenant,
+                    or_(
+                        SourceImportAttempt.source_id.in_(sources),
+                        SourceImportAttempt.id.in_(attempts),
+                        SourceImportAttempt.id.in_(retained),
+                    ),
+                )
+                .order_by(SourceImportAttempt.id)
+                .limit(1001)
+            )
+        ).all()
+        return document_catalog_owners(lineage, rows, native_workspace, native_source)
+
     def _json_type(self, document, *path):
         if self._require_session().get_bind().dialect.name == "sqlite":
             return func.json_type(document, "$." + ".".join(path))
@@ -256,35 +302,66 @@ class SourceReadRepository(Repository[SourceImportedAsset, str]):
         return rows
 
     async def memory_references(self, tenant, bindings, owner):
+        from koinon.assistants.entities import ChatRun, ChatThread, ToolResult
         from koinon.assistants.memory.entities import ChatMemoryManifest
 
         if len(bindings) > 200:
             raise SourceError("size_exceeded")
         wanted = {
-            binding.generation_id: binding.manifest_sha256 for binding in bindings if binding.generation_id
+            binding.generation_id: (binding.run_id, binding.manifest_sha256)
+            for binding in bindings
+            if binding.generation_id
         }
+        if any(wanted[b.generation_id] != (b.run_id, b.manifest_sha256) for b in bindings if b.generation_id):
+            raise SourceError("authority_changed")
         results = {pin.id for binding in bindings for pin in binding.results}
         expected_runs = {pin.id: binding.run_id for binding in bindings for pin in binding.results}
         if wanted:
             row = ChatMemoryManifest
-            rows = (
-                await self._require_session().execute(
+            session = self._require_session()
+            # A hidden manifest and a missing manifest both produce a NULL outer join.
+            visible_absence = true()
+            if session.get_bind().dialect.name == "postgresql":
+                visible_absence = ~func.pg_catalog.row_security_active("public.koinon_chat_memory_manifests")
+            generations = (
+                await session.execute(
                     select(
-                        row.generation_id,
-                        row.manifest_sha256,
+                        ToolResult.id,
+                        ChatRun.id,
+                        ChatThread.id,
+                        row.id,
                         row.run_id,
-                    ).where(row.tenant_id == tenant, row.subject == owner, row.generation_id.in_(wanted))
+                        row.thread_id,
+                        row.tenant_id,
+                        row.subject,
+                        row.manifest_sha256,
+                    )
+                    .select_from(ToolResult)
+                    .join(ChatRun, ChatRun.id == ToolResult.run_id)
+                    .join(ChatThread, ChatThread.id == ChatRun.thread_id)
+                    .outerjoin(row, row.generation_id == ToolResult.id)
+                    .where(
+                        ToolResult.id.in_(wanted),
+                        ToolResult.kind == "generation",
+                        ChatRun.tenant_id == tenant,
+                        ChatThread.tenant_id == tenant,
+                        ChatThread.subject == owner,
+                        ChatThread.deleted_at.is_(None),
+                        or_(row.id.is_not(None), visible_absence),
+                    )
                 )
             ).all()
-            expected_generations = {
-                binding.generation_id: binding.run_id for binding in bindings if binding.generation_id
-            }
-            if len(rows) != len(wanted) or any(
-                digest != wanted[generation] or run != expected_generations[generation]
-                for generation, digest, run, *_ in rows
+            if len(generations) != len(wanted) or any(
+                (run, checksum) != wanted[gen]
+                or mid is not None
+                and (m_run, m_thread, m_tenant, m_owner) != (run, thread, tenant, owner)
+                for gen, run, thread, mid, m_run, m_thread, m_tenant, m_owner, checksum in generations
             ):
                 raise SourceError("authority_changed")
-            for path in ("dependencies", "turns"):
+            present = [
+                (gen, run, checksum) for gen, (run, checksum) in wanted.items() if checksum is not None
+            ]
+            for path in ("dependencies", "turns") if present else ():
                 dependencies = self._values(row.manifest_json, path)
                 pins = self._values(dependencies.c.value, "result_pins")
                 referenced = (
@@ -293,7 +370,11 @@ class SourceReadRepository(Repository[SourceImportedAsset, str]):
                         .select_from(row)
                         .join(dependencies, true())
                         .join(pins, true())
-                        .where(row.tenant_id == tenant, row.subject == owner, row.generation_id.in_(wanted))
+                        .where(
+                            row.tenant_id == tenant,
+                            row.subject == owner,
+                            tuple_(row.generation_id, row.run_id, row.manifest_sha256).in_(present),
+                        )
                         .limit(2001)
                     )
                 ).all()
@@ -608,6 +689,54 @@ class SourceReadRepository(Repository[SourceImportedAsset, str]):
                 identifier = by_id[identifier].parent_id
         return rows
 
+    async def _adopted_attempts(self, tenant, attempt_ids):
+        """Recheck database-verified adoption, its effective native publication, and destination drift."""
+        if not attempt_ids or self._require_session().get_bind().dialect.name != "postgresql":
+            return set()
+        evidence, work, run = SourceSyncCompletionEvidence, SourceSyncWork, SourceSyncRun
+        obj, attempt, version = SourceObject, SourceImportAttempt, SourceImportedVersion
+        status = (
+            func.public.koinon_folder_publication_status(
+                obj.tenant_id, obj.mapping_id, obj.id, SourceMapping.owner
+            )
+            .table_valued("remote_version", "published_at", "searchable")
+            .lateral()
+        )
+        return set(
+            await self._require_session().scalars(
+                select(attempt.id)
+                .join(version, version.attempt_id == attempt.id)
+                .join(obj, obj.id == attempt.object_id)
+                .join(SourceMapping, SourceMapping.id == obj.mapping_id)
+                .join(evidence, evidence.attempt_id == attempt.id)
+                .join(work, work.id == evidence.publication_adoption_id)
+                .join(run, run.id == evidence.run_id)
+                .join(SourceSyncState, SourceSyncState.mapping_id == run.mapping_id)
+                .join(status, true())
+                .where(
+                    attempt.tenant_id == tenant,
+                    attempt.id.in_(attempt_ids),
+                    evidence.tenant_id == obj.tenant_id,
+                    evidence.mapping_id == obj.mapping_id,
+                    evidence.object_id == obj.id,
+                    evidence.generation == obj.generation,
+                    evidence.processing_resolution_id == work.processing_resolution_id,
+                    evidence.published_native_version_id == version.native_version_id,
+                    evidence.published_native_version_id == obj.published_native_version_id,
+                    evidence.published_local_revision == obj.published_local_revision,
+                    evidence.published_sha256 == obj.published_sha256,
+                    evidence.published_sha256 == attempt.sha256,
+                    obj.item_id == attempt.remote_item_id,
+                    obj.state == "imported",
+                    work.remote_version == obj.remote_version,
+                    work.status == "imported",
+                    run.mapping_revision == obj.mapping_revision,
+                    run.policy_id == SourceSyncState.accepted_policy_id,
+                    status.c.searchable,
+                )
+            )
+        )
+
     async def entry_pins(self, tenant, identifiers, *, version_id=None):
         session = self._require_session()
         ancestors = self._entry_ancestors(tenant, identifiers)
@@ -630,8 +759,9 @@ class SourceReadRepository(Repository[SourceImportedAsset, str]):
         if not markers:
             return folder_pins
         assets = {marker.asset_id for marker in markers}
+        same_generation = SourceImportAttempt.generation == SourceObject.generation
         statement = (
-            select(SourceImportedVersion)
+            select(SourceImportedVersion, same_generation)
             .join(SourceImportAttempt, SourceImportAttempt.id == SourceImportedVersion.attempt_id)
             .join(SourceObject, SourceObject.id == SourceImportAttempt.object_id)
             .where(
@@ -644,9 +774,28 @@ class SourceReadRepository(Repository[SourceImportedAsset, str]):
         if version_id is not None:
             statement = statement.where(SourceImportedVersion.native_version_id == version_id)
         else:
-            statement = statement.where(SourceImportAttempt.generation == SourceObject.generation)
-        rows = list(await session.scalars(statement.limit(1001)))
-        if len(rows) > 1000 or {row.asset_id for row in rows} != assets:
+            statement = statement.where(
+                or_(
+                    same_generation,
+                    SourceImportedVersion.native_version_id == SourceObject.published_native_version_id,
+                )
+            )
+        candidates = (await session.execute(statement.limit(1001))).all()
+        if len(candidates) > 1000:
+            raise SourceError("size_exceeded")
+        adopted = (
+            await self._adopted_attempts(
+                tenant, {row.attempt_id for row, current in candidates if not current}
+            )
+            if version_id is None
+            else set()
+        )
+        rows = [
+            row
+            for row, current in candidates
+            if version_id is not None or current or row.attempt_id in adopted
+        ]
+        if {row.asset_id for row in rows} != assets:
             raise SourceError("unavailable")
         return folder_pins + tuple(
             LocalSourcePin(
@@ -898,7 +1047,13 @@ class SourceReadRepository(Repository[SourceImportedAsset, str]):
         version = SourceImportedVersion
         rows = (
             await session.execute(
-                select(version, SourceImportAttempt, SourceMapping, SourceObject, PersonalSourceConnection)
+                select(
+                    version,
+                    SourceImportAttempt,
+                    SourceMapping,
+                    SourceObject,
+                    PersonalSourceConnection,
+                )
                 .join(SourceImportAttempt, SourceImportAttempt.id == version.attempt_id)
                 .join(SourceMapping, SourceMapping.id == SourceImportAttempt.mapping_id)
                 .join(SourceObject, SourceObject.id == SourceImportAttempt.object_id)
@@ -931,6 +1086,16 @@ class SourceReadRepository(Repository[SourceImportedAsset, str]):
             )
         ).all()
         versions = {}
+        adopted_attempts = await self._adopted_attempts(
+            tenant,
+            {
+                attempt.id
+                for receipt, attempt, mapping, obj, _ in rows
+                if (obj.generation != attempt.generation or mapping.revision != attempt.mapping_revision)
+                and obj.state == "imported"
+                and obj.published_native_version_id == receipt.native_version_id
+            },
+        )
         for receipt, attempt, mapping, obj, importer in rows:
             key = (
                 receipt.asset_id,
@@ -963,6 +1128,7 @@ class SourceReadRepository(Repository[SourceImportedAsset, str]):
             if value is None:
                 raise SourceError("unavailable")
             receipt, attempt, mapping, obj, importer = value
+            adopted = attempt.id in adopted_attempts
             from koinon.integrations.content_sources.read_authority import source_authority
 
             authority, authority_digest = source_authority(importer)
@@ -978,7 +1144,9 @@ class SourceReadRepository(Repository[SourceImportedAsset, str]):
             ):
                 raise SourceError("authority_changed")
             marker = markers[pin.asset_id]
-            if obj.generation != attempt.generation or obj.remote_version != attempt.remote_version:
+            if not adopted and (
+                obj.generation != attempt.generation or obj.remote_version != attempt.remote_version
+            ):
                 raise SourceError("version_changed")
             if (
                 receipt.extraction_id != pin.extraction_id
@@ -1005,7 +1173,7 @@ class SourceReadRepository(Repository[SourceImportedAsset, str]):
                     mapping.issuer,
                     mapping.config_fingerprint,
                 )
-                or mapping.revision != attempt.mapping_revision
+                or (not adopted and mapping.revision != attempt.mapping_revision)
                 or obj.mapping_id != mapping.id
                 or obj.mapping_revision != mapping.revision
                 or obj.state not in {"imported", "pending", "failed"}
@@ -1025,7 +1193,7 @@ class SourceReadRepository(Repository[SourceImportedAsset, str]):
                         cast(Provider, attempt.provider),
                         attempt.drive_id,
                         attempt.remote_item_id,
-                        attempt.remote_version,
+                        obj.remote_version if adopted else attempt.remote_version,
                         attempt.external_tenant,
                     ),
                     mapping.config_fingerprint,
@@ -1135,3 +1303,34 @@ class SourceReadRepository(Repository[SourceImportedAsset, str]):
             )
             for row in rows
         )
+
+
+def document_catalog_owners(lineage, imports, native_workspace, native_source):
+    """Classify only complete, exact native/primary publication identity agreements."""
+    if not lineage or len(lineage) > 1000 or len(imports) > 1000:
+        raise SourceError("unavailable")
+    by_attempt = {row[0]: row for row in imports}
+    if len(by_attempt) != len(imports):
+        raise SourceError("unavailable")
+    imported_sources = {row[1] for row in imports}
+    seen, owners = set(), set()
+    for version, source, attempt, digest in lineage:
+        if attempt is None:
+            if source in imported_sources or digest is not None:
+                raise SourceError("unavailable")
+            owners.add(source)
+            continue
+        record = by_attempt.get(attempt)
+        if (
+            record is None
+            or record[1] != source
+            or tuple(record[3:6]) != (native_workspace, native_source, version)
+            or record[6] != digest
+            or not record[7]
+        ):
+            raise SourceError("unavailable")
+        seen.add(attempt)
+        owners.add(record[2])
+    if seen != set(by_attempt):
+        raise SourceError("unavailable")
+    return tuple(sorted(owners))

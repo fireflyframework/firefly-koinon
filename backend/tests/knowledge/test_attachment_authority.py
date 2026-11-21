@@ -61,6 +61,26 @@ async def test_owner_requires_current_tenant_membership_after_upload(index_rows)
         await authority.thread("issuer|owner", "tenant", "private-thread")
 
 
+async def test_identity_attachment_policy_preserves_owner_and_revocation_without_title(
+    index_rows, monkeypatch
+):
+    authority, members, threads = await prepared()
+
+    async def forbidden_body(*args, **kwargs):
+        pytest.fail("Attachment policy hydrated the protected conversation")
+
+    monkeypatch.setattr(threads, "find_by_id", forbidden_body)
+    row = await authority.thread("issuer|owner", "tenant", "private-thread", identities_only=True)
+    assert row.id == "private-thread" and not hasattr(row, "title")
+    with pytest.raises(AccessDenied):
+        await authority.thread("issuer|administrator", "tenant", "private-thread", identities_only=True)
+    member = await members.find_by_id("issuer|owner")
+    member.active = False
+    await members.save(member)
+    with pytest.raises(AccessDenied):
+        await authority.thread("issuer|owner", "tenant", "private-thread", identities_only=True)
+
+
 async def test_verified_bearer_principal_is_compared_as_canonical_issuer_subject(index_rows):
     from pyfly.security.context import SecurityContext
     from pyfly.security.context_holder import SecurityContextHolder

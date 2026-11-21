@@ -1,12 +1,14 @@
 # Copyright 2026 Firefly Software Foundation
 # SPDX-License-Identifier: Apache-2.0
-from contextlib import asynccontextmanager
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
+
+from tests.knowledge.test_source_structured_runtime import source_database as source_database
+from tests.knowledge.test_source_structured_runtime import structured_database as structured_database
 
 
 async def test_receive_uses_server_reserved_file_identity(monkeypatch):
@@ -103,29 +105,43 @@ async def test_durable_parse_reserves_all_tables_before_materialization_and_neve
     assert source.read_bytes() == b"raw original"
 
 
-async def test_extract_only_publish_does_not_trigger_implicit_enrichment_events(monkeypatch):
+@pytest.mark.integration
+async def test_extract_only_publish_does_not_trigger_implicit_enrichment_events(structured_database):
     from flyquery.core.services.ingestion.stages import publish
+    from flyquery.models.entities import SchemaSnapshot, Table
+    from sqlalchemy import select, update
 
-    session = SimpleNamespace(execute=AsyncMock())
+    fixture = structured_database
+    async with fixture.source.engine.begin() as connection:
+        await connection.execute(
+            update(SchemaSnapshot).where(SchemaSnapshot.id == fixture.snapshot).values(status="PARTIAL")
+        )
+        await connection.execute(
+            update(Table).where(Table.id == fixture.table).values(current_snapshot_id=None)
+        )
 
-    @asynccontextmanager
-    async def unit(*args, **kwargs):
-        yield session
-
-    monkeypatch.setattr(publish, "infrastructure_unit", unit)
-    monkeypatch.setattr(publish.lineage, "emit", AsyncMock())
     publisher = SimpleNamespace(publish_schema_updated=AsyncMock())
     await publish.run_publish(
-        tenant_id="north",
-        workspace_id=uuid4(),
-        dataset_id=uuid4(),
-        table_id=uuid4(),
-        snapshot_id=uuid4(),
+        tenant_id="retained",
+        workspace_id=fixture.workspace,
+        dataset_id=fixture.dataset,
+        table_id=fixture.table,
+        snapshot_id=fixture.snapshot,
         n_columns=1,
         n_rows_actual=1,
         publisher=publisher,
-        session_factory=object(),
+        session_factory=fixture.source.sessionmaker,
         emit_event=False,
     )
-    assert session.execute.await_count == 2
+    async with fixture.source.engine.connect() as connection:
+        assert (
+            await connection.scalar(select(Table.current_snapshot_id).where(Table.id == fixture.table))
+            == fixture.snapshot
+        )
+        assert (
+            await connection.scalar(
+                select(SchemaSnapshot.status).where(SchemaSnapshot.id == fixture.snapshot)
+            )
+            == "READY"
+        )
     publisher.publish_schema_updated.assert_not_awaited()

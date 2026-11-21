@@ -76,6 +76,27 @@ async def test_index_coverage_uses_injected_native_domains(monkeypatch):
     )
 
 
+def test_bulk_intake_contract_loads_without_infrastructure_packages():
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    source = Path(__file__).resolve().parents[2] / "src"
+    script = """
+import sys
+from typing import get_type_hints
+
+sys.path.insert(0, sys.argv[1])
+for package in ("sqlalchemy", "pyfly", "boto3", "aiobotocore"):
+    sys.modules[package] = None
+from koinon.knowledge.bulk.ports import BulkIntakePort, BulkLease, SourceIntakeGuard
+
+assert get_type_hints(SourceIntakeGuard.bind)["item_id"] is str
+assert get_type_hints(BulkIntakePort.reserve)["lease"] is BulkLease
+"""
+    subprocess.run([sys.executable, "-I", "-c", script, str(source)], check=True)
+
+
 def test_history_public_service_depends_on_typed_port_and_has_no_native_sql_imports():
     import inspect
 
@@ -180,8 +201,9 @@ async def test_query_uses_public_managed_runtime_inside_model_bindings():
         return {"answer": "verified"}
 
     @asynccontextmanager
-    async def unit(*, settings_overrides=None):
+    async def unit(*, settings_overrides=None, with_conversation=False):
         assert settings_overrides is None
+        assert with_conversation is False
         calls.append("unit")
         try:
             yield SimpleNamespace(pipeline=SimpleNamespace(answer=answer))

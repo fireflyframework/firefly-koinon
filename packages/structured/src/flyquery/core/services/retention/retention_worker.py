@@ -54,6 +54,7 @@ import contextlib
 import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from uuid import UUID
 
 from pyfly.container import service as service_bean
 
@@ -295,8 +296,11 @@ class RetentionWorker:
         days = int(self._settings.dataset_purge_tombstone_days)
         if days <= 0:
             return 0
+        scope = current_tenant_context()
+        if scope is None:
+            raise RuntimeError("Bind a trusted workspace scope before purging datasets")
         return await self._datasets.delete_purged_older_than(
-            cutoff=now - timedelta(days=days),
+            tenant_id=scope.tenant_id, workspace_id=UUID(scope.workspace_id), cutoff=now - timedelta(days=days)
         )
 
 

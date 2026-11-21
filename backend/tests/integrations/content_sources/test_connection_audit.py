@@ -59,7 +59,7 @@ async def test_audit_failure_rolls_back_connection_state(lifecycle, monkeypatch)
     async def unavailable(*args, **kwargs):
         raise RuntimeError("audit storage unavailable")
 
-    monkeypatch.setattr(service.catalog.audit_repository, "save", unavailable)
+    monkeypatch.setattr(service.catalog.audit_repository, "append", unavailable)
     with pytest.raises(RuntimeError, match="audit storage unavailable"):
         await service.disconnect("issuer|alice", "tenant", start.connection_id, connected.revision)
     async with primary_authority():

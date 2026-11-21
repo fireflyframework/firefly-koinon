@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Structure proofs preserve content evidence under real PostgreSQL transactions."""
 
+import json
 import os
 from uuid import uuid4
 
@@ -35,7 +36,7 @@ def source_database(record_property):
     if not uri:
         pytest.skip("Requires explicitly owned structural publication PostgreSQL fixture")
     base = make_url(uri)
-    assert base.host == "127.0.0.1" and base.port == 55439
+    assert base.host == "127.0.0.1" and base.port in {55439, 55440}
     suffix = uuid4().hex
     database, role = "structure_" + suffix, "structure_runtime_" + suffix
     roles = (role, "structure_worker_" + suffix, "structure_maintenance_" + suffix)
@@ -67,18 +68,39 @@ def source_database(record_property):
                 admin.execute(sql.SQL("DROP ROLE {}").format(sql.Identifier(identity)))
 
 
-def prepare(connection, *, dataset_count=None, remote_parent="root"):
-    if dataset_count is None:
-        source, asset, _ = reserve_document(connection)
-        pin(connection, source, "source")
-        pin(connection, asset, "asset")
-        _, digest = freeze(connection)
-        connection.commit()
-        acknowledgement = publish_document(connection, digest)
-    else:
-        _, receipt = reserve_dataset(connection, dataset_count)
-        connection.commit()
-        acknowledgement, _ = publish_dataset(connection, receipt)
+def prepare(
+    connection,
+    *,
+    dataset_count=None,
+    remote_parent="root",
+    initial=None,
+    current=None,
+    request=None,
+    catalog_name=None,
+    acknowledgement=None,
+):
+    if initial:
+        connection.execute(
+            "UPDATE koinon_content_objects SET remote_name=%s,remote_parent_id=%s,remote_ancestry_json=%s "
+            "WHERE id='origin'",
+            (initial["item"]["name"], initial["item"]["parents"][0], Jsonb(initial["ancestry"])),
+        )
+    if acknowledgement is None:
+        if dataset_count is None:
+            source, asset, _ = reserve_document(
+                connection, request=request, event=initial, catalog_name=catalog_name
+            )
+            pin(connection, source, "source")
+            pin(connection, asset, "asset")
+            _, digest = freeze(connection)
+            connection.commit()
+            acknowledgement = publish_document(connection, digest)
+        else:
+            _, receipt = reserve_dataset(
+                connection, dataset_count, request=request, event=initial, catalog_name=catalog_name
+            )
+            connection.commit()
+            acknowledgement, _ = publish_dataset(connection, receipt)
     connection.execute("UPDATE koinon_content_sync_runs SET status='succeeded' WHERE id='first'")
     connection.commit()
     connection.execute(
@@ -95,7 +117,7 @@ def prepare(connection, *, dataset_count=None, remote_parent="root"):
         "UPDATE koinon_content_sync_work SET status='admitted',error_code='SOURCE_METADATA_PENDING' "
         "WHERE id='work'"
     )
-    event = {
+    event = current or {
         "item": {
             "item_id": "remote-file",
             "kind": "file",
@@ -230,7 +252,12 @@ async def test_content_replacement_freezes_structural_predecessor(source_session
         rename(connection)
         finalize(connection, proof)
         connection.commit()
-        reserve_document_replacement(connection, structure_publication_id=proof["proof_id"])
+        connection.execute("UPDATE koinon_content_sync_runs SET status='succeeded' WHERE id='structure'")
+        job_and_run(connection, "replacement-run")
+        connection.execute("UPDATE koinon_content_sync_runs SET status='running' WHERE id='replacement-run'")
+        reserve_document_replacement(
+            connection, structure_publication_id=proof["proof_id"], run_id="replacement-run"
+        )
         descriptor = copy.deepcopy(original[0])
         descriptor["schema"] = "koinon.source-publication-descriptor.v2"
         descriptor["identity"].update(
@@ -241,7 +268,9 @@ async def test_content_replacement_freezes_structural_predecessor(source_session
             previous_structure_publication_id=proof["proof_id"],
         )
         descriptor["producer"] = {"intake_item_id": None, "content_operation_id": "replacement"}
-        descriptor["observation"].update(work_id="work2", observation_id="observation2")
+        descriptor["observation"].update(
+            run_id="replacement-run", work_id="work2", observation_id="observation2"
+        )
         descriptor["content"].update(remote_version="v2", sha256="e" * 64, size_bytes=8)
         descriptor["previous_acknowledgement_sha256"] = previous_digest
         descriptor["previous_effective_revision"] = proof["effective_revision"]
@@ -547,6 +576,7 @@ async def test_fresh_metadata_installs_same_structure_guards(source_sessions, so
     from pyfly.data.relational.sqlalchemy import Base
 
     # Register the real tables required by the fresh metadata guard installer.
+    from koinon.assistants.memory import entities as _memory  # noqa: F401
     from koinon.authorized_applications import entities as _applications  # noqa: F401
     from koinon.corporate_identity import entities as _identity  # noqa: F401
     from koinon.knowledge.entities import DomainBinding as _DomainBinding  # noqa: F401
@@ -572,6 +602,14 @@ async def test_fresh_metadata_installs_same_structure_guards(source_sessions, so
             installed = migrated.execute(query).all()
             assert len(installed) >= 15
             assert metadata.execute(query).all() == installed
+            presence = sa.text(
+                "SELECT pg_get_functiondef(oid), has_function_privilege('public', oid, 'EXECUTE') "
+                "FROM pg_proc WHERE oid = "
+                "to_regprocedure('public.koinon_source_credential_present(text,text,text)')"
+            )
+            expected = migrated.execute(presence).one()
+            assert expected[1] is False
+            assert metadata.execute(presence).one_or_none() == expected
     finally:
         fresh.dispose()
         with psycopg.connect(uri, autocommit=True) as connection:
@@ -671,6 +709,21 @@ async def test_direct_resolution_uses_hash_index_after_many_transitions(source_s
         print("Structure resolver plan:", json.dumps(plan))
         assert "uq_structure_digest" in json.dumps(plan)
         assert "Seq Scan" not in json.dumps(plan)
+        connection.execute("ANALYZE koinon_content_sync_observations")
+        observation_plan = connection.execute(
+            "EXPLAIN (ANALYZE,BUFFERS,FORMAT JSON) SELECT event_json FROM koinon_content_sync_observations "
+            "WHERE id=%s AND tenant_id='retained' AND mapping_id='mapping' AND object_id='origin' "
+            "AND generation=1 AND remote_version='v1'",
+            ("observation",),
+        ).fetchone()[0][0]["Plan"]
+        record_property("original_observation_plan", json.dumps(observation_plan))
+        assert observation_plan["Node Type"] == "Index Scan"
+        assert observation_plan["Actual Rows"] == 1
+        primary_index = connection.execute(
+            "SELECT indexrelid::regclass::text FROM pg_index "
+            "WHERE indrelid='koinon_content_sync_observations'::regclass AND indisprimary"
+        ).fetchone()[0]
+        assert observation_plan["Index Name"] == primary_index
         resolved = connection.execute(
             "SELECT koinon_resolve_source_publication('retained','mapping','origin',%s)",
             (proof["effective_revision"],),
@@ -818,3 +871,215 @@ async def test_structure_rejects_late_descendant_and_preserves_transaction(sourc
         assert (
             connection.execute("SELECT id FROM lattice_catalog WHERE id='late-descendant'").fetchone() is None
         )
+
+
+def metadata_event(name, parent, mime):
+    return {
+        "ancestry": ["root"] if parent == "root" else ["root", parent],
+        "item": {
+            "kind": "file",
+            "item_id": "remote-file",
+            "version": "v1",
+            "name": name,
+            "mime_type": mime,
+            "size_bytes": 7,
+            "can_download": True,
+            "parents": [parent],
+            "scope": {
+                "drive_id": "drive",
+                "account": {"provider": "google_drive", "subject": "provider-alice", "tenant_id": None},
+            },
+        },
+    }
+
+
+@pytest.fixture
+def preceding_structure_guard(monkeypatch):
+    import test_source_concurrency_postgres
+
+    def upgrade_before_folder_structure(engine):
+        with engine.connect() as connection:
+            config = load("deploy/migrate.py").history_config(
+                "native", ROOT / "deploy/migrations/native_versions", connection
+            )
+            command.upgrade(config, "koinon_0069_native_ack")
+            connection.commit()
+
+    monkeypatch.setattr(test_source_concurrency_postgres, "upgrade_sources", upgrade_before_folder_structure)
+
+
+async def test_worker_attests_flattened_move_without_catalog_updates(
+    preceding_structure_guard, source_sessions, source_database
+):
+    _, uri = source_sessions
+    _, role, _ = source_database
+    worker = role.replace("_runtime_", "_worker_")
+    with psycopg.connect(uri) as connection:
+        prepare(
+            connection,
+            initial=metadata_event("File.pdf", "old", "application/pdf"),
+            current=metadata_event("File.pdf", "new", "application/pdf"),
+            request={"hierarchy": "flatten", "formats": [".pdf"], "mode": "document"},
+            catalog_name="File.pdf",
+        )
+        load("deploy/provision_roles.py").grant_source_structure_role(connection, worker, worker=True)
+        # Acknowledged content and worker grants already exist when 0070 replaces the guard.
+        immutable = (
+            "SELECT to_jsonb(h) FROM koinon_content_publication_baselines h WHERE attempt_id='attempt'"
+        )
+        baseline = connection.execute(immutable).fetchone()
+        connection.commit()
+        with connection.transaction(force_rollback=True):
+            connection.execute(sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(worker)))
+            with pytest.raises(psycopg.errors.CheckViolation, match="not bounded"), connection.transaction():
+                begin(connection, "[]")
+        with source_database[2].begin() as upgrade:
+            config = load("deploy/migrate.py").history_config(
+                "native", ROOT / "deploy/migrations/native_versions", upgrade
+            )
+            command.upgrade(config, "koinon_0070_folder_structure")
+        assert connection.execute(immutable).fetchone() == baseline
+        snapshot = "SELECT id,to_jsonb(c) FROM lattice_catalog c ORDER BY id"
+        before = connection.execute(snapshot).fetchall()
+        connection.commit()
+        connection.execute(sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(worker)))
+        proof = begin(connection, "[]")
+        assert finalize(connection, proof) == proof
+        connection.commit()
+        assert connection.execute(snapshot).fetchall() == before
+        assert connection.execute(
+            "SELECT remote_parent_id,remote_ancestry_json,published_local_revision "
+            "FROM koinon_content_objects WHERE id='origin'"
+        ).fetchone() == ("new", ["root", "new"], proof["effective_revision"])
+
+
+@pytest.mark.parametrize(
+    ("format_name", "extension", "raw", "expected", "mode"),
+    [
+        ("document", ".docx", "After", "After.docx", "document"),
+        ("presentation", ".pptx", "After.PPTX", "After.PPTX", "document"),
+        ("spreadsheet", ".xlsx", "After", "After.xlsx", "dataset"),
+    ],
+)
+async def test_exported_rename_proves_both_names_and_preserves_remote_title(
+    source_sessions, source_database, format_name, extension, raw, expected, mode
+):
+    _, uri = source_sessions
+    _, role, _ = source_database
+    worker = role.replace("_runtime_", "_worker_")
+    mime = "application/vnd.google-apps." + format_name
+    with psycopg.connect(uri) as connection:
+        prepare(
+            connection,
+            initial=metadata_event("Before", "root", mime),
+            current=metadata_event(raw, "root", mime),
+            dataset_count=1 if mode == "dataset" else None,
+            request={"hierarchy": "flatten", "formats": [extension], "mode": mode},
+            catalog_name="Before" + extension,
+        )
+        connection.execute(
+            "INSERT INTO lattice_catalog SELECT (jsonb_populate_record(NULL::lattice_catalog,"
+            "to_jsonb(c)||%s::jsonb)).* FROM lattice_catalog c WHERE id='folder'",
+            (Jsonb({"id": "other-folder", "kind": "collection", "parent_id": "folder", "status": "ready"}),),
+        )
+        connection.execute(
+            "INSERT INTO koinon_content_folder_bindings VALUES('retained','mapping','root',"
+            "'other-folder','upstream','folder','[]',1,now())"
+        )
+        grants = load("deploy/provision_roles.py")
+        grants.grant_source_structure_role(connection, worker, worker=True)
+        grants.grant_table(connection, "lattice_catalog", worker)
+        connection.commit()
+        connection.execute(sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(worker)))
+
+        def renames(name):
+            return [
+                {"catalog_id": c, "action": "rename", "fields": {"name": name}}
+                for c in ("fresh-source", "fresh-asset")
+            ]
+
+        wrong_parent = {
+            "catalog_id": "fresh-source",
+            "action": "move",
+            "fields": {"parent_id": "other-folder"},
+        }
+        for program in (
+            [],
+            renames("After"),
+            renames(expected)[:1],
+            renames("After.pdf"),
+            [wrong_parent, *renames(expected)],
+            [*renames(expected), renames(expected)[0]],
+        ):
+            with pytest.raises(psycopg.errors.CheckViolation), connection.transaction():
+                begin(connection, json.dumps(program))
+        proof = begin(connection, json.dumps(renames(expected)))
+        for catalog in ("fresh-source", "fresh-asset"):
+            connection.execute(
+                "UPDATE lattice_catalog SET name=%s,updated_by='issuer|alice',"
+                "updated_at=clock_timestamp() WHERE id=%s",
+                (expected, catalog),
+            )
+        finalize(connection, proof)
+        connection.commit()
+        assert connection.execute(
+            "SELECT remote_name FROM koinon_content_objects WHERE id='origin'"
+        ).fetchone() == (raw,)
+        assert connection.execute(
+            "SELECT DISTINCT name FROM lattice_catalog WHERE id IN ('fresh-source','fresh-asset')"
+        ).fetchall() == [(expected,)]
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "unchanged",
+        "preserve",
+        "unaccepted",
+        "different-drive",
+        "download-denied",
+        "unscoped-ancestry",
+        "unrecognized-native",
+        "stale-name",
+        "leading-nonbreaking-space",
+    ],
+)
+async def test_empty_program_rejects_unproved_flattened_moves(source_sessions, source_database, case):
+    _, uri = source_sessions
+    _, role, _ = source_database
+    worker = role.replace("_runtime_", "_worker_")
+    mime = "application/vnd.google-apps.drawing" if case == "unrecognized-native" else "application/pdf"
+    name = "\u00a0File.pdf" if case == "leading-nonbreaking-space" else "File.pdf"
+    initial = metadata_event(name, "old", mime)
+    current = metadata_event(name, "old" if case == "unchanged" else "new", mime)
+    if case == "different-drive":
+        current["item"]["scope"]["drive_id"] = "other"
+    if case == "download-denied":
+        current["item"]["can_download"] = False
+    if case == "unscoped-ancestry":
+        current["ancestry"] = ["outside", "root", "new"]
+    request = {
+        "hierarchy": "preserve" if case == "preserve" else "flatten",
+        "formats": [".docx"] if case == "unaccepted" else [".pdf"],
+        "mode": "document",
+    }
+    with psycopg.connect(uri) as connection:
+        prepare(
+            connection,
+            initial=initial,
+            current=current,
+            request=request,
+            catalog_name="Other.pdf" if case == "stale-name" else name,
+        )
+        load("deploy/provision_roles.py").grant_source_structure_role(connection, worker, worker=True)
+        connection.commit()
+        connection.execute(sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(worker)))
+        with pytest.raises(psycopg.errors.CheckViolation), connection.transaction():
+            begin(connection, "[]")
+        connection.commit()
+        assert connection.execute(
+            "SELECT count(*) FROM koinon_content_structure_publications"
+        ).fetchone() == (0,)
+        assert connection.execute(
+            "SELECT remote_parent_id FROM koinon_content_objects WHERE id='origin'"
+        ).fetchone() == ("old",)

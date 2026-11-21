@@ -64,6 +64,7 @@ from flyquery.core.services.ingestion.resources import (
 )
 from flyquery.core.services.ingestion.resources import connect as connect_ingestion
 from flyquery.core.services.storage.object_store import ObjectStore
+from flyquery.native_writers import claim_dataset_writes
 
 logger = logging.getLogger(__name__)
 
@@ -735,7 +736,7 @@ async def run_parse(
             if existing_table_id is not None:
                 deferred = await lineage.emit("defer_table_file", table_id=table_id, file_id=file_id)
                 if not deferred:
-                    await _update_table_file(table_id, file_id, session_factory)
+                    await _update_table_file(table_id, file_id, session_factory, tenant_id, workspace_id, dataset_id)
 
             parsed.append(
                 ParsedTable(
@@ -836,6 +837,7 @@ async def _insert_table(
         "SET source_file_id = EXCLUDED.source_file_id, updated_at = now()"
     )
     async with infrastructure_unit(session_factory) as s:
+        await claim_dataset_writes(s, tenant_id, workspace_id, [dataset_id])
         result = await s.execute(
             sa.text(
                 f"""
@@ -878,8 +880,12 @@ async def _update_table_file(
     table_id: uuid.UUID,
     file_id: uuid.UUID,
     session_factory: async_sessionmaker[AsyncSession],
+    tenant_id: str,
+    workspace_id: uuid.UUID,
+    dataset_id: uuid.UUID,
 ) -> None:
     async with infrastructure_unit(session_factory) as s:
+        await claim_dataset_writes(s, tenant_id, workspace_id, [dataset_id])
         await s.execute(
             sa.text("UPDATE flyquery_tables SET source_file_id = :fid, updated_at = now() WHERE id = :tid"),
             {"fid": file_id, "tid": table_id},

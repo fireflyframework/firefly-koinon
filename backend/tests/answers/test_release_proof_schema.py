@@ -99,3 +99,48 @@ def test_document_revision_must_bind_the_exact_part_hash():
             page_basis="recorded_loader",
             supporting_result_ids=("pin",),
         )
+
+
+def test_memory_scope_preserves_absent_and_explicit_null_and_rejects_content():
+    from koinon.answers.release_proof_dtos import MemoryIntegrityScope
+
+    assert MemoryIntegrityScope().model_dump(exclude_unset=True) == {}
+    assert MemoryIntegrityScope(workspace_id=None).model_dump(exclude_unset=True) == {"workspace_id": None}
+    with pytest.raises(ValidationError, match="Extra inputs"):
+        MemoryIntegrityScope.model_validate({"conversation_title": "Protected"})
+
+
+def test_memory_absence_cannot_carry_turn_membership():
+    from koinon.answers.release_proof_dtos import MemoryIntegrityCapture
+
+    with pytest.raises(ValidationError, match="absence cannot carry"):
+        MemoryIntegrityCapture(
+            release_id="release",
+            answer_state_sha256="a" * 64,
+            state="manifest_absent",
+            turns=(0,),
+            native_state_sha256="b" * 64,
+        )
+
+
+def test_memory_dependency_rejects_cross_run_and_conflicting_pin_membership():
+    from koinon.answers.release_proof_dtos import MemoryIntegrityDependency
+
+    dependency = dict(
+        ordinal=0,
+        run_id="run",
+        thread_id="thread",
+        user_message_id="user",
+        answer_message_id="answer",
+        user_sha256="a" * 64,
+        answer_sha256="b" * 64,
+        answer_included=True,
+        scope_sha256="c" * 64,
+        attachment_sha256="d" * 64,
+        native_sha256="e" * 64,
+    )
+    pin = dict(id="pin", run_id="run", kind="search", sha256="a" * 64, native_sha256="b" * 64)
+    with pytest.raises(ValidationError, match="pin membership"):
+        MemoryIntegrityDependency(**dependency, result_pins=(pin, {**pin, "sha256": "c" * 64}))
+    with pytest.raises(ValidationError, match="pin membership"):
+        MemoryIntegrityDependency(**dependency, result_pins=({**pin, "run_id": "other"},))

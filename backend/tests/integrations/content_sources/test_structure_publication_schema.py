@@ -26,7 +26,7 @@ def test_structural_commands_only_encode_one_name_or_parent_change():
         rename.value = "Changed after admission"
 
 
-def test_structural_command_program_is_nonempty_and_bounded():
+def test_structural_command_program_can_attest_zero_changes_and_is_bounded():
     from koinon.integrations.content_sources.structure_publication_dtos import (
         StructureWrite,
         encode_structure_writes,
@@ -34,7 +34,6 @@ def test_structural_command_program_is_nonempty_and_bounded():
 
     write = StructureWrite(catalog_id="source", action="rename", value="Name")
     assert len(encode_structure_writes((write,) * 100)) <= 262144
-    with pytest.raises(ValueError, match="1 to 100"):
-        encode_structure_writes(())
-    with pytest.raises(ValueError, match="1 to 100"):
+    assert encode_structure_writes(()) == "[]"
+    with pytest.raises(ValueError, match="100 writes"):
         encode_structure_writes((write,) * 101)

@@ -4,18 +4,22 @@
 
 import asyncio
 import os
+import secrets
 from types import SimpleNamespace
 from uuid import uuid4
 
 import psycopg
 import pytest
+from alembic import command
 from psycopg import sql
 from pyfly.core import PyFlyApplication
 from pyfly.data.relational.datasource_registry import DataSourceRegistry
 from pyfly.data.transaction import current_unit_of_work
+from sqlalchemy import create_engine
 from sqlalchemy.engine import make_url
 from test_index_persistence import seed_index_rows
 from test_index_provider_transactions import worker_fixture
+from test_mode_migration_postgres import ROOT, load
 
 from koinon.app import KoinonApplication
 from koinon.assistants.repositories import ProviderRepository
@@ -35,23 +39,39 @@ async def pg_indexes(tmp_path, record_property):
     url = make_url(uri)
     assert url.host == "127.0.0.1" and url.port != 18783
     suffix = uuid4().hex[:12]
-    database, owner = "index_publication_" + suffix, "index_owner_" + suffix
+    database, role = "index_publication_" + suffix, "index_runtime_" + suffix
+    password = secrets.token_urlsafe(32)
     with psycopg.connect(uri, autocommit=True) as connection:
         connection.execute(
-            sql.SQL("CREATE ROLE {} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS").format(
-                sql.Identifier(owner)
-            )
+            sql.SQL(
+                "CREATE ROLE {} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD {}"
+            ).format(sql.Identifier(role), sql.Literal(password))
         )
         connection.execute(
-            sql.SQL("CREATE DATABASE {} OWNER {}").format(sql.Identifier(database), sql.Identifier(owner))
+            sql.SQL("CREATE DATABASE {} TEMPLATE template0 ENCODING 'UTF8'").format(sql.Identifier(database))
         )
     record_property("owned_database", database)
-    record_property("owned_role", owner)
-    runtime = url.set(drivername="postgresql+asyncpg", username=owner, password=None, database=database)
+    record_property("owned_role", role)
+    runtime = url.set(drivername="postgresql+asyncpg", username=role, password=password, database=database)
+    target = url.set(database=database)
+    migrate = load("index_migrate", "deploy/migrate.py")
+    roles = load("index_roles", "deploy/provision_roles.py")
+    engine = create_engine(target.set(drivername="postgresql+psycopg"))
+    try:
+        with engine.connect() as connection:
+            history = migrate.history_config("native", ROOT / "deploy/migrations/native_versions", connection)
+            command.upgrade(history, "heads")
+            connection.commit()
+    finally:
+        engine.dispose()
+    with psycopg.connect(target.render_as_string(hide_password=False)) as admin:
+        for (table,) in admin.execute("SELECT tablename FROM pg_tables WHERE schemaname='public'"):
+            if table.startswith(roles.ROLES[0][2]) and table != "koinon_native_version":
+                roles.grant_table(admin, table, role)
     config = tmp_path / "pyfly.yaml"
     config.write_text(
         "pyfly:\n  banner:\n    mode: off\n  agentic:\n    enabled: false\n  data:\n"
-        "    relational:\n      enabled: true\n      ddl-auto: create\n"
+        "    relational:\n      enabled: true\n      ddl-auto: none\n"
         "      pool:\n        size: 1\n        max-overflow: 0\n        timeout: 0.5\n"
         f"      url: {runtime.render_as_string(hide_password=False)!r}\n"
         "      datasources:\n        canon:\n          ddl-auto: none\n"
@@ -145,7 +165,6 @@ async def test_native_publication_locks_current_chunk_and_rejects_changed_or_del
 ):
     from contextvars import Context
 
-    from flycanon.models.entities import Base
     from flycanon.models.entities.knowledge_chunk import KnowledgeChunkRow
     from flycanon.models.entities.source import SourceRow
     from flycanon.models.repositories.chunk_repository import ChunkRepository
@@ -153,8 +172,21 @@ async def test_native_publication_locks_current_chunk_and_rejects_changed_or_del
     from sqlalchemy import text
 
     native = pg_indexes.get_bean(DataSourceRegistry).get("canon")
-    async with native.engine.begin() as connection:
-        await connection.run_sync(Base.metadata.create_all)
+    admin_url = make_url(os.environ["KOINON_MEMORY_AUTHORITY_TEST_PG_URL"]).set(
+        database=native.engine.url.database
+    )
+    engine = create_engine(admin_url.set(drivername="postgresql+psycopg"))
+    try:
+        from flycanon.models.entities import Base
+
+        with engine.begin() as connection:
+            Base.metadata.create_all(connection)
+    finally:
+        engine.dispose()
+    roles = load("canon_index_roles", "deploy/provision_roles.py")
+    with psycopg.connect(admin_url.render_as_string(hide_password=False)) as admin:
+        for table in ("canon_sources", "canon_chunks"):
+            roles.grant_table(admin, table, native.engine.url.username)
     async with infrastructure_unit(native) as session:
         assert (
             await session.execute(
@@ -270,9 +302,18 @@ async def test_structured_publication_counts_only_current_source_hash(pg_indexes
     workspace, identifier = uuid4(), uuid4()
     params = {"workspace": workspace, "id": identifier}
     table = "flyquery_schema_objects" if kind == "schema" else "flyquery_examples"
-    async with infrastructure_unit(native) as session:
+    roles = load("structured_index_roles", "deploy/provision_roles.py")
+    with psycopg.connect(admin.render_as_string(hide_password=False)) as connection:
         for statement in statements:
-            await session.execute(text(statement))
+            connection.execute(statement)
+        for name in (
+            "flyquery_schema_objects",
+            "flyquery_examples",
+            "flyquery_embedding_sets",
+            "flyquery_embedding_vectors",
+        ):
+            roles.grant_table(connection, name, native.engine.url.username)
+    async with infrastructure_unit(native) as session:
         await session.execute(
             text("INSERT INTO flyquery_embedding_sets VALUES ('target','tenant',:workspace,'building')"),
             params,

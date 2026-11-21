@@ -97,3 +97,30 @@ class SourceMappingValidationItemPage(Output):
     visible_count: int
     next_cursor: str | None
     total: int | None = None
+
+
+class SourcePreparationSummary(Output):
+    """Owner-visible recovery metadata; never a continuation or review capability."""
+
+    validation_id: UUID
+    revision: int
+    state: ValidationState
+    created_at: datetime
+    expires_at: datetime
+    can_resume: bool
+    can_abandon: bool
+    same_session: bool
+    recovery_reason: Literal["different_session", "expired", "cleaning", "blocked", "unavailable"] | None
+
+
+class SourcePreparationLimits(Output):
+    max_active_per_owner: int
+    max_scan_items: int
+    max_lifetime_seconds: int
+    lifetime_limited_by_session: Literal[True] = True
+
+
+class SourcePreparationPage(Output):
+    items: list[SourcePreparationSummary]
+    next_cursor: str | None
+    limits: SourcePreparationLimits

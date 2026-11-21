@@ -215,7 +215,9 @@ def nullable(s):
 
 
 folder_models = {
-    node.name for node in ast.parse((root / "../python/src/koinon_sdk/folder_sources.py").read_text()).body
+    node.name
+    for module in ("folder_sources", "folder_upgrades")
+    for node in ast.parse((root / f"../python/src/koinon_sdk/{module}.py").read_text()).body
     if isinstance(node, ast.ClassDef)
 }
 # New schema names must not rename enum types already used by legacy consumers.

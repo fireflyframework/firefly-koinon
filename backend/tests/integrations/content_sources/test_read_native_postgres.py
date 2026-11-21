@@ -16,6 +16,71 @@ from koinon.integrations.content_sources.read_native import SourceReadNative
 pytestmark = pytest.mark.integration
 
 
+async def test_document_ownership_reads_the_native_publication_binding(
+    source_database, tmp_path, monkeypatch
+):
+    from alembic import command
+    from flycanon.core.services.sources.lineage.dtos import DocumentScope, SourcePublicationBinding
+    from flycanon.core.services.sources.lineage.service import DocumentLineage
+    from flycanon.core.services.storage.local_fs import LocalFsObjectStore
+    from flycanon.models.repositories.source_repository import SourceRepository
+    from psycopg import sql
+    from sqlalchemy import text
+    from test_source_migration_postgres import ROOT, load
+
+    target, reader, engine = source_database
+    scope = DocumentScope("reader-tenant", "space", "reader")
+    with engine.begin() as connection:
+        config = load("deploy/migrate.py").history_config(
+            "canon", ROOT / "packages/canon/migrations/versions", connection
+        )
+        command.upgrade(config, "0023_source_publication_baseline")
+        connection.exec_driver_sql(
+            sql.SQL("GRANT SELECT ON public.canon_source_versions TO {}")
+            .format(sql.Identifier(reader))
+            .as_string()
+        )
+
+    async_engine = create_async_engine(target.set(drivername="postgresql+asyncpg"))
+    sessions = async_sessionmaker(async_engine)
+
+    @asynccontextmanager
+    async def reader_unit(*_args, **_kwargs):
+        async with sessions.begin() as session:
+            await session.execute(text("SELECT set_config('role', :role, true)"), {"role": reader})
+            await session.execute(
+                text(
+                    "SELECT set_config('app.tenant_id', :tenant, true), "
+                    "set_config('app.workspace_id', :workspace, true)"
+                ),
+                {"tenant": scope.tenant_id, "workspace": scope.workspace_id},
+            )
+            yield session
+
+    monkeypatch.setattr("koinon.integrations.content_sources.read_native.infrastructure_unit", reader_unit)
+    try:
+        writer = DocumentLineage(SourceRepository(sessions), LocalFsObjectStore(str(tmp_path)))
+        source = "catalog-source"
+        publication = SourcePublicationBinding("source-attempt", "a" * 64)
+        admitted = await writer.admit(
+            scope,
+            logical_key=source,
+            operation_id=f"upload:{source}",
+            content=b"published original",
+            filename="source.txt",
+            media_type="text/plain",
+            source_publication=publication,
+        )
+        lineage = await SourceReadNative().document_ownership(
+            scope.actor, scope.tenant_id, scope.workspace_id, admitted.source_id
+        )
+        assert lineage == (
+            (admitted.version_id, source, publication.attempt_id, publication.descriptor_sha256),
+        )
+    finally:
+        await async_engine.dispose()
+
+
 @pytest.fixture
 async def native_extractions(source_database, monkeypatch):
     from flycanon.models.entities.source_lineage import (

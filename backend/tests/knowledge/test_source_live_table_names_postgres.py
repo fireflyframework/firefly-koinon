@@ -154,6 +154,7 @@ def test_concurrent_activation_loser_rolls_back_without_changing_history(source_
 def test_interrupted_upgrade_rolls_back_and_retry_preserves_all_rows(source_database, product, interruption):
     target, _, engine = source_database
     previous = "0025_source_publication_baseline" if product else "0015_versioned_embedding_sets"
+    revision = "0026_live_table_names" if product else "0016_live_table_names"
     upgrade(engine, previous, product=product)
     uri = target.set(drivername="postgresql").render_as_string(hide_password=False)
     with psycopg.connect(uri) as connection:
@@ -171,7 +172,7 @@ def test_interrupted_upgrade_rolls_back_and_retry_preserves_all_rows(source_data
         event.listen(connection, "after_cursor_execute", interrupt)
         try:
             with pytest.raises(RuntimeError, match="owned live-name migration interruption"):
-                command.upgrade(configuration(connection, product), "head")
+                command.upgrade(configuration(connection, product), revision)
         finally:
             event.remove(connection, "after_cursor_execute", interrupt)
             connection.rollback()
@@ -186,8 +187,8 @@ def test_interrupted_upgrade_rolls_back_and_retry_preserves_all_rows(source_data
         assert connection.execute("SELECT to_regclass('uq_tables_dataset_live_name')").fetchone() == (None,)
         with pytest.raises(psycopg.errors.UniqueViolation), connection.transaction():
             table(connection, scope, active=False)
-    upgrade(engine, product=product)
-    upgrade(engine, product=product)
+    upgrade(engine, revision, product=product)
+    upgrade(engine, revision, product=product)
     with psycopg.connect(uri) as connection:
         assert (
             connection.execute("SELECT to_jsonb(t) FROM flyquery_tables t ORDER BY id").fetchall() == before

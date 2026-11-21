@@ -13,12 +13,24 @@ async def stored(tmp_path):
     from pyfly.data.relational.sqlalchemy import Base
 
     from koinon.catalog.entities import Tenant
-    from koinon.integrations.content_sources.entities import PersonalSourceConnection
+    from koinon.integrations.content_sources.entities import (
+        PersonalSourceConnection,
+        SourceAuthorizationChallenge,
+    )
     from koinon.integrations.content_sources.repositories import SourceConnectionRepository
 
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'sources.db'}")
     async with engine.begin() as connection:
-        await connection.run_sync(Base.metadata.create_all)
+        await connection.run_sync(
+            lambda connection: Base.metadata.create_all(
+                connection,
+                tables=[
+                    Tenant.__table__,
+                    PersonalSourceConnection.__table__,
+                    SourceAuthorizationChallenge.__table__,
+                ],
+            )
+        )
     async with async_sessionmaker(engine, expire_on_commit=False)() as session:
         session.add(Tenant(id="tenant", name="Tenant"))
         session.add(
@@ -95,7 +107,7 @@ async def test_expired_refresh_outcome_is_not_silently_replayed(stored):
     )
 
 
-async def test_oauth_challenge_consumption_is_one_use_and_session_owner_config_bound(stored):
+async def test_oauth_challenge_claim_is_session_owner_configuration_and_revision_bound(stored):
     from koinon.integrations.content_sources.entities import SourceAuthorizationChallenge
     from koinon.integrations.content_sources.repositories import SourceChallengeRepository
 
@@ -122,11 +134,48 @@ async def test_oauth_challenge_consumption_is_one_use_and_session_owner_config_b
         ("tenant", "issuer|alice", "session-b", "configuration-a"),
         ("tenant", "issuer|alice", "session-a", "configuration-b"),
     ):
-        assert not await rows.consume(tenant, owner, "challenge", browser, "state-a", config)
-    assert await rows.consume(
-        "tenant", "issuer|alice", "challenge", "session-a", "state-a", "configuration-a"
+        assert (
+            await rows.consume(
+                tenant, owner, "challenge", browser, "state-a", config, connection_id="connection", revision=1
+            )
+            is None
+        )
+    for connection_id, revision in (("another", 1), ("connection", 2)):
+        assert (
+            await rows.consume(
+                "tenant",
+                "issuer|alice",
+                "challenge",
+                "session-a",
+                "state-a",
+                "configuration-a",
+                connection_id=connection_id,
+                revision=revision,
+            )
+            is None
+        )
+    challenge = await rows.consume(
+        "tenant",
+        "issuer|alice",
+        "challenge",
+        "session-a",
+        "state-a",
+        "configuration-a",
+        connection_id="connection",
+        revision=1,
     )
+    assert challenge is not None and challenge.secret_ciphertext == b"encrypted-verifier"
+    assert challenge.status == "pending"
+    # The service owns decryption and clearing within this same locked transaction.
+    challenge.status, challenge.secret_ciphertext = "exchanging", None
     await session.commit()
     assert not await rows.consume(
-        "tenant", "issuer|alice", "challenge", "session-a", "state-a", "configuration-a"
+        "tenant",
+        "issuer|alice",
+        "challenge",
+        "session-a",
+        "state-a",
+        "configuration-a",
+        connection_id="connection",
+        revision=1,
     )

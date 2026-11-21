@@ -15,6 +15,10 @@ class RetentionUnavailable(OSError):
     """Storage did not establish a unique, held version of the expected original."""
 
 
+class RetentionTransportUnavailable(RetentionUnavailable):
+    """The provider could not answer. A previous write may have reached it."""
+
+
 @dataclass(frozen=True)
 class OriginalIdentity:
     operation_id: UUID
@@ -46,6 +50,10 @@ class RetainedVersion:
 
 
 class RetainedOriginals(Protocol):
+    async def require_empty(self, original: OriginalIdentity) -> None:
+        """Check the exact prospective key before reserving a new write. Never authorizes a rewrite."""
+        ...
+
     async def create(self, original: OriginalIdentity, body: bytes) -> RetainedVersion:
         """Create from verified original bytes only for a newly admitted operation."""
         ...

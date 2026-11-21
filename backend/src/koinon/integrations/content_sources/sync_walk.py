@@ -5,7 +5,14 @@
 from dataclasses import dataclass
 from typing import Protocol
 
-from koinon.integrations.content_sources.dtos import Cursor, ItemPage, RemoteItem, SourceScope, bounded
+from koinon.integrations.content_sources.dtos import (
+    MAX_CHILDREN_PER_PAGE,
+    Cursor,
+    ItemPage,
+    RemoteItem,
+    SourceScope,
+    bounded,
+)
 from koinon.integrations.content_sources.errors import SourceError
 
 
@@ -85,7 +92,7 @@ async def walk_page(
     except (KeyError, TypeError, ValueError) as exc:
         raise SourceError("invalid_cursor") from exc
     page = await reader.children(folder, cursor)
-    if len(page.items) > 100:
+    if len(page.items) > MAX_CHILDREN_PER_PAGE:
         raise SourceError("invalid_response")
     entries = []
     page_items: dict[str, RemoteItem] = {}

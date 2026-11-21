@@ -2,6 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """Reauthorize immutable answer generations at their final transfer boundary."""
 
+import asyncio
+import re
+
 from pyfly.container import Provider, service
 from pyfly.security.context_holder import SecurityContextHolder
 
@@ -9,11 +12,20 @@ from koinon.assistants.memory.egress_dtos import MemoryEgressBinding, MemoryEgre
 from koinon.assistants.memory.egress_repository import MemoryEgressRepository
 from koinon.assistants.memory.mappers import digest
 from koinon.assistants.memory.projections import MemoryCurrentEvidence, MemoryCurrentResult
+from koinon.assistants.memory.recorded import (
+    RecordedMemoryAuthority,
+    RecordedMemoryPolicy,
+    RecordedMemoryRequest,
+)
+from koinon.assistants.memory.recorded_current import RecordedOwnerCurrentPolicy
+from koinon.assistants.memory.recorded_recipient import RecordedRecipientPolicy
 from koinon.assistants.memory.service import PersonalConversationMemory, unavailable
 from koinon.evidence.access import EvidenceAccess
+from koinon.evidence.access import unavailable as recorded_unavailable
 from koinon.evidence.dtos import SourceReference
 from koinon.evidence.ports import TransitiveSourceResolverPort
 from koinon.integrations.content_sources.read_service import SourceReader
+from koinon.knowledge.source_integrity import SourceOccurrences, unique_sources
 
 
 @service(name="assistants.memory_egress")
@@ -24,10 +36,92 @@ class MemoryEgress:
         repository: MemoryEgressRepository,
         access: Provider[EvidenceAccess | None],
         source_reader: Provider[SourceReader | None] | None = None,
+        recorded_policy: Provider[RecordedMemoryPolicy | None] | None = None,
     ):
         self.memory, self.repository = memory, repository
         self.access = access
         self.source_reader = source_reader
+        self.recorded_policy = recorded_policy
+
+    async def authorize_recorded(
+        self,
+        owner,
+        tenant_id,
+        proofs,
+        *,
+        reader_subject,
+        requested_source,
+        transfer=False,
+        consent=False,
+        creator_token_id=None,
+        release=None,
+        expected_bindings=None,
+        originating_token_ids=(),
+    ) -> RecordedMemoryAuthority:
+        from koinon.evidence.recorded_documents import current_recorded_invocation
+
+        invocation = current_recorded_invocation()
+        request = RecordedMemoryRequest(
+            owner,
+            tenant_id,
+            proofs,
+            reader_subject,
+            requested_source,
+            transfer,
+            consent,
+            creator_token_id,
+            release,
+            expected_bindings,
+            originating_token_ids,
+        )
+        if invocation.memory_request != request or invocation.memory_authority is not None:
+            raise recorded_unavailable()
+        request.check_companions()
+        fingerprint = request.fingerprint()
+        policy = self.recorded_policy.get() if self.recorded_policy is not None else None
+        if policy is None:
+            owner_policy = RecordedOwnerCurrentPolicy(self.memory, self.repository)
+            policy = RecordedRecipientPolicy(owner_policy, self.access) if request.transfer else owner_policy
+        observation = await policy.observe(request)
+        if not isinstance(observation, str) or re.fullmatch("[0-9a-f]{64}", observation) is None:
+            raise recorded_unavailable()
+        invocation.check()
+        if (
+            invocation.memory_request != request
+            or invocation.memory_authority is not None
+            or request.fingerprint() != fingerprint
+        ):
+            raise recorded_unavailable()
+        authority = RecordedMemoryAuthority(request, policy, observation, fingerprint, invocation)
+        invocation.memory_authority = authority
+        return authority
+
+    async def recheck_recorded(self, authority: RecordedMemoryAuthority) -> None:
+        from koinon.evidence.recorded_documents import current_recorded_invocation
+
+        invocation = current_recorded_invocation()
+        if (
+            not isinstance(authority, RecordedMemoryAuthority)
+            or invocation.memory_authority is not authority
+            or invocation.memory_request != authority.request
+            or authority.fingerprint != authority.request.fingerprint()
+        ):
+            raise recorded_unavailable()
+        if (
+            await authority.policy.observe(authority.request) != authority.observation
+            or invocation.memory_authority is not authority
+            or invocation.memory_request != authority.request
+            or authority.fingerprint != authority.request.fingerprint()
+        ):
+            raise recorded_unavailable()
+        invocation.check()
+
+    def discard_recorded(self, authority: RecordedMemoryAuthority) -> None:
+        invocation = authority.owner
+        if invocation.task is not asyncio.current_task() or invocation.memory_authority is not authority:
+            raise recorded_unavailable()
+        invocation.memory_authority = None
+        invocation.memory_request = None
 
     async def bind(self, subject, tenant_id, selections):
         memory = self.memory.get()
@@ -262,12 +356,10 @@ class MemoryEgress:
         if {row.id for row in rows} != set(identifiers):
             raise unavailable()
         all_rows = (*rows, *(row for current in evidence for row in current.results))
-        sources = tuple(
-            {
-                source["id"]: SourceReference.model_validate(source)
-                for row in all_rows
-                for source in row.payload.get("source_manifest", {}).get("sources", [])
-            }.values()
+        sources = unique_sources(
+            SourceReference.model_validate(source)
+            for row in all_rows
+            for source in row.payload.get("source_manifest", {}).get("sources", [])
         )
         tokens = {value.origin_token_id for value in values}
         tokens.update(ref.origin_token_id for value in values for ref in value.dependencies)
@@ -312,12 +404,10 @@ class MemoryEgress:
         from types import SimpleNamespace
 
         memory = self.memory.get()
-        references = tuple(
-            {
-                source["id"]: SourceReference.model_validate(source)
-                for row in rows
-                for source in row.payload.get("source_manifest", {}).get("sources", [])
-            }.values()
+        references = unique_sources(
+            SourceReference.model_validate(source)
+            for row in rows
+            for source in row.payload.get("source_manifest", {}).get("sources", [])
         )
         if any(source.kind == "knowledge_version" for source in references):
             resolver = memory.sources.get()
@@ -415,7 +505,7 @@ class MemoryEgress:
 
     async def remembered_sources(self, subject, tenant_id, bindings):
         memory = self.memory.get()
-        sources = {}
+        sources = SourceOccurrences()
         captured = {
             row.generation_id: row
             for row in await self.repository.manifests(
@@ -434,9 +524,9 @@ class MemoryEgress:
             identifiers = tuple(sorted({pin.id for ref in value.dependencies for pin in ref.result_pins}))
             rows = await memory.repository.pinned_results(identifiers)
             for result in rows:
-                for source in result.payload.get("source_manifest", {}).get("sources", []):
-                    sources[source["id"]] = SourceReference.model_validate(source)
-                    if len(sources) > 500:
-                        raise unavailable()
+                originals = result.payload.get("source_manifest", {}).get("sources", [])
+                sources.reserve(len(originals))
+                for source in originals:
+                    sources.remember(SourceReference.model_validate(source))
         await self.authorize(subject, tenant_id, bindings)
-        return tuple(sources[key] for key in sorted(sources))
+        return tuple(sources.by_id[key] for key in sorted(sources.by_id))

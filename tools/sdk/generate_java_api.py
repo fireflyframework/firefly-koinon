@@ -359,6 +359,9 @@ filters = {
     "KnowledgeController.lineage": "LineageFilter",
     "KnowledgeConnectionsController.delete": "ConnectionDeleteFilter",
 }
+add("FolderUpgradeController", "ContentSourcesApi", {'start': 'startFolderUpgrade', 'status': 'folderUpgradeStatus', 'items': 'folderUpgradeItems', 'cancel': 'cancelFolderUpgrade', 'renew': 'renewFolderUpgrade', 'review': 'reviewFolderUpgrade', 'apply': 'applyFolderUpgrade'})
+filters["FolderUpgradeController.items"] = "SourceItemsFilter"
+
 for folder, legacy in FAMILIES.items():
     for operation, (group, method) in list(mapping.items()):
         if operation.startswith(legacy + "."):

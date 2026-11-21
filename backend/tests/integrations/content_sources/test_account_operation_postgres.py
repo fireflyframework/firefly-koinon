@@ -43,7 +43,7 @@ def account_database(request):
     if not uri:
         pytest.skip("Requires explicitly owned account-operation PostgreSQL fixture")
     base = make_url(uri)
-    assert base.host == "127.0.0.1" and base.port == 55439
+    assert base.host == "127.0.0.1" and base.port not in (None, 18783)
     name = "source_account_" + uuid4().hex[:12]
     target = base.set(database=name)
     engine = sa.create_engine(target.set(drivername="postgresql+psycopg"))
@@ -281,7 +281,7 @@ def test_identity_queue_plans_use_indexes(account_database):
             )
     finally:
         engine.dispose()
-    with psycopg.connect(str(account_database)) as connection:
+    with psycopg.connect(account_database.render_as_string(hide_password=False)) as connection:
         connection.execute(
             "INSERT INTO koinon_source_account_operations(tenant_id,account_key,last_used_at) "
             "SELECT %s||'_'||(i/1000)::text,sha256(convert_to(i::text,'UTF8')),clock_timestamp() "
@@ -424,7 +424,7 @@ def test_schema_rejects_partial_identity_and_sequences_never_cycle(account_datab
             connection.execute(sa.insert(Tenant).values(id=tenant, name="Constraint tenant"))
     finally:
         engine.dispose()
-    with psycopg.connect(str(account_database)) as connection:
+    with psycopg.connect(account_database.render_as_string(hide_password=False)) as connection:
         for key, token in ((b"short", None), (b"a" * 32, uuid4())):
             with pytest.raises(psycopg.errors.CheckViolation), connection.transaction():
                 connection.execute(

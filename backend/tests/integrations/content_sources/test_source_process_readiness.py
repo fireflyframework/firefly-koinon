@@ -10,46 +10,11 @@ from test_source_migration_postgres import source_database as source_database
 @pytest.fixture
 def provisioned_source_processes(source_database, tmp_path, monkeypatch):
     """Exercise the deployment provisioner with freshly generated isolated credentials."""
-    from uuid import uuid4
+    from test_source_migration_postgres import process_role_urls
 
-    import psycopg
-    from psycopg import sql
-    from sqlalchemy.engine import make_url
-    from test_source_migration_postgres import load, upgrade_sources
-
-    target, _, engine = source_database
-    upgrade_sources(engine)
-    generated = load("deploy/generate_local_configuration.py").generate(tmp_path / "private-processes")
-    values = dict(line.split("=", 1) for line in (generated / "migration.env").read_text().splitlines())
-    suffix = uuid4().hex[:10]
-    urls = {}
-    for key, value in values.items():
-        if key == "KOINON_MIGRATION_DATABASE_URL":
-            continue
-        parsed = make_url(value)
-        url = parsed.set(
-            username=parsed.username + "_" + suffix,
-            host=target.host,
-            port=target.port,
-            database=target.database,
-        )
-        urls[key] = url
-        monkeypatch.setenv(key, url.render_as_string(hide_password=False))
-    monkeypatch.setenv("KOINON_MIGRATION_DATABASE_URL", target.render_as_string(hide_password=False))
-    try:
-        load("deploy/provision_roles.py").provision(grants=True)
+    target, _, _ = source_database
+    with process_role_urls(target, tmp_path, monkeypatch) as urls:
         yield target, urls
-    finally:
-        # These unique roles were created by this test; preexisting databases remain untouched.
-        with psycopg.connect(target.render_as_string(hide_password=False), autocommit=True) as administrator:
-            for url in urls.values():
-                exists = administrator.execute(
-                    "SELECT EXISTS(SELECT FROM pg_roles WHERE rolname=%s)",
-                    (url.username,),
-                ).fetchone()[0]
-                if exists:
-                    administrator.execute(sql.SQL("DROP OWNED BY {}").format(sql.Identifier(url.username)))
-                    administrator.execute(sql.SQL("DROP ROLE {}").format(sql.Identifier(url.username)))
 
 
 @pytest.mark.integration
@@ -179,3 +144,134 @@ def test_synchronization_rejects_shared_primary_identity_when_answer_proofs_disa
     )
     with pytest.raises(ValueError, match="Source.*identity"):
         register_source_synchronization(context, controllers=role == "api")
+
+
+@pytest.fixture
+def other_cluster(provisioned_source_processes, tmp_path):
+    """Independent PostgreSQL instance with the same database name and restricted writer."""
+    import shutil
+    import subprocess
+    import tempfile
+    from pathlib import Path
+
+    import psycopg
+    from psycopg import sql
+
+    config = shutil.which("pg_config")
+    if not config:
+        pytest.skip("Requires local PostgreSQL server binaries for a second cluster")
+    binaries = Path(subprocess.check_output([config, "--bindir"], text=True).strip())
+    if not (binaries / "initdb").is_file():
+        pytest.skip("Requires initdb for a second PostgreSQL cluster")
+    target, roles = provisioned_source_processes
+    native = roles["KOINON_CANON_DATABASE_URL"]
+    data = tmp_path / "other-cluster"
+    subprocess.run(
+        [binaries / "initdb", "-D", data, "-U", "postgres", "-A", "trust", "--no-locale", "--encoding=UTF8"],
+        check=True,
+        capture_output=True,
+        timeout=30,
+    )
+    with tempfile.TemporaryDirectory(dir="/tmp", prefix="koinon-pg-") as socket:
+        command = [binaries / "pg_ctl", "-D", data, "-w"]
+        subprocess.run(
+            [
+                *command,
+                "-l",
+                tmp_path / "other.log",
+                "-o",
+                f"-c listen_addresses='' -c unix_socket_directories={socket}",
+                "start",
+            ],
+            check=True,
+            capture_output=True,
+            timeout=30,
+        )
+        try:
+            with psycopg.connect(dbname="postgres", host=socket, user="postgres", autocommit=True) as session:
+                session.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(target.database)))
+                session.execute(
+                    sql.SQL("CREATE ROLE {} LOGIN NOINHERIT").format(sql.Identifier(native.username))
+                )
+            with psycopg.connect(dbname=target.database, host=socket, user=native.username) as writer:
+                assert writer.execute("SELECT current_database(),current_user").fetchone() == (
+                    target.database,
+                    native.username,
+                )
+            yield native.set(drivername="postgresql+asyncpg", host="", port=5432, query={"host": socket})
+        finally:
+            subprocess.run([*command, "stop"], check=True, capture_output=True, timeout=30)
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    "role,foreign",
+    [("api", False), ("worker", False), ("claimed", False), ("supervisor", False), ("api", True)],
+)
+async def test_folder_startup_rejects_split_database_before_serving_or_claiming(
+    provisioned_source_processes, role, foreign, request
+):
+    from flycanon.config import CanonSettings
+    from pyfly.context import ApplicationContext
+    from pyfly.core import Config
+
+    from koinon.integrations.content_sources.process_readiness import register_source_process
+    from koinon.integrations.content_sources.read_repository import SourceReadRepository
+
+    _, urls = provisioned_source_processes
+    api = urls["KOINON_DATABASE_URL"]
+    publisher = urls["KOINON_ANSWER_PUBLISHER_DATABASE_URL"]
+    executor = urls["KOINON_CLAIMED_DATABASE_URL"]
+    primary = {"api": api, "worker": publisher, "claimed": executor, "supervisor": publisher}[role]
+    native = urls["KOINON_CANON_DATABASE_URL"].set(drivername="postgresql+asyncpg")
+
+    for shared in (True, False):
+        location = native.set(host="localhost", database=native.database if shared else "postgres")
+        if not shared and foreign:
+            location = request.getfixturevalue("other_cluster")
+        context = ApplicationContext(
+            Config(
+                {
+                    "koinon": {
+                        "process": {"role": role},
+                        "answers": {
+                            "release_proofs": {
+                                "api_role": api.username,
+                                "publisher_role": publisher.username,
+                                "executor_role": executor.username,
+                            }
+                        },
+                    },
+                    "pyfly": {
+                        "banner": {"mode": "off"},
+                        "eda": {"provider": "memory"},
+                        "data": {
+                            "relational": {
+                                "enabled": True,
+                                "ddl-auto": "none",
+                                "url": primary.set(drivername="postgresql+asyncpg").render_as_string(
+                                    hide_password=False
+                                ),
+                                "datasources": {
+                                    "documents": {"url": location.render_as_string(hide_password=False)}
+                                },
+                            }
+                        },
+                    },
+                }
+            )
+        )
+        context.container.register_instance(
+            CanonSettings, CanonSettings(datasource_name="documents"), name="canon.settings"
+        )
+        context.register_bean(SourceReadRepository)
+        register_source_process(context)
+        try:
+            if shared:
+                await context.start()
+            else:
+                with pytest.raises(BeanCreationException, match="same PostgreSQL database") as rejected:
+                    await context.start()
+                assert native.password not in str(rejected.value)
+        finally:
+            await context.stop()

@@ -9,6 +9,7 @@ from json import JSONDecodeError
 from types import SimpleNamespace
 
 from pydantic import ValidationError
+from pyfly.config.properties.data import parse_bool
 from pyfly.context import ApplicationContext
 from pyfly.core import Config, pyfly_application
 from pyfly.kernel.exceptions import PyFlyException
@@ -66,7 +67,7 @@ def create_application(config: dict, *, role: ProcessRole = "api"):
     from koinon.knowledge.ingestion_profile import resolve_ingestion_profile
 
     config = process_configuration(resolve_ingestion_profile(config), role=role)
-    settings = Config(config).bind(OidcSettings)
+    internal = role in {"claimed", "supervisor"}
     defaults = {
         "koinon": {"knowledge": {"require_connections": True}},
         "pyfly": {
@@ -79,14 +80,27 @@ def create_application(config: dict, *, role: ProcessRole = "api"):
             "web": {"actuator": {"enabled": False}, "problem-details": {"enabled": True}},
         },
     }
-    native_defaults = native_security_defaults(settings)
-    values = merge_configuration(merge_configuration(defaults, native_defaults), config)
-    mandatory = deepcopy(native_defaults)
-    mandatory["pyfly"]["session"].pop("store")
-    mandatory["pyfly"]["session"].pop("postgres")
-    mandatory["pyfly"]["session"].pop("concurrency")
-    values = merge_configuration(values, mandatory)
-    values = resolve_mcp_configuration(values)
+    if internal:
+        values = merge_configuration(defaults, config)
+        values = merge_configuration(
+            values,
+            {
+                "koinon": {"mcp": {"enabled": False, "oauth": {"enabled": False}}},
+                "pyfly": {
+                    "session": {"enabled": False},
+                    "security": {"oauth2": {"login": {"enabled": False}}},
+                },
+            },
+        )
+    else:
+        native_defaults = native_security_defaults(Config(config).bind(OidcSettings))
+        values = merge_configuration(merge_configuration(defaults, native_defaults), config)
+        mandatory = deepcopy(native_defaults)
+        mandatory["pyfly"]["session"].pop("store")
+        mandatory["pyfly"]["session"].pop("postgres")
+        mandatory["pyfly"]["session"].pop("concurrency")
+        values = merge_configuration(values, mandatory)
+        values = resolve_mcp_configuration(values)
     if role == "api" and Config(values).get("koinon.mcp.enabled", False):
         values = merge_configuration(
             values,
@@ -103,6 +117,11 @@ def create_application(config: dict, *, role: ProcessRole = "api"):
             },
         )
     context = ApplicationContext(Config(values))
+    if internal:
+        from koinon.security.identity import RequestAuthorization
+
+        context.container.register_instance(OidcSettings, context.config.bind(OidcSettings))
+        context.register_bean(RequestAuthorization)
     mcp_settings = Config(values).bind(McpSettings)
     context.container.register_instance(McpSettings, mcp_settings)
     registry = CapabilityRegistry()
@@ -143,6 +162,8 @@ def create_application(config: dict, *, role: ProcessRole = "api"):
         HealthController,
         LegacyMembershipFilter,
     ):
+        if internal and cls in (SecurityConfiguration, McpConnectionService):
+            continue
         if role == "api" or cls not in (AuthController, HealthController, LegacyMembershipFilter):
             context.register_bean(cls)
     from koinon.integrations.content_sources.configuration import (
@@ -213,7 +234,7 @@ def create_application(config: dict, *, role: ProcessRole = "api"):
             and getattr(cls, "__pyfly_stereotype__", "") in ("controller", "rest_controller")
         ):
             register_controller(context, cls)
-    legacy_enabled = Config(values).get("koinon.legacy.enabled", True)
+    legacy_enabled = parse_bool(Config(values).get("koinon.legacy.enabled", False), "koinon.legacy.enabled")
     for package, domain in (("flycanon", "canon"), ("flyquery", "structured")):
         registry.domains[domain] = (
             register_optional_domain(context, package, domain, controllers=legacy_enabled and role == "api")
@@ -225,7 +246,7 @@ def create_application(config: dict, *, role: ProcessRole = "api"):
             }
         )
 
-    if role == "worker":
+    if role != "api":
         return SimpleNamespace(state=SimpleNamespace(context=context, capability_registry=registry))
 
     @asynccontextmanager

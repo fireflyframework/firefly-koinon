@@ -3,7 +3,7 @@
 
 # Wire models
 
-The canonical schema contains 581 definitions and 566 named model aliases. Supporting definitions are included so every schema reference can be followed. Language-specific generated names can differ from wire names; consult the SDK imports in the workflow guides.
+The canonical schema contains 584 definitions and 569 named model aliases. Supporting definitions are included so every schema reference can be followed. Language-specific generated names can differ from wire names; consult the SDK imports in the workflow guides.
 
 Each page lists field presence, nullability, defaults, and validation constraints. The downloadable [complete schema](../sdk-schemas.json) remains the machine-readable contract.
 
@@ -237,6 +237,9 @@ Each page lists field presence, nullability, defaults, and validation constraint
 - [`FolderReviewPage`](folderreviewpage.md)
 - [`FolderRunItem`](folderrunitem.md)
 - [`FolderRunItemPage`](folderrunitempage.md)
+- [`FolderUpgradeItem`](folderupgradeitem.md)
+- [`FolderUpgradeItemsOutput`](folderupgradeitemsoutput.md)
+- [`FolderUpgradeOutput`](folderupgradeoutput.md)
 - [`FolderValidationItem`](foldervalidationitem.md)
 - [`FolderValidationItemPage`](foldervalidationitempage.md)
 - [`Frozen`](frozen.md)

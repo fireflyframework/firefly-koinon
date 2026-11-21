@@ -5,10 +5,23 @@
 from datetime import UTC, datetime
 
 from pyfly.data.relational.sqlalchemy import Base, UtcDateTime
-from sqlalchemy import JSON, CheckConstraint, ForeignKey, Index, LargeBinary, String, UniqueConstraint
+from sqlalchemy import (
+    DDL,
+    JSON,
+    CheckConstraint,
+    ForeignKey,
+    Index,
+    LargeBinary,
+    String,
+    UniqueConstraint,
+    event,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
+from koinon.workers.row_lock_schema import executor_lockable
 
+
+@executor_lockable
 class PersonalSourceConnection(Base):
     __tablename__ = "koinon_content_connections"
     __table_args__ = (
@@ -36,6 +49,32 @@ class PersonalSourceConnection(Base):
     refresh_expires_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=lambda: datetime.now(UTC))
     updated_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=lambda: datetime.now(UTC))
+
+
+# PostgreSQL fresh schemas install the same private predicate as revision 0086.
+event.listen(
+    PersonalSourceConnection.__table__,
+    "after_create",
+    DDL("""
+        CREATE OR REPLACE FUNCTION public.koinon_source_credential_present(
+            p_connection_id text, p_tenant_id text, p_owner text
+        ) RETURNS boolean LANGUAGE sql STABLE STRICT SECURITY DEFINER
+        SET search_path=pg_catalog AS $fn$
+            SELECT EXISTS (
+                SELECT 1 FROM public.koinon_content_connections AS c
+                WHERE c.id=p_connection_id AND c.tenant_id=p_tenant_id AND c.owner=p_owner
+                  AND c.secret_ciphertext IS NOT NULL
+            )
+        $fn$
+    """).execute_if(dialect="postgresql"),
+)
+event.listen(
+    PersonalSourceConnection.__table__,
+    "after_create",
+    DDL(
+        "REVOKE ALL ON FUNCTION public.koinon_source_credential_present(text,text,text) FROM PUBLIC"
+    ).execute_if(dialect="postgresql"),
+)
 
 
 class SourceAuthorizationChallenge(Base):

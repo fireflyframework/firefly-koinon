@@ -4,6 +4,7 @@
 
 import importlib.util
 import os
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from uuid import uuid4
 
@@ -11,6 +12,7 @@ import psycopg
 import pytest
 import sqlalchemy as sa
 from alembic import command
+from alembic.script import ScriptDirectory
 from psycopg import sql
 from sqlalchemy.engine import make_url
 
@@ -43,20 +45,24 @@ def source_database(record_property):
     assert base.host == "127.0.0.1" and base.port not in (None, 18783)
     suffix = uuid4().hex[:12]
     database, role = "source_schema_" + suffix, "source_runtime_" + suffix
-    with psycopg.connect(uri, autocommit=True) as admin:
-        admin.execute(
-            sql.SQL("CREATE DATABASE {} TEMPLATE template0 ENCODING 'UTF8'").format(sql.Identifier(database))
-        )
+    with psycopg.connect(uri, autocommit=True) as admin, ExitStack() as cleanup:
         admin.execute(
             sql.SQL("CREATE ROLE {} LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS").format(
                 sql.Identifier(role)
             )
         )
-    target = base.set(database=database)
-    record_property("owned_database", database)
-    record_property("owned_runtime_role", role)
-    engine = sa.create_engine(target.set(drivername="postgresql+psycopg"))
-    try:
+        cleanup.callback(admin.execute, sql.SQL("DROP ROLE {}").format(sql.Identifier(role)))
+        admin.execute(
+            sql.SQL("CREATE DATABASE {} TEMPLATE template0 ENCODING 'UTF8'").format(sql.Identifier(database))
+        )
+        cleanup.callback(
+            admin.execute, sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(database))
+        )
+        target = base.set(database=database)
+        record_property("owned_database", database)
+        record_property("owned_runtime_role", role)
+        engine = sa.create_engine(target.set(drivername="postgresql+psycopg"))
+        cleanup.callback(engine.dispose)
         with engine.connect() as connection:
             config = load("deploy/migrate.py").history_config(
                 "native", ROOT / "deploy/migrations/native_versions", connection
@@ -68,31 +74,87 @@ def source_database(record_property):
             )
             connection.commit()
         yield target, role, engine
+
+
+@contextmanager
+def process_role_urls(target, tmp_path, monkeypatch, *, native_ack=False):
+    """Provision the deployed grants on all histories in an owned test database."""
+    from uuid import uuid4
+
+    import psycopg
+    from psycopg import sql
+    from sqlalchemy.engine import make_url
+
+    load("deploy/migrate.py").migrate(target.render_as_string(hide_password=False))
+    generated = load("deploy/generate_local_configuration.py").generate(tmp_path / "private-processes")
+    values = dict(line.split("=", 1) for line in (generated / "migration.env").read_text().splitlines())
+    suffix = uuid4().hex[:10]
+    urls = {}
+    for key, value in values.items():
+        if key == "KOINON_MIGRATION_DATABASE_URL":
+            continue
+        parsed = make_url(value)
+        url = parsed.set(
+            username=parsed.username + "_" + suffix,
+            host=target.host,
+            port=target.port,
+            database=target.database,
+        )
+        urls[key] = url
+        monkeypatch.setenv(key, url.render_as_string(hide_password=False))
+    monkeypatch.setenv("KOINON_MIGRATION_DATABASE_URL", target.render_as_string(hide_password=False))
+    monkeypatch.setenv("KOINON_CLAIMED_DATABASE_ROLE", urls["KOINON_CLAIMED_DATABASE_URL"].username)
+    ack_owner = f"source_ack_{suffix}" if native_ack else None
+    try:
+        load("deploy/provision_roles.py").provision(grants=True, native_ack_role=ack_owner)
+        yield urls
     finally:
-        engine.dispose()
-    # Retain the uniquely named synthetic database and role for independent review.
+        # These unique roles were created by this test; preexisting databases remain untouched.
+        with psycopg.connect(target.render_as_string(hide_password=False), autocommit=True) as administrator:
+            if (
+                ack_owner
+                and administrator.execute("SELECT 1 FROM pg_roles WHERE rolname=%s", (ack_owner,)).fetchone()
+            ):
+                owner = sql.Identifier(ack_owner)
+                administrator.execute(sql.SQL("REASSIGN OWNED BY {} TO CURRENT_USER").format(owner))
+                administrator.execute(sql.SQL("DROP OWNED BY {}").format(owner))
+                administrator.execute(sql.SQL("DROP ROLE {}").format(owner))
+            for url in urls.values():
+                exists = administrator.execute(
+                    "SELECT EXISTS(SELECT FROM pg_roles WHERE rolname=%s)",
+                    (url.username,),
+                ).fetchone()[0]
+                if exists:
+                    administrator.execute(sql.SQL("DROP OWNED BY {}").format(sql.Identifier(url.username)))
+                    administrator.execute(sql.SQL("DROP ROLE {}").format(sql.Identifier(url.username)))
 
 
-def upgrade_sources(engine):
+def upgrade_sources(engine, revision="head"):
     with engine.connect() as connection:
         config = load("deploy/migrate.py").history_config(
             "native", ROOT / "deploy/migrations/native_versions", connection
         )
-        command.upgrade(config, "head")
+        command.upgrade(config, revision)
         connection.commit()
 
 
 def test_source_migration_preserves_retained_rows_and_matches_entity_contracts(source_database):
     _, _, engine = source_database
     with engine.connect() as connection:
-        before = connection.exec_driver_sql("SELECT to_jsonb(t) FROM lattice_tenants t").all()
+        tenants = "SELECT to_jsonb(t) FROM lattice_tenants t ORDER BY id"
+        before = connection.exec_driver_sql(tenants).scalars().all()
     upgrade_sources(engine)
     with engine.connect() as connection:
         inspector = sa.inspect(connection)
         assert set(TABLES) <= set(inspector.get_table_names())
-        assert connection.exec_driver_sql("SELECT to_jsonb(t) FROM lattice_tenants t").all() == before
+        assert connection.exec_driver_sql(tenants).scalars().all() == [
+            {**tenant, "executor_row_lock": None} for tenant in before
+        ]
+        config = load("deploy/migrate.py").history_config(
+            "native", ROOT / "deploy/migrations/native_versions", connection
+        )
         assert connection.exec_driver_sql("SELECT version_num FROM koinon_native_version").scalar_one() == (
-            "koinon_0059_structure_proofs"
+            ScriptDirectory.from_config(config).get_current_head()
         )
         from koinon.integrations.content_sources.entities import (
             PersonalSourceConnection,
@@ -179,3 +241,67 @@ def test_owner_inventory_uses_index_with_ten_thousand_connections(source_databas
         assert plan["Node Type"] in {"Index Scan", "Bitmap Heap Scan", "Index Only Scan"}
         indexes = [plan, *plan.get("Plans", [])]
         assert any(node.get("Index Name") == "ix_content_connection_owner" for node in indexes)
+
+
+def test_reprovisioned_retention_role_can_only_append_and_read(source_database):
+    target, role, engine = source_database
+    upgrade_sources(engine)
+    provisioner = load("deploy/provision_roles.py")
+    uri = target.set(drivername="postgresql").render_as_string(hide_password=False)
+    with psycopg.connect(uri) as connection:
+        for table in ("koinon_content_original_reservations", "koinon_content_original_versions"):
+            connection.execute(
+                sql.SQL("GRANT UPDATE (attempt_id), DELETE, TRUNCATE ON public.{} TO {}").format(
+                    sql.Identifier(table), sql.Identifier(role)
+                )
+            )
+            provisioner.grant_table(connection, table, role)
+            privileges = connection.execute(
+                "SELECT has_table_privilege(%s,%s,'SELECT'), has_table_privilege(%s,%s,'INSERT'),"
+                "has_any_column_privilege(%s,%s,'UPDATE'), has_table_privilege(%s,%s,'DELETE'),"
+                "has_table_privilege(%s,%s,'TRUNCATE')",
+                (role, table) * 5,
+            ).fetchone()
+            assert privileges == (True, True, False, False, False)
+
+
+def test_native_acknowledgement_owner_checks_columns_and_membership(source_database):
+    target, runtime, _ = source_database
+    url = target.set(drivername="postgresql").render_as_string(hide_password=False)
+    load("deploy/migrate.py").migrate(url)
+    provision = load("deploy/provision_roles.py").provision_native_acknowledgement
+    role = runtime + "_ack"
+    with psycopg.connect(url) as admin:
+        provision(admin, role)
+        provision(admin, role, check=True)
+        assert admin.execute(
+            "SELECT has_function_privilege(%s,'public.koinon_hold_claimed_native_publication()','EXECUTE'),"
+            "has_table_privilege(%s,'canon_revision.source_roots','UPDATE'),"
+            "has_column_privilege(%s,'canon_revision.source_roots','revision','UPDATE')",
+            (runtime, role, role),
+        ).fetchone() == (False, False, True)
+        admin.execute(
+            sql.SQL("REVOKE SELECT (artifact_id) ON public.canon_source_versions FROM {}").format(
+                sql.Identifier(role)
+            )
+        )
+        with pytest.raises(RuntimeError, match="Missing native acknowledgement SELECT"):
+            provision(admin, role, check=True)
+        provision(admin, role)
+        admin.execute(
+            sql.SQL("GRANT UPDATE ON canon_revision.source_roots TO {}").format(sql.Identifier(role))
+        )
+        with pytest.raises(RuntimeError, match="Excess native acknowledgement UPDATE"):
+            provision(admin, role, check=True)
+        admin.execute(
+            sql.SQL("REVOKE UPDATE ON canon_revision.source_roots FROM {}").format(sql.Identifier(role))
+        )
+        provision(admin, role)
+        admin.execute("GRANT UPDATE (artifact_id) ON public.canon_source_versions TO PUBLIC")
+        with pytest.raises(RuntimeError, match="Excess native acknowledgement UPDATE"):
+            provision(admin, role)
+        admin.execute("REVOKE UPDATE (artifact_id) ON public.canon_source_versions FROM PUBLIC")
+        admin.execute(sql.SQL("GRANT {} TO {}").format(sql.Identifier(role), sql.Identifier(runtime)))
+        with pytest.raises(RuntimeError, match="without memberships"):
+            provision(admin, role, check=True)
+        admin.rollback()

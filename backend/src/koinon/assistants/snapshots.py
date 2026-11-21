@@ -41,6 +41,27 @@ class ConversationSnapshots(ConversationSnapshotPort, ConversationOutputPort):
         self.assistants, self.tokens = assistants, tokens
         self.egress = egress
 
+    @staticmethod
+    def check_output_identity(
+        selected_role,
+        selected_text_sha256,
+        selected_result_ids,
+        selected_source_ids,
+        *,
+        role,
+        text_sha256,
+        result_ids,
+        source_ids,
+    ):
+        """Shared retained-output policy over hashes and exact identity sets only."""
+        if (
+            selected_role != role
+            or selected_text_sha256 != text_sha256
+            or set(selected_result_ids) != set(result_ids)
+            or set(selected_source_ids) != set(source_ids)
+        ):
+            raise AccessDenied("Conversation output changed", code="EVIDENCE_RELEASE_REQUIRED")
+
     # Final memory/output checks own fresh primary units; do not retain an enclosing connection.
     @transactional(propagation=Propagation.NOT_SUPPORTED, read_only=True, read_from_primary=True)
     @source_history(transfer=True)
@@ -104,12 +125,17 @@ class ConversationSnapshots(ConversationSnapshotPort, ConversationOutputPort):
                     "Generate this response again from verifiable sources before using it",
                     code="EVIDENCE_RELEASE_REQUIRED",
                 )
-            if selected is not None and (
-                selected.text != message.text
-                or set(selected.result_ids) != {pin.id for pin in release.result_pins}
-                or set(selected.source_ids) != {source.id for source in release.source_refs}
-            ):
-                raise AccessDenied("Conversation output changed", code="EVIDENCE_RELEASE_REQUIRED")
+            if selected is not None:
+                self.check_output_identity(
+                    selected.role,
+                    hashlib.sha256(selected.text.encode()).hexdigest(),
+                    selected.result_ids,
+                    selected.source_ids,
+                    role=message.role,
+                    text_sha256=hashlib.sha256(message.text.encode()).hexdigest(),
+                    result_ids=tuple(pin.id for pin in release.result_pins),
+                    source_ids=tuple(source.id for source in release.source_refs),
+                )
 
     async def _origin(self, subject, tenant_id, run):
         await self.assistants.validate_scope(subject, tenant_id, run.scope)

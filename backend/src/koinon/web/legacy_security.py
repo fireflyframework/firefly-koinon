@@ -22,6 +22,7 @@ from starlette.routing import compile_path
 
 from koinon.catalog.errors import AccessDenied, InvalidHierarchy
 from koinon.catalog.service import CatalogService
+from koinon.integrations.content_sources.errors import SourceError
 from koinon.security.identity import RequestIdentity, identity_from_request
 from koinon.web.domain_errors import domain_problem
 
@@ -152,6 +153,9 @@ class LegacyMembershipFilter(OncePerRequestFilter):
             await self.catalog.authorize(identity.subject, tenant, operation.permission, workspace_id)
             request.state.verified_legacy_agent_grant = None
             request.state.verified_native_workspace_id = None
+            request.state.legacy_source_read_operation = None
+            request.state.verified_glossary_write = None
+            request.state.legacy_glossary_write_fence = None
             try:
                 await operation.verifier(request, identity, tenant, workspace_id, parameters)
             except (InvalidRequestException, PayloadTooLargeException) as error:
@@ -202,4 +206,26 @@ class LegacyMembershipFilter(OncePerRequestFilter):
                 status_code=status,
             )
         with bind_legacy_context(request, path, identity, tenant, native_workspace_id):
+            return await self._source_response(request, call_next)
+
+    @staticmethod
+    async def _source_response(request, call_next):
+        operation = getattr(request.state, "legacy_source_read_operation", None)
+        if operation is None:
             return await call_next(request)
+        try:
+            write_fence = getattr(request.state, "legacy_glossary_write_fence", None)
+            async with write_fence if write_fence is not None else operation.read_fence():
+                response = await call_next(request)
+            await operation.release()
+            return response
+        except (SourceError, AccessDenied):
+            return JSONResponse(
+                {
+                    "type": "about:blank",
+                    "status": 403,
+                    "code": "LEGACY_SCOPE_DENIED",
+                    "detail": "Current source authorization is unavailable",
+                },
+                status_code=403,
+            )

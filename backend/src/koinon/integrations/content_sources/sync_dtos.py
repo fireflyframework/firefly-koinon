@@ -8,6 +8,7 @@ from uuid import UUID
 
 from pydantic import Field, field_serializer, field_validator
 
+from koinon.integrations.content_sources.api_dtos import SourceProcessingPresentation
 from koinon.integrations.content_sources.dtos import bounded
 from koinon.integrations.content_sources.mapping_dtos import MappingReviewInput
 from koinon.knowledge.bulk.dtos import Digest, Identifier, Input, Output
@@ -78,6 +79,11 @@ class SourceRootPresentation(Output):
     relative_path: list[str] = Field(max_length=256)
 
 
+class SourceReviewRootPresentation(SourceRootPresentation):
+    item_id: str = Field(max_length=1024)
+    kind: Literal["file", "folder"]
+
+
 class SourceExcludedItem(Output):
     item_id: str = Field(max_length=1024)
     name: str = Field(max_length=4096)
@@ -130,6 +136,9 @@ class SourceReviewPage(Output):
     unknown_size_count: int | None
     can_apply: bool
     destination: SourceDestinationPresentation
+    processing: SourceProcessingPresentation | None = None
+    processing_unavailable_reason: Literal["not_configured", "unavailable"] | None = None
+    source_root: SourceReviewRootPresentation | None = None
 
 
 class SourceControlOutput(Output):
@@ -146,7 +155,7 @@ class SourcePolicyReceipt(Output):
     receipt: SourcePolicyOperationOutput
 
     @field_serializer("receipt")
-    def wire_receipt(self, value: SourcePolicyOperationOutput) -> dict:
+    def wire_receipt(self, value: SourcePolicyOperationOutput):
         return value.model_dump(mode="json", by_alias=True)
 
 
@@ -156,6 +165,60 @@ class SourceControlReceipt(Output):
 
 
 SourceOperationReceipt = Annotated[SourcePolicyReceipt | SourceControlReceipt, Field(discriminator="kind")]
+
+
+class SourceRunReference(Output):
+    id: Identifier
+    status: RunStatus
+    created_at: datetime
+    finished_at: datetime | None
+    policy_revision: int
+    completion_outcome: Literal["changes_applied", "no_changes"] | None
+
+
+class SourceCheckFact(Output):
+    run_id: Identifier
+    policy_revision: int
+    checked_at: datetime
+    kind: Literal["full", "changes"]
+
+
+class SourceCompletionFact(Output):
+    run_id: Identifier
+    policy_revision: int
+    finished_at: datetime
+    outcome: Literal["changes_applied", "no_changes"]
+
+
+class SourceMappingOperational(Output):
+    observed_at: datetime
+    policy_revision: int
+    current_run: SourceRunReference | None
+    latest_run: SourceRunReference | None
+    last_complete_check: SourceCheckFact | None
+    last_successful_sync: SourceCompletionFact | None
+    next_check_at: datetime | None
+    schedule_state: Literal["manual", "scheduled", "paused", "retired", "reconnect_required", "unstarted"]
+    dispatch_retry_not_before: datetime | None
+    status_reason: (
+        Literal["requires_attention", "reconnect_required", "dispatch_delayed", "unknown_outcome"] | None
+    )
+
+
+class SourceRunOutcomes(Output):
+    scope: Literal["authorized_run"] = "authorized_run"
+    observed_at: datetime
+    complete: bool
+    total: int | None = Field(ge=0)
+    waiting: int = Field(ge=0)
+    processing: int = Field(ge=0)
+    searchable_files: int = Field(ge=0)
+    synchronized_folders: int = Field(ge=0)
+    skipped: int = Field(ge=0)
+    retired: int = Field(ge=0)
+    conflicted: int = Field(ge=0)
+    failed: int = Field(ge=0)
+    indeterminate: int = Field(ge=0)
 
 
 class SourceMappingOutput(Output):
@@ -173,6 +236,10 @@ class SourceMappingOutput(Output):
     can_resume: bool
     can_retire: bool
     can_sync: bool
+    operational: SourceMappingOperational | None = None
+    operational_unavailable_reason: Literal["access_denied", "reconnect_required", "unavailable"] | None = (
+        None
+    )
 
 
 class SourceRunOutput(Output):
@@ -189,6 +256,12 @@ class SourceRunOutput(Output):
     finished_at: datetime | None
     can_cancel: bool
     can_retry: bool
+    trigger_kind: Literal["manual", "interval", "calendar", "retry", "unknown"] = "unknown"
+    updated_at: datetime | None = None
+    completion_outcome: Literal["changes_applied", "no_changes"] | None = None
+    source_checked_at: datetime | None = None
+    retry_not_before: datetime | None = None
+    outcomes: SourceRunOutcomes | None = None
 
 
 class SourceRunItem(Output):
@@ -249,6 +322,8 @@ class SourceDiscoveredMember(Output):
 class SourceReplacementPreview(Output):
     object_id: Identifier
     remote_version: str = Field(max_length=1024)
+    mapping_revision: int = Field(ge=1)
+    processing_revision: str = Field(min_length=1, max_length=128)
     content_sha256: Digest
     baseline_sha256: Digest
     new_locator_set_sha256: Digest

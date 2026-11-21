@@ -23,6 +23,7 @@ from koinon.integrations.content_sources.dtos import RemoteItem, SourceScope
 from koinon.integrations.content_sources.errors import SourceError
 from koinon.integrations.content_sources.lifecycle import _no_remote_unit
 from koinon.integrations.content_sources.mapping_policies import SourcePolicies
+from koinon.integrations.content_sources.mapping_preview_repository import SqlMappingPreviewRecords
 from koinon.integrations.content_sources.mapping_service import SourceMappings
 from koinon.integrations.content_sources.source_publication import (
     SourcePublicationWriter,
@@ -54,9 +55,15 @@ async def assert_revoked_native_receipt_is_private(current, restarted, receipt):
     value, lease = current.producer, current.lease
     async with primary_authority(read_only=False):
         session = value.guard._require_session()
-        revisions = dict((await session.execute(select(CatalogEntry.id, CatalogEntry.mutation_revision).where(
-            CatalogEntry.id.in_((lease.source_id, lease.asset_id))
-        ))).all())
+        revisions = dict(
+            (
+                await session.execute(
+                    select(CatalogEntry.id, CatalogEntry.mutation_revision).where(
+                        CatalogEntry.id.in_((lease.source_id, lease.asset_id))
+                    )
+                )
+            ).all()
+        )
         engine = session.get_bind()
         await session.execute(update(Membership).where(Membership.id == lease.subject).values(role="viewer"))
     with pytest.raises(AccessDenied):
@@ -78,9 +85,13 @@ async def assert_revoked_native_receipt_is_private(current, restarted, receipt):
         event.remove(engine, "before_cursor_execute", capture_statement)
     assert len(value.review.state.calls) == calls
     assert statements and all(
-        field not in statement for statement in statements for field in (
-            "lattice_catalog.name", "lattice_catalog.metadata_json",
-            "koinon_content_connections.secret_ciphertext", "koinon_content_sync_observations.event_json",
+        field not in statement
+        for statement in statements
+        for field in (
+            "lattice_catalog.name",
+            "lattice_catalog.metadata_json",
+            "koinon_content_connections.secret_ciphertext",
+            "koinon_content_sync_observations.event_json",
             "koinon_content_policies.policy_json",
         )
     )
@@ -92,12 +103,29 @@ async def assert_revoked_native_receipt_is_private(current, restarted, receipt):
         assert baseline.acknowledgement_json is None
         assert attempt.receipt_json["source_attempt_id"] == receipt.source_attempt_id
         assert origin.published_native_version_id is None and origin.published_local_revision is None
-        assert dict((await session.execute(select(CatalogEntry.id, CatalogEntry.mutation_revision).where(
-            CatalogEntry.id.in_(revisions)
-        ))).all()) == revisions
-        assert await session.scalar(select(func.count()).select_from(AuditEvent).where(
-            AuditEvent.action == "knowledge.source.receipt_recorded", AuditEvent.resource_id == lease.item_id
-        )) == 1
+        assert (
+            dict(
+                (
+                    await session.execute(
+                        select(CatalogEntry.id, CatalogEntry.mutation_revision).where(
+                            CatalogEntry.id.in_(revisions)
+                        )
+                    )
+                ).all()
+            )
+            == revisions
+        )
+        assert (
+            await session.scalar(
+                select(func.count())
+                .select_from(AuditEvent)
+                .where(
+                    AuditEvent.action == "knowledge.source.receipt_recorded",
+                    AuditEvent.resource_id == lease.item_id,
+                )
+            )
+            == 1
+        )
 
 
 @pytest.mark.parametrize("change", ["order", "missing", "extra", "table", "snapshot", "file", "operation"])
@@ -106,16 +134,36 @@ def test_replacement_receipt_rejects_an_altered_complete_member_set(change):
     from koinon.knowledge.bulk.ports import NativeCommit, NativeTableCommit
 
     identity = ReplacementReceiptIdentity(
-        "attempt", "operation", "source", "asset", "a" * 64, 17, "structured", "b" * 64,
-        "workspace", "native-source", "dataset", "native-file",
-        (("catalog-a", "table-a", "snapshot-a"), ("catalog-b", "table-b", "snapshot-b")), False,
+        "attempt",
+        "operation",
+        "source",
+        "asset",
+        "a" * 64,
+        17,
+        "structured",
+        "b" * 64,
+        "workspace",
+        "native-source",
+        "dataset",
+        "native-file",
+        (("catalog-a", "table-a", "snapshot-a"), ("catalog-b", "table-b", "snapshot-b")),
+        False,
     )
     receipt = NativeCommit(
-        "structured", "workspace", "native-source", "dataset", "a" * 64, 17,
-        file_version_id="operation", native_file_id="native-file",
-        tables=(NativeTableCommit("catalog-a", "table-a", "snapshot-a", 1, 2),
-                NativeTableCommit("catalog-b", "table-b", "snapshot-b", 1, 3)),
-        source_attempt_id="attempt", source_publication_sha256="b" * 64,
+        "structured",
+        "workspace",
+        "native-source",
+        "dataset",
+        "a" * 64,
+        17,
+        file_version_id="operation",
+        native_file_id="native-file",
+        tables=(
+            NativeTableCommit("catalog-a", "table-a", "snapshot-a", 1, 2),
+            NativeTableCommit("catalog-b", "table-b", "snapshot-b", 1, 3),
+        ),
+        source_attempt_id="attempt",
+        source_publication_sha256="b" * 64,
     )
     assert identity.matches(receipt)
     if change == "order":
@@ -146,8 +194,13 @@ def test_source_composition_resolves_real_admission_when_accounts_are_disabled(r
     from koinon.integrations.content_sources.validation_maintenance import SourceValidationMaintenance
     from koinon.workers.admission import WorkAdmission, WorkAdmissionSettings
 
-    values = {"koinon": {"process": {"role": role}, "content_sources": {"enabled": False},
-                         "operations": {"admission": {"api_capacity": 2}}}}
+    values = {
+        "koinon": {
+            "process": {"role": role},
+            "content_sources": {"enabled": False},
+            "operations": {"admission": {"api_capacity": 2}},
+        }
+    }
     context = ApplicationContext(Config(values))
     register_source_accounts(context, values, controllers=role == "api")
     admission = context.get_bean(WorkAdmission)
@@ -166,14 +219,14 @@ async def test_replacement_discovery_reads_bounded_actual_members_and_cleans_scr
 
     from flyquery.config import FlyquerySettings
 
-    from koinon.integrations.content_sources.sync_replacement import SourceReplacements
-
     original = b"code,total\nA,1\n"
     content = gzip.compress(original, mtime=0) if compressed else original
     filename = "inventory.csv.gz" if compressed else "inventory.csv"
     settings = FlyquerySettings(ingest_scratch_root=str(tmp_path))
-    first = await SourceReplacements.discover(filename, content, settings)
-    second = await SourceReplacements.discover(filename, content, settings)
+    from koinon.integrations.content_sources.replacement_datasets import discover
+
+    first = await discover(filename, content, settings)
+    second = await discover(filename, content, settings)
     assert first == second
     assert first.file_format == "csv" and first.compression == ("gz" if compressed else "none")
     assert first.content_sha256 == sha256(content).hexdigest()
@@ -215,7 +268,7 @@ async def test_replacement_rejects_mismatched_execution_before_resolving_depende
         execution = replace(execution, mapping_revision=2)
     else:
         admission = replace(admission, items=())
-    service = SourceReplacements(None, None, None, None)
+    service = SourceReplacements(None)
     with pytest.raises(ConflictException) as failure:
         await service.execute(admission, execution)
     assert failure.value.code == "SOURCE_REPLACEMENT_CHANGED"
@@ -229,13 +282,22 @@ async def test_new_source_run_clears_the_previous_generation_scan_accounting(emp
     review = empty_listing
     policies, mappings = review.context.get_bean(SourcePolicies), review.context.get_bean(SourceMappings)
     reviewed = await policies.review(
-        "issuer|alice", "tenant", "browser-a",
+        "issuer|alice",
+        "tenant",
+        "browser-a",
         SourcePolicyReviewInput(**review.request.model_dump(), operation_id=str(uuid4())),
     )
     await policies.apply(
-        "issuer|alice", "tenant", "browser-a", reviewed.mapping_id,
-        SourcePolicyApplyInput(operation_id=str(uuid4()), expected_revision=1,
-                               review_id=reviewed.policy_id, review_digest=reviewed.review_digest),
+        "issuer|alice",
+        "tenant",
+        "browser-a",
+        reviewed.mapping_id,
+        SourcePolicyApplyInput(
+            operation_id=str(uuid4()),
+            expected_revision=1,
+            review_id=reviewed.policy_id,
+            review_digest=reviewed.review_digest,
+        ),
     )
     async with primary_authority(read_only=False):
         session = review.records._require_session()
@@ -263,16 +325,27 @@ async def test_runtime_file_root_requires_its_reviewed_kind_and_actual_ancestry(
         row = await mappings.connections.connections.owned("tenant", "issuer|alice", review.connection.id)
         authority, digest = source_authority(row)
     mapping = SimpleNamespace(
-        provider=row.provider, external_subject=row.external_subject, external_tenant=row.external_tenant,
-        connection_id=row.id, drive_id="drive", root_id="selected",
+        provider=row.provider,
+        external_subject=row.external_subject,
+        external_tenant=row.external_tenant,
+        connection_id=row.id,
+        drive_id="drive",
+        root_id="selected",
     )
     policy = SimpleNamespace(
-        id="policy", policy_sha256="a" * 64, authority_sha256=digest,
-        root_ancestry_json=["selected", "root"], policy_json={"authority": authority, "root_kind": "file"},
+        id="policy",
+        policy_sha256="a" * 64,
+        authority_sha256=digest,
+        root_ancestry_json=["selected", "root"],
+        policy_json={
+            "authority": authority,
+            "root_kind": "file",
+            "request": review.request.model_copy(update={"recursive": False}).model_dump(mode="json"),
+        },
     )
     if change == "legacy":
         del policy.policy_json["root_kind"]
-    original = mappings.browser._source
+    original = mappings.browser.source
 
     @asynccontextmanager
     async def source(scope, tokens):
@@ -292,7 +365,7 @@ async def test_runtime_file_root_requires_its_reviewed_kind_and_actual_ancestry(
             adapter.get_item = get_item
             yield adapter
 
-    monkeypatch.setattr(mappings.browser, "_source", source)
+    monkeypatch.setattr(mappings.browser, "source", source)
     if change:
         with pytest.raises(SourceError):
             await mappings.remote_capture("issuer|alice", "tenant", mapping, policy)
@@ -303,12 +376,50 @@ async def test_runtime_file_root_requires_its_reviewed_kind_and_actual_ancestry(
 
 @pytest.fixture
 async def producer(empty_listing, monkeypatch, request):
+    from koinon.integrations.content_sources.configuration import PostgresPublicationLocations
+
     kind = getattr(request, "param", "file")
     review = empty_listing
+    mixed = kind in {"mixed", "mixed-single-column", "mixed-nested", "mixed-nested-batch", "mixed-incomplete"}
+    nested = kind in {"mixed-nested", "mixed-nested-batch"}
+    incomplete = kind in {"folder", "mixed-incomplete"}
+    capabilities = None
+    if kind == "google-document":
+        review.request = review.request.model_copy(update={"formats": [".docx"]})
     if kind == "dataset":
         review.request = review.request.model_copy(update={"mode": "dataset", "formats": [".csv"]})
     policies, mappings = review.context.get_bean(SourcePolicies), review.context.get_bean(SourceMappings)
     request = SourcePolicyReviewInput(**review.request.model_dump(), operation_id=str(uuid4()))
+    if mixed:
+        from flycanon.config import CanonSettings
+        from flyquery.config import FlyquerySettings
+        from folder_execution_fixture import ReviewedFolderWorker
+
+        from koinon.integrations.content_sources.mapping_v2_dtos import (
+            FolderPolicyReviewInput,
+            current_folder_processing,
+        )
+        from koinon.integrations.content_sources.mapping_v2_service import FolderMappings, FolderPolicies
+        from koinon.integrations.content_sources.processing_presentation import SourceProcessing
+
+        policies, mappings = review.context.get_bean(FolderPolicies), review.context.get_bean(FolderMappings)
+        native_document = review.context.get_bean(CanonSettings)
+        native_document.pii_policy = "disabled"
+        native_document.embedding_dimensions = 64
+        review.context.get_bean(FlyquerySettings).pii_scanner = "disabled"
+        capabilities = current_folder_processing(review.context.get_bean(SourceProcessing))
+        policies.execution_readiness = mappings.execution_readiness = ReviewedFolderWorker(capabilities)
+        request = FolderPolicyReviewInput(
+            **review.request.model_dump(exclude={"mode", "formats", "schema_version"}),
+            schema_version=2,
+            source_kind="folder",
+            operation_id=str(uuid4()),
+            processing_policy={
+                "kind": "by_file_type",
+                "routing_revision": capabilities.routing_revision,
+                "included_formats": [".pdf", ".xlsx"],
+            },
+        )
     result = await policies.review("issuer|alice", "tenant", "browser-a", request)
     await policies.apply(
         "issuer|alice",
@@ -333,17 +444,78 @@ async def producer(empty_listing, monkeypatch, request):
     item = RemoteItem(
         scope,
         "file",
-        "Finance" if kind == "folder" else "report.csv" if kind == "dataset" else "report.txt",
-        "file" if kind == "dataset" else kind,
+        "Guide.pdf"
+        if mixed
+        else "Finance"
+        if kind == "folder"
+        else "report.csv"
+        if kind == "dataset"
+        else "report.txt",
+        "file" if mixed or kind in {"dataset", "google-document"} else kind,
         "v1",
         7,
         "text/plain",
         ("selected",),
         True,
     )
-    original = mappings.browser._source
+    if kind == "google-document":
+        item = replace(
+            item, kind="file", name="Board", mime_type="application/vnd.google-apps.document", size_bytes=None
+        )
+    original = mappings.browser.source
     checks = []
     changed = {"version": "v1", "name": item.name, "during": None, "items": {}}
+    contents = {}
+    if mixed:
+        from io import BytesIO
+
+        import pymupdf
+        from openpyxl import Workbook
+
+        document = pymupdf.open()
+        document.new_page().insert_text((72, 72), "Complete mixed folder document.")
+        contents["file"] = document.tobytes()
+        document.close()
+        workbook = Workbook()
+        worksheet = workbook.active
+        if kind == "mixed-single-column":
+            worksheet.append(["Amount"])
+            worksheet.append([10])
+            worksheet.append([20])
+        else:
+            worksheet.append(["Department", "Amount"])
+            worksheet.append(["Consulting", 10])
+            worksheet.append(["Engineering", 20])
+        stream = BytesIO()
+        workbook.save(stream)
+        workbook.close()
+        contents["sheet"] = stream.getvalue()
+        item = replace(item, size_bytes=len(contents["file"]), mime_type="application/pdf")
+        changed["items"]["sheet"] = replace(
+            item,
+            item_id="sheet",
+            name="Budget.xlsx",
+            size_bytes=len(contents["sheet"]),
+            mime_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+        if nested:
+            item = replace(
+                item,
+                name="Finance",
+                kind="folder",
+                size_bytes=0,
+                mime_type="application/vnd.google-apps.folder",
+            )
+            changed["name"] = item.name
+            changed["items"]["sheet"] = replace(changed["items"]["sheet"], parents=("file",))
+            if kind == "mixed-nested-batch":
+                sheet = changed["items"].pop("sheet")
+                for index in range(101):
+                    identifier = f"sheet-{index:03d}"
+                    changed["items"][identifier] = replace(
+                        sheet, item_id=identifier, name=f"Budget-{index:03d}.xlsx"
+                    )
+                    contents[identifier] = contents["sheet"]
 
     @asynccontextmanager
     async def remote(scope, tokens):
@@ -353,7 +525,9 @@ async def producer(empty_listing, monkeypatch, request):
             async def get_item(identifier):
                 if identifier == item.item_id:
                     _no_remote_unit()
-                    return replace(item, version=changed["version"], name=changed["name"])
+                    return changed["items"].get(
+                        identifier, replace(item, version=changed["version"], name=changed["name"])
+                    )
                 if identifier in changed["items"]:
                     return changed["items"][identifier]
                 return await original_get(identifier)
@@ -373,7 +547,7 @@ async def producer(empty_listing, monkeypatch, request):
             adapter.check_access, adapter.get_item = check_access, get_item
             yield adapter
 
-    monkeypatch.setattr(mappings.browser, "_source", remote)
+    monkeypatch.setattr(mappings.browser, "source", remote)
     authority = review.context.get_bean(BulkAuthority)
     guard = review.context.get_bean(SourceSyncIntake)
     async with primary_authority(read_only=False):
@@ -392,17 +566,23 @@ async def producer(empty_listing, monkeypatch, request):
         state.revision += 1
         await session.flush()
         assert state.scan_max_items == maximum and state.scan_observed_count == 0
-        pins = await SourceCheckpoints(session=session).append(
-            lease,
-            0,
-            WalkPage(
-                (WalkItem(item, ("selected",)),),
-                {"next": True} if kind == "folder" else None,
-                kind != "folder",
-                1,
-            ),
-            cursor_ciphertext=b"encrypted" if kind == "folder" else None,
+        children = tuple(
+            WalkItem(remote, ("selected", "file") if nested else ("selected",))
+            for remote in changed["items"].values()
         )
+        parent = WalkItem(item, ("selected",))
+        observations = (*children, parent) if kind == "mixed-nested-batch" else (parent, *children)
+        pins = ()
+        for page_sequence, offset in enumerate(range(0, len(observations), 100)):
+            page = observations[offset : offset + 100]
+            complete = not incomplete and offset + len(page) == len(observations)
+            pins += await SourceCheckpoints(session=session).append(
+                lease,
+                page_sequence,
+                WalkPage(page, None if complete else {"next": True}, complete, len(page)),
+                cursor_ciphertext=None if complete else b"encrypted",
+                processing_capabilities=capabilities,
+            )
     admission = SourceIntakeAdmission(
         "tenant",
         "issuer|alice",
@@ -411,9 +591,17 @@ async def producer(empty_listing, monkeypatch, request):
         lease.connection_revision,
         run.run_id,
         (request.destination.workspace_id, request.destination.project_id, request.destination.parent_id),
-        pins,
+        pins[:1],
     )
-    writer = SourcePublicationWriter(guard, authority, SimpleNamespace(get=lambda: mappings))
+    from koinon.integrations.content_sources.acknowledgement import PostgresAcknowledgements
+
+    writer = SourcePublicationWriter(
+        guard,
+        authority,
+        SimpleNamespace(get=lambda: mappings),
+        locations=PostgresPublicationLocations(),
+        acknowledgements=PostgresAcknowledgements(),
+    )
     return SimpleNamespace(
         review=review,
         guard=guard,
@@ -423,6 +611,9 @@ async def producer(empty_listing, monkeypatch, request):
         changed=changed,
         execution=lease,
         remote_item=item,
+        pins=pins,
+        contents=contents,
+        mixed=mixed,
     )
 
 
@@ -720,6 +911,25 @@ async def test_new_accepted_policy_advances_generation_without_reviving_cancelle
         execution = await SourceRunRepository(session=session).claim(
             "tenant", "issuer|alice", scheduled.run_id, "new-worker"
         )
+    from koinon.integrations.content_sources.settings import ContentSourceSettings
+    from koinon.integrations.content_sources.sync_worker import SourceSyncWorker
+    from koinon.integrations.content_sources.worker_repository import SqlWorkerOperations
+
+    worker = SourceSyncWorker(
+        mappings,
+        None,
+        None,
+        None,
+        None,
+        value.review.context.get_bean(ContentSourceSettings),
+        None,
+        None,
+        None,
+        SqlWorkerOperations(mappings, None),
+    )
+    await worker.admit_scan(execution)
+    async with primary_authority(read_only=False):
+        session = value.guard._require_session()
         pins = await SourceCheckpoints(session=session).append(
             execution,
             0,
@@ -731,6 +941,29 @@ async def test_new_accepted_policy_advances_generation_without_reviving_cancelle
         assert pins[0].work_id != value.admission.items[0].work_id
         with pytest.raises(ConflictException):
             await value.guard._fence(value.admission)
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("lifecycle", ["postgres"], indirect=True)
+@pytest.mark.parametrize("boundary", ["before_preparation", "after_preparation"])
+async def test_installed_processing_drift_prevents_protected_source_publication(producer, boundary):
+    from flycanon.config import CanonSettings
+
+    from koinon.jobs.errors import JobConflict
+
+    value = producer
+    native = value.review.context.get_bean(CanonSettings)
+    if boundary == "before_preparation":
+        native.chunk_size_tokens += 1
+    with pytest.raises(JobConflict) as caught:
+        async with value.writer.prepare(value.admission, execution=value.execution):
+            if boundary == "after_preparation":
+                native.chunk_size_tokens += 1
+            async with primary_authority(read_only=False), value.writer.fence(value.admission):
+                pytest.fail("Processing drift cannot issue a publication capability")
+    assert caught.value.code == "SOURCE_PROCESSING_CHANGED"
+    if boundary == "before_preparation":
+        assert value.checks == []
 
 
 @pytest.mark.integration
@@ -933,158 +1166,24 @@ async def test_execution_expiry_before_commit_rolls_back_canonical_write(produce
         )
 
 
+@pytest.fixture
+async def actual_document_receipt(
+    producer, source_files, source_database, tmp_path, monkeypatch, managed_originals
+):
+    from test_folder_sync_execution_postgres import mixed_intake, real_document_receipt
+
+    current = await mixed_intake.__wrapped__(producer, source_files, monkeypatch)
+    return await real_document_receipt.__wrapped__(current, source_database, tmp_path, managed_originals)
+
+
 @pytest.mark.integration
 @pytest.mark.parametrize("lifecycle", ["postgres"], indirect=True)
-async def test_committed_receipt_settles_after_membership_revocation_without_catalog_publication(producer):
-    from dataclasses import asdict
-    from unittest.mock import AsyncMock
-
-    from pyfly.data.relational.datasource_registry import DataSourceRegistry
-    from sqlalchemy import select
-
-    from koinon.catalog.entities import AuditEvent, CatalogEntry
-    from koinon.integrations.content_sources.mapping_entities import SourceObject
-    from koinon.integrations.content_sources.sync_entities import SourceSyncWork
-    from koinon.jobs.entities import Job
-    from koinon.knowledge.bulk.entities import BulkBatch, BulkItem
-    from koinon.knowledge.bulk.native import NativeBulkIntake
-    from koinon.knowledge.bulk.ports import NativeCommit, NativeObservation
-    from koinon.knowledge.bulk.queue import BulkLease, BulkQueue
-    from koinon.knowledge.bulk.repositories import BulkRepository
-    from koinon.knowledge.bulk.settings import BulkSettings
-
-    value = producer
-    catalog = value.review.context.get_bean(CatalogService)
-    source = await catalog.create(
-        "issuer|alice",
-        "tenant",
-        kind="source",
-        name="Retained source",
-        parent_id=value.admission.destination[2],
-        metadata={"sha256": "d" * 64},
-    )
-    asset = await catalog.create(
-        "issuer|alice",
-        "tenant",
-        kind="document",
-        name="Retained asset",
-        parent_id=source.id,
-        metadata={"sha256": "d" * 64},
-    )
-    records = value.review.context.get_bean(BulkRepository)
-    batch_id, item_id, job_id = (str(uuid4()) for _ in range(3))
-    async with primary_authority(read_only=False):
-        session = value.guard._require_session()
-        session.add(
-            BulkBatch(
-                id=batch_id,
-                tenant_id="tenant",
-                subject="issuer|alice",
-                workspace_id=source.workspace_id,
-                project_id=source.project_id,
-                parent_id=source.parent_id,
-                key_hash="d" * 64,
-                request_hash="e" * 64,
-                request_json={"_source_admission": asdict(value.admission)},
-                total_bytes=7,
-                expires_at=datetime.now(UTC) + timedelta(days=1),
-            )
-        )
-        session.add(
-            Job(
-                id=job_id,
-                tenant_id="tenant",
-                resource_id=item_id,
-                kind="knowledge.bulk.intake",
-                idempotency_key=job_id,
-                payload_hash="f" * 64,
-                payload={},
-                status="running",
-            )
-        )
-        await session.flush()
-        item = BulkItem(
-            id=item_id,
-            batch_id=batch_id,
-            ordinal=0,
-            client_item_id="file",
-            filename="report.txt",
-            mode="document",
-            size_bytes=7,
-            sha256="d" * 64,
-            source_id=source.id,
-            asset_id=asset.id,
-            status="running",
-            native_workspace_id="native-space",
-            job_id=job_id,
-        )
-        session.add(item)
-        await session.flush()
-        await value.guard.admit(value.admission)
-        await value.guard.bind(value.admission, 0, item)
-        await session.execute(update(Membership).where(Membership.id == "issuer|alice").values(role="viewer"))
-    lease = BulkLease(
-        job_id,
-        item_id,
-        batch_id,
-        "tenant",
-        "issuer|alice",
-        None,
-        "worker",
-        1,
-        source.id,
-        asset.id,
-        "report.txt",
-        7,
-        "d" * 64,
-        "document",
-        value.review.request.destination,
-    )
-    queue = BulkQueue(
-        records,
-        value.writer.authority,
-        BulkSettings(),
-        value.review.context.get_bean(DataSourceRegistry),
-        SimpleNamespace(get=lambda: value.guard),
-    )
-    port = NativeBulkIntake(
-        SimpleNamespace(get=lambda: pytest.fail("Receipt settlement cannot hydrate a facade")), records, queue
-    )
-    receipt = NativeCommit(
-        "canon",
-        "native-space",
-        "native-source",
-        "native-asset",
-        "d" * 64,
-        7,
-        source_version_id="native-version",
-        extraction_id="extraction",
-    )
-    port.inspect_committed = AsyncMock(return_value=NativeObservation("committed", receipt))
-    with pytest.raises(AccessDenied):
-        await port.acknowledge_committed(lease, receipt)
-    port.inspect_committed.assert_not_awaited()
-    calls = len(value.review.state.calls)
-    await port.settle_source_receipt(lease, receipt)
-    await port.settle_source_receipt(lease, receipt)
-    assert len(value.review.state.calls) == calls
-    async with primary_authority():
-        session = value.guard._require_session()
-        assert (await session.get(BulkItem, item_id)).status == "succeeded"
-        assert (await session.get(Job, job_id)).status == "succeeded"
-        origin = await session.get(SourceObject, value.admission.items[0].object_id)
-        assert origin.state == "pending" and origin.published_native_version_id is None
-        assert (await session.get(SourceSyncWork, value.admission.items[0].work_id)).status == "imported"
-        assert (await session.get(CatalogEntry, source.id)).mutation_revision == source.mutation_revision
-        assert (await session.get(CatalogEntry, asset.id)).mutation_revision == asset.mutation_revision
-        audit = list(
-            (
-                await session.scalars(
-                    select(AuditEvent).where(AuditEvent.action == "knowledge.source.receipt_recorded")
-                )
-            ).all()
-        )
-        assert len(audit) == 1 and audit[0].resource_id == item_id
+@pytest.mark.parametrize("producer", ["mixed"], indirect=True)
+async def test_committed_receipt_settles_after_membership_revocation_without_catalog_publication(
+    actual_document_receipt,
+):
+    current = actual_document_receipt
+    await assert_revoked_native_receipt_is_private(current, current.port, current.receipt)
 
 
 @pytest.mark.integration
@@ -1297,10 +1396,15 @@ async def source_files(producer, tmp_path, monkeypatch):
     storage = BulkStorage(settings, ScratchAdmission(Config({})))
     value = producer
     await configure_source_embedding(value, value.review.request.mode)
+    if value.mixed:
+        await configure_source_embedding(value, "dataset", identifier="dataset-embedding")
     catalog = value.writer.authority.catalog
-    monkeypatch.setattr(
-        catalog, "get", AsyncMock(side_effect=AssertionError("Source staging cannot read protected output"))
-    )
+    if not value.mixed:
+        monkeypatch.setattr(
+            catalog,
+            "get",
+            AsyncMock(side_effect=AssertionError("Source staging cannot read protected output")),
+        )
     try:
         yield FileBatches(
             catalog,
@@ -1453,7 +1557,7 @@ async def test_source_transfer_authority_change_retains_bytes_without_publishing
 
 @pytest.mark.integration
 @pytest.mark.parametrize("lifecycle", ["postgres"], indirect=True)
-@pytest.mark.parametrize("receipt_change", [None, "digest", "identity"])
+@pytest.mark.parametrize("receipt_change", [None, "digest", "identity", "truncated"])
 async def test_provider_download_receipt_must_match_measured_bytes_before_intake(
     producer, source_files, monkeypatch, receipt_change
 ):
@@ -1462,12 +1566,13 @@ async def test_provider_download_receipt_must_match_measured_bytes_before_intake
     from sqlalchemy import func, select
 
     from koinon.integrations.content_sources.dtos import DownloadReceipt
+    from koinon.integrations.content_sources.file_intake_repository import SqlFileIntakeRecords
     from koinon.integrations.content_sources.sync_files import SourceFiles
     from koinon.knowledge.bulk.entities import BulkBatch
 
     value = producer
     mappings = value.review.context.get_bean(SourceMappings)
-    original = mappings.browser._source
+    original = mappings.browser.source
 
     @asynccontextmanager
     async def remote(scope, token):
@@ -1475,21 +1580,27 @@ async def test_provider_download_receipt_must_match_measured_bytes_before_intake
 
             async def download(item, sink, *, max_bytes, export_mime):
                 _no_remote_unit()
-                await sink.write(b"source!")
+                content = b"source" if receipt_change == "truncated" else b"source!"
+                await sink.write(content)
                 return DownloadReceipt(
                     scope,
                     "other" if receipt_change == "identity" else item.item_id,
                     item.version,
-                    7,
-                    "0" * 64 if receipt_change == "digest" else sha256(b"source!").hexdigest(),
+                    len(content),
+                    "0" * 64 if receipt_change == "digest" else sha256(content).hexdigest(),
                     item.mime_type,
                 )
 
             adapter.download = download
             yield adapter
 
-    monkeypatch.setattr(mappings.browser, "_source", remote)
-    files = SourceFiles(value.writer, mappings, SimpleNamespace(get=lambda: source_files))
+    monkeypatch.setattr(mappings.browser, "source", remote)
+    batches = SimpleNamespace(get=lambda: source_files)
+    files = SourceFiles(
+        SqlFileIntakeRecords(value.writer, mappings, batches),
+        mappings,
+        batches,
+    )
     if receipt_change is None:
         result = await files.intake(value.admission, value.execution)
         async with primary_authority(read_only=True):
@@ -1498,8 +1609,9 @@ async def test_provider_download_receipt_must_match_measured_bytes_before_intake
             assert job.kind == "knowledge.bulk.intake" and job.status == "queued"
             assert job.payload == {"batch_id": result.batch_id, "item_id": result.item_id}
     else:
-        with pytest.raises(ConflictException):
+        with pytest.raises(ConflictException) as failure:
             await files.intake(value.admission, value.execution)
+        assert failure.value.code == "SOURCE_INTAKE_CHANGED"
         async with primary_authority(read_only=True):
             assert (
                 await value.guard._require_session().scalar(select(func.count()).select_from(BulkBatch)) == 0
@@ -1507,7 +1619,7 @@ async def test_provider_download_receipt_must_match_measured_bytes_before_intake
     assert source_files.storage.scratch.available_bytes == source_files.storage.scratch.capacity_bytes
 
 
-async def configure_source_embedding(value, mode):
+async def configure_source_embedding(value, mode, *, identifier="embedding"):
     from koinon.assistants.entities import Provider
     from koinon.knowledge.connections.entities import KnowledgeConnection
 
@@ -1515,7 +1627,7 @@ async def configure_source_embedding(value, mode):
         session = value.guard._require_session()
         session.add(
             Provider(
-                id="embedding",
+                id=identifier,
                 tenant_id="tenant",
                 name="Inert",
                 kind="ollama",
@@ -1528,14 +1640,14 @@ async def configure_source_embedding(value, mode):
         )
         session.add(
             KnowledgeConnection(
-                id="embedding",
+                id=identifier,
                 tenant_id="tenant",
                 workspace_id=value.admission.destination[0],
                 scope_key=value.admission.destination[0],
                 domain="documents" if mode == "document" else "structured",
                 role="documents.embedding" if mode == "document" else "structured.embedding",
                 mode="provider",
-                provider_id="embedding",
+                provider_id=identifier,
                 model_id="embedding",
                 dimensions=768,
                 embedding_fingerprint="f" * 64,
@@ -1546,7 +1658,7 @@ async def configure_source_embedding(value, mode):
 
 
 @pytest.fixture
-async def claimed_source_file(producer, source_files):
+async def claimed_source_file(producer, source_files, managed_originals):
     from hashlib import sha256
 
     from sqlalchemy import select
@@ -1559,6 +1671,16 @@ async def claimed_source_file(producer, source_files):
 
     value, files = producer, source_files
     content = b"a\n1\n22\n" if value.review.request.mode == "dataset" else b"source!"
+    filename = value.remote_item.name
+    if value.remote_item.mime_type == "application/vnd.google-apps.document":
+        from io import BytesIO
+
+        from docx import Document
+
+        document, output = Document(), BytesIO()
+        document.add_paragraph("Board meeting")
+        document.save(output)
+        content, filename = output.getvalue(), "Board.docx"
     native_workspace = str(uuid4()) if value.review.request.mode == "dataset" else "source-native-workspace"
     private = dict(_source_admission=value.admission, _source_execution=value.execution)
     manifest = FileBatchCreate.model_validate(
@@ -1567,9 +1689,9 @@ async def claimed_source_file(producer, source_files):
             "items": [
                 {
                     "client_item_id": "file",
-                    "filename": value.remote_item.name,
+                    "filename": filename,
                     "mode": value.review.request.mode,
-                    "size_bytes": 7,
+                    "size_bytes": len(content),
                     "sha256": sha256(content).hexdigest(),
                 }
             ],
@@ -1617,6 +1739,7 @@ async def claimed_source_file(producer, source_files):
         lease=lease,
         content=content,
         native_workspace=native_workspace,
+        managed_originals=managed_originals,
     )
 
 
@@ -1659,8 +1782,35 @@ async def test_source_native_acknowledgement_publishes_and_completes_the_claimed
         assert (await session.get(CatalogEntry, lease.asset_id)).status == "ready"
     port.facade().catalog.get.assert_not_called()
 
+    mappings = value.review.context.get_bean(SourceMappings)
+    from koinon.integrations.content_sources.sync_entities import SourceMappingPolicy
 
-async def source_ack_port(current, *, members=()):
+    async with primary_authority(read_only=False):
+        await value.writer.authority.source_destination(value.admission)
+        mapping, _, run = await value.guard._fence(value.admission)
+        policy = await value.guard._require_session().get(SourceMappingPolicy, run.policy_id)
+    capture = await mappings.remote_capture("issuer|alice", "tenant", mapping, policy)
+    async with primary_authority(read_only=False):
+        session = value.guard._require_session()
+        assert await SourceRunRepository(session=session).finish(value.execution, capture=capture)
+    from koinon.integrations.content_sources.sync_entities import SourceSyncCompletionEvidence, SourceSyncRun
+
+    async with primary_authority():
+        session = value.guard._require_session()
+        run = await session.get(SourceSyncRun, value.admission.run_id)
+        evidence = (
+            await session.scalars(
+                select(SourceSyncCompletionEvidence).where(
+                    SourceSyncCompletionEvidence.run_id == run.id,
+                )
+            )
+        ).one()
+        assert run.completion_outcome == "changes_applied"
+        assert evidence.outcome == "searchable_file" and evidence.changed
+        assert evidence.attempt_id == attempt.id and evidence.published_native_version_id == "native-version"
+
+
+async def source_ack_port(current, *, members=(), retain_original=True):
     from unittest.mock import AsyncMock
 
     from koinon.knowledge.bulk.native import NativeBulkIntake
@@ -1676,7 +1826,15 @@ async def source_ack_port(current, *, members=()):
     facade = KnowledgeFacade(
         value.writer.authority.catalog, DomainBindingRepository(), SimpleNamespace(), KnowledgeSettings()
     )
-    port = NativeBulkIntake(SimpleNamespace(get=lambda: facade), current.files.records, current.queue)
+    store = current.managed_originals()
+    port = NativeBulkIntake(
+        SimpleNamespace(get=lambda: facade),
+        current.files.records,
+        current.queue,
+        SimpleNamespace(get=lambda: store),
+    )
+    if retain_original:
+        await store.retain(port._target(lease), lambda: port._original_fence(lease), current.content)
     receipt = NativeCommit(
         "canon",
         "source-native-workspace",
@@ -1768,10 +1926,25 @@ async def test_source_native_acknowledgement_rejects_changed_terminal_proof_and_
 @pytest.mark.integration
 @pytest.mark.parametrize("lifecycle", ["postgres"], indirect=True)
 @pytest.mark.parametrize(
-    "replace_remote", [False, True, "ack_rollback", "membership", "local_aba", "expired", "superseded",
-                       "admission_resume", "initial_forensic", "membership_restored",
-                       "receipt_substitution", "membership_restored_stale", "superseded_worker",
-                       "superseded_attempt", "cancelled", "admission_resume_changed_bytes"]
+    "replace_remote",
+    [
+        False,
+        True,
+        "ack_rollback",
+        "membership",
+        "local_aba",
+        "expired",
+        "superseded",
+        "admission_resume",
+        "initial_forensic",
+        "membership_restored",
+        "receipt_substitution",
+        "membership_restored_stale",
+        "superseded_worker",
+        "superseded_attempt",
+        "cancelled",
+        "admission_resume_changed_bytes",
+    ],
 )
 async def test_source_document_native_pipeline_commits_a_real_receipt_and_recovers_acknowledgement(
     claimed_source_file,
@@ -1829,6 +2002,8 @@ async def test_source_document_native_pipeline_commits_a_real_receipt_and_recove
                 "20261027_1600_0020_source_lineage.py",
                 "20261031_1800_0021_pinned_originals.py",
                 "20261110_2300_0023_source_publication_baselines.py",
+                "20261120_0100_0024_source_head_revisions.py",
+                "20261120_0200_0025_source_writer_participation.py",
             ):
                 load("packages/canon/migrations/koinon_versions/" + name).upgrade()
     registry = value.review.context.get_bean(DataSourceRegistry)
@@ -1914,7 +2089,7 @@ async def test_source_document_native_pipeline_commits_a_real_receipt_and_recove
                     config_fingerprint="0" * 64,
                 )
             )
-    port, _ = await source_ack_port(current)
+    port, _ = await source_ack_port(current, retain_original=False)
     # Exercise the real adapter and native pipeline with a deterministic local embedder;
     # provider credential/model selection is covered by its separate connection tests.
     domains = SimpleNamespace(_resolve=lambda kind: {IntakeService: intake, DocumentLineage: lineage}[kind])
@@ -1932,7 +2107,10 @@ async def test_source_document_native_pipeline_commits_a_real_receipt_and_recove
         async with infrastructure_unit(native) as session:
             assert await session.scalar(select(func.count()).select_from(KnowledgeChunkRow)) == 1
     # A new intake instance recovers the committed immutable receipt without parsing again.
-    restarted = NativeBulkIntake(port.facades, current.files.records, current.queue)
+    recovered_store = current.managed_originals()
+    restarted = NativeBulkIntake(
+        port.facades, current.files.records, current.queue, SimpleNamespace(get=lambda: recovered_store)
+    )
     if replace_remote == "initial_forensic":
         await assert_revoked_native_receipt_is_private(current, restarted, receipt)
         assert calls == [("source!",)]
@@ -1953,6 +2131,19 @@ async def test_source_document_native_pipeline_commits_a_real_receipt_and_recove
     assert calls == [("source!",)]
 
     if not replace_remote:
+        from flycanon.core.services.sources.lineage.dtos import DocumentScope
+        from flycanon.core.services.sources.lineage.whole_read import WholeDocumentReader
+
+        scope = DocumentScope(lease.tenant_id, receipt.native_workspace_id, lease.subject)
+        with native_scope("canon", lease.tenant_id, receipt.native_workspace_id, lease.subject):
+            view = await WholeDocumentReader(lineage).read(
+                scope,
+                source_id=receipt.native_source_id,
+                source_version_id=receipt.source_version_id,
+                ingestion_extraction_id=receipt.extraction_id,
+            )
+        assert [page.text for page in view.pages] == ["source!"]
+        assert view.extraction_id != receipt.extraction_id
         return
 
     from koinon.catalog.entities import CatalogEntry
@@ -1960,6 +2151,7 @@ async def test_source_document_native_pipeline_commits_a_real_receipt_and_recove
     from koinon.integrations.content_sources.import_entities import SourceImportAttempt
     from koinon.integrations.content_sources.mapping_entities import SourceMapping, SourceObject
     from koinon.integrations.content_sources.publication_entities import SourcePublicationBaseline
+    from koinon.integrations.content_sources.replacement_repository import SqlReplacementAttempts
     from koinon.integrations.content_sources.sync_entities import SourceMappingPolicy, SourceSyncState
     from koinon.integrations.content_sources.sync_replacement import SourceReplacements
     from koinon.knowledge.content import ContentUpdates
@@ -2010,7 +2202,7 @@ async def test_source_document_native_pipeline_commits_a_real_receipt_and_recove
             cursor_ciphertext=None,
         )
     next_admission = replace(value.admission, run_id=next_lease.run_id, items=pins)
-    original = mappings.browser._source
+    original = mappings.browser.source
     downloads = []
 
     @asynccontextmanager
@@ -2023,19 +2215,24 @@ async def test_source_document_native_pipeline_commits_a_real_receipt_and_recove
                 _no_remote_unit()
                 downloads.append(item.version)
                 payload = (
-                    b"changed" if replace_remote == "admission_resume_changed_bytes" and len(downloads) > 1
+                    b"changed"
+                    if replace_remote == "admission_resume_changed_bytes" and len(downloads) > 1
                     else b"source!"
                 )
                 await sink.write(payload)
                 return DownloadReceipt(
-                    scope, item.item_id, item.version, len(payload),
-                    sha256(payload).hexdigest(), item.mime_type,
+                    scope,
+                    item.item_id,
+                    item.version,
+                    len(payload),
+                    sha256(payload).hexdigest(),
+                    item.mime_type,
                 )
 
             adapter.download = download
             yield adapter
 
-    monkeypatch.setattr(mappings.browser, "_source", remote)
+    monkeypatch.setattr(mappings.browser, "source", remote)
 
     @asynccontextmanager
     async def models(*args, **kwargs):
@@ -2053,14 +2250,17 @@ async def test_source_document_native_pipeline_commits_a_real_receipt_and_recove
         return await NativeDomains.replace_document(domains, **kwargs)
 
     domains.replace_document = replace_document
-    replacement = SourceReplacements(
+    attempts = SqlReplacementAttempts(
         value.writer,
         mappings,
         SimpleNamespace(get=lambda: ContentUpdates(port.facade())),
         SimpleNamespace(get=lambda: current.files),
+        retained=port.retained,
     )
+    replacement = SourceReplacements(attempts)
     if isinstance(replace_remote, str):
         if replace_remote in {"admission_resume", "admission_resume_changed_bytes"}:
+
             async def interrupt_reserved(*args, **kwargs):
                 raise RuntimeError("reserved replacement interrupted")
 
@@ -2081,62 +2281,57 @@ async def test_source_document_native_pipeline_commits_a_real_receipt_and_recove
                     await replacement.execute(next_admission, next_lease)
         async with primary_authority(read_only=False):
             session = value.guard._require_session()
-            pending = await session.scalar(select(SourceImportAttempt).where(
-                SourceImportAttempt.content_operation_id.is_not(None)
-            ))
+            pending = await session.scalar(
+                select(SourceImportAttempt).where(SourceImportAttempt.content_operation_id.is_not(None))
+            )
             interrupted = await session.get(SourcePublicationBaseline, pending.id)
             origin = await session.get(SourceObject, next_admission.items[0].object_id)
             assert interrupted.acknowledgement_json is None and pending.receipt_json is None
             assert origin.published_native_version_id == receipt.source_version_id
             primary_engine = session.get_bind()
             if replace_remote in {"membership", "membership_restored", "membership_restored_stale"}:
-                await session.execute(update(Membership).where(
-                    Membership.id == value.admission.owner
-                ).values(role="viewer"))
+                await session.execute(
+                    update(Membership).where(Membership.id == value.admission.owner).values(role="viewer")
+                )
             elif replace_remote == "local_aba":
                 row = await session.get(CatalogEntry, pending.source_id)
                 original_name = row.name
-                await session.execute(update(CatalogEntry).where(
-                    CatalogEntry.id == row.id
-                ).values(name="Local edit"))
-                await session.execute(update(CatalogEntry).where(
-                    CatalogEntry.id == row.id
-                ).values(name=original_name))
+                await session.execute(
+                    update(CatalogEntry).where(CatalogEntry.id == row.id).values(name="Local edit")
+                )
+                await session.execute(
+                    update(CatalogEntry).where(CatalogEntry.id == row.id).values(name=original_name)
+                )
             elif replace_remote == "expired":
-                await session.execute(update(Job).where(Job.id == next_lease.job_id).values(
-                    lease_until=datetime(2000, 1, 1, tzinfo=UTC)
-                ))
+                await session.execute(
+                    update(Job)
+                    .where(Job.id == next_lease.job_id)
+                    .values(lease_until=datetime(2000, 1, 1, tzinfo=UTC))
+                )
             elif replace_remote == "superseded":
-                await session.execute(update(Job).where(Job.id == next_lease.job_id).values(
-                    worker_id="successor", attempts=next_lease.attempt + 1
-                ))
+                await session.execute(
+                    update(Job)
+                    .where(Job.id == next_lease.job_id)
+                    .values(worker_id="successor", attempts=next_lease.attempt + 1)
+                )
             elif replace_remote == "superseded_worker":
-                await session.execute(update(Job).where(Job.id == next_lease.job_id).values(
-                    worker_id="successor"
-                ))
+                await session.execute(
+                    update(Job).where(Job.id == next_lease.job_id).values(worker_id="successor")
+                )
             elif replace_remote == "superseded_attempt":
-                await session.execute(update(Job).where(Job.id == next_lease.job_id).values(
-                    attempts=next_lease.attempt + 1
-                ))
-        if replace_remote == "admission_resume_changed_bytes":
-            with pytest.raises(ConflictException):
-                await replacement.execute(next_admission, next_lease)
-            async with primary_authority():
-                session = value.guard._require_session()
-                assert (await session.get(SourceImportAttempt, pending.id)).receipt_json is None
-                assert (await session.get(SourcePublicationBaseline, pending.id)).acknowledgement_json is None
-                assert await session.scalar(select(func.count()).select_from(SourceImportAttempt).where(
-                    SourceImportAttempt.content_operation_id.is_not(None)
-                )) == 1
-            assert downloads == ["v2", "v2"] and calls == [("source!",)]
-            return
+                await session.execute(
+                    update(Job).where(Job.id == next_lease.job_id).values(attempts=next_lease.attempt + 1)
+                )
         if replace_remote == "cancelled":
             async with primary_authority():
                 revision = (await value.guard._require_session().get(SourceSyncState, mapping.id)).revision
             with monkeypatch.context() as cancellation:
                 cancellation.setattr(catalog, "get", CatalogService.get.__get__(catalog, CatalogService))
                 await mappings.execute(
-                    lease.subject, lease.tenant_id, mapping.id, "cancel",
+                    lease.subject,
+                    lease.tenant_id,
+                    mapping.id,
+                    "cancel",
                     SourceControlInput(operation_id=str(uuid4()), expected_revision=revision),
                     target_run_id=next_lease.run_id,
                 )
@@ -2150,7 +2345,11 @@ async def test_source_document_native_pipeline_commits_a_real_receipt_and_recove
             assert downloads == ["v2"] and calls == [("source!",), ("source!",)]
             return
         if replace_remote in {
-            "membership", "membership_restored", "membership_restored_stale", "local_aba", "expired",
+            "membership",
+            "membership_restored",
+            "membership_restored_stale",
+            "local_aba",
+            "expired",
             "cancelled",
         }:
             from sqlalchemy import event
@@ -2175,9 +2374,13 @@ async def test_source_document_native_pipeline_commits_a_real_receipt_and_recove
             if replace_remote in {"membership", "membership_restored", "membership_restored_stale"}:
                 assert len(value.review.state.calls) == calls_before[2]
                 assert statements and all(
-                    field not in statement for statement in statements for field in (
-                        "lattice_catalog.name", "koinon_content_connections.secret_ciphertext",
-                        "koinon_content_sync_observations.event_json", "koinon_content_policies.policy_json",
+                    field not in statement
+                    for statement in statements
+                    for field in (
+                        "lattice_catalog.name",
+                        "koinon_content_connections.secret_ciphertext",
+                        "koinon_content_sync_observations.event_json",
+                        "koinon_content_policies.policy_json",
                     )
                 )
             async with primary_authority():
@@ -2188,25 +2391,36 @@ async def test_source_document_native_pipeline_commits_a_real_receipt_and_recove
                 assert retained.receipt_json["source_attempt_id"] == pending.id
                 assert baseline.acknowledgement_json is None
                 assert origin.published_native_version_id == receipt.source_version_id
-                assert await session.scalar(select(func.count()).select_from(AuditEvent).where(
-                    AuditEvent.action == "knowledge.source.receipt_recorded",
-                    AuditEvent.resource_id == outcome.operation_id,
-                )) == 1
+                assert (
+                    await session.scalar(
+                        select(func.count())
+                        .select_from(AuditEvent)
+                        .where(
+                            AuditEvent.action == "knowledge.source.receipt_recorded",
+                            AuditEvent.resource_id == outcome.operation_id,
+                        )
+                    )
+                    == 1
+                )
             if replace_remote not in {"membership_restored", "membership_restored_stale"}:
                 return
             async with primary_authority(read_only=False):
                 session = value.guard._require_session()
-                await session.execute(update(Membership).where(
-                    Membership.id == value.admission.owner
-                ).values(role="admin"))
+                await session.execute(
+                    update(Membership).where(Membership.id == value.admission.owner).values(role="admin")
+                )
                 if replace_remote == "membership_restored_stale":
                     previous_name = (await session.get(CatalogEntry, pending.asset_id)).name
-                    await session.execute(update(CatalogEntry).where(
-                        CatalogEntry.id == pending.asset_id
-                    ).values(name="Local edit after receipt"))
-                    await session.execute(update(CatalogEntry).where(
-                        CatalogEntry.id == pending.asset_id
-                    ).values(name=previous_name))
+                    await session.execute(
+                        update(CatalogEntry)
+                        .where(CatalogEntry.id == pending.asset_id)
+                        .values(name="Local edit after receipt")
+                    )
+                    await session.execute(
+                        update(CatalogEntry)
+                        .where(CatalogEntry.id == pending.asset_id)
+                        .values(name=previous_name)
+                    )
             if replace_remote == "membership_restored_stale":
                 assert await replacement.execute(next_admission, next_lease) == outcome
                 assert downloads == ["v2"] and calls == [("source!",), ("source!",)]
@@ -2225,7 +2439,7 @@ async def test_source_document_native_pipeline_commits_a_real_receipt_and_recove
             with pytest.raises(ConflictException):
                 await replacement.execute(next_admission, ack_only)
             with pytest.raises(ConflictException):
-                async with replacement.publication(next_admission, ack_only):
+                async with attempts.publication(next_admission, ack_only):
                     pytest.fail("An acknowledgement cannot grant native publication")
             with pytest.raises(ConflictException):
                 async with value.writer.structured_producer(
@@ -2233,13 +2447,17 @@ async def test_source_document_native_pipeline_commits_a_real_receipt_and_recove
                 ):
                     pytest.fail("An acknowledgement cannot create a native dataset producer")
             with pytest.raises(ConflictException):
-                async with replacement._publication(next_admission, replace(
-                    ack_only, receipt=replace(ack_only.receipt, source_version_id=receipt.source_version_id)
-                )):
+                async with attempts._publication(
+                    next_admission,
+                    replace(
+                        ack_only,
+                        receipt=replace(ack_only.receipt, source_version_id=receipt.source_version_id),
+                    ),
+                ):
                     pytest.fail("An altered receipt cannot enter acknowledgement publication")
     outcome = await replacement.execute(next_admission, next_lease)
     assert outcome.outcome == "acknowledged" and outcome.operation_id and outcome.attempt_id
-    expected_downloads = ["v2", "v2"] if replace_remote == "admission_resume" else ["v2"]
+    expected_downloads = ["v2"]
     assert downloads == expected_downloads and calls == [("source!",), ("source!",)]
     if isinstance(replace_remote, str):
         assert outcome.attempt_id == pending.id
@@ -2270,7 +2488,7 @@ async def test_source_document_native_pipeline_commits_a_real_receipt_and_recove
             retained = await ReplacementReceipts(value.guard._require_session()).capture(
                 next_admission, next_lease
             )
-        observed = await replacement._inspect_document(
+        observed = await attempts._inspect_document(
             next_admission, retained, None, ContentUpdates(port.facade()), retained=retained
         )
         assert observed.status == "committed" and retained.acknowledged
@@ -2281,7 +2499,10 @@ async def test_source_document_native_pipeline_commits_a_real_receipt_and_recove
             with pytest.raises(ConflictException):
                 async with primary_authority(read_only=False):
                     await ReplacementReceipts(value.guard._require_session()).record(
-                        next_admission, next_lease, retained, altered,
+                        next_admission,
+                        next_lease,
+                        retained,
+                        altered,
                         audit=value.writer.authority.catalog._audit,
                     )
         for altered in (
@@ -2290,7 +2511,7 @@ async def test_source_document_native_pipeline_commits_a_real_receipt_and_recove
             replace(retained, descriptor_sha256="0" * 64),
         ):
             with pytest.raises(ConflictException):
-                await replacement._inspect_document(
+                await attempts._inspect_document(
                     next_admission, altered, None, ContentUpdates(port.facade()), retained=altered
                 )
         assert await replacement.execute(next_admission, next_lease) == outcome
@@ -2301,14 +2522,25 @@ async def test_source_document_native_pipeline_commits_a_real_receipt_and_recove
     from koinon.integrations.content_sources.mapping_preview import SourceMappingPreview
 
     selected = MappingReviewInput.model_validate(policy.policy_json["request"])
-    preview = SourceMappingPreview(mappings.authority, mappings.connections, mappings.browser)
+    preview = SourceMappingPreview(
+        mappings.authority,
+        mappings.connections,
+        mappings.browser,
+        SqlMappingPreviewRecords(mappings.authority.records),
+    )
 
     async def local_collision():
-        entries = [{
-            "item_id": value.remote_item.item_id, "kind": "file", "reason": None,
-            "filename": lease.filename, "relative_path": [lease.filename],
-            "ancestry": [selected.root_id], "collision": "none",
-        }]
+        entries = [
+            {
+                "item_id": value.remote_item.item_id,
+                "kind": "file",
+                "reason": None,
+                "filename": lease.filename,
+                "relative_path": [lease.filename],
+                "ancestry": [selected.root_id],
+                "collision": "none",
+            }
+        ]
         async with primary_authority(read_only=False):
             await preview.local_conflicts(
                 value.admission.owner, value.admission.tenant_id, selected, entries, mapping_id=mapping.id
@@ -2317,10 +2549,12 @@ async def test_source_document_native_pipeline_commits_a_real_receipt_and_recove
 
     monkeypatch.setattr(catalog, "get", CatalogService.get.__get__(catalog, CatalogService))
     assert await local_collision() == "none"
-    await catalog.update(value.admission.owner, value.admission.tenant_id, attempt.source_id,
-                         {"description": "Local change"})
-    await catalog.update(value.admission.owner, value.admission.tenant_id, attempt.source_id,
-                         {"description": ""})
+    await catalog.update(
+        value.admission.owner, value.admission.tenant_id, attempt.source_id, {"description": "Local change"}
+    )
+    await catalog.update(
+        value.admission.owner, value.admission.tenant_id, attempt.source_id, {"description": ""}
+    )
     assert await local_collision() == "local_edit"
 
 
@@ -2467,35 +2701,44 @@ async def test_source_acknowledgement_waits_for_canonical_targets_before_locking
 
 @pytest.mark.integration
 @pytest.mark.parametrize("lifecycle", ["postgres"], indirect=True)
+@pytest.mark.parametrize("producer", ["mixed"], indirect=True)
 async def test_source_file_history_requires_matching_native_and_canonical_publication(
-    claimed_source_file, monkeypatch
+    actual_document_receipt,
 ):
-    from koinon.catalog.service import CatalogService
-    from koinon.integrations.content_sources.mapping_entities import SourceObject
-    from koinon.integrations.content_sources.mapping_service import SourceMappings
+    from pyfly.kernel import DataIntegrityException
 
-    current = claimed_source_file
+    from koinon.catalog.entities import CatalogEntry
+    from koinon.integrations.content_sources.mapping_entities import SourceObject
+    from koinon.integrations.content_sources.mapping_v2_service import FolderMappings
+
+    current = actual_document_receipt
     value = current.producer
-    service = value.review.context.get_bean(SourceMappings)
-    catalog = value.writer.authority.catalog
-    original = CatalogService.get.__get__(catalog, CatalogService)
-    private_only = catalog.get
-    monkeypatch.setattr(catalog, "get", original)
+    service = value.review.context.get_bean(FolderMappings)
+    object_id = value.admission.items[0].object_id
     page = await service.run_items("issuer|alice", "tenant", value.admission.run_id)
-    assert len(page.items) == 1 and page.items[0].status == "processing"
-    assert page.items[0].asset_id == current.lease.asset_id
-    monkeypatch.setattr(catalog, "get", private_only)
-    port, receipt = await source_ack_port(current)
-    await port.acknowledge(current.lease, receipt)
-    private_only.assert_not_called()
-    monkeypatch.setattr(catalog, "get", original)
+    item = next(row for row in page.items if row.object_id == object_id)
+    assert item.status == "processing" and item.asset_id == current.lease.asset_id
+    await current.port.acknowledge(current.lease, current.receipt)
     page = await service.run_items("issuer|alice", "tenant", value.admission.run_id)
-    assert len(page.items) == 1 and page.items[0].status == "searchable"
+    assert next(row for row in page.items if row.object_id == object_id).status == "searchable"
+    with pytest.raises(DataIntegrityException):
+        async with primary_authority(read_only=False):
+            origin = await value.guard._require_session().get(SourceObject, object_id)
+            origin.published_native_version_id = "another-native-version"
+    page = await service.run_items("issuer|alice", "tenant", value.admission.run_id)
+    assert next(row for row in page.items if row.object_id == object_id).status == "searchable"
     async with primary_authority(read_only=False):
-        origin = await value.guard._require_session().get(SourceObject, page.items[0].object_id)
-        origin.published_native_version_id = "another-native-version"
+        session = value.guard._require_session()
+        row = await session.get(CatalogEntry, current.lease.asset_id)
+        await session.execute(update(CatalogEntry).where(CatalogEntry.id == row.id).values(name="Local edit"))
     page = await service.run_items("issuer|alice", "tenant", value.admission.run_id)
-    assert page.items[0].status == "indeterminate"
+    assert next(row for row in page.items if row.object_id == object_id).status == "searchable"
+    async with primary_authority(read_only=False):
+        await value.guard._require_session().execute(
+            update(CatalogEntry).where(CatalogEntry.id == current.lease.asset_id).values(status="pending")
+        )
+    page = await service.run_items("issuer|alice", "tenant", value.admission.run_id)
+    assert next(row for row in page.items if row.object_id == object_id).status == "indeterminate"
 
 
 @pytest.mark.integration
@@ -2817,13 +3060,29 @@ async def test_structured_source_producer_is_bound_to_exact_task_and_lifetime(cl
 @pytest.mark.parametrize("producer", ["dataset"], indirect=True)
 @pytest.mark.parametrize(
     "scenario",
-    ["complete", "prepared_resume", "revoked", "local_aba", "replacement_admission",
-     "replacement_execution", "replacement_ack_rollback", "replacement_membership", "replacement_aba",
-     "replacement_prepared_resume", "replacement_admission_resume", "parser_upsert", "initial_forensic",
-     "replacement_membership_restored", "replacement_native_admitted",
-     "replacement_native_admitted_blob", "replacement_native_admitted_unknown_head",
-     "replacement_native_admitted_file", "replacement_native_admitted_artifact",
-     "replacement_native_admitted_snapshot"],
+    [
+        "complete",
+        "replacement_preview",
+        "prepared_resume",
+        "revoked",
+        "local_aba",
+        "replacement_admission",
+        "replacement_execution",
+        "replacement_ack_rollback",
+        "replacement_membership",
+        "replacement_aba",
+        "replacement_prepared_resume",
+        "replacement_admission_resume",
+        "parser_upsert",
+        "initial_forensic",
+        "replacement_membership_restored",
+        "replacement_native_admitted",
+        "replacement_native_admitted_blob",
+        "replacement_native_admitted_unknown_head",
+        "replacement_native_admitted_file",
+        "replacement_native_admitted_artifact",
+        "replacement_native_admitted_snapshot",
+    ],
 )
 async def test_source_dataset_runs_real_native_stages_and_recovers_its_exact_receipt(
     claimed_source_file,
@@ -2925,7 +3184,7 @@ async def test_source_dataset_runs_real_native_stages_and_recovers_its_exact_rec
         with native_scope("structured", lease.tenant_id, current.native_workspace, lease.subject):
             yield
 
-    port, _ = await source_ack_port(current)
+    port, _ = await source_ack_port(current, retain_original=False)
     dataset = DatasetBulkNative(repository, pipeline, current.files.records, current.queue, port.facades)
     port.facade().domains = SimpleNamespace(
         _resolve=lambda kind: {DatasetBulkNative: dataset}[kind],
@@ -2966,21 +3225,21 @@ async def test_source_dataset_runs_real_native_stages_and_recovers_its_exact_rec
         assert len(calls) == 1
         return
     if scenario == "prepared_resume":
-        identity = await dataset.identity(lease)
-        async with (
-            connections(roles=("structured.embedding",)),
-            dataset.producer(lease, identity) as producer,
-        ):
-            prepared = await pipeline.prepare(lease, identity, current.content, _source_producer=producer)
-            assert prepared.status == "prepared" and prepared.source_publication_sha256
+
+        async def interrupt_before_commit(*args, **kwargs):
+            raise RuntimeError("interrupted after durable preparation")
+
+        with monkeypatch.context() as interrupted:
+            interrupted.setattr(pipeline, "finalize", interrupt_before_commit)
+            with pytest.raises(RuntimeError, match="interrupted after durable preparation"):
+                await port.execute(lease, current.content)
+        assert (await port.inspect(lease)).status == "prepared"
 
         async def forbidden_processing(*args, **kwargs):
             pytest.fail("A prepared operation must not replay parsing or model work")
 
         monkeypatch.setattr(pipeline, "prepare", forbidden_processing)
-        receipt = await DatasetBulkNative(
-            repository, pipeline, current.files.records, current.queue, port.facades
-        ).finalize_prepared(lease)
+        receipt = await port.finalize_prepared(lease)
     else:
         receipt = await port.execute(lease, current.content)
     assert receipt.domain == "structured" and receipt.source_attempt_id
@@ -3057,7 +3316,10 @@ async def test_source_dataset_runs_real_native_stages_and_recovers_its_exact_rec
                 assert historical.name == active.name == "ordinary"
                 assert not historical.is_active and historical.archived_at is not None
                 assert active.is_active and active.source_file_id == next_file
-    restarted = NativeBulkIntake(port.facades, current.files.records, current.queue)
+    recovered_store = current.managed_originals()
+    restarted = NativeBulkIntake(
+        port.facades, current.files.records, current.queue, SimpleNamespace(get=lambda: recovered_store)
+    )
     if scenario == "initial_forensic":
         await assert_revoked_native_receipt_is_private(current, restarted, receipt)
         assert len(calls) == 1
@@ -3071,6 +3333,116 @@ async def test_source_dataset_runs_real_native_stages_and_recovers_its_exact_rec
         assert origin.published_local_revision == "cpv1:" + baseline.acknowledgement_sha256
         assert origin.published_native_version_id == receipt.file_version_id
         assert (await session.get(Job, lease.job_id)).status == "succeeded"
+    if scenario == "replacement_preview":
+        import hashlib
+
+        import httpx
+        from pyfly.kernel import PyFlyException
+        from pyfly.security.context import SecurityContext
+        from pyfly.session.session import HttpSession
+        from pyfly.web.adapters.starlette.app import create_app
+        from pyfly.web.adapters.starlette.errors import global_exception_handler
+        from starlette.middleware.base import BaseHTTPMiddleware
+
+        from koinon.integrations.content_sources.dtos import DownloadReceipt
+        from koinon.integrations.content_sources.import_entities import SourceImportAttempt
+        from koinon.integrations.content_sources.processing_presentation import SourceProcessing
+        from koinon.integrations.content_sources.replacement_preview import SourceReplacementPreviews
+        from koinon.integrations.content_sources.replacement_preview_repository import (
+            SqlReplacementPreviewRecords,
+        )
+        from koinon.integrations.content_sources.settings import ContentSourceSettings
+
+        context = value.review.context
+        mappings = context.get_bean(SourceMappings)
+        original_remote = mappings.browser.source
+        downloads = []
+
+        @asynccontextmanager
+        async def preview_remote(scope, tokens):
+            async with original_remote(scope, tokens) as adapter:
+
+                async def download(item, sink, *, max_bytes, export_mime):
+                    _no_remote_unit()
+                    downloads.append(item.item_id)
+                    await sink.write(current.content)
+                    return DownloadReceipt(
+                        scope,
+                        item.item_id,
+                        item.version,
+                        len(current.content),
+                        hashlib.sha256(current.content).hexdigest(),
+                        item.mime_type,
+                    )
+
+                adapter.download = download
+                yield adapter
+
+        monkeypatch.setattr(mappings.browser, "source", preview_remote)
+        monkeypatch.setattr(
+            value.writer.authority.catalog, "get", CatalogService.get.__get__(value.writer.authority.catalog)
+        )
+        previews = SourceReplacementPreviews(
+            mappings,
+            SimpleNamespace(get=lambda: current.files),
+            SimpleNamespace(get=lambda: pipeline),
+            context.get_bean(ContentSourceSettings),
+            context.get_bean(SourceProcessing),
+            SqlReplacementPreviewRecords(mappings, context.get_bean(SourceProcessing)),
+        )
+        context.container.register_instance(
+            SourceReplacementPreviews, previews, name="content_sources.replacement_previews"
+        )
+        async with primary_authority():
+            session = value.guard._require_session()
+            before = tuple(
+                [
+                    await session.scalar(select(func.count()).select_from(model))
+                    for model in (Job, CatalogEntry, SourceImportAttempt, SourcePublicationBaseline)
+                ]
+            )
+        app = create_app(context=context, actuator_enabled=False)
+        app.add_exception_handler(PyFlyException, global_exception_handler)
+
+        async def browser_identity(request, next_handler):
+            subject = request.headers.get("x-test-subject", "alice")
+            request.state.security_context = SecurityContext(
+                user_id=subject, attributes={"iss": "issuer", "sub": subject}
+            )
+            request.state.session = HttpSession("browser-a")
+            return await next_handler(request)
+
+        app.add_middleware(BaseHTTPMiddleware, dispatch=browser_identity)
+        path = (
+            f"/api/v1/tenants/tenant/content-sources/mappings/{value.admission.mapping_id}"
+            f"/objects/{origin.id}/replacement-preview"
+        )
+        body = {"expected_revision": value.admission.mapping_revision, "remote_version": "v1"}
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            response = await client.post(path, json=body)
+            assert response.status_code == 200, response.text
+            result = response.json()
+            assert len(result["previous_members"]) == len(result["new_members"]) == 1
+            assert result["content_sha256"] == hashlib.sha256(current.content).hexdigest()
+            assert result["mapping_revision"] == value.admission.mapping_revision
+            assert "rows" not in result and "text" not in result
+            assert (await client.post(path, json={**body, "expected_revision": 99})).status_code == 409
+            assert (await client.post(path, json={**body, "remote_version": "different"})).status_code == 409
+            assert (await client.post(path, json=body, headers={"x-test-subject": "bob"})).status_code == 403
+        assert downloads == ["file"] and len(calls) == 1
+        async with primary_authority():
+            session = value.guard._require_session()
+            after = tuple(
+                [
+                    await session.scalar(select(func.count()).select_from(model))
+                    for model in (Job, CatalogEntry, SourceImportAttempt, SourcePublicationBaseline)
+                ]
+            )
+        assert before == after
+        assert current.files.storage.scratch.available_bytes == current.files.storage.scratch.capacity_bytes
+        return
     if scenario == "replacement_admission":
         from sqlalchemy import text
 
@@ -3149,6 +3521,7 @@ async def test_source_dataset_runs_real_native_stages_and_recovers_its_exact_rec
         from koinon.integrations.content_sources.dtos import DownloadReceipt
         from koinon.integrations.content_sources.import_entities import SourceImportAttempt
         from koinon.integrations.content_sources.mapping_entities import SourceMapping
+        from koinon.integrations.content_sources.replacement_repository import SqlReplacementAttempts
         from koinon.integrations.content_sources.settings import ContentSourceSettings
         from koinon.integrations.content_sources.sync_entities import SourceMappingPolicy, SourceSyncState
         from koinon.integrations.content_sources.sync_replacement import SourceReplacements
@@ -3171,7 +3544,10 @@ async def test_source_dataset_runs_real_native_stages_and_recovers_its_exact_rec
         monkeypatch.setattr(catalog, "get", CatalogService.get.__get__(catalog, CatalogService))
         try:
             started = await mappings.execute(
-                lease.subject, lease.tenant_id, mapping.id, "sync",
+                lease.subject,
+                lease.tenant_id,
+                mapping.id,
+                "sync",
                 SourceControlInput(operation_id=str(uuid4()), expected_revision=revision),
             )
         finally:
@@ -3188,36 +3564,49 @@ async def test_source_dataset_runs_real_native_stages_and_recovers_its_exact_rec
             state.revision += 1
             await session.flush()
             pins = await SourceCheckpoints(session=session).append(
-                next_lease, 0,
+                next_lease,
+                0,
                 WalkPage((WalkItem(replace(value.remote_item, version="v2"), ("selected",)),), None, True, 1),
                 cursor_ciphertext=None,
             )
         admission = replace(value.admission, run_id=next_lease.run_id, items=pins)
-        original = mappings.browser._source
+        original = mappings.browser.source
         downloads = []
         content = b"a\n5\n66\n"
 
         @asynccontextmanager
         async def remote(scope, token):
             async with original(scope, token) as adapter:
+
                 async def download(item, sink, **options):
                     _no_remote_unit()
                     downloads.append(item.version)
                     await sink.write(content)
-                    return DownloadReceipt(scope, item.item_id, item.version, len(content),
-                                           sha256(content).hexdigest(), item.mime_type)
+                    return DownloadReceipt(
+                        scope,
+                        item.item_id,
+                        item.version,
+                        len(content),
+                        sha256(content).hexdigest(),
+                        item.mime_type,
+                    )
+
                 adapter.download = download
                 yield adapter
 
-        monkeypatch.setattr(mappings.browser, "_source", remote)
-        replacement = SourceReplacements(
-            value.writer, mappings,
+        monkeypatch.setattr(mappings.browser, "source", remote)
+        attempts = SqlReplacementAttempts(
+            value.writer,
+            mappings,
             SimpleNamespace(get=lambda: ContentUpdates(port.facade())),
             SimpleNamespace(get=lambda: current.files),
             structured=SimpleNamespace(get=lambda: pipeline),
+            retained=port.retained,
         )
+        replacement = SourceReplacements(attempts)
         if scenario != "replacement_execution":
             if scenario.startswith("replacement_native_admitted"):
+
                 async def interrupt_original_storage(*args, **kwargs):
                     raise RuntimeError("native admission committed before original storage")
 
@@ -3228,13 +3617,15 @@ async def test_source_dataset_runs_real_native_stages_and_recovers_its_exact_rec
                     ):
                         await replacement.execute(admission, next_lease)
             elif scenario in {"replacement_prepared_resume", "replacement_admission_resume"}:
+
                 async def interrupt_prepared(*args, **kwargs):
                     raise RuntimeError("prepared replacement interrupted")
 
                 with monkeypatch.context() as interrupted:
                     interrupted.setattr(
                         pipeline,
-                        "finalize_replacement" if scenario == "replacement_prepared_resume"
+                        "finalize_replacement"
+                        if scenario == "replacement_prepared_resume"
                         else "prepare_replacement",
                         interrupt_prepared,
                     )
@@ -3253,31 +3644,31 @@ async def test_source_dataset_runs_real_native_stages_and_recovers_its_exact_rec
                         await replacement.execute(admission, next_lease)
             async with primary_authority(read_only=False):
                 session = value.guard._require_session()
-                pending = await session.scalar(select(SourceImportAttempt).where(
-                    SourceImportAttempt.content_operation_id.is_not(None)
-                ))
+                pending = await session.scalar(
+                    select(SourceImportAttempt).where(SourceImportAttempt.content_operation_id.is_not(None))
+                )
                 baseline = await session.get(SourcePublicationBaseline, pending.id)
                 assert baseline.acknowledgement_json is None and pending.receipt_json is None
                 retained_members = baseline.descriptor_json["members"]
                 origin = await session.get(SourceObject, pins[0].object_id)
                 assert origin.published_native_version_id == receipt.file_version_id
                 if scenario in {"replacement_membership", "replacement_membership_restored"}:
-                    await session.execute(update(Membership).where(
-                        Membership.id == lease.subject
-                    ).values(role="viewer"))
+                    await session.execute(
+                        update(Membership).where(Membership.id == lease.subject).values(role="viewer")
+                    )
                 elif scenario == "replacement_aba":
                     from koinon.catalog.entities import CatalogEntry
 
                     row = await session.get(CatalogEntry, pending.asset_id)
                     original_name = row.name
-                    await session.execute(update(CatalogEntry).where(
-                        CatalogEntry.id == row.id
-                    ).values(name="Local edit"))
-                    await session.execute(update(CatalogEntry).where(
-                        CatalogEntry.id == row.id
-                    ).values(name=original_name))
+                    await session.execute(
+                        update(CatalogEntry).where(CatalogEntry.id == row.id).values(name="Local edit")
+                    )
+                    await session.execute(
+                        update(CatalogEntry).where(CatalogEntry.id == row.id).values(name=original_name)
+                    )
             if scenario.startswith("replacement_native_admitted"):
-                identity = await replacement._dataset_identity(admission, pending, baseline)
+                identity = await attempts._dataset_identity(admission, pending, baseline)
                 with native_scope("structured", lease.tenant_id, current.native_workspace, lease.subject):
                     async with repository.read() as unit:
                         retained_native = await unit.get(identity)
@@ -3293,15 +3684,22 @@ async def test_source_dataset_runs_real_native_stages_and_recovers_its_exact_rec
                     from koinon.knowledge.lineage.entities import SourceArtifactRow
 
                     key = original_object_key(
-                        identity.tenant_id, identity.workspace_id, identity.dataset_id,
-                        identity.file_id, identity.filename, "csv", "none",
+                        identity.tenant_id,
+                        identity.workspace_id,
+                        identity.dataset_id,
+                        identity.file_id,
+                        identity.filename,
+                        "csv",
+                        "none",
                     )
                     store = pipeline.stores.get()
                     if scenario == "replacement_native_admitted_blob":
                         await store.put(key, content, "text/csv")
                     elif scenario == "replacement_native_admitted_unknown_head":
+
                         async def unknown_head(self, key):
                             raise OSError("Object metadata is temporarily unavailable")
+
                         monkeypatch.setattr(LocalFsObjectStore, "head", unknown_head)
                     else:
                         with native_scope(
@@ -3309,28 +3707,45 @@ async def test_source_dataset_runs_real_native_stages_and_recovers_its_exact_rec
                         ):
                             async with repository.write() as unit:
                                 scope = dict(
-                                    tenant_id=identity.tenant_id, workspace_id=identity.workspace_id,
+                                    tenant_id=identity.tenant_id,
+                                    workspace_id=identity.workspace_id,
                                     dataset_id=identity.dataset_id,
                                 )
                                 if scenario == "replacement_native_admitted_file":
                                     row = File(
-                                        id=identity.file_id, **scope, original_filename=identity.filename,
-                                        file_format="csv", compression="none", size_bytes=len(content),
-                                        content_hash_sha256=identity.sha256, object_store_key=key,
-                                        uploaded_by=identity.actor, status="RECEIVED",
+                                        id=identity.file_id,
+                                        **scope,
+                                        original_filename=identity.filename,
+                                        file_format="csv",
+                                        compression="none",
+                                        size_bytes=len(content),
+                                        content_hash_sha256=identity.sha256,
+                                        object_store_key=key,
+                                        uploaded_by=identity.actor,
+                                        status="RECEIVED",
                                     )
                                 elif scenario == "replacement_native_admitted_artifact":
                                     row = SourceArtifactRow(
-                                        id=identity.file_id, **scope, actor=identity.actor,
-                                        original_filename=identity.filename, sha256=identity.sha256,
-                                        byte_size=len(content), file_format="csv", compression="none",
+                                        id=identity.file_id,
+                                        **scope,
+                                        actor=identity.actor,
+                                        original_filename=identity.filename,
+                                        sha256=identity.sha256,
+                                        byte_size=len(content),
+                                        file_format="csv",
+                                        compression="none",
                                     )
                                 else:
                                     member = retained_native.replacement_plan[0]
                                     row = SchemaSnapshot(
-                                        id=member.snapshot_id, **scope, table_id=member.table_id,
-                                        snapshot_hash="a" * 64, n_columns=1, status="PARTIAL",
-                                        triggered_by="USER", created_by=identity.actor,
+                                        id=member.snapshot_id,
+                                        **scope,
+                                        table_id=member.table_id,
+                                        snapshot_hash="a" * 64,
+                                        n_columns=1,
+                                        status="PARTIAL",
+                                        triggered_by="USER",
+                                        created_by=identity.actor,
                                     )
                                 unit._session.add(row)
                     writes = []
@@ -3344,9 +3759,10 @@ async def test_source_dataset_runs_real_native_stages_and_recovers_its_exact_rec
                     outcome = await replacement.execute(admission, next_lease)
                     assert outcome.outcome == "unresolved"
                     assert (outcome.operation_id, outcome.attempt_id) == (
-                        pending.content_operation_id, pending.id,
+                        pending.content_operation_id,
+                        pending.id,
                     )
-                    assert downloads == ["v2", "v2"] and len(calls) == 1 and not writes
+                    assert downloads == ["v2"] and len(calls) == 1 and not writes
                     if scenario == "replacement_native_admitted_blob":
                         assert b"".join([part async for part in await store.get(key)]) == content
                     async with primary_authority():
@@ -3362,15 +3778,13 @@ async def test_source_dataset_runs_real_native_stages_and_recovers_its_exact_rec
                     return
         outcome = await replacement.execute(admission, next_lease)
         forensic = scenario in {
-            "replacement_membership", "replacement_membership_restored", "replacement_aba"
+            "replacement_membership",
+            "replacement_membership_restored",
+            "replacement_aba",
         }
         assert outcome.outcome == ("conflict" if forensic else "acknowledged")
         assert outcome.attempt_id and outcome.operation_id
-        expected_downloads = (
-            ["v2", "v2"]
-            if scenario in {"replacement_admission_resume", "replacement_native_admitted"}
-            else ["v2"]
-        )
+        expected_downloads = ["v2"]
         assert downloads == expected_downloads and len(calls) == 2
         if scenario != "replacement_execution":
             assert outcome.attempt_id == pending.id
@@ -3390,15 +3804,17 @@ async def test_source_dataset_runs_real_native_stages_and_recovers_its_exact_rec
                     for table in attempt.receipt_json["tables"]
                 ] == [
                     (member["catalog_table_id"], member["table_id"], member["snapshot_id"])
-                    for member in retained_members if member["action"] != "remove"
+                    for member in retained_members
+                    if member["action"] != "remove"
                 ]
             origin = await session.get(SourceObject, pins[0].object_id)
             if forensic:
                 assert header.acknowledgement_json is None
                 assert origin.published_native_version_id == receipt.file_version_id
             else:
-                assert header.acknowledgement_json["native_receipt"]["native_file_id"] == (
-                    attempt.receipt_json["native_file_id"]
+                assert (
+                    header.acknowledgement_json["native_receipt"]["native_file_id"]
+                    == (attempt.receipt_json["native_file_id"])
                 )
                 assert origin.published_local_revision == "cpv1:" + header.acknowledgement_sha256
         assert await replacement.execute(admission, next_lease) == outcome
@@ -3423,16 +3839,10 @@ async def test_source_dataset_runs_real_native_stages_and_recovers_its_exact_rec
             assert downloads == ["v2"] and len(calls) == 2
     with native_scope("structured", lease.tenant_id, current.native_workspace, lease.subject):
         async with infrastructure_unit(native) as session:
-            assert (
-                await session.scalar(
-                    select(func.count()).select_from(SchemaSnapshot).where(SchemaSnapshot.status == "READY")
-                )
-                == (2 if replacement_run else 1)
-            )
-            assert (
-                await session.scalar(
-                    select(func.count()).select_from(SchemaObject).where(SchemaObject.embedding.is_not(None))
-                )
-                == (4 if replacement_run else 2)
-            )
+            assert await session.scalar(
+                select(func.count()).select_from(SchemaSnapshot).where(SchemaSnapshot.status == "READY")
+            ) == (2 if replacement_run else 1)
+            assert await session.scalar(
+                select(func.count()).select_from(SchemaObject).where(SchemaObject.embedding.is_not(None))
+            ) == (4 if replacement_run else 2)
     assert len(calls) == (2 if replacement_run else 1)

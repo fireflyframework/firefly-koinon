@@ -109,11 +109,13 @@ class HybridRetriever:
         vector_store: _VectorStoreLike,
         embedder: _EmbedderLike,
         rrf_k: int = 60,
+        projected: bool = False,
     ) -> None:
         self._corpus = corpus
         self._vector_store = vector_store
         self._embedder = embedder
         self._rrf_k = rrf_k
+        self._projected = projected
         self.complete = True
 
     async def retrieve(
@@ -145,8 +147,14 @@ class HybridRetriever:
             try:
                 qvec = await self._embedder.embed_one(text)
                 vec_hits = await self._vector_store.search(qvec, top_k=top_k_per_query)
-                rankings.append([h.document.id for h in vec_hits])
+                rankings.append(
+                    [h.chunk_id for h in vec_hits] if self._projected else [h.document.id for h in vec_hits]
+                )
             except Exception as exc:  # noqa: BLE001
+                if self._projected:
+                    from .projection_search import SearchProjectionUnavailable
+
+                    raise SearchProjectionUnavailable() from exc
                 self.complete = False
                 logger.warning("vector search failed error_type=%s", type(exc).__name__)
 
@@ -160,7 +168,7 @@ class HybridRetriever:
         """Resolve ranked IDs through the current corpus, including its custom metadata."""
         from flycanon.core.services.query import provenance
 
-        if provenance.candidate_mode():
+        if self._projected or provenance.candidate_mode():
             return [ChunkHit(chunk_id=identifier, score=score, content="") for identifier, score in ranking]
         top_ids = [cid for cid, _ in ranking]
         if not top_ids:

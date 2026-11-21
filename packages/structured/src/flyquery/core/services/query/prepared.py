@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from pyfly.data.transaction import current_unit_of_work
 from pyfly.kernel import ServiceUnavailableException
 
+from flyquery.core.services.query import provenance
 from flyquery.core.services.query.consumer_context import consumer_context
 
 
@@ -31,6 +32,8 @@ class PreparedQuery:
     _task: object = field(default_factory=asyncio.current_task, repr=False)
     _consumer: object = field(default_factory=consumer_context, repr=False)
     _state: str = "preparing"
+    _manifest: tuple[tuple[str, str], ...] | None = field(default=None, repr=False)
+    _example_scope: provenance.Observation | None = field(default=None, init=False, repr=False)
     artifacts: set[str] = field(default_factory=set, repr=False)
 
     async def abort_preparation(self, store):
@@ -50,9 +53,29 @@ class PreparedQuery:
     def bind_manifest(self, pins):
         if self._state != "ready" or self._task is not asyncio.current_task():
             raise ServiceUnavailableException("Prepared query expired", code="QUERY_PREPARATION_INVALID")
+        if not isinstance(pins, dict) or len(pins) > 500:
+            raise ServiceUnavailableException(
+                "Query input manifest is invalid", code="QUERY_PREPARATION_INVALID"
+            )
+        try:
+            manifest = tuple(
+                sorted(
+                    (str(uuid.UUID(str(table))), str(uuid.UUID(str(snapshot))))
+                    for table, snapshot in pins.items()
+                )
+            )
+        except (ValueError, TypeError, AttributeError) as error:
+            raise ServiceUnavailableException(
+                "Query input manifest is invalid", code="QUERY_PREPARATION_INVALID"
+            ) from error
+        if len(dict(manifest)) != len(manifest) or self._manifest is not None and self._manifest != manifest:
+            raise ServiceUnavailableException(
+                "Query input manifest changed", code="QUERY_PREPARATION_INVALID"
+            )
+        self._manifest = manifest
         for kind, fields in self._writes:
             if kind == "query":
-                fields["table_id_snapshot_pins_json"] = copy.deepcopy(pins)
+                fields["table_id_snapshot_pins_json"] = dict(manifest)
 
     def stage(self, kind, values):
         no_query_unit()
@@ -106,7 +129,21 @@ class PreparedQuery:
             elif kind == "turn":
                 await conversation_service.append_turn(**fields)
             elif kind == "example":
-                await examples_repository.create(**fields)
+                if self._example_scope is None:
+                    await examples_repository.create(**fields)
+                    continue
+                if self._manifest is None or provenance.current() is not self._example_scope:
+                    raise ServiceUnavailableException(
+                        "Automatic example input manifest is unavailable", code="EVIDENCE_UNAVAILABLE"
+                    )
+                provenance.require_authoring_inputs(
+                    tenant_id=fields["tenant_id"],
+                    workspace_id=fields["workspace_id"],
+                    dataset_id=fields["dataset_id"],
+                )
+                await examples_repository.create_from_query(
+                    query_id=self.query_id, actor=self._example_scope.actor, pins=self._manifest, **fields
+                )
         return copy.deepcopy(self.answer)
 
 
@@ -138,5 +175,8 @@ class DeferredExamples:
         self.prepared = prepared
 
     async def create(self, **fields):
+        scope = provenance.current()
+        if scope is not None and getattr(scope.observer, "structured_source_operation", None) is not None:
+            self.prepared._example_scope = scope
         self.prepared.stage("example", fields)
         return copy.deepcopy(fields)

@@ -2,19 +2,24 @@
 # SPDX-License-Identifier: Apache-2.0
 """Browser-owned policy approval and inbound source commands."""
 
-from pyfly.container import rest_controller
+from pyfly.container import Provider, rest_controller
+from pyfly.kernel import ServiceUnavailableException
 from pyfly.web import Body, PathVar, QueryParam, Valid, get_mapping, post_mapping, request_mapping
 from starlette.requests import Request
 
 from koinon.integrations.content_sources.controllers import _actor, _safe, _session
 from koinon.integrations.content_sources.mapping_policies import SourcePolicies
 from koinon.integrations.content_sources.mapping_service import SourceMappings
+from koinon.integrations.content_sources.replacement_preview import SourceReplacementPreviews
 from koinon.integrations.content_sources.sync_dtos import (
     SourceControlInput,
+    SourceExcludedItemPage,
     SourceExistingPolicyReviewInput,
     SourceOperationReceipt,
     SourcePolicyApplyInput,
     SourcePolicyReviewInput,
+    SourceReplacementPreview,
+    SourceReplacementPreviewInput,
     SourceRunItemPage,
 )
 
@@ -22,8 +27,67 @@ from koinon.integrations.content_sources.sync_dtos import (
 @rest_controller
 @request_mapping("/api/v1/tenants/{tenant_id}/content-sources")
 class SourceMappingController:
-    def __init__(self, policies: SourcePolicies, mappings: SourceMappings):
+    def __init__(
+        self,
+        policies: SourcePolicies,
+        mappings: SourceMappings,
+        replacements: Provider[SourceReplacementPreviews | None] | None = None,
+    ):
         self.policies, self.mappings = policies, mappings
+        self.replacements = replacements
+
+    @get_mapping("/mapping-reviews/{review_id}/excluded-items")
+    async def review_excluded_items(
+        self,
+        tenant_id: PathVar[str],
+        review_id: PathVar[str],
+        request: Request,
+        limit: QueryParam[int] = 25,
+        cursor: QueryParam[str | None] = None,
+    ) -> SourceExcludedItemPage:
+        return await _safe(
+            self.policies.excluded_items(
+                _actor(request), tenant_id, _session(request), review_id=review_id, limit=limit, cursor=cursor
+            )
+        )
+
+    @get_mapping("/mappings/{mapping_id}/excluded-items")
+    async def excluded_items(
+        self,
+        tenant_id: PathVar[str],
+        mapping_id: PathVar[str],
+        request: Request,
+        limit: QueryParam[int] = 25,
+        cursor: QueryParam[str | None] = None,
+    ) -> SourceExcludedItemPage:
+        return await _safe(
+            self.policies.excluded_items(
+                _actor(request),
+                tenant_id,
+                _session(request),
+                mapping_id=mapping_id,
+                limit=limit,
+                cursor=cursor,
+            )
+        )
+
+    @post_mapping("/mappings/{mapping_id}/objects/{object_id}/replacement-preview")
+    async def replacement_preview(
+        self,
+        tenant_id: PathVar[str],
+        mapping_id: PathVar[str],
+        object_id: PathVar[str],
+        body: Valid[Body[SourceReplacementPreviewInput]],
+        request: Request,
+    ) -> SourceReplacementPreview:
+        actor, session = _actor(request), _session(request)
+        await _safe(self.mappings.require_api_mapping(actor, tenant_id, mapping_id))
+        replacements = self.replacements.get() if self.replacements else None
+        if replacements is None:
+            raise ServiceUnavailableException(
+                "Dataset preview is unavailable.", code="SOURCE_PROCESSING_UNAVAILABLE"
+            )
+        return await _safe(replacements.preview(actor, tenant_id, session, mapping_id, object_id, body))
 
     @get_mapping("/mappings")
     async def mappings_page(
@@ -136,7 +200,11 @@ class SourceMappingController:
     ) -> dict:
         result = await _safe(
             self.policies.items(
-                _actor(request), tenant_id, review_id, limit=limit, cursor=cursor,
+                _actor(request),
+                tenant_id,
+                review_id,
+                limit=limit,
+                cursor=cursor,
                 browser_session=_session(request),
             )
         )

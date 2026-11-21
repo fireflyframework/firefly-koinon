@@ -1,5 +1,7 @@
 # Copyright 2026 Firefly Software Foundation
 # SPDX-License-Identifier: Apache-2.0
+import importlib.util
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -15,7 +17,26 @@ from koinon.profiles.service import ProfileService
 
 
 @pytest.fixture
-async def directory(tmp_path):
+async def directory(tmp_path, monkeypatch, request):
+    if getattr(request, "param", None) == "postgresql":
+        specification = importlib.util.spec_from_file_location(
+            "corporate_http_fixture", Path(__file__).parents[1] / "web/http_fixtures.py"
+        )
+        assert specification and specification.loader
+        fixture = importlib.util.module_from_spec(specification)
+        specification.loader.exec_module(fixture)
+        with fixture.postgres_primary(tmp_path, monkeypatch, request.getfixturevalue("record_property")) as (
+            url,
+            _,
+        ):
+            async for value in _directory(tmp_path, primary_url=url):
+                yield value
+    else:
+        async for value in _directory(tmp_path):
+            yield value
+
+
+async def _directory(tmp_path, *, primary_url=None):
     from koinon.organization_people.service import OrganizationPeopleService
 
     context = ApplicationContext(
@@ -27,8 +48,8 @@ async def directory(tmp_path):
                     "data": {
                         "relational": {
                             "enabled": True,
-                            "ddl-auto": "create",
-                            "url": f"sqlite+aiosqlite:///{tmp_path / 'directory.db'}",
+                            "ddl-auto": "none" if primary_url else "create",
+                            "url": primary_url or f"sqlite+aiosqlite:///{tmp_path / 'directory.db'}",
                         }
                     },
                 }

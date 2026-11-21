@@ -1,5 +1,62 @@
 // Copyright 2026 Firefly Software Foundation SPDX-License-Identifier: Apache-2.0
 export const SOURCE_SPANISH: Readonly<Record<string, string>> = {
+  'Verify existing imports': 'Verificar importaciones anteriores',
+  'Existing imports': 'Importaciones anteriores',
+  'The synchronization stays paused while Koinon checks files it previously imported.':
+    'La sincronización seguirá en pausa mientras Koinon comprueba los archivos que ya importó.',
+  'Finding existing imports…': 'Buscando importaciones anteriores…',
+  'Verifying existing imports…': 'Verificando importaciones anteriores…',
+  'Imports verified': 'Importaciones verificadas',
+  'Last verification update': 'Última actualización de la verificación',
+  'Verification by file': 'Verificación por archivo',
+  'Show file status': 'Consultar el estado de los archivos',
+  'Next page of files': 'Página siguiente de archivos',
+  'File reference': 'Referencia del archivo',
+  'File details unavailable': 'Detalles del archivo no disponibles',
+  'No files on this page.': 'No hay archivos en esta página.',
+  'Waiting to verify': 'Pendiente de verificación',
+  'Checking file': 'Comprobando el archivo',
+  'Waiting to retry': 'Pendiente de reintento',
+  Verified: 'Verificado',
+  Stopped: 'Detenido',
+  'Access required': 'Se requiere acceso',
+  'Needs review': 'Requiere revisión',
+  Expired: 'Caducado',
+  Canceled: 'Cancelado',
+  'Status unavailable': 'Estado no disponible',
+  'Imports needing attention': 'Importaciones que requieren atención',
+  'Check verification': 'Consultar verificación',
+  'Retry verification request': 'Reintentar la solicitud de verificación',
+  'Verification start is unconfirmed. Retry the same request to continue.':
+    'El inicio de la verificación está sin confirmar. Reintenta la misma solicitud para continuar.',
+  'Back to synchronizations': 'Volver a las sincronizaciones',
+  'Cancel verification': 'Cancelar verificación',
+  'Renew verification': 'Renovar verificación',
+  'Prepare folder again': 'Volver a preparar la carpeta',
+  'Verification complete. Review the proposed changes.':
+    'Verificación completada. Revisa los cambios propuestos.',
+  'The existing imports have changed or need attention. Check the imported files before preparing again.':
+    'Las importaciones anteriores han cambiado o requieren atención. Revisa los archivos importados antes de volver a preparar la carpeta.',
+  'Access to existing imports is required. Restore access before preparing again.':
+    'Se necesita acceso a las importaciones anteriores. Recupera el acceso antes de volver a preparar la carpeta.',
+  'Cancel verification of existing imports? The synchronization will stay paused.':
+    '¿Quieres cancelar la verificación de las importaciones anteriores? La sincronización seguirá en pausa.',
+  'Verification canceled. The synchronization is paused.':
+    'Verificación cancelada. La sincronización sigue en pausa.',
+  'Verification expired. Prepare the folder again.':
+    'La verificación ha caducado. Vuelve a preparar la carpeta.',
+  'Verification could not be confirmed. Check again before continuing.':
+    'No se ha podido confirmar la verificación. Consulta su estado antes de continuar.',
+  'Access to this verification could not be confirmed. Check your access and prepare the folder again.':
+    'No se ha podido confirmar el acceso a esta verificación. Comprueba tus permisos y vuelve a preparar la carpeta.',
+  'Review file processing': 'Revisar el procesamiento de archivos',
+  'Some existing imports could not be verified. Keep this synchronization paused and ask your administrator to check the imported files.':
+    'No se han podido verificar algunas importaciones anteriores. Mantén la sincronización en pausa y pide a tu administrador que revise los archivos importados.',
+  'Review how documents and tables in this folder will be processed. The synchronization stays paused until you resume it.':
+    'Revisa cómo se procesarán los documentos y las tablas de esta carpeta. La sincronización seguirá en pausa hasta que la reanudes.',
+  'Apply changes and keep paused': 'Aplicar los cambios y mantener en pausa',
+  'Processing updated. Resume the synchronization when you are ready.':
+    'Procesamiento actualizado. Reanuda la sincronización cuando quieras.',
   'Review tables': 'Revisar tablas',
   'Review table changes': 'Revisar cambios en las tablas',
   'Choose which existing table each incoming table replaces, or add it as a new table. Existing tables keep their identity when retained.':
@@ -179,15 +236,33 @@ export const SOURCE_SPANISH: Readonly<Record<string, string>> = {
   'View run': 'Ver ejecución',
   'Refresh runs': 'Actualizar ejecuciones',
   'Run history': 'Historial de ejecuciones',
+  'Ask an administrator to review the retained item limit.':
+    'Pide a un administrador que revise el límite de elementos conservados.',
+  'Batch history is full. Ask an administrator to review the recorded batches.':
+    'El historial de lotes está lleno. Pide a un administrador que revise los lotes registrados.',
+  'Wait for active imports to finish before more files can be imported.':
+    'Espera a que terminen las importaciones activas para poder importar más archivos.',
+  'This import would exceed the storage limit. Ask an administrator to review storage capacity.':
+    'Esta importación superaría el límite de almacenamiento. Pide a un administrador que revise la capacidad disponible.',
+  'Retained files: {used} of {limit}.': 'Archivos conservados: {used} de {limit}.',
+  'Batch history slots used: {used} of {limit}.':
+    'Plazas ocupadas en el historial de lotes: {used} de {limit}.',
+  'Active batches: {used} of {limit}.': 'Lotes activos: {used} de {limit}.',
+  'Storage used: {used} of {limit} bytes.': 'Almacenamiento utilizado: {used} de {limit} bytes.',
   'Cancel this run? Completed copies stay in Koinon. No more items will be published by this run.':
     '¿Cancelar esta ejecución? Las copias completadas permanecerán en Koinon. Esta ejecución no publicará más elementos.',
   'Abandon preparation? This stops preparation and cancels its pending review. Accepted synchronization rules and original files stay unchanged.':
     '¿Abandonar la preparación? Se detendrá la preparación y se cancelará su revisión pendiente. Las reglas aceptadas y los archivos originales no cambiarán.',
-  'Choose a supported file or folder.': 'Elige un archivo o una carpeta compatible.',
+  'Check that your connected account can still access the original source.':
+    'Comprueba que tu cuenta conectada siga teniendo acceso al origen original.',
+  'Choose a source folder your connected account can access.':
+    'Elige una carpeta de origen a la que tenga acceso tu cuenta conectada.',
   'Source access could not be checked. Try again.':
     'No se ha podido comprobar el acceso al origen. Inténtalo de nuevo.',
-  'The selection exceeds the preparation limit. Choose fewer files.':
-    'La selección supera el límite de preparación. Elige menos archivos.',
+  'This selection exceeds the preparation limit. Ask an administrator to review the limit.':
+    'Esta selección supera el límite de preparación. Pide a un administrador que revise el límite.',
+  'This folder exceeds the preparation limit. Choose a smaller subfolder.':
+    'Esta carpeta supera el límite de preparación. Elige una subcarpeta más pequeña.',
   'Preparation needs to be checked. Check status before resuming.':
     'Es necesario comprobar la preparación. Comprueba el estado antes de reanudarla.',
   'Preparation capacity is full. Check your existing preparation before trying again.':

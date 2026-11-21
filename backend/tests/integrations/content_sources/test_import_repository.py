@@ -5,6 +5,7 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from pyfly.data.relational.sqlalchemy import Base
 from test_connection_repository import stored as stored
 from test_mapping_repository import mappings as mappings
 
@@ -18,6 +19,12 @@ async def imports(mappings):
     from koinon.integrations.content_sources.import_repository import SourceImportRepository
 
     _, session, mapping, origin = mappings
+    connection = await session.connection()
+    await connection.run_sync(
+        lambda sync: Base.metadata.create_all(
+            sync, tables=[BulkBatch.__table__, BulkItem.__table__, SourceImportAttempt.__table__]
+        )
+    )
     batch = BulkBatch(
         id="batch",
         tenant_id="tenant",

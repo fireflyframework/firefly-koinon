@@ -7149,6 +7149,234 @@
     "idempotency": false
   },
   {
+    "operation": "FolderUpgradeController.start",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "startFolderUpgrade",
+    "http": "POST",
+    "path": "/api/v2/tenants/tenant value/content-sources/mappings/mapping_id value/upgrade-operations",
+    "ids": {
+      "tenant_id": "tenant value",
+      "mapping_id": "mapping_id value"
+    },
+    "query": {},
+    "filter": null,
+    "request": "FolderExistingPolicyReviewInput",
+    "response": "FolderUpgradeOutput",
+    "body": {
+      "operation_id": "00000000-0000-4000-8000-000000000001",
+      "state": "access_required",
+      "total": 3,
+      "verified": 2,
+      "failed": 1,
+      "sealed": true,
+      "updated_at": "2026-10-27T12:34:56Z",
+      "expires_at": "2026-10-28T12:34:56Z",
+      "issue": "denied"
+    },
+    "status": 202,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "FolderUpgradeController.status",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "folderUpgradeStatus",
+    "http": "GET",
+    "path": "/api/v2/tenants/tenant value/content-sources/mappings/mapping_id value/upgrade-operations/operation_id value",
+    "ids": {
+      "tenant_id": "tenant value",
+      "mapping_id": "mapping_id value",
+      "operation_id": "operation_id value"
+    },
+    "query": {},
+    "filter": null,
+    "request": null,
+    "response": "FolderUpgradeOutput",
+    "body": {
+      "operation_id": "00000000-0000-4000-8000-000000000001",
+      "state": "access_required",
+      "total": 3,
+      "verified": 2,
+      "failed": 1,
+      "sealed": true,
+      "updated_at": "2026-10-27T12:34:56Z",
+      "expires_at": "2026-10-28T12:34:56Z",
+      "issue": "denied"
+    },
+    "status": 200,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "FolderUpgradeController.items",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "folderUpgradeItems",
+    "http": "GET",
+    "path": "/api/v2/tenants/tenant value/content-sources/mappings/mapping_id value/upgrade-operations/operation_id value/items",
+    "ids": {
+      "tenant_id": "tenant value",
+      "mapping_id": "mapping_id value",
+      "operation_id": "operation_id value"
+    },
+    "query": {
+      "limit": 2,
+      "cursor": "cursor value"
+    },
+    "filter": "SourceItemsFilter",
+    "request": null,
+    "response": "FolderUpgradeItemsOutput",
+    "body": {
+      "items": [
+        {
+          "state": "access_required",
+          "object_id": null
+        }
+      ],
+      "next_cursor": null
+    },
+    "status": 200,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "FolderUpgradeController.cancel",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "cancelFolderUpgrade",
+    "http": "POST",
+    "path": "/api/v2/tenants/tenant value/content-sources/mappings/mapping_id value/upgrade-operations/operation_id value/cancel",
+    "ids": {
+      "tenant_id": "tenant value",
+      "mapping_id": "mapping_id value",
+      "operation_id": "operation_id value"
+    },
+    "query": {},
+    "filter": null,
+    "request": null,
+    "response": "FolderUpgradeOutput",
+    "body": {
+      "operation_id": "00000000-0000-4000-8000-000000000001",
+      "state": "access_required",
+      "total": 3,
+      "verified": 2,
+      "failed": 1,
+      "sealed": true,
+      "updated_at": "2026-10-27T12:34:56Z",
+      "expires_at": "2026-10-28T12:34:56Z",
+      "issue": "denied"
+    },
+    "status": 200,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "FolderUpgradeController.renew",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "renewFolderUpgrade",
+    "http": "POST",
+    "path": "/api/v2/tenants/tenant value/content-sources/mappings/mapping_id value/upgrade-operations/operation_id value/renew",
+    "ids": {
+      "tenant_id": "tenant value",
+      "mapping_id": "mapping_id value",
+      "operation_id": "operation_id value"
+    },
+    "query": {},
+    "filter": null,
+    "request": "FolderExistingPolicyReviewInput",
+    "response": "FolderUpgradeOutput",
+    "body": {
+      "operation_id": "00000000-0000-4000-8000-000000000001",
+      "state": "access_required",
+      "total": 3,
+      "verified": 2,
+      "failed": 1,
+      "sealed": true,
+      "updated_at": "2026-10-27T12:34:56Z",
+      "expires_at": "2026-10-28T12:34:56Z",
+      "issue": "denied"
+    },
+    "status": 200,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "FolderUpgradeController.review",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "reviewFolderUpgrade",
+    "http": "POST",
+    "path": "/api/v2/tenants/tenant value/content-sources/mappings/mapping_id value/upgrade-operations/operation_id value/review",
+    "ids": {
+      "tenant_id": "tenant value",
+      "mapping_id": "mapping_id value",
+      "operation_id": "operation_id value"
+    },
+    "query": {},
+    "filter": null,
+    "request": "FolderExistingPolicyReviewInput",
+    "response": "FolderPolicyOperationOutput",
+    "body": {
+      "schema": "koinon.source-policy-operation.v2",
+      "receipt_id": "receipt_id-value",
+      "operation_id": "operation_id-value",
+      "action": "review",
+      "mapping_id": "mapping_id-value",
+      "policy_id": "policy_id-value",
+      "expected_policy_revision": 1,
+      "result_policy_revision": 1,
+      "review_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "review_expires_at": "2026-10-27T12:34:56Z",
+      "disposition": "reviewed"
+    },
+    "status": 201,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "FolderUpgradeController.apply",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "applyFolderUpgrade",
+    "http": "POST",
+    "path": "/api/v2/tenants/tenant value/content-sources/mappings/mapping_id value/upgrade-operations/operation_id value/apply",
+    "ids": {
+      "tenant_id": "tenant value",
+      "mapping_id": "mapping_id value",
+      "operation_id": "operation_id value"
+    },
+    "query": {},
+    "filter": null,
+    "request": "SourcePolicyApplyInput",
+    "response": "FolderPolicyOperationOutput",
+    "body": {
+      "schema": "koinon.source-policy-operation.v2",
+      "receipt_id": "receipt_id-value",
+      "operation_id": "operation_id-value",
+      "action": "review",
+      "mapping_id": "mapping_id-value",
+      "policy_id": "policy_id-value",
+      "expected_policy_revision": 1,
+      "result_policy_revision": 1,
+      "review_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "review_expires_at": "2026-10-27T12:34:56Z",
+      "disposition": "reviewed"
+    },
+    "status": 200,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
     "operation": "SourceMappingController.review_excluded_items",
     "group": "ContentSourcesApi",
     "group_scoped": true,

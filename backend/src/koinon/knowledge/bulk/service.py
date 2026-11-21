@@ -5,6 +5,7 @@
 import asyncio
 import hashlib
 import json
+import random
 import secrets
 from collections.abc import Sequence
 from contextlib import nullcontext, suppress
@@ -28,6 +29,7 @@ from pyfly.kernel import (
     ServiceUnavailableException,
 )
 from pyfly.security.context_holder import SecurityContextHolder
+from sqlalchemy.exc import DBAPIError
 
 from koinon.catalog.errors import AccessDenied
 from koinon.catalog.service import CatalogService
@@ -58,7 +60,7 @@ from koinon.knowledge.bulk.ports import (
     SourceIntakeWriter,
 )
 from koinon.knowledge.bulk.queue import BulkQueue
-from koinon.knowledge.bulk.recovery_intent import PENDING_RECOVERY, ProcessingRecoveryIntent
+from koinon.knowledge.bulk.recovery_intent import PENDING_RECOVERY, ProcessingRecoveryIntent, committed_digest
 from koinon.knowledge.bulk.repositories import BulkRepository
 from koinon.knowledge.bulk.settings import BulkSettings
 from koinon.knowledge.bulk.storage import BulkStorage, LocalWriterPermit
@@ -302,6 +304,52 @@ class FileBatches:
             raise AccessDenied("Intake item is unavailable", code="ACCESS_DENIED")
         return current
 
+    async def check_source_batch_slot(self, admission: SourceIntakeAdmission) -> None:
+        """Avoid a remote download while full. Creation rechecks capacity under the quota lock."""
+        writer = self.source_writers.get() if self.source_writers is not None else None
+        if writer is None or len(admission.items) != 1:
+            raise ConflictException("Private source admission is required", code="SOURCE_INTAKE_REQUIRED")
+        writer.require_fence(admission)
+        key = key_digest("source:" + admission.items[0].work_id)
+        if await self.records.keyed(admission.tenant_id, key) is None:
+            await self._require_batch_slot(admission.tenant_id, admission.owner)
+
+    async def _require_batch_slot(self, tenant: str, subject: str, count: int = 1) -> None:
+        usage = await self.records.intake_usage(tenant, subject)
+
+        def require(used: int, limit: int, requested: int, code: str, reason: str) -> None:
+            if used + requested > limit:
+                raise RateLimitException(reason, code=code, context={"used": used, "limit": limit})
+
+        require(
+            usage.charged_batches,
+            self.settings.max_batches_per_tenant,
+            1,
+            "BULK_HISTORY_LIMIT",
+            "Retained batch metadata reached its bound",
+        )
+        require(
+            usage.retained_items,
+            usage.retained_item_limit,
+            count,
+            "BULK_RETAINED_ITEM_LIMIT",
+            "Retained intake items reached the installed limit",
+        )
+        require(
+            usage.active_tenant_batches,
+            self.settings.max_active_batches_per_tenant,
+            1,
+            "BULK_BATCH_LIMIT",
+            "Active tenant batch admission is full",
+        )
+        require(
+            usage.active_subject_batches,
+            self.settings.max_active_batches_per_subject,
+            1,
+            "BULK_BATCH_LIMIT",
+            "Active subject batch admission is full",
+        )
+
     async def create(
         self,
         subject: str,
@@ -315,7 +363,23 @@ class FileBatches:
         if _source_admission is None:
             if _source_execution is not None:
                 raise ConflictException("Private source admission is required", code="SOURCE_INTAKE_REQUIRED")
-            return await self._create(subject, tenant, request, key)
+            # A catalog writer can hold the integrity fence. Only an admission that
+            # owns its transaction can safely replay after PostgreSQL rolls it back.
+            if current_unit_of_work("primary") is not None:
+                return await self._create(subject, tenant, request, key)
+            delays = iter((0.025, 0.05, 0.1, 0.2))
+            while True:
+                try:
+                    return await self._create(subject, tenant, request, key, _order_catalog=True)
+                except DBAPIError as error:
+                    if getattr(error.orig, "sqlstate", None) != "55P03":
+                        raise
+                    delay = next(delays, None)
+                    if delay is None:
+                        raise ServiceUnavailableException(
+                            "Catalog admission is busy; retry with the same key", code="BULK_ADMISSION_BUSY"
+                        ) from error
+                    await asyncio.sleep(random.uniform(delay / 2, delay))
         writer = self.source_writers.get() if self.source_writers is not None else None
         if writer is None or not writer.is_run_execution(_source_execution):
             raise ConflictException("Private source execution is required", code="SOURCE_INTAKE_REQUIRED")
@@ -338,6 +402,7 @@ class FileBatches:
         *,
         _source_admission: SourceIntakeAdmission | None = None,
         _source_writer: SourceIntakeWriter | None = None,
+        _order_catalog: bool = False,
     ) -> FileBatchView:
         request = FileBatchCreate.model_validate(request.model_dump(mode="python")).model_copy(deep=True)
         if (_source_admission is None) != (_source_writer is None):
@@ -354,6 +419,12 @@ class FileBatches:
                 "Bulk manifest exceeds configured bounds", code="BULK_MANIFEST_LIMIT"
             )
         if _source_admission is None:
+            if _order_catalog and self.records.orders_catalog_writes():
+                # This preflight never replaces the locked authority check below.
+                await self.catalog.authorize(
+                    subject, tenant, "ingest:write", request.destination.workspace_id
+                )
+                await self.records.order_catalog_write()
             await self.authority.destination(subject, tenant, request.destination, write=True)
         else:
             await self.authority.source_destination(_source_admission)
@@ -396,16 +467,13 @@ class FileBatches:
         if _source_writer is not None and _source_admission is not None:
             await _source_writer.validate_intake(_source_admission, request.items)
         quota = await self.records.quota("tenant:" + tenant)
-        history, active, actor_active = await self.records.admission_counts(tenant, subject)
-        if history >= self.settings.max_batches_per_tenant:
-            raise RateLimitException("Retained batch metadata reached its bound", code="BULK_HISTORY_LIMIT")
-        if (
-            active >= self.settings.max_active_batches_per_tenant
-            or actor_active >= self.settings.max_active_batches_per_subject
-        ):
-            raise RateLimitException("Active batch admission is full", code="BULK_BATCH_LIMIT")
+        await self._require_batch_slot(tenant, subject, len(request.items))
         if quota.reserved_bytes + total > self.settings.max_staged_bytes_per_tenant:
-            raise RateLimitException("Retained staged bytes exceed tenant quota", code="BULK_QUOTA_EXCEEDED")
+            raise RateLimitException(
+                "Retained staged bytes exceed tenant quota",
+                code="BULK_QUOTA_EXCEEDED",
+                context={"used": quota.reserved_bytes, "limit": self.settings.max_staged_bytes_per_tenant},
+            )
         row = BulkBatch(
             id=str(uuid4()),
             tenant_id=tenant,
@@ -495,9 +563,10 @@ class FileBatches:
                 )
                 await self.records.add_item(intake_item)
                 if source_guard is not None and _source_admission is not None:
-                    await source_guard.bind(_source_admission, ordinal, intake_item)
+                    await source_guard.bind(_source_admission, ordinal, intake_item.id)
         quota.reserved_bytes += total
         await self.records.flush()
+        await self.records.charge_batch(tenant, row.id)
         return await self._view(row)
 
     @transactional(
@@ -678,7 +747,11 @@ class FileBatches:
             )
         extra = item.size_bytes if attempts else 0
         if quota.reserved_bytes + extra > self.settings.max_staged_bytes_per_tenant:
-            raise RateLimitException("Retained attempts exceed tenant quota", code="BULK_QUOTA_EXCEEDED")
+            raise RateLimitException(
+                "Retained attempts exceed tenant quota",
+                code="BULK_QUOTA_EXCEEDED",
+                context={"used": quota.reserved_bytes, "limit": self.settings.max_staged_bytes_per_tenant},
+            )
         quota.reserved_bytes += extra
         identifier = str(uuid4())
         owner = secrets.token_hex(32)
@@ -1567,7 +1640,11 @@ class FileBatches:
         with SecurityContextHolder.using(execution_context(row.subject, row.token_id)):
             try:
                 async with asyncio.timeout(10):
-                    observed = await port.inspect(lease)
+                    observed = await (
+                        port.inspect_committed(lease)
+                        if lease.committed_receipt_sha256
+                        else port.inspect(lease)
+                    )
             except ForbiddenException:
                 raise
             except Exception:
@@ -1578,6 +1655,17 @@ class FileBatches:
                     port,
                 )
         checked = now()
+        if lease.committed_receipt_sha256 is not None and (
+            observed.status != "committed"
+            or observed.receipt is None
+            or committed_digest(lease, observed.receipt) != lease.committed_receipt_sha256
+        ):
+            return (
+                descriptor(observed.status, reason="BULK_NATIVE_RECEIPT_CONFLICT", checked=checked),
+                job,
+                lease,
+                port,
+            )
         if observed.status == "committed":
             receipt = observed.receipt
             if (

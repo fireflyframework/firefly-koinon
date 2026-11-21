@@ -12,8 +12,6 @@ from sqlalchemy import update
 from koinon.catalog.service import CatalogService
 from koinon.evidence.reviews import digest
 from koinon.integrations.content_sources.entities import PersonalSourceConnection
-from koinon.integrations.content_sources.import_entities import SourceImportAttempt
-from koinon.integrations.content_sources.mapping_entities import SourceMapping, SourceObject
 from koinon.integrations.content_sources.read_authority import SourceReadAuthority, source_authority
 from koinon.integrations.content_sources.read_dtos import ReaderSelectionInput
 from koinon.integrations.content_sources.read_repository import SourceReadRepository
@@ -22,7 +20,6 @@ from koinon.integrations.content_sources.reader_access import RemoteReadObservat
 from koinon.integrations.content_sources.reader_selection_repository import SourceReaderSelectionRepository
 from koinon.integrations.content_sources.reader_selection_service import SourceReaderSelections
 from koinon.integrations.content_sources.sync_entities import (
-    SourceImportedVersion,
     SourceMappingPolicy,
     SourcePolicyOperation,
     SourceSyncState,
@@ -30,8 +27,7 @@ from koinon.integrations.content_sources.sync_entities import (
 from koinon.knowledge.entities import DomainBinding
 
 
-async def assistant_source_reader(context, imported_graph):
-    sessions = await imported_graph(context)
+async def configure_reader_policy(sessions):
     async with sessions.begin() as session:
         await session.execute(
             update(PersonalSourceConnection).values(
@@ -102,21 +98,6 @@ async def assistant_source_reader(context, imported_graph):
                 enabled=False,
             )
         )
-        await session.execute(update(SourceMapping).values(config_fingerprint="f" * 64))
-        await session.execute(update(SourceObject).values(state="imported"))
-        await session.execute(
-            update(SourceImportAttempt).values(
-                receipt_json={
-                    "domain": "canon",
-                    "native_workspace_id": "native-space",
-                    "native_source_id": "native-doc",
-                    "native_asset_id": "native-doc",
-                    "source_version_id": "v1",
-                    "extraction_id": "extraction",
-                },
-                committed_at=datetime.now(UTC),
-            )
-        )
         session.add(
             DomainBinding(
                 id="binding",
@@ -130,20 +111,13 @@ async def assistant_source_reader(context, imported_graph):
                 created_by="owner",
             )
         )
-        session.add(
-            SourceImportedVersion(
-                attempt_id="attempt",
-                tenant_id="north",
-                source_id="source",
-                asset_id="asset",
-                domain="canon",
-                native_workspace_id="native-space",
-                native_source_id="native-doc",
-                native_asset_id="native-doc",
-                native_version_id="v1",
-                extraction_id="extraction",
-            )
-        )
+
+
+async def assistant_source_reader(context):
+    from pyfly.data.relational.datasource_registry import DataSourceRegistry
+
+    sessions = context.get_bean(DataSourceRegistry).primary.sessionmaker
+    await configure_reader_policy(sessions)
 
     class Remote:
         def __init__(self):

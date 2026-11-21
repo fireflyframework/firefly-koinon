@@ -9,8 +9,6 @@ from alembic.operations import Operations
 from sqlalchemy import create_engine, inspect
 from sqlalchemy.exc import IntegrityError
 
-from koinon.knowledge.bulk.structured_entities import StructuredBulkOperation
-
 
 def test_structured_bulk_receipt_is_additive_metadata_exact_and_immutable_after_assignment():
     path = (
@@ -32,10 +30,29 @@ def test_structured_bulk_receipt_is_additive_metadata_exact_and_immutable_after_
         with Operations.context(MigrationContext.configure(connection)):
             migration.upgrade()
         columns = {c["name"]: c for c in inspect(connection).get_columns("flyquery_bulk_operations")}
-        assert set(columns) == set(StructuredBulkOperation.__table__.columns.keys())
-        assert all(
-            columns[c.name]["nullable"] == c.nullable for c in StructuredBulkOperation.__table__.columns
-        )
+        # This historical upgrade predates replacement and source-publication fields.
+        expected = {
+            "id",
+            "tenant_id",
+            "workspace_id",
+            "dataset_id",
+            "file_id",
+            "actor",
+            "catalog_source_id",
+            "catalog_dataset_id",
+            "catalog_file_version_id",
+            "filename",
+            "sha256",
+            "size_bytes",
+            "status",
+            "plan_json",
+            "prepared_json",
+            "receipt_json",
+            "created_at",
+        }
+        nullable = {"plan_json", "prepared_json", "receipt_json"}
+        assert set(columns) == expected
+        assert {name for name, column in columns.items() if column["nullable"]} == nullable
         connection.exec_driver_sql(
             "INSERT INTO flyquery_bulk_operations "
             "(id,tenant_id,workspace_id,dataset_id,file_id,actor,"

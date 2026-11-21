@@ -14,7 +14,7 @@ from flyquery.core.services.ingestion import lineage
 from flyquery.core.services.ingestion.reader import ProposedTable
 from flyquery.core.services.ingestion.resources import resource_scope
 from flyquery.core.services.ingestion.stages.embed import run_embed
-from flyquery.core.services.ingestion.stages.parse import ParsedTable, _sanitise_name, run_parse
+from flyquery.core.services.ingestion.stages.parse import ParsedTable, run_parse
 from flyquery.core.services.ingestion.stages.profile import run_profile
 from flyquery.core.services.ingestion.stages.publish import run_publish
 from flyquery.core.services.ingestion.stages.receive import ReceiveResult, original_object_key, run_receive
@@ -37,7 +37,11 @@ from koinon.knowledge.bulk.structured_dtos import (
     StructuredOperationState,
     StructuredTablePlan,
 )
-from koinon.knowledge.bulk.structured_replacement import PARSER_FINGERPRINT, discover_members
+from koinon.knowledge.bulk.structured_replacement import (
+    PARSER_FINGERPRINT,
+    discover_members,
+    materialized_table_name,
+)
 from koinon.knowledge.bulk.structured_repository import StructuredBulkRepository
 
 
@@ -190,7 +194,7 @@ class StructuredBulkPipeline:
             raise ConflictException("Original bytes differ from admission", code="BULK_ORIGINAL_INTEGRITY")
         if replacement is not None:
             try:
-                evidence = SourceReplacementDiscovery.model_validate(evidence.model_dump())
+                evidence = SourceReplacementDiscovery.model_validate(replacement[3].model_dump())
             except (AttributeError, ValidationError):
                 raise ConflictException(
                     "Parser discovery differs from its frozen source evidence",
@@ -200,6 +204,7 @@ class StructuredBulkPipeline:
                 raise ConflictException(
                     "Discovery bytes differ from admission", code="BULK_ORIGINAL_INTEGRITY"
                 )
+            replacement = (*replacement[:3], evidence)
         await self._check(lease, _source_producer)
         settings = self.operations.configuration()
         with resource_scope(settings):
@@ -227,6 +232,7 @@ class StructuredBulkPipeline:
                     )
                 if replacement is not None and retained_admission is None:
                     assert _source_producer is not None
+                    baseline, baseline_sha256, members, _ = replacement
                     await unit.admit_replacement(
                         identity,
                         source_attempt_id=_source_producer.attempt_id,
@@ -246,7 +252,12 @@ class StructuredBulkPipeline:
 
             async def reserve_tables(proposed: tuple[ProposedTable, ...]) -> tuple[UUID, ...]:
                 nonlocal plans
-                if not 1 <= len(proposed) <= 16:
+                if not proposed:
+                    raise ConflictException(
+                        "No tables were recognized; check the file's table layout and headers",
+                        code="BULK_NO_TABLES",
+                    )
+                if len(proposed) > 16:
                     raise ConflictException(
                         "A dataset requires a bounded complete table set", code="BULK_TABLE_LIMIT"
                     )
@@ -256,6 +267,7 @@ class StructuredBulkPipeline:
                     )
                 discovered = discover_members(received.file_format, proposed)
                 if replacement is not None:
+                    _, _, members, evidence = replacement
                     actual = SourceReplacementDiscovery.capture(
                         filename=identity.filename,
                         file_format=received.file_format,
@@ -283,9 +295,7 @@ class StructuredBulkPipeline:
                         ordinal=i,
                         table_id=uuid5(identity.operation_id, f"table:{i}"),
                         snapshot_id=uuid5(identity.operation_id, f"snapshot:{i}"),
-                        name=_sanitise_name(
-                            Path(identity.filename).stem if len(proposed) == 1 else value.name
-                        ),
+                        name=materialized_table_name(identity.filename, value.name, len(proposed)),
                         member_key=discovered[i].locator,
                         parser_fingerprint=PARSER_FINGERPRINT,
                     )
@@ -304,9 +314,16 @@ class StructuredBulkPipeline:
             try:
                 async with self._publication(lease, _source_producer):
                     if retained_admission is not None:
+                        assert replacement is not None
+                        evidence = replacement[3]
                         key = original_object_key(
-                            identity.tenant_id, identity.workspace_id, identity.dataset_id,
-                            identity.file_id, identity.filename, evidence.file_format, evidence.compression,
+                            identity.tenant_id,
+                            identity.workspace_id,
+                            identity.dataset_id,
+                            identity.file_id,
+                            identity.filename,
+                            evidence.file_format,
+                            evidence.compression,
                         )
                         async with self.operations.write() as unit:
                             absence = await unit.replacement_absence(retained_admission, key)

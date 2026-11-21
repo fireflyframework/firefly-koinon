@@ -278,7 +278,7 @@ async def _proof_scope(assistants, row, enabled):
 
 @asynccontextmanager
 async def run_source_unit(
-    assistants, run_id, worker_id, *, write=False, capture=None, purpose="read", publish_proof=False
+    assistants, run_id, worker_id, *, write=False, capture=None, purpose="read", proof_publisher=None
 ):
     existing = _admission.get()
     if existing is not None:
@@ -297,7 +297,7 @@ async def run_source_unit(
         return
     reader = assistants.source_reader.get() if assistants.source_reader is not None else None
     if reader is None:
-        if not publish_proof:
+        if proof_publisher is None:
             await _local_without_reader(assistants, run_id)
             yield
             return
@@ -308,6 +308,21 @@ async def run_source_unit(
             await _local_without_reader(assistants, run_id)
             identity = await _identity(assistants, run_id, worker_id)
             row = identity[0]
+            from koinon.answers.release_proofs import (
+                _MemoryPublicationPreparation,
+                _prepare_memory_publication,
+            )
+
+            await _prepare_memory_publication(
+                _MemoryPublicationPreparation(
+                    assistants,
+                    proof_publisher,
+                    asyncio.current_task(),
+                    run_id,
+                    worker_id,
+                    row.attempts,
+                )
+            )
             await _lock_run(assistants, row)
             if await _identity(assistants, run_id, worker_id) != identity:
                 raise SourceError("authority_changed")
@@ -351,7 +366,28 @@ async def run_source_unit(
         )
     if capture is not None:
         operation = await reader.sources(row.subject, row.tenant_id, capture.sources, operation=operation)
-    async with operation.local_fence() if write else operation.read_fence():
+    preparation = None
+    if proof_publisher is not None:
+        if not write or purpose != "release_answer":
+            raise SourceError("authority_changed")
+        from koinon.answers.release_proofs import _MemoryPublicationPreparation
+
+        preparation = _MemoryPublicationPreparation(
+            assistants,
+            proof_publisher,
+            asyncio.current_task(),
+            run_id,
+            worker_id,
+            row.attempts,
+        )
+    fence = (
+        operation.local_fence(_publication_preparation=preparation)
+        if write and preparation is not None
+        else operation.local_fence()
+        if write
+        else operation.read_fence()
+    )
+    async with fence:
         if write:
             await _lock_run(assistants, row)
         await confirm_selection(reader, row.subject, row.tenant_id, selection, local=True)
@@ -380,7 +416,7 @@ async def run_source_unit(
                 reader_source_scope(row.subject, row.tenant_id, selection.connections),
                 reader_source_snapshot(row.subject, row.tenant_id, selection.snapshot()),
             ):
-                async with _proof_scope(assistants, row, publish_proof):
+                async with _proof_scope(assistants, row, proof_publisher is not None):
                     yield
             if _capture_digest(capture) != capture_sha256:
                 raise SourceError("authority_changed")
@@ -415,7 +451,7 @@ def queue_source_unit(function):
             write=function.__name__ in {"evidence", "release_answer", "citations"},
             capture=kwargs.get("capture"),
             purpose=function.__name__,
-            publish_proof=(function.__name__ == "release_answer" and self.proof_publisher() is not None),
+            proof_publisher=self.proof_publisher() if function.__name__ == "release_answer" else None,
         ):
             if input_digest() != prepared:
                 raise SourceError("authority_changed")

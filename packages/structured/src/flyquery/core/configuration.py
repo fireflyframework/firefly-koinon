@@ -80,6 +80,10 @@ class FlyqueryConfiguration:
             value = config.get("koinon.storage.structured." + key) if config is not None else None
             if value is not None:
                 overrides[field] = value
+        claimed = config is not None and config.get("koinon.process.role") == "claimed"
+        if claimed:
+            # Scoped queries reuse the ordinary native role in a claimed item process.
+            overrides.update(_env_file=None, datasource_name="structured", admin_datasource_name="structured")
         settings = FlyquerySettings(**overrides)
         if config is not None and config.get("koinon.knowledge.ingestion") is not None:
             from koinon_storage.profile import LibraryIngestionProfile
@@ -96,6 +100,8 @@ class FlyqueryConfiguration:
                     "ingest_reader_timeout_seconds": profile.wall_seconds,
                 }
             )
+            if claimed:
+                configured["_env_file"] = None
             settings = FlyquerySettings(**configured)
         settings._require_model_bindings = (
             bool(config.get("koinon.knowledge.require_connections", False)) if config else False

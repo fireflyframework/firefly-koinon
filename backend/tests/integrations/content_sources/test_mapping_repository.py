@@ -3,6 +3,7 @@
 from datetime import UTC, datetime
 
 import pytest
+from pyfly.data.relational.sqlalchemy import Base
 from test_connection_repository import stored as stored
 
 from koinon.integrations.content_sources.mapping_entities import SourceMapping, SourceObject
@@ -13,6 +14,10 @@ async def mappings(stored):
     from koinon.integrations.content_sources.mapping_repository import SourceMappingRepository
 
     _, session = stored
+    connection = await session.connection()
+    await connection.run_sync(
+        lambda sync: Base.metadata.create_all(sync, tables=[SourceMapping.__table__, SourceObject.__table__])
+    )
     mapping = SourceMapping(
         id="mapping",
         tenant_id="tenant",

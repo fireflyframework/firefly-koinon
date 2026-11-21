@@ -11,7 +11,7 @@ from sqlalchemy.orm import aliased
 
 from koinon.assistants.entities import Provider
 from koinon.catalog.ancestry_queries import active_folder_roots
-from koinon.catalog.entities import CatalogEntry, Tenant
+from koinon.catalog.entities import CatalogEntry
 from koinon.jobs.entities import Job
 from koinon.knowledge.bulk.entities import now
 from koinon.knowledge.bulk.repositories import BulkRepository
@@ -138,12 +138,14 @@ class QueryBatchRepository(Repository[QueryBatch, str]):
             statement = statement.with_for_update()
         return await self._require_session().scalar(statement.execution_options(populate_existing=True))
 
-    async def item(self, batch_id: str, item_id: str, *, lock: bool = False) -> QueryBatchItem | None:
+    async def item(
+        self, batch_id: str, item_id: str, *, lock: bool = False, skip_locked: bool = False
+    ) -> QueryBatchItem | None:
         statement = select(QueryBatchItem).where(
             QueryBatchItem.id == item_id, QueryBatchItem.batch_id == batch_id
         )
         if lock:
-            statement = statement.with_for_update()
+            statement = statement.with_for_update(skip_locked=skip_locked)
         return await self._require_session().scalar(statement.execution_options(populate_existing=True))
 
     async def items(self, batch_id: str) -> list[QueryBatchItem]:
@@ -547,80 +549,47 @@ class QueryBatchRepository(Repository[QueryBatch, str]):
         self, worker: str, lease_seconds: int, global_limit: int, tenant_limit: int, shared: BulkRepository
     ) -> tuple[Job, QueryBatchItem, QueryBatch] | None:
         session = self._require_session()
+        quota = await shared.quota("global:workers")
         clock = now()
-        await shared.quota("global:workers")
         running = and_(
             Job.kind.in_(["knowledge.bulk.intake", "knowledge.bulk.query"]),
             Job.status == "running",
             Job.lease_until > clock,
         )
-        if (
-            int(await session.scalar(select(func.count()).select_from(Job).where(running)) or 0)
-            >= global_limit
-        ):
-            return None
         due = or_(
             and_(Job.status == "queued", Job.available_at <= clock),
             and_(Job.status == "running", Job.lease_until < clock),
         )
-        ranked = select(
-            Job.id.label("id"),
-            Job.tenant_id.label("tenant"),
-            func.row_number()
-            .over(partition_by=Job.tenant_id, order_by=(Job.available_at, Job.created_at, Job.id))
-            .label("position"),
-        ).join(QueryBatchItem, QueryBatchItem.job_id == Job.id)
-        ranked = (
-            ranked.join(QueryBatch, QueryBatch.id == QueryBatchItem.batch_id)
-            .where(
-                Job.kind == "knowledge.bulk.query",
-                due,
-                QueryBatch.cancelled.is_(False),
-                QueryBatchItem.status.in_(["queued", "running"]),
-            )
-            .subquery()
+        pending = (
+            select(Job.id, Job.available_at, Job.created_at)
+            .join(QueryBatchItem, QueryBatchItem.job_id == Job.id)
+            .join(QueryBatch, QueryBatch.id == QueryBatchItem.batch_id)
+            .where(QueryBatch.cancelled.is_(False), QueryBatchItem.status.in_(["queued", "running"]))
         )
-        candidates = (
-            await session.execute(
-                select(ranked.c.id, ranked.c.tenant)
-                .where(ranked.c.position == 1)
-                .order_by(ranked.c.id)
-                .limit(100)
-            )
-        ).all()
-        for job_id, tenant in candidates:
-            if (
-                await session.scalar(
-                    select(Tenant).where(Tenant.id == tenant).with_for_update(skip_locked=True)
-                )
-                is None
-            ):
-                continue
+        async for job_id, tenant in shared.worker_candidates(
+            pending, "knowledge.bulk.query", clock, quota.last_query_tenant, global_limit, tenant_limit
+        ):
             candidate = await session.scalar(select(QueryBatchItem).where(QueryBatchItem.job_id == job_id))
-            batch = (
-                await session.scalar(
-                    select(QueryBatch)
-                    .where(QueryBatch.id == candidate.batch_id)
-                    .with_for_update()
-                    .execution_options(populate_existing=True)
-                )
-                if candidate
-                else None
+            if candidate is None:
+                continue
+            batch = await session.scalar(
+                select(QueryBatch)
+                .where(QueryBatch.id == candidate.batch_id)
+                .with_for_update(skip_locked=True)
+                .execution_options(populate_existing=True)
             )
-            item = await self.item(batch.id, candidate.id, lock=True) if batch and candidate else None
+            if batch is None or batch.cancelled:
+                continue
+            item = await self.item(batch.id, candidate.id, lock=True, skip_locked=True)
+            if item is None or item.status not in {"queued", "running"}:
+                continue
             job = await session.scalar(
                 select(Job)
                 .where(Job.id == job_id, due)
                 .with_for_update(skip_locked=True)
                 .execution_options(populate_existing=True)
             )
-            if (
-                batch is None
-                or item is None
-                or job is None
-                or batch.cancelled
-                or item.status not in {"queued", "running"}
-            ):
+            if job is None:
                 continue
             if batch.expires_at <= clock or job.attempts >= job.max_attempts:
                 item.status = "reconciling" if item.status == "running" else "failed"
@@ -642,6 +611,7 @@ class QueryBatchRepository(Repository[QueryBatch, str]):
                 >= tenant_limit
             ):
                 continue
+            quota.last_query_tenant = tenant
             job.status = "running"
             job.worker_id = worker
             job.attempts += 1

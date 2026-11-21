@@ -18,6 +18,23 @@ Content sources and synchronization are opt-in. The worker retains synchronized 
 
 A live Google Drive adapter check listed a folder and its subfolder, verified four downloaded files, and observed a changed workbook in the Drive change feed. Qualify SharePoint sign-in, site discovery, reading, and updates against the intended Microsoft tenant before relying on them there. See [retained-original storage and local tests](storage-configuration.md#test-synchronized-originals-with-local-minio).
 
+## Verify an existing paused folder
+
+Use the v2 content-source API for the tenant that owns the mapping. After validating the selected provider folder, send the selection, validation ID, expected mapping revision and client operation ID to `POST mappings/{mapping_id}/upgrade-operations`. The API returns HTTP 202 with an operation ID. Keep that ID to retrieve progress after reopening the application.
+
+The following paths are relative to `mappings/{mapping_id}/upgrade-operations/{operation_id}`.
+
+| Request | Result |
+| --- | --- |
+| `GET` | Read the state, totals, verified and failed counts, and expiration time. The total is final when `sealed` is true. |
+| `GET /items` | List file verification states. Request 1 to 100 rows with `limit` and pass the returned `next_cursor` as `cursor` for the next page. A file ID is visible only while the caller can read it. |
+| `POST /cancel` | Stop this verification and keep the folder paused. |
+| `POST /renew` | Submit the validated selection again to renew verification for the same operation. |
+| `POST /review` | Once ready, submit the validated selection and obtain the policy review receipt. |
+| `POST /apply` | Apply that reviewed policy using the receipt and the expected revision. The folder stays paused until the operator resumes it. |
+
+The verifier inspects up to 1,024 tracked objects per paused-folder configuration change, or the configured scan limit when lower. A larger population returns `needs_review` with issue `population_limit` and leaves the existing configuration in place.
+
 ## Integrate a custom ECM through supported boundaries
 
 An external integration owns ECM authentication, retrieval and its source-side permission decision. It then uses the [Python](../guides/python-knowledge.md), [TypeScript](../guides/typescript-knowledge.md) or [Java](../guides/java-knowledge.md) SDK with a narrowly scoped koinon identity and an explicitly authorized destination. For a file handoff, use the actual upload/content APIs and retain their receipts before processing another item.

@@ -8,11 +8,16 @@ from pyfly.data.relational.sqlalchemy import Base, UtcDateTime
 from sqlalchemy import JSON, CheckConstraint, ForeignKey, Index, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
+from koinon.workers.row_lock_schema import executor_lockable
 
+
+@executor_lockable
 class SourceMapping(Base):
     __tablename__ = "koinon_content_mappings"
     __table_args__ = (
         Index("ix_content_mapping_owner", "tenant_id", "owner", "status"),
+        Index("ix_content_mapping_schema_owner", "tenant_id", "owner", "schema_version"),
+        CheckConstraint("schema_version IN (1,2)", name="ck_content_mapping_schema"),
         UniqueConstraint("tenant_id", "id", name="uq_content_mapping_tenant"),
         UniqueConstraint("tenant_id", "owner", "id", name="uq_content_mapping_owner_identity"),
         CheckConstraint("revision BETWEEN 1 AND 2147483647", name="ck_content_mapping_revision"),
@@ -39,6 +44,7 @@ class SourceMapping(Base):
     request_sha256: Mapped[str] = mapped_column(String(64))
     status: Mapped[str] = mapped_column(String(32), default="reviewed")
     revision: Mapped[int] = mapped_column(default=1)
+    schema_version: Mapped[int] = mapped_column(default=1, server_default="1")
     reviewed_at: Mapped[datetime] = mapped_column(UtcDateTime())
     reviewed_expires_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=lambda: datetime.now(UTC))

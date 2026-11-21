@@ -4,11 +4,25 @@ from datetime import UTC, datetime, timedelta
 
 from pyfly.container import repository
 from pyfly.data.relational.sqlalchemy import Repository
-from pyfly.kernel import ConflictException, ServiceUnavailableException
-from sqlalchemy import and_, cast, exists, func, literal, or_, select, update
+from pyfly.kernel import ConflictException, RateLimitException, ServiceUnavailableException
+from sqlalchemy import (
+    and_,
+    cast,
+    exists,
+    func,
+    literal,
+    literal_column,
+    or_,
+    select,
+    text,
+    true,
+    union_all,
+    update,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import aliased
 
 from koinon.assistants.entities import Provider
@@ -25,13 +39,77 @@ from koinon.knowledge.bulk.entities import (
     BulkUploadState,
     now,
 )
+from koinon.knowledge.bulk.ports import IntakeUsage
 from koinon.knowledge.connections.entities import KnowledgeConnection
 from koinon.knowledge.entities import DomainBinding
 from koinon.tokens.entities import PersonalToken
 
 
+def _next_worker_tenant(kind, clock, lower, upper, capped):
+    # Seek on the job index first. An organization with no open jobs costs no
+    # per-tenant probes, even when it sorts between two busy organizations.
+    keys = select(Job.tenant_id).where(Job.kind == kind)
+    if lower is not None:
+        keys = keys.where(Job.tenant_id > lower)
+    if upper is not None:
+        keys = keys.where(Job.tenant_id <= upper)
+    keys = keys.order_by(Job.tenant_id).limit(1)
+    queued = keys.where(Job.status == literal_column("'queued'"), Job.available_at <= clock).subquery()
+    expired = keys.where(Job.status == literal_column("'running'"), Job.lease_until < clock).subquery()
+    possible = union_all(select(queued), select(expired)).subquery()
+    first = select(func.min(possible.c.tenant_id)).scalar_subquery()
+    tenants = select(Tenant.id).where(Tenant.id >= first)
+    if upper is not None:
+        tenants = tenants.where(Tenant.id <= upper)
+    if capped:
+        tenants = tenants.where(Tenant.id.not_in(capped))
+    return tenants.order_by(Tenant.id).limit(1).with_for_update(of=Tenant, skip_locked=True).subquery()
+
+
+def _worker_head(pending, kind, clock, tenant):
+    # The queued index supplies the oldest due job. The other index selects
+    # expired leases independently of the number of future queued jobs.
+    ordered = (
+        pending.where(Job.kind == kind, Job.tenant_id == tenant.c.id)
+        .correlate(tenant)
+        .order_by(Job.available_at, Job.created_at, Job.id)
+        .limit(1)
+    )
+    queued = ordered.where(Job.status == literal_column("'queued'"), Job.available_at <= clock).subquery()
+    expired = ordered.where(Job.status == literal_column("'running'"), Job.lease_until < clock).subquery()
+    first = union_all(select(queued), select(expired)).subquery()
+    return select(first.c.id).order_by(first.c.available_at, first.c.created_at, first.c.id).limit(1)
+
+
 @repository(name="knowledge.bulk.repository")
 class BulkRepository(Repository[BulkBatch, str]):
+    def orders_catalog_writes(self) -> bool:
+        return self._require_session().get_bind().dialect.name == "postgresql"
+
+    async def order_catalog_write(self) -> None:
+        """Queue ordinary intake writers before they take catalog and job row locks."""
+        session = self._require_session()
+        previous, milliseconds = (
+            await session.execute(
+                text(
+                    "SELECT current_setting('lock_timeout'), setting::integer FROM pg_catalog.pg_settings "
+                    "WHERE name='lock_timeout'"
+                )
+            )
+        ).one()
+        cap_wait = milliseconds == 0 or milliseconds > 2000
+        if cap_wait:
+            await session.scalar(select(func.set_config("lock_timeout", "2s", True)))
+        # PostgreSQL's two-integer keys occupy a distinct space from bigint keys.
+        await session.execute(
+            text(
+                "SELECT pg_catalog.pg_advisory_xact_lock("
+                "hashtext('koinon.bulk'), hashtext('catalog-write.v1'))"
+            )
+        )
+        if cap_wait:
+            await session.scalar(select(func.set_config("lock_timeout", previous, True)))
+
     async def receipt_authority_lock(self, tenant_id: str, subject: str) -> None:
         session = self._require_session()
         await session.scalar(select(Tenant.id).where(Tenant.id == tenant_id).with_for_update())
@@ -303,7 +381,24 @@ class BulkRepository(Repository[BulkBatch, str]):
         )
 
     async def admission_counts(self, tenant: str, subject: str) -> tuple[int, int, int]:
+        usage = await self.intake_usage(tenant, subject)
+        return usage.charged_batches, usage.active_tenant_batches, usage.active_subject_batches
+
+    async def intake_usage(self, tenant: str, subject: str) -> IntakeUsage:
         session = self._require_session()
+        if session.get_bind().dialect.name != "sqlite":
+            row = (
+                (
+                    await session.execute(
+                        text("SELECT * FROM intake_capacity.usage(:tenant, :subject)"),
+                        {"tenant": tenant, "subject": subject},
+                    )
+                )
+                .mappings()
+                .one()
+            )
+            return IntakeUsage(**row)
+        # Standalone SQLite bulk intake retains all historical batch charges.
         history = int(
             await session.scalar(
                 select(func.count()).select_from(BulkBatch).where(BulkBatch.tenant_id == tenant)
@@ -331,7 +426,50 @@ class BulkRepository(Repository[BulkBatch, str]):
             )
             or 0
         )
-        return history, tenant_active, actor_active
+        items = await session.scalar(
+            select(func.count()).select_from(BulkItem).join(BulkBatch).where(BulkBatch.tenant_id == tenant)
+        )
+        return IntakeUsage(history, tenant_active, actor_active, int(items or 0), 100_000)
+
+    async def charge_batch(self, tenant: str, batch_id: str) -> bool:
+        session = self._require_session()
+        if session.get_bind().dialect.name == "sqlite":
+            # The batch itself is counted by the conservative SQLite adapter.
+            return False
+        try:
+            return (
+                await session.execute(
+                    text("SELECT intake_capacity.charge_batch(:tenant, :batch)"),
+                    {"tenant": tenant, "batch": batch_id},
+                )
+            ).scalar_one()
+        except IntegrityError as error:
+            driver = error.orig
+            # SQLAlchemy's asyncpg adapter chains the original driver exception.
+            detail = getattr(driver, "diag", None) or getattr(driver, "__cause__", None)
+            if (
+                getattr(driver, "sqlstate", None) == "23514"
+                and getattr(detail, "constraint_name", None) == "intake_retained_item_limit"
+            ):
+                raise RateLimitException(
+                    "Retained intake items reached the installed limit", code="BULK_RETAINED_ITEM_LIMIT"
+                ) from error
+            raise
+
+    async def settle_source_batch(
+        self, tenant: str, batch_id: str, attempt_id: str, acknowledgement_sha256: str
+    ) -> bool:
+        return (
+            await self._require_session().execute(
+                text("SELECT intake_capacity.settle_source_batch(:tenant, :batch, :attempt, :digest)"),
+                {
+                    "tenant": tenant,
+                    "batch": batch_id,
+                    "attempt": attempt_id,
+                    "digest": acknowledgement_sha256,
+                },
+            )
+        ).scalar_one()
 
     async def scoped(
         self, tenant: str, subject: str, identifier: str, *, lock: bool = False
@@ -676,93 +814,87 @@ class BulkRepository(Repository[BulkBatch, str]):
             and binding.native_workspace_id == native_id
         )
 
+    async def worker_candidates(self, pending, kind, clock, cursor, global_limit, tenant_limit):
+        """Visit each eligible tenant once in circular key order under the worker quota lock."""
+        session = self._require_session()
+        # Literal states also match the partial indexes in PostgreSQL generic prepared plans.
+        running = Job.status == literal_column("'running'")
+        active = (
+            await session.execute(
+                select(Job.tenant_id, func.count())
+                .where(
+                    Job.kind.in_(("knowledge.bulk.intake", "knowledge.bulk.query")),
+                    running,
+                    Job.lease_until > clock,
+                )
+                .group_by(Job.tenant_id)
+            )
+        ).all()
+        if sum(count for _, count in active) >= global_limit:
+            return
+        capped = [tenant for tenant, count in active if count >= tenant_limit]
+        ranges = [(cursor, None), (None, cursor)] if cursor is not None else [(None, None)]
+        for lower, upper in ranges:
+            while True:
+                tenant = _next_worker_tenant(kind, clock, lower, upper, capped)
+                head = _worker_head(pending, kind, clock, tenant)
+                if session.get_bind().dialect.name == "postgresql":
+                    eligible = head.lateral("eligible")
+                    page = select(tenant.c.id, eligible.c.id).select_from(tenant.outerjoin(eligible, true()))
+                else:
+                    page = select(tenant.c.id, head.scalar_subquery())
+                row = (await session.execute(page)).first()
+                if row is None:
+                    break
+                lower, identifier = row
+                if identifier is not None:
+                    yield identifier, lower
+
     async def claim(
         self, worker: str, lease_seconds: int, global_limit: int, tenant_limit: int
     ) -> tuple[Job, BulkItem, BulkBatch] | None:
         session = self._require_session()
+        quota = await self.quota("global:workers")
         timestamp = now()
-        await self.quota("global:workers")
-        active = await session.scalar(
-            select(func.count())
-            .select_from(Job)
-            .where(
-                Job.kind.in_(["knowledge.bulk.intake", "knowledge.bulk.query"]),
-                Job.status == "running",
-                Job.lease_until > timestamp,
-            )
-        )
-        if int(active or 0) >= global_limit:
-            return None
         due = or_(
             and_(Job.status == "queued", Job.available_at <= timestamp),
             and_(Job.status == "running", Job.lease_until < timestamp),
         )
-        ranked = (
-            select(
-                Job.id.label("id"),
-                Job.tenant_id.label("tenant"),
-                func.row_number()
-                .over(partition_by=Job.tenant_id, order_by=(Job.available_at, Job.created_at, Job.id))
-                .label("position"),
-            )
+        pending = (
+            select(Job.id, Job.available_at, Job.created_at)
             .join(BulkItem, BulkItem.job_id == Job.id)
             .join(BulkBatch, BulkBatch.id == BulkItem.batch_id)
-            .where(
-                Job.kind == "knowledge.bulk.intake",
-                due,
-                BulkBatch.cancelled.is_(False),
-                BulkItem.status.in_(["queued", "running"]),
-            )
-            .subquery()
+            .where(BulkBatch.cancelled.is_(False), BulkItem.status.in_(["queued", "running"]))
         )
-        identifiers = (
-            await session.execute(
-                select(ranked.c.id, ranked.c.tenant)
-                .where(ranked.c.position == 1)
-                .order_by(ranked.c.id)
-                .limit(100)
-            )
-        ).all()
-        for identifier, tenant in identifiers:
-            tenant_row = await session.scalar(
-                select(Tenant).where(Tenant.id == tenant).with_for_update(skip_locked=True)
-            )
-            if tenant_row is None:
-                continue
+        async for identifier, tenant in self.worker_candidates(
+            pending, "knowledge.bulk.intake", timestamp, quota.last_intake_tenant, global_limit, tenant_limit
+        ):
             target = await session.scalar(select(BulkItem).where(BulkItem.job_id == identifier))
-            batch = (
-                await session.scalar(
-                    select(BulkBatch)
-                    .where(BulkBatch.id == target.batch_id)
-                    .with_for_update()
-                    .execution_options(populate_existing=True)
-                )
-                if target
-                else None
+            if target is None:
+                continue
+            batch = await session.scalar(
+                select(BulkBatch)
+                .where(BulkBatch.id == target.batch_id)
+                .with_for_update(skip_locked=True)
+                .execution_options(populate_existing=True)
             )
-            item = (
-                await session.scalar(
-                    select(BulkItem)
-                    .where(BulkItem.id == target.id)
-                    .with_for_update()
-                    .execution_options(populate_existing=True)
-                )
-                if target
-                else None
+            if batch is None or batch.cancelled:
+                continue
+            item = await session.scalar(
+                select(BulkItem)
+                .where(BulkItem.id == target.id)
+                .with_for_update(skip_locked=True)
+                .execution_options(populate_existing=True)
             )
+            if item is None or item.status not in {"queued", "running"}:
+                continue
             job = await session.scalar(
                 select(Job)
                 .where(Job.id == identifier, due)
                 .with_for_update(skip_locked=True)
                 .execution_options(populate_existing=True)
             )
-            if (
-                batch is None
-                or item is None
-                or job is None
-                or batch.cancelled
-                or item.status not in {"queued", "running"}
-            ):
+            if job is None:
                 continue
             owned = await session.scalar(
                 select(func.count())
@@ -784,6 +916,7 @@ class BulkRepository(Repository[BulkBatch, str]):
                 item.error_code = "BULK_RECOVERY_REQUIRED"
                 batch.revision += 1
                 continue
+            quota.last_intake_tenant = tenant
             job.status = "running"
             job.worker_id = worker
             job.attempts += 1

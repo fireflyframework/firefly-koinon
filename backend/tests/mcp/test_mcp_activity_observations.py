@@ -10,7 +10,6 @@ from uuid import UUID
 
 import httpx
 import pytest
-from http_fixtures import configured_client
 from mcp.server.auth.middleware.bearer_auth import AuthenticatedUser
 from mcp.server.auth.provider import AccessToken
 from mcp.types import CallToolRequestParams, CallToolResult
@@ -21,6 +20,7 @@ from starlette.responses import JSONResponse
 from koinon.mcp.http import McpHttpBoundary
 from koinon.mcp.observations import McpActivityExtension, observe
 from koinon.mcp.transport_identity import transport_identity
+from tests.mcp.http_fixtures import configured_client
 
 
 class Recorder:

@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 spec = importlib.util.spec_from_file_location(
-    "export_share_web_fixture", Path(__file__).resolve().parents[1] / "web/conftest.py"
+    "export_share_web_fixture", Path(__file__).resolve().parents[1] / "web/http_fixtures.py"
 )
 assert spec and spec.loader
 native = importlib.util.module_from_spec(spec)
@@ -119,6 +119,7 @@ def test_native_authenticated_review_export_download_and_cancel(client):
     assert client.get(base + "/" + identifier + "/download", headers=headers).status_code == 403
 
 
+@pytest.mark.parametrize("client", [{"database": "postgresql"}], indirect=True)
 def test_native_current_acl_share_and_source_manifest(client):
     headers, selection = selected_message(client)
     evidence = client.post("/api/v1/tenants/north/evidence/conversations", headers=headers, json=selection)
@@ -182,6 +183,8 @@ def test_explicit_pat_share_scopes_are_supported_and_revoke_invalidates_later_re
 
 
 def test_review_discriminator_validates_native_wire_body_and_keeps_missing_provider_actionable(client):
+    from koinon.catalog.service import CatalogService
+
     headers, selection = selected_message(client)
     base = "/api/v1/tenants/north/exports/reviews"
     for body in (
@@ -190,10 +193,29 @@ def test_review_discriminator_validates_native_wire_body_and_keeps_missing_provi
         {**selection, "format": "json"},
     ):
         assert client.post(base, headers=headers, json=body).status_code == 422
+
+    async def authorized_dataset():
+        catalog = client.native_app.state.context.get_bean(CatalogService)
+        parent_id = client.workspace_id
+        for kind in ("project", "collection", "source", "dataset"):
+            entry = await catalog.create(
+                native.ISSUER + "|admin", "north", kind=kind, name=kind.title(), parent_id=parent_id
+            )
+            parent_id = entry.id
+        return parent_id
+
+    dataset_id = client.portal.call(authorized_dataset)
     missing = client.post(
         base,
         headers=headers,
-        json={"kind": "query_result", "dataset_id": "dataset", "query_id": "query", "format": "parquet"},
+        json={"kind": "query_result", "dataset_id": dataset_id, "query_id": "query", "format": "parquet"},
     )
     assert missing.status_code == 503, missing.text
     assert "STORED_RESULT_UNAVAILABLE" in missing.text
+    denied = client.post(
+        base,
+        headers=native.bearer("outsider"),
+        json={"kind": "query_result", "dataset_id": dataset_id, "query_id": "query", "format": "parquet"},
+    )
+    assert denied.status_code == 403
+    assert "STORED_RESULT_UNAVAILABLE" not in denied.text

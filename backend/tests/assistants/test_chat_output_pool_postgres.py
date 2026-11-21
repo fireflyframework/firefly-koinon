@@ -225,6 +225,11 @@ async def test_audit_origin_checks_share_one_bounded_policy_snapshot(pg_outputs)
     assert len(statements) <= 12, f"Origin check issued {len(statements)} SQL statements"
     assert engine.pool.checkedout() == 0
 
+    # A run may retain a different scope after the conversation's scope changes.
+    run.scope = {"workspace_id": "unavailable-workspace"}
+    with pytest.raises(AccessDenied):
+        await context.get_bean(AnswerAudits).origin("issuer|admin", "north", run, run.access_token_id)
+
 
 @pytest.mark.parametrize("pg_outputs", POOLS, indirect=True)
 async def test_sealed_memory_output_reads_complete_at_pool_capacity(pg_outputs, monkeypatch):

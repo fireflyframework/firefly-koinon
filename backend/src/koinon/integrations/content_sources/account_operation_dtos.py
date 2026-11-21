@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+from pyfly.kernel import ServiceUnavailableException
 
 Identifier = Annotated[str, Field(min_length=1, max_length=64)]
 Revision = Annotated[int, Field(ge=0, le=9223372036854775807, strict=True)]
@@ -57,3 +58,9 @@ class AccountOperationLease(BaseModel):
 class AccountOperationBusy(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
     retry_after_seconds: int = Field(default=1, ge=1, le=30, strict=True)
+
+
+class SourceAccountBusy(ServiceUnavailableException):
+    def __init__(self, retry_after_seconds: int):
+        super().__init__("Source account is busy; retry later", code="SOURCE_ACCOUNT_BUSY")
+        self.retry_after_seconds = retry_after_seconds

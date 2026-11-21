@@ -19,6 +19,7 @@ from koinon.integrations.content_sources.api_dtos import (
 )
 from koinon.integrations.content_sources.errors import SourceError
 from koinon.integrations.content_sources.mapping_dtos import VALIDATION_MAX_LIFETIME_SECONDS
+from koinon.integrations.content_sources.processing_presentation import SourceProcessing
 from koinon.integrations.content_sources.registrations import SourceRegistrations
 from koinon.integrations.content_sources.settings import ContentSourceSettings
 from koinon.integrations.content_sources.sync_dtos import (
@@ -34,15 +35,14 @@ _PROVIDERS: dict[SourceProvider, str] = {
     "onedrive": "OneDrive",
     "google_drive": "Google Drive",
 }
-_SYNC_DEPENDENCIES = (
+_SYNC_API_SERVICES = (
     "content_sources.mappings",
     "content_sources.policies",
     "content_sources.policy_service",
-    "content_sources.publication_writer",
-    "content_sources.scheduler",
-    "content_sources.worker",
-    "content_sources.files",
-    "content_sources.folders",
+    "content_sources.mapping_validation_service",
+    "content_sources.folder_mappings",
+    "content_sources.folder_policies",
+    "content_sources.folder_validations",
 )
 
 
@@ -52,10 +52,11 @@ class SourcePresentation:
         self.container, self.settings, self.catalog = container, settings, catalog
 
     def synchronization_available(self) -> bool:
+        """Report installed API controls. Folder activation checks worker readiness separately."""
         return bool(
             self.settings.enabled
             and self.settings.synchronization_enabled
-            and all(self.container.contains(name) for name in _SYNC_DEPENDENCIES)
+            and all(self.container.contains(name) for name in _SYNC_API_SERVICES)
         )
 
     async def source_root(self, actor, tenant, mapping, policy, connections, browser):
@@ -73,7 +74,7 @@ class SourcePresentation:
         try:
             async with (
                 asyncio.timeout(120),
-                browser._source(scope, _OperationToken(account, grant.token)) as adapter,
+                browser.source(scope, _OperationToken(account, grant.token)) as adapter,
             ):
                 items = {}
 
@@ -169,6 +170,11 @@ class SourcePresentation:
             if value.available
             for extension in value.extensions
         ]
+        processing, processing_reason = (
+            self.container.resolve(SourceProcessing).summaries()
+            if self.container.contains("content_sources.processing")
+            else (None, "not_configured")
+        )
         return SourceCapabilitiesOutput(
             accounts_available=accounts,
             synchronization_available=self.synchronization_available(),
@@ -187,4 +193,6 @@ class SourcePresentation:
                 max_retained_bytes_per_tenant=self.settings.sync_validation_max_retained_bytes_per_tenant,
                 max_lifetime_seconds=VALIDATION_MAX_LIFETIME_SECONDS,
             ),
+            processing=processing,
+            processing_unavailable_reason=processing_reason,
         )

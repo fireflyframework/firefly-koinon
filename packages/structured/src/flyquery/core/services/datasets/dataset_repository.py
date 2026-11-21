@@ -27,6 +27,7 @@ from pyfly.container import repository
 from pyfly.data.transaction import infrastructure_unit
 
 from flyquery.data import StructuredSessions, unwrap_sessions
+from flyquery.native_writers import claim_dataset_writes
 
 
 @repository(name="structured.DatasetRepository")
@@ -46,15 +47,17 @@ class DatasetRepository:
         for key in ("ingest_policy_json", "metadata_json"):
             if key in fields and isinstance(fields[key], dict):
                 fields = {**fields, key: json.dumps(fields[key])}
+        dataset_id = uuid.uuid4()
         async with infrastructure_unit(self._factory) as s:
+            await claim_dataset_writes(s, fields["tenant_id"], fields["workspace_id"], [dataset_id])
             result = await s.execute(
                 sa.text(
                     """
                     INSERT INTO flyquery_datasets
-                        (tenant_id, workspace_id, name, description, drift_policy,
+                        (id, tenant_id, workspace_id, name, description, drift_policy,
                          default_locale, ingest_policy_json, metadata_json)
                     VALUES
-                        (:tenant_id, :workspace_id, :name, :description, :drift_policy,
+                        (:id, :tenant_id, :workspace_id, :name, :description, :drift_policy,
                          :default_locale,
                          CAST(:ingest_policy_json AS jsonb), CAST(:metadata_json AS jsonb))
                     RETURNING id, tenant_id, workspace_id, name, description, drift_policy,
@@ -62,7 +65,7 @@ class DatasetRepository:
                               created_at, updated_at, metadata_json
                     """
                 ),
-                fields,
+                {**fields, "id": dataset_id},
             )
             row = result.mappings().one()
             return dict(row)
@@ -205,6 +208,13 @@ class DatasetRepository:
             row = result.mappings().one_or_none()
             return dict(row) if row else None
 
+    async def _claim_existing(self, session, dataset_id: uuid.UUID) -> None:
+        scope = (await session.execute(sa.text(
+            "SELECT tenant_id,workspace_id FROM flyquery_datasets WHERE id=:id"
+        ), {"id": dataset_id})).one_or_none()
+        if scope is not None:
+            await claim_dataset_writes(session, scope.tenant_id, scope.workspace_id, [dataset_id])
+
     async def update(self, dataset_id: uuid.UUID, **fields: Any) -> dict[str, Any]:
         if not fields:
             row = await self.get(dataset_id)
@@ -218,6 +228,7 @@ class DatasetRepository:
             for k in fields
         )
         async with infrastructure_unit(self._factory) as s:
+            await self._claim_existing(s, dataset_id)
             result = await s.execute(
                 sa.text(
                     f"UPDATE flyquery_datasets SET {sets}, updated_at = now() WHERE id = :id RETURNING *"
@@ -228,24 +239,35 @@ class DatasetRepository:
 
     async def archive(self, dataset_id: uuid.UUID) -> None:
         async with infrastructure_unit(self._factory) as s:
+            await self._claim_existing(s, dataset_id)
             await s.execute(
                 sa.text("UPDATE flyquery_datasets SET status='ARCHIVED', updated_at=now() WHERE id = :id"),
                 {"id": dataset_id},
             )
 
-    async def delete_purged_older_than(self, *, cutoff: datetime.datetime) -> int:
-        """Hard-delete dataset rows whose status has been PURGING since ``cutoff``.
-
-        Run by the retention sweep ``dataset_purge_tombstone_days`` after
-        the ``DELETE /datasets/{id}:purge`` endpoint flipped the row to
-        PURGING (which also walked the object store).
-        """
-        async with infrastructure_unit(self._factory) as s:
-            result = await s.execute(
-                sa.text("DELETE FROM flyquery_datasets WHERE status = 'PURGING' AND updated_at < :cutoff"),
-                {"cutoff": cutoff},
+    async def delete_purged_older_than(
+        self, *, tenant_id: str, workspace_id: uuid.UUID, cutoff: datetime.datetime
+    ) -> int:
+        """Delete one bounded batch of expired tombstones in the current workspace."""
+        eligible = "tenant_id=:tenant AND workspace_id=:workspace AND status='PURGING' AND updated_at<:cutoff"
+        scope = {"tenant": tenant_id, "workspace": workspace_id, "cutoff": cutoff}
+        async with infrastructure_unit(self._factory) as session:
+            selected = await session.scalars(
+                sa.text(f"SELECT id FROM flyquery_datasets WHERE {eligible} ORDER BY updated_at,id LIMIT 200"),
+                scope,
             )
-            return int(cast(sa.CursorResult[Any], result).rowcount or 0)
+            roots = list(selected)
+            if not roots:
+                return 0
+            # Every writer locks native roots first. Recheck eligibility after acquiring those locks.
+            await claim_dataset_writes(session, tenant_id, workspace_id, roots)
+            deleted = await session.execute(
+                sa.text(f"DELETE FROM flyquery_datasets WHERE id IN :roots AND {eligible}").bindparams(
+                    sa.bindparam("roots", expanding=True)
+                ),
+                {**scope, "roots": roots},
+            )
+            return int(cast(sa.CursorResult[Any], deleted).rowcount or 0)
 
     async def mark_purging(self, dataset_id: uuid.UUID) -> None:
         """Flip dataset.status to PURGING.
@@ -259,6 +281,7 @@ class DatasetRepository:
         window elapses.
         """
         async with infrastructure_unit(self._factory) as s:
+            await self._claim_existing(s, dataset_id)
             await s.execute(
                 sa.text("UPDATE flyquery_datasets SET status='PURGING', updated_at=now() WHERE id = :id"),
                 {"id": dataset_id},

@@ -18,16 +18,29 @@ from test_source_migration_postgres import ROOT, load, upgrade_sources
 from test_source_migration_postgres import source_database as source_database
 from test_sync_schema_postgres import job_and_run, policy, work_and_observation
 
+from tests.integrations.content_sources.retained_reader_fixture import single_item_batch
+
 pytestmark = pytest.mark.integration
 
 native_schema = load("backend/tests/knowledge/test_metadata_provenance_schema.py")
 metadata_database = native_schema.metadata_database
 
 
-def reserve_document(connection, *, fresh=True, dataset=False, reservation=None):
-    policy(connection)
+def reserve_document(
+    connection,
+    *,
+    fresh=True,
+    dataset=False,
+    reservation=None,
+    request=None,
+    event=None,
+    catalog_name=None,
+    content_sha256="d" * 64,
+    content_size=7,
+):
+    policy(connection, policy_json={"request": request} if request else None)
     job_and_run(connection, "first")
-    work_and_observation(connection)
+    work_and_observation(connection, event=event)
     connection.execute("UPDATE koinon_content_sync_runs SET page_sequence=1 WHERE id='first'")
     source, asset, item = (
         ("fresh-source", "fresh-asset", "fresh-item") if fresh else ("source", "asset", "item")
@@ -41,6 +54,7 @@ def reserve_document(connection, *, fresh=True, dataset=False, reservation=None)
                     Jsonb(
                         {
                             "id": identifier,
+                            **({"name": catalog_name} if catalog_name else {}),
                             "parent_id": parent,
                             "status": "pending",
                             **({"kind": "dataset"} if dataset and original == "asset" else {}),
@@ -49,6 +63,21 @@ def reserve_document(connection, *, fresh=True, dataset=False, reservation=None)
                     original,
                 ),
             )
+        batch = single_item_batch(
+            "fresh-batch",
+            "issuer|alice",
+            client_item_id="fresh",
+            filename="report.xlsx" if dataset else "report.docx",
+            mode="dataset" if dataset else "document",
+            size_bytes=content_size,
+            sha256=content_sha256,
+        )
+        connection.execute(
+            "INSERT INTO koinon_bulk_batches SELECT "
+            "(jsonb_populate_record(NULL::koinon_bulk_batches,to_jsonb(b)||%s::jsonb)).* "
+            "FROM koinon_bulk_batches b WHERE id='batch'",
+            (Jsonb(batch),),
+        )
         connection.execute(
             "INSERT INTO koinon_bulk_items SELECT (jsonb_populate_record(NULL::koinon_bulk_items,"
             "to_jsonb(i)||%s::jsonb)).* FROM koinon_bulk_items i WHERE id='item'",
@@ -56,24 +85,29 @@ def reserve_document(connection, *, fresh=True, dataset=False, reservation=None)
                 Jsonb(
                     {
                         "id": item,
-                        "ordinal": 1,
-                        "client_item_id": "fresh",
+                        "batch_id": batch["id"],
+                        "ordinal": 0,
+                        **batch["request_json"]["items"][0],
                         "source_id": source,
                         "asset_id": asset,
-                        "mode": "dataset" if dataset else "document",
                         "reservation_json": reservation,
                     }
                 ),
             ),
         )
+        connection.execute(
+            "UPDATE koinon_bulk_quotas SET reserved_bytes=reserved_bytes+%s WHERE id='tenant:retained'",
+            (content_size,),
+        )
+        connection.execute("SELECT intake_capacity.charge_batch('retained', %s)", (batch["id"],))
     else:
         connection.execute("UPDATE lattice_catalog SET status='pending' WHERE id IN ('source','asset')")
     connection.execute(
         "INSERT INTO koinon_content_imports(id,tenant_id,mapping_id,mapping_revision,object_id,generation,"
         "intake_item_id,provider,external_subject,drive_id,remote_item_id,remote_version,source_id,asset_id,sha256,size_bytes,created_at)"
         " "
-        "VALUES('attempt','retained','mapping',1,'origin',1,%s,'google_drive','provider-alice','drive','remote-file','v1',%s,%s,%s,7,now())",
-        (item, source, asset, "d" * 64),
+        "VALUES('attempt','retained','mapping',1,'origin',1,%s,'google_drive','provider-alice','drive','remote-file','v1',%s,%s,%s,%s,now())",
+        (item, source, asset, content_sha256, content_size),
     )
     connection.execute("UPDATE koinon_content_sync_work SET attempt_id='attempt' WHERE id='work'")
     connection.execute(
@@ -101,7 +135,8 @@ def freeze(connection, transform=None, *, persist=True):
     header = connection.execute(
         "SELECT "
         "to_jsonb(h)-ARRAY['created_at','descriptor_json','descriptor_sha256','acknowledgement_json',"
-        "'acknowledgement_sha256','previous_structure_publication_id']"
+        "'acknowledgement_sha256','previous_structure_publication_id','evidence_version',"
+        "'processing_resolution_id','resolution_sha256']"
         " FROM koinon_content_publication_baselines h WHERE attempt_id='attempt'"
     ).fetchone()[0]
     pins = connection.execute(
@@ -157,12 +192,15 @@ def freeze(connection, transform=None, *, persist=True):
             native_snapshot_id=snapshot,
         )
 
+    sha, size = connection.execute(
+        "SELECT sha256,size_bytes FROM koinon_content_imports WHERE id='attempt'"
+    ).fetchone()
     descriptor = {
         "schema": "koinon.source-publication-descriptor.v1",
         "identity": {**header, "generation": 1, "mapping_revision": 1},
         "producer": {"intake_item_id": "fresh-item", "content_operation_id": None},
         "observation": {"run_id": "first", "work_id": "work", "observation_id": "observation"},
-        "content": {"remote_version": "v1", "sha256": "d" * 64, "size_bytes": 7},
+        "content": {"remote_version": "v1", "sha256": sha, "size_bytes": size},
         "previous_acknowledgement_sha256": None,
         "native": {
             "domain": "structured" if dataset else "canon",
@@ -208,7 +246,7 @@ def native_receipt(digest):
     )
 
 
-def reserve_dataset(connection, count):
+def reserve_dataset(connection, count, *, request=None, event=None, catalog_name=None):
     native_dataset, native_file = str(uuid4()), str(uuid4())
     reservation = dict(
         native_dataset_id=native_dataset,
@@ -216,7 +254,14 @@ def reserve_dataset(connection, count):
         catalog_file_version_id="dataset-index",
         max_tables=16,
     )
-    source, asset, _ = reserve_document(connection, dataset=True, reservation=reservation)
+    source, asset, _ = reserve_document(
+        connection,
+        dataset=True,
+        reservation=reservation,
+        request=request,
+        event=event,
+        catalog_name=catalog_name,
+    )
     connection.execute(
         "INSERT INTO lattice_catalog SELECT "
         "(jsonb_populate_record(NULL::lattice_catalog,to_jsonb(c)||%s::jsonb)).* FROM "
@@ -376,10 +421,13 @@ async def test_dataset_acknowledgement_retains_distinct_canonical_and_native_fil
         ).fetchone() == ("dataset-index",)
 
 
-def publish_document(connection, digest, *, complete=True):
-    receipt = native_receipt(digest)
+def publish_document(connection, digest, *, complete=True, receipt=None):
+    receipt = receipt or native_receipt(digest)
     connection.execute("SELECT koinon_open_source_publication('attempt',%s)", (Jsonb(receipt),))
-    for catalog_id, native_id in (("fresh-source", "native-source"), ("fresh-asset", "native-asset")):
+    for catalog_id, native_id in (
+        ("fresh-source", receipt["native_source_id"]),
+        ("fresh-asset", receipt["native_asset_id"]),
+    ):
         connection.execute("UPDATE lattice_catalog SET status='ready' WHERE id=%s", (catalog_id,))
         connection.execute(
             "INSERT INTO "
@@ -388,7 +436,16 @@ def publish_document(connection, digest, *, complete=True):
             "SELECT "
             "id||'-binding',tenant_id,id,workspace_id,'canon',kind,%s,'native-space',%s,'issuer|alice',now()"
             " FROM lattice_catalog WHERE id=%s",
-            (native_id, Jsonb({"source_version_id": "version", "extraction_id": "extraction"}), catalog_id),
+            (
+                native_id,
+                Jsonb(
+                    {
+                        "source_version_id": receipt["source_version_id"],
+                        "extraction_id": receipt["extraction_id"],
+                    }
+                ),
+                catalog_id,
+            ),
         )
     vector = [
         r[0]
@@ -424,21 +481,27 @@ def publish_document(connection, digest, *, complete=True):
             "INSERT INTO "
             "koinon_content_imported_versions(attempt_id,tenant_id,source_id,asset_id,domain,native_workspace_id,native_source_id,native_asset_id,native_version_id,extraction_id,created_at)"
             " "
-            "VALUES('attempt','retained','fresh-source','fresh-asset','canon','native-space','native-source','native-asset','version','extraction',now())"
+            "VALUES('attempt','retained','fresh-source','fresh-asset','canon','native-space',%s,%s,%s,%s,now())",
+            (
+                receipt["native_source_id"],
+                receipt["native_asset_id"],
+                receipt["source_version_id"],
+                receipt["extraction_id"],
+            ),
         )
         connection.execute(
             "UPDATE koinon_content_objects SET "
-            "state='imported',published_local_revision=%s,published_native_version_id='version',published_sha256=%s"
+            "state='imported',published_local_revision=%s,published_native_version_id=%s,published_sha256=%s"
             " WHERE id='origin'",
-            ("cpv1:" + ack_digest, "d" * 64),
+            ("cpv1:" + ack_digest, receipt["source_version_id"], receipt["sha256"]),
         )
         connection.execute("UPDATE koinon_content_sync_work SET status='imported' WHERE id='work'")
         connection.execute("UPDATE lattice_jobs SET status='succeeded' WHERE id='job-first'")
         connection.execute(
             "UPDATE koinon_bulk_items SET "
-            "status='succeeded',job_id='job-first',native_id='native-asset',receipt_json=%s WHERE"
+            "status='succeeded',job_id='job-first',native_id=%s,receipt_json=%s WHERE"
             " id='fresh-item'",
-            (Jsonb(receipt),),
+            (receipt["native_asset_id"], Jsonb(receipt)),
         )
     return ack_digest
 
@@ -597,7 +660,12 @@ async def test_historical_acknowledgement_cannot_republish_cleared_pointers(sour
             )
 
 
-def reserve_document_replacement(connection, dataset_receipt=None, *, structure_publication_id=None):
+def reserve_document_replacement(
+    connection, dataset_receipt=None, *, structure_publication_id=None, run_id="first"
+):
+    next_page = connection.execute(
+        "SELECT page_sequence+1 FROM koinon_content_sync_runs WHERE id=%s", (run_id,)
+    ).fetchone()[0]
     operation = "dataset.replace" if dataset_receipt else "document.replace"
     metadata = {
         "operation": operation,
@@ -674,7 +742,8 @@ def reserve_document_replacement(connection, dataset_receipt=None, *, structure_
             Jsonb(
                 {
                     "id": "observation2",
-                    "page_sequence": 2,
+                    "run_id": run_id,
+                    "page_sequence": next_page,
                     "generation": 2,
                     "remote_version": "v2",
                     "work_id": "work2",
@@ -682,7 +751,9 @@ def reserve_document_replacement(connection, dataset_receipt=None, *, structure_
             ),
         ),
     )
-    connection.execute("UPDATE koinon_content_sync_runs SET page_sequence=2 WHERE id='first'")
+    connection.execute(
+        "UPDATE koinon_content_sync_runs SET page_sequence=%s WHERE id=%s", (next_page, run_id)
+    )
     connection.execute(
         "INSERT INTO "
         "koinon_content_publication_baselines(attempt_id,tenant_id,workspace_id,project_id,mapping_id,object_id,source_id,asset_id,producer_kind,previous_attempt_id,previous_structure_publication_id,created_at)"

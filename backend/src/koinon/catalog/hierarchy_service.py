@@ -32,6 +32,7 @@ class CatalogHierarchyService:
         expected_parent_id: str,
         expected_updated_at: datetime | None = None,
         _source_expected_revision: int | None = None,
+        _source_write=None,
     ) -> CatalogEntry:
         catalog = self.catalog
         await catalog._lock_tenant(tenant_id)
@@ -42,7 +43,8 @@ class CatalogHierarchyService:
             grant = await catalog.restriction.grant(subject)
             if grant is not None and grant.asset_ids is not None:
                 raise AccessDenied("Folder moves require knowledge-space access", code="TOKEN_SCOPE_DENIED")
-        if entry.kind not in {"collection", "corpus"}:
+        managed_source = entry.kind == "source" and _source_write is not None
+        if entry.kind not in {"collection", "corpus"} and not managed_source:
             raise InvalidHierarchy("Select an organizational folder to move", code="INVALID_MOVE_KIND")
         if entry.parent_id != expected_parent_id or (
             entry.mutation_revision != _source_expected_revision

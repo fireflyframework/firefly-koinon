@@ -93,11 +93,11 @@ async def test_queue_calls_proof_writer_before_events_and_rolls_back_on_failure(
     observed = []
 
     @asynccontextmanager
-    async def observed_boundary(*args, publish_proof=False, **kwargs):
+    async def observed_boundary(*args, proof_publisher=None, **kwargs):
         # This consumer-contract test isolates the writer; real capability/role checks run on PostgreSQL.
         if kwargs.get("purpose") == "release_answer":
-            assert publish_proof is True
-        async with original_boundary(*args, publish_proof=False, **kwargs):
+            assert proof_publisher is recorder
+        async with original_boundary(*args, **kwargs):
             yield
 
     class ProofRecorder:
@@ -117,7 +117,8 @@ async def test_queue_calls_proof_writer_before_events_and_rolls_back_on_failure(
 
     monkeypatch.setattr(run_sources, "run_source_unit", observed_boundary)
     monkeypatch.setattr(queue_module, "current_publication", lambda: publication)
-    queue.release_proofs = SimpleNamespace(get=lambda: ProofRecorder())
+    recorder = ProofRecorder()
+    queue.release_proofs = SimpleNamespace(get=lambda: recorder)
     facts = await queue.fact_pool(run.id, "proposal-worker")
     plan = EvidenceAnswerPlan(
         outcome="answer", quotes=[{"fact_id": facts[0].id, "quote": "Verified native chunk"}]

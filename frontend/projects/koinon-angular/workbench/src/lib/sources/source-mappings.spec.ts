@@ -592,6 +592,62 @@ describe('source policy review and command authority', () => {
     expect(state.canApprove()).toBe(false);
     expect(await state.approve()).toBe(false);
   });
+  it('recovers a lost verification start by its original key and rejects a different operation identity', async () => {
+    const objectId = '4b1bba82-ad57-4ba0-a0de-52a642958956';
+    const writes: Record<string, unknown>[] = [];
+    const validationReads: string[] = [];
+    const folder: MappingPolicy = {
+      connection_id: policy.connection_id,
+      drive_id: policy.drive_id,
+      root_id: policy.root_id,
+      destination: policy.destination,
+      recursive: policy.recursive,
+      hierarchy: policy.hierarchy,
+      removal_policy: policy.removal_policy,
+      excluded_ids: policy.excluded_ids,
+      schedule: policy.schedule,
+      schema_version: 2,
+      source_kind: 'folder',
+      processing_policy: {
+        kind: 'by_file_type',
+        routing_revision: 'routing',
+        included_formats: ['.pdf'],
+      },
+    };
+    const { state } = setup(async (method, path, options) => {
+      if (path.endsWith('/mappings/mapping'))
+        return { ...mapping, status: 'paused', compatibility: 'legacy_single_mode' };
+      if (method === 'GET' && path.includes('/mapping-validations')) validationReads.push(path);
+      if (path.includes('/mapping-validations'))
+        return {
+          state: 'complete',
+          validation_id: 'validation',
+          enumeration_complete: true,
+          manifest_sha256: 'manifest',
+          expires_at: '2099-01-01T00:00:00Z',
+        };
+      if (method === 'POST' && path.endsWith('/upgrade-operations')) {
+        writes.push(options!.body as Record<string, unknown>);
+        if (writes.length === 1) throw Error('Lost start response');
+        return { operation_id: objectId, state: 'enumerating' };
+      }
+      if (method === 'GET' && path.endsWith(objectId))
+        return { operation_id: crypto.randomUUID(), state: 'ready' };
+      throw Error('Unexpected request');
+    });
+    await state.open('mapping');
+    await state.beginPreparation(folder);
+    expect(await state.startVerification()).toBe(false);
+    await state.restoreRecovery();
+    expect(writes).toHaveLength(1);
+    expect(validationReads).toEqual([]);
+    expect(await state.verificationRequest('start')).toBe(true);
+    expect(writes[1]).toEqual(writes[0]);
+    expect(await state.verificationRequest('status')).toBe(false);
+    expect(state.verification()).toBeNull();
+    expect(await state.reviewPreparation()).toBe(false);
+    expect(state.canApprove()).toBe(false);
+  });
   it('reads a lost preparation continuation before an explicit resume and never approves a partial scan', async () => {
     const writes: string[] = [];
     let revision = 1;

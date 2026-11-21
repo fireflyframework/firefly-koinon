@@ -43,7 +43,13 @@ def postgres_reviews(monkeypatch):
     original = fixtures.ApplicationContext
 
     def configured(config):
+        from tests.integrations.content_sources.retained_reader_fixture import (
+            migrate_retained_reader_database,
+        )
+
+        migrate_retained_reader_database(url.set(database=database))
         values = config.to_dict()
+        values["pyfly"]["data"]["relational"]["ddl-auto"] = "none"
         values["pyfly"]["data"]["relational"]["url"] = url.set(
             drivername="postgresql+asyncpg", database=database
         ).render_as_string(hide_password=False)
@@ -92,148 +98,13 @@ async def test_output_authority_runs_outside_primary_transaction(reviews, monkey
     assert b"Reviewed answer" in (await service.download("owner", "north", created.id)).content
 
 
-async def imported_graph(context):
-    from koinon.catalog.entities import CatalogEntry
-    from koinon.integrations.content_sources.entities import PersonalSourceConnection
-    from koinon.integrations.content_sources.import_entities import SourceImportAttempt
-    from koinon.integrations.content_sources.mapping_entities import SourceMapping, SourceObject
-    from koinon.integrations.content_sources.sync_entities import SourceImportedAsset
-    from koinon.knowledge.bulk.entities import BulkBatch, BulkItem
-
-    now = datetime.now(UTC)
-    sessions = context.get_bean(DataSourceRegistry).primary.sessionmaker
-    async with sessions.begin() as session:
-        parent = None
-        for identifier, kind in (
-            ("workspace", "workspace"),
-            ("project", "project"),
-            ("folder", "folder"),
-            ("source", "source"),
-            ("asset", "document"),
-        ):
-            session.add(
-                CatalogEntry(
-                    id=identifier,
-                    tenant_id="north",
-                    kind=kind,
-                    name=identifier,
-                    workspace_id="workspace",
-                    project_id="project",
-                    parent_id=parent,
-                    created_by="owner",
-                )
-            )
-            await session.flush()
-            parent = identifier
-        session.add(
-            PersonalSourceConnection(
-                id="connection",
-                tenant_id="north",
-                owner="owner",
-                provider="google_drive",
-                status="connected",
-                external_subject="remote-owner",
-            )
-        )
-        await session.flush()
-        session.add(
-            SourceMapping(
-                id="mapping",
-                tenant_id="north",
-                owner="owner",
-                connection_id="connection",
-                provider="google_drive",
-                external_subject="remote-owner",
-                issuer="https://accounts.google.com",
-                drive_id="drive",
-                root_id="root",
-                workspace_id="workspace",
-                project_id="project",
-                parent_id="folder",
-                request_json={},
-                request_sha256="a" * 64,
-                status="active",
-                reviewed_at=now,
-            )
-        )
-        await session.flush()
-        session.add(
-            SourceObject(
-                id="object",
-                tenant_id="north",
-                mapping_id="mapping",
-                item_id="file",
-                mapping_revision=1,
-                remote_version="v1",
-            )
-        )
-        session.add(
-            BulkBatch(
-                id="batch",
-                tenant_id="north",
-                subject="owner",
-                workspace_id="workspace",
-                project_id="project",
-                parent_id="folder",
-                key_hash="b" * 64,
-                request_hash="c" * 64,
-                request_json={},
-                total_bytes=1,
-                expires_at=now + timedelta(days=1),
-            )
-        )
-        await session.flush()
-        session.add(
-            BulkItem(
-                id="item",
-                batch_id="batch",
-                ordinal=0,
-                client_item_id="file",
-                filename="file.txt",
-                mode="document",
-                size_bytes=1,
-                sha256="d" * 64,
-                source_id="source",
-                asset_id="asset",
-            )
-        )
-        await session.flush()
-        session.add(
-            SourceImportAttempt(
-                id="attempt",
-                tenant_id="north",
-                mapping_id="mapping",
-                mapping_revision=1,
-                object_id="object",
-                generation=1,
-                intake_item_id="item",
-                provider="google_drive",
-                external_subject="remote-owner",
-                drive_id="drive",
-                remote_item_id="file",
-                remote_version="v1",
-                source_id="source",
-                asset_id="asset",
-                sha256="d" * 64,
-                size_bytes=1,
-            )
-        )
-        await session.flush()
-        session.add(
-            SourceImportedAsset(
-                asset_id="asset", tenant_id="north", source_id="source", initial_attempt_id="attempt"
-            )
-        )
-    return sessions
-
-
 async def test_numbered_page_excludes_imported_titles_before_filter_and_total(reviews):
     from koinon.evidence.entities import EvidenceReview
     from koinon.exports.entities import ExportRecord
     from koinon.exports.repositories import KnowledgeExportRepository
 
     _, _, context = reviews
-    sessions = await imported_graph(context)
+    sessions = context.get_bean(DataSourceRegistry).primary.sessionmaker
     now = datetime.now(UTC)
     async with sessions.begin() as session:
         for identifier, title, manifest in (
@@ -278,15 +149,9 @@ async def test_numbered_page_excludes_imported_titles_before_filter_and_total(re
 async def reader_export(reviews, monkeypatch):
     from types import SimpleNamespace
 
-    from sqlalchemy import update
-
     from koinon.catalog.service import CatalogService
     from koinon.evidence.dtos import SourceReference
-    from koinon.evidence.reviews import digest
-    from koinon.integrations.content_sources.entities import PersonalSourceConnection
-    from koinon.integrations.content_sources.import_entities import SourceImportAttempt
-    from koinon.integrations.content_sources.mapping_entities import SourceMapping, SourceObject
-    from koinon.integrations.content_sources.read_authority import SourceReadAuthority, source_authority
+    from koinon.integrations.content_sources.read_authority import SourceReadAuthority
     from koinon.integrations.content_sources.read_dtos import ReaderSelectionInput
     from koinon.integrations.content_sources.read_repository import SourceReadRepository
     from koinon.integrations.content_sources.read_service import SourceReader
@@ -295,84 +160,12 @@ async def reader_export(reviews, monkeypatch):
         SourceReaderSelectionRepository,
     )
     from koinon.integrations.content_sources.reader_selection_service import SourceReaderSelections
-    from koinon.integrations.content_sources.sync_entities import (
-        SourceImportedVersion,
-        SourceMappingPolicy,
-        SourceSyncState,
-    )
-    from koinon.knowledge.entities import DomainBinding
 
     evidence, snapshots, context = reviews
-    sessions = await imported_graph(context)
-    async with sessions.begin() as session:
-        await session.execute(
-            update(PersonalSourceConnection).values(
-                issuer="https://accounts.google.com",
-                config_fingerprint="f" * 64,
-                scopes=["https://www.googleapis.com/auth/drive.readonly"],
-            )
-        )
-        connection = await session.get(PersonalSourceConnection, "connection")
-        authority, fingerprint = source_authority(connection)
-        session.add(
-            SourceMappingPolicy(
-                id="policy",
-                tenant_id="north",
-                owner="owner",
-                mapping_id="mapping",
-                revision=1,
-                mapping_revision=1,
-                authority_sha256=fingerprint,
-                policy_json={"authority": authority},
-                policy_sha256=digest({"authority": authority}),
-                root_ancestry_json=["root"],
-                review_id="policy-review",
-                review_digest="a" * 64,
-                review_expires_at=datetime.now(UTC) + timedelta(hours=1),
-                accepted_by="owner",
-                accepted_at=datetime.now(UTC),
-            )
-        )
-        await session.flush()
-        session.add(
-            SourceSyncState(
-                mapping_id="mapping", tenant_id="north", accepted_policy_id="policy", enabled=False
-            )
-        )
-        await session.execute(update(SourceMapping).values(config_fingerprint="f" * 64))
-        await session.execute(update(SourceObject).values(state="imported"))
-        await session.execute(
-            update(SourceImportAttempt).values(
-                receipt_json={"version_id": "v1"}, committed_at=datetime.now(UTC)
-            )
-        )
-        session.add(
-            DomainBinding(
-                id="binding",
-                tenant_id="north",
-                catalog_id="asset",
-                workspace_id="workspace",
-                domain="canon",
-                entity_kind="document",
-                native_id="native-doc",
-                native_workspace_id="native-space",
-                created_by="owner",
-            )
-        )
-        session.add(
-            SourceImportedVersion(
-                attempt_id="attempt",
-                tenant_id="north",
-                source_id="source",
-                asset_id="asset",
-                domain="canon",
-                native_workspace_id="native-space",
-                native_source_id="native-doc",
-                native_asset_id="native-doc",
-                native_version_id="v1",
-                extraction_id="extraction",
-            )
-        )
+    sessions = context.get_bean(DataSourceRegistry).primary.sessionmaker
+    from tests.assistants.source_reader_fixture import configure_reader_policy
+
+    await configure_reader_policy(sessions)
 
     class Remote:
         calls = []
@@ -687,7 +480,7 @@ async def test_legacy_counts_resolve_remembered_origins_and_exclude_unknowns(rev
     from koinon.organization_chat.dtos import OrganizationMemoryPolicy
 
     _, _, context = reviews
-    sessions = await imported_graph(context)
+    sessions = context.get_bean(DataSourceRegistry).primary.sessionmaker
     now = datetime.now(UTC)
     async with sessions.begin() as session:
         session.add(

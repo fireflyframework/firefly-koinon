@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Personal delegated grant acquisition with durable one-use and rotation fences."""
 
+import asyncio
 import hashlib
 import secrets
 from dataclasses import dataclass, field, replace
@@ -32,6 +33,14 @@ from koinon.integrations.content_sources.repositories import (
 )
 from koinon.integrations.content_sources.sessions import SourceBrowserSessions
 from koinon.security.authority import primary_authority
+
+
+@dataclass(repr=False)
+class _AuthorizationExchange:
+    connection_id: str
+    revision: int
+    registration: SourceRegistration
+    private: dict = field(repr=False)
 
 
 def _hash(value: str) -> str:
@@ -95,28 +104,21 @@ def connection_view(row: PersonalSourceConnection) -> PersonalConnection:
     return PersonalConnection(row.id, row.provider, row.status, row.revision, account)
 
 
-@service(name="content_sources.connections")
-class SourceConnectionService:
+class SourceReadGrants:
+    """Acquire, rotate and revalidate owner-bound provider credentials."""
+
     def __init__(
         self,
         connections: SourceConnectionRepository,
-        challenges: SourceChallengeRepository,
         vault: SourceCredentialVault,
         registrations: SourceRegistrations,
         catalog: CatalogService,
-        sessions: SourceBrowserSessions,
-        presentation: SourcePresentation,
     ):
-        self.connections, self.challenges = connections, challenges
-        self.vault, self.registrations, self.catalog = vault, registrations, catalog
-        self.sessions = sessions
-        self.presentation = presentation
+        self.connections, self.vault = connections, vault
+        self.registrations, self.catalog = registrations, catalog
 
     def _oauth(self, registration: SourceRegistration):
         return ReadOnlySourceOAuth(registration.config, client_secret=registration.client_secret)
-
-    def _identity(self, registration: SourceRegistration):
-        return SourceIdentityVerifier(registration.config)
 
     async def _authorize(self, actor, tenant):
         _no_remote_unit()
@@ -132,6 +134,126 @@ class SourceConnectionService:
                 await self.catalog._validate_workspace(tenant, workspace)
                 return
         raise AccessDenied("Source connections require current organization access.", code="ACCESS_DENIED")
+
+    @staticmethod
+    def _grant(tokens, *, previous=None, display: SourceDisplayProfile | None = None):
+        refresh = tokens.refresh_token or (previous or {}).get("refresh_token")
+        if not refresh or tokens.expires_in is None or tokens.expires_in <= 0:
+            raise SourceError("reconnect_required")
+        return {
+            "display": (
+                display or SourceDisplayProfile.model_validate((previous or {}).get("display", {}))
+            ).model_dump(),
+            "access_token": tokens.access_token,
+            "refresh_token": refresh,
+            "expires_at": (datetime.now(UTC) + timedelta(seconds=tokens.expires_in)).timestamp(),
+        }
+
+    async def confirm_read_grant(self, actor: str, tenant: str, identifier: str, grant: SourceReadGrant):
+        if (grant.owner, grant.tenant, grant.connection_id) != (actor, tenant, identifier):
+            raise SourceError("access_denied")
+        await self._authorize(actor, tenant)
+        async with primary_authority():
+            await self._member(actor, tenant)
+            row = await self.connections.owned(tenant, actor, identifier)
+            if row is None or row.status != "connected" or connection_view(row).account != grant.account:
+                raise SourceError("access_denied")
+            if (
+                row.config_fingerprint != grant.config_fingerprint
+                or self.registrations.get(row.provider).fingerprint != grant.config_fingerprint
+            ):
+                raise SourceError("reconnect_required")
+            if (
+                row.revision != grant.revision
+                or tuple(row.scopes) != grant.scopes
+                or row.refresh_operation is not None
+            ):
+                raise SourceError("authority_changed")
+
+    async def read_grant(self, actor: str, tenant: str, identifier: str, account: Account) -> SourceReadGrant:
+        await self._authorize(actor, tenant)
+        async with primary_authority(read_only=False):
+            await self._member(actor, tenant)
+            row = await self.connections.owned(tenant, actor, identifier)
+            if row is None or row.status != "connected" or connection_view(row).account != account:
+                raise SourceError("access_denied")
+            registration = self.registrations.get(row.provider)
+            if row.config_fingerprint != registration.fingerprint or row.refresh_operation is not None:
+                raise SourceError("reconnect_required")
+            grant = self.vault.decrypt(tenant, actor, identifier, "grant", row.secret_ciphertext)
+            if grant["expires_at"] > (datetime.now(UTC) + timedelta(seconds=60)).timestamp():
+                return SourceReadGrant(
+                    tenant,
+                    actor,
+                    identifier,
+                    account,
+                    row.revision,
+                    row.config_fingerprint,
+                    tuple(row.scopes),
+                    grant["access_token"],
+                )
+            operation, revision, scopes = str(uuid4()), row.revision, tuple(row.scopes)
+            if not await self.connections.reserve_refresh(
+                tenant, actor, identifier, revision, operation, datetime.now(UTC) + timedelta(seconds=60)
+            ):
+                raise SourceError("reconnect_required")
+        try:
+            _no_remote_unit()
+            async with self._oauth(registration) as oauth:
+                tokens = await oauth.refresh_token(grant["refresh_token"], granted_scopes=scopes)
+            ciphertext = self.vault.encrypt(
+                tenant, actor, identifier, "grant", self._grant(tokens, previous=grant)
+            )
+        except SourceError:
+            raise
+        except Exception:
+            raise SourceError("reconnect_required") from None
+        await self._authorize(actor, tenant)
+        async with primary_authority(read_only=False):
+            await self._member(actor, tenant)
+            self.registrations.require_current(registration)
+            if not await self.connections.complete_refresh(
+                tenant, actor, identifier, revision, operation, ciphertext, (tokens.scope or "").split()
+            ):
+                raise SourceError("reconnect_required")
+            await self.catalog._audit(
+                actor,
+                tenant,
+                "source.refresh_completed",
+                identifier,
+                {"provider": account.provider, "revision": revision + 1, "outcome": "success"},
+            )
+        return SourceReadGrant(
+            tenant,
+            actor,
+            identifier,
+            account,
+            revision + 1,
+            registration.fingerprint,
+            tuple((tokens.scope or "").split()),
+            tokens.access_token,
+        )
+
+
+@service(name="content_sources.connections")
+class SourceConnectionService(SourceReadGrants):
+    def __init__(
+        self,
+        connections: SourceConnectionRepository,
+        challenges: SourceChallengeRepository,
+        vault: SourceCredentialVault,
+        registrations: SourceRegistrations,
+        catalog: CatalogService,
+        sessions: SourceBrowserSessions,
+        presentation: SourcePresentation,
+    ):
+        super().__init__(connections, vault, registrations, catalog)
+        self.challenges = challenges
+        self.sessions = sessions
+        self.presentation = presentation
+
+    def _identity(self, registration: SourceRegistration):
+        return SourceIdentityVerifier(registration.config)
 
     async def begin(
         self, actor: str, tenant: str, session: str, provider: Provider
@@ -155,7 +277,8 @@ class SourceConnectionService:
         )
         async with self._oauth(registration) as oauth:
             url = oauth.authorization_url(state=state, code_challenge=pkce.challenge, nonce=nonce)
-        async with primary_authority(read_only=False):
+        async with asyncio.timeout(5), primary_authority(read_only=False):
+            await self.challenges.bound_transaction()
             await self._member(actor, tenant)
             await self.sessions.require(actor, session)
             self.registrations.require_current(registration)
@@ -197,58 +320,65 @@ class SourceConnectionService:
         )
 
     async def _consume(self, actor, tenant, session, identifier, state):
-        async with primary_authority(read_only=False):
-            await self._member(actor, tenant)
-            challenge = await self.challenges.find_by_id(identifier)
-            if challenge is None or challenge.tenant_id != tenant or challenge.owner != actor:
-                raise SourceError("access_denied")
-            row = await self.connections.owned(tenant, actor, challenge.connection_id)
-            if row is None or row.status != "pending" or row.revision != challenge.connection_revision:
-                raise SourceError("reconnect_required")
-            registration = self.registrations.get(row.provider)
-            if not await self.challenges.consume(
-                tenant,
-                actor,
-                identifier,
-                _hash(session),
-                _hash(state),
-                registration.fingerprint,
-            ):
-                raise SourceError("reconnect_required")
-            private = self.vault.decrypt(tenant, actor, row.id, "authorization", challenge.secret_ciphertext)
-            return row.id, row.revision, registration, private
-
-    @staticmethod
-    def _grant(tokens, *, previous=None, display: SourceDisplayProfile | None = None):
-        refresh = tokens.refresh_token or (previous or {}).get("refresh_token")
-        if not refresh or tokens.expires_in is None or tokens.expires_in <= 0:
-            raise SourceError("reconnect_required")
-        return {
-            "display": (
-                display or SourceDisplayProfile.model_validate((previous or {}).get("display", {}))
-            ).model_dump(),
-            "access_token": tokens.access_token,
-            "refresh_token": refresh,
-            "expires_at": (datetime.now(UTC) + timedelta(seconds=tokens.expires_in)).timestamp(),
-        }
+        private = {}
+        try:
+            async with asyncio.timeout(5), primary_authority(read_only=False):
+                await self.challenges.bound_transaction()
+                await self._member(actor, tenant)
+                challenge = await self.challenges.find_by_id(identifier)
+                if challenge is None or challenge.tenant_id != tenant or challenge.owner != actor:
+                    raise SourceError("access_denied")
+                row = await self.connections.owned(tenant, actor, challenge.connection_id, lock=True)
+                if row is None or row.status != "pending" or row.revision != challenge.connection_revision:
+                    raise SourceError("reconnect_required")
+                registration = self.registrations.get(row.provider)
+                if row.config_fingerprint != registration.fingerprint:
+                    raise SourceError("reconnect_required")
+                challenge = await self.challenges.consume(
+                    tenant,
+                    actor,
+                    identifier,
+                    _hash(session),
+                    _hash(state),
+                    registration.fingerprint,
+                    connection_id=row.id,
+                    revision=row.revision,
+                )
+                if challenge is None:
+                    raise SourceError("reconnect_required")
+                private = self.vault.decrypt(
+                    tenant, actor, row.id, "authorization", challenge.secret_ciphertext
+                )
+                challenge.status, challenge.secret_ciphertext = "exchanging", None
+                await self.challenges._require_session().flush()
+                exchange = _AuthorizationExchange(row.id, row.revision, registration, private)
+            return exchange
+        except BaseException:
+            private.clear()
+            raise
 
     async def complete(
         self, actor: str, tenant: str, session: str, identifier: str, *, state: str, code: str
     ):
         await self.sessions.require(actor, session)
         await self._authorize(actor, tenant)
-        connection_id, revision, registration, private = await self._consume(
-            actor, tenant, session, identifier, state
+        exchange = await self._consume(actor, tenant, session, identifier, state)
+        connection_id, revision, registration = (
+            exchange.connection_id,
+            exchange.revision,
+            exchange.registration,
         )
         # The consumed challenge is committed before any provider call. Unknown outcomes need new consent.
         try:
             _no_remote_unit()
             async with self._oauth(registration) as oauth:
-                tokens = await oauth.exchange_code(code, code_verifier=private["verifier"])
+                tokens = await oauth.exchange_code(code, code_verifier=exchange.private["verifier"])
             if not tokens.id_token:
                 raise SourceError("invalid_identity")
             async with self._identity(registration) as verifier:
-                verified = await verifier.verify_with_profile(tokens.id_token, nonce=private["nonce"])
+                verified = await verifier.verify_with_profile(
+                    tokens.id_token, nonce=exchange.private["nonce"]
+                )
                 account, issuer = verified.account, verifier.issuer
             ciphertext = self.vault.encrypt(
                 tenant, actor, connection_id, "grant", self._grant(tokens, display=verified.display)
@@ -257,8 +387,12 @@ class SourceConnectionService:
             raise
         except Exception:
             raise SourceError("reconnect_required") from None
+        finally:
+            exchange.private.clear()
+            code = ""
         await self._authorize(actor, tenant)
-        async with primary_authority(read_only=False):
+        async with asyncio.timeout(5), primary_authority(read_only=False):
+            await self.challenges.bound_transaction()
             await self._member(actor, tenant)
             await self.sessions.require(actor, session)
             self.registrations.require_current(registration)
@@ -274,7 +408,15 @@ class SourceConnectionService:
                 ciphertext,
             ):
                 raise SourceError("reconnect_required")
-            if not await self.challenges.complete(tenant, actor, identifier, _hash(session)):
+            if not await self.challenges.complete(
+                tenant,
+                actor,
+                identifier,
+                _hash(session),
+                connection_id=connection_id,
+                revision=revision,
+                config_fingerprint=registration.fingerprint,
+            ):
                 raise SourceError("reconnect_required")
             row = await self.connections.owned(tenant, actor, connection_id)
             await self.catalog._audit(
@@ -361,88 +503,3 @@ class SourceConnectionService:
     async def access_token(self, actor: str, tenant: str, identifier: str, account: Account) -> str:
         """Internal reader-bound acquisition; never expose this value through an API DTO."""
         return (await self.read_grant(actor, tenant, identifier, account)).token
-
-    async def confirm_read_grant(self, actor: str, tenant: str, identifier: str, grant: SourceReadGrant):
-        if (grant.owner, grant.tenant, grant.connection_id) != (actor, tenant, identifier):
-            raise SourceError("access_denied")
-        await self._authorize(actor, tenant)
-        async with primary_authority():
-            await self._member(actor, tenant)
-            row = await self.connections.owned(tenant, actor, identifier)
-            if row is None or row.status != "connected" or connection_view(row).account != grant.account:
-                raise SourceError("access_denied")
-            if (
-                row.config_fingerprint != grant.config_fingerprint
-                or self.registrations.get(row.provider).fingerprint != grant.config_fingerprint
-            ):
-                raise SourceError("reconnect_required")
-            if (
-                row.revision != grant.revision
-                or tuple(row.scopes) != grant.scopes
-                or row.refresh_operation is not None
-            ):
-                raise SourceError("authority_changed")
-
-    async def read_grant(self, actor: str, tenant: str, identifier: str, account: Account) -> SourceReadGrant:
-        await self._authorize(actor, tenant)
-        async with primary_authority(read_only=False):
-            await self._member(actor, tenant)
-            row = await self.connections.owned(tenant, actor, identifier)
-            if row is None or row.status != "connected" or connection_view(row).account != account:
-                raise SourceError("access_denied")
-            registration = self.registrations.get(row.provider)
-            if row.config_fingerprint != registration.fingerprint or row.refresh_operation is not None:
-                raise SourceError("reconnect_required")
-            grant = self.vault.decrypt(tenant, actor, identifier, "grant", row.secret_ciphertext)
-            if grant["expires_at"] > (datetime.now(UTC) + timedelta(seconds=60)).timestamp():
-                return SourceReadGrant(
-                    tenant,
-                    actor,
-                    identifier,
-                    account,
-                    row.revision,
-                    row.config_fingerprint,
-                    tuple(row.scopes),
-                    grant["access_token"],
-                )
-            operation, revision, scopes = str(uuid4()), row.revision, tuple(row.scopes)
-            if not await self.connections.reserve_refresh(
-                tenant, actor, identifier, revision, operation, datetime.now(UTC) + timedelta(seconds=60)
-            ):
-                raise SourceError("reconnect_required")
-        try:
-            _no_remote_unit()
-            async with self._oauth(registration) as oauth:
-                tokens = await oauth.refresh_token(grant["refresh_token"], granted_scopes=scopes)
-            ciphertext = self.vault.encrypt(
-                tenant, actor, identifier, "grant", self._grant(tokens, previous=grant)
-            )
-        except SourceError:
-            raise
-        except Exception:
-            raise SourceError("reconnect_required") from None
-        await self._authorize(actor, tenant)
-        async with primary_authority(read_only=False):
-            await self._member(actor, tenant)
-            self.registrations.require_current(registration)
-            if not await self.connections.complete_refresh(
-                tenant, actor, identifier, revision, operation, ciphertext, (tokens.scope or "").split()
-            ):
-                raise SourceError("reconnect_required")
-            await self.catalog._audit(
-                actor,
-                tenant,
-                "source.refresh_completed",
-                identifier,
-                {"provider": account.provider, "revision": revision + 1, "outcome": "success"},
-            )
-        return SourceReadGrant(
-            tenant,
-            actor,
-            identifier,
-            account,
-            revision + 1,
-            registration.fingerprint,
-            tuple((tokens.scope or "").split()),
-            tokens.access_token,
-        )

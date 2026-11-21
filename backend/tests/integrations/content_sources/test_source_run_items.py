@@ -47,7 +47,7 @@ async def history(producer, monkeypatch):
             cursor_ciphertext=None,
         )
     service = value.review.context.get_bean(SourceMappings)
-    original = service.browser._source
+    original = service.browser.source
     denied, checks = {}, []
 
     @asynccontextmanager
@@ -65,7 +65,7 @@ async def history(producer, monkeypatch):
             adapter.get_item = get
             yield adapter
 
-    monkeypatch.setattr(service.browser, "_source", remote)
+    monkeypatch.setattr(service.browser, "source", remote)
     value.status_service, value.denied, value.status_checks = service, denied, checks
     return value
 

@@ -31,6 +31,7 @@ from koinon.integrations.content_sources.sync_entities import (
     SourceSyncRun,
     SourceSyncState,
 )
+from koinon.integrations.content_sources.sync_scheduler_repository import SourceSchedulerRepository
 from koinon.jobs.entities import Job
 from koinon.jobs.errors import JobConflict
 
@@ -57,7 +58,16 @@ async def policies(source_sessions, source_database):
         authority, digest = source_authority(connection)
     now = datetime.now(UTC)
     capture = PolicyCapture(
-        1, authority, digest, ("root",), "b" * 64, True, 0, now, now + timedelta(minutes=15)
+        1,
+        authority,
+        digest,
+        ("root",),
+        "b" * 64,
+        True,
+        0,
+        now,
+        now + timedelta(minutes=15),
+        processing_revision="c" * 64,
     )
     return sessions, capture
 
@@ -225,8 +235,12 @@ async def test_scheduled_occurrence_is_atomic_unique_and_coalesces_missed_interv
         scheduled = await session.get(SourceSyncState, reviewed.mapping_id)
         scheduled.next_run_at, scheduled.revision = due, 2
         policy = await session.get(SourceMappingPolicy, reviewed.policy_id)
-        capture = SyncAuthorityCapture(1, captured.authority_sha256, policy.id, policy.policy_sha256)
-    command = SourceControlInput(operation_id=str(uuid4()), expected_revision=2)
+        capture = SyncAuthorityCapture(
+            1, captured.authority_sha256, policy.id, policy.policy_sha256, captured.processing_revision
+        )
+    async with sessions.begin() as session:
+        (claim,) = await SourceSchedulerRepository(session).claim_due(limit=1, lease_seconds=420)
+    command = SourceControlInput(operation_id=claim.operation_id, expected_revision=2)
     async with sessions.begin() as session:
         result = await SourceControlRepository(session=session).apply(
             "retained",
@@ -237,6 +251,7 @@ async def test_scheduled_occurrence_is_atomic_unique_and_coalesces_missed_interv
             capture=capture,
             at=now,
             _occurrence=due,
+            _claim=claim,
         )
     async with sessions.begin() as session:
         assert (
@@ -249,6 +264,7 @@ async def test_scheduled_occurrence_is_atomic_unique_and_coalesces_missed_interv
                 capture=capture,
                 at=now,
                 _occurrence=due,
+                _claim=claim,
             )
             == result
         )
@@ -257,3 +273,83 @@ async def test_scheduled_occurrence_is_atomic_unique_and_coalesces_missed_interv
         assert run.trigger_kind == "interval" and run.occurrence_key == policy.id + ":" + due.isoformat()
         assert state.next_run_at == due + timedelta(seconds=2700)
         assert len(list((await session.scalars(select(Job))).all())) == 1
+
+
+async def test_policy_replacement_invalidates_outstanding_scheduler_claim(policies):
+    request = review_request().model_copy(update={"schedule": IntervalSchedule(kind="interval", seconds=900)})
+    reviewed = await prepare(policies, request)
+    await accept(policies, reviewed)
+    sessions, _ = policies
+    async with sessions.begin() as session:
+        scheduled = await session.get(SourceSyncState, reviewed.mapping_id)
+        scheduled.next_run_at = datetime.now(UTC) - timedelta(seconds=1)
+        scheduled.revision += 1
+    async with sessions.begin() as session:
+        (old,) = await SourceSchedulerRepository(session).claim_due(limit=1, lease_seconds=420)
+    replacement = await prepare(
+        policies,
+        request.model_copy(update={"operation_id": str(uuid4())}),
+        mapping=reviewed.mapping_id,
+        expected=1,
+    )
+    await accept(policies, replacement)
+    async with sessions.begin() as session:
+        assert not await SourceSchedulerRepository(session).settle_claim(old, success=False)
+        scheduled = await session.get(SourceSyncState, reviewed.mapping_id)
+        assert scheduled.accepted_policy_id == replacement.policy_id
+        assert scheduled.scheduler_claim_token is None and scheduled.scheduler_failure_count == 0
+
+
+@pytest.mark.parametrize("invalid", ["missing", "token", "expired", "operation", "owner"])
+async def test_scheduled_control_requires_exact_unexpired_private_claim(policies, invalid):
+    from sqlalchemy import text
+
+    request = review_request().model_copy(update={"schedule": IntervalSchedule(kind="interval", seconds=900)})
+    reviewed = await prepare(policies, request)
+    await accept(policies, reviewed)
+    sessions, captured = policies
+    async with sessions.begin() as session:
+        scheduled = await session.get(SourceSyncState, reviewed.mapping_id)
+        scheduled.next_run_at = datetime.now(UTC) - timedelta(seconds=1)
+        scheduled.revision += 1
+        policy = await session.get(SourceMappingPolicy, reviewed.policy_id)
+        capture = SyncAuthorityCapture(
+            1, captured.authority_sha256, policy.id, policy.policy_sha256, captured.processing_revision
+        )
+    async with sessions.begin() as session:
+        (claim,) = await SourceSchedulerRepository(session).claim_due(limit=1, lease_seconds=420)
+    command = SourceControlInput(operation_id=claim.operation_id, expected_revision=claim.revision)
+    original = claim
+    if invalid == "missing":
+        claim = None
+    elif invalid == "token":
+        claim = replace(claim, token=uuid4())
+    elif invalid == "operation":
+        command = command.model_copy(update={"operation_id": str(uuid4())})
+    elif invalid == "owner":
+        claim = replace(claim, owner="issuer|bob")
+    else:
+        async with sessions.begin() as session:
+            expired = await session.scalar(
+                text(
+                    "UPDATE koinon_content_sync_states SET "
+                    "scheduler_last_attempt_at=now()-interval '2 seconds',"
+                    "scheduler_claim_until=now()-interval '1 second' RETURNING scheduler_claim_until"
+                )
+            )
+        claim = replace(claim, expires_at=expired)
+    with pytest.raises(JobConflict, match="Source control changed"):
+        async with sessions.begin() as session:
+            await SourceControlRepository(session=session).apply(
+                "retained",
+                "issuer|alice",
+                reviewed.mapping_id,
+                "sync",
+                command,
+                capture=capture,
+                _occurrence=original.occurrence,
+                _claim=claim,
+            )
+    async with sessions() as session:
+        assert list((await session.scalars(select(Job))).all()) == []
+        assert list((await session.scalars(select(SourceSyncRun))).all()) == []

@@ -22,6 +22,7 @@ class Observation:
     task: object
     resolved: dict = field(default_factory=dict)
     resolved_rows: dict = field(default_factory=dict)
+    unproved_metadata_inputs: bool = False
     active: bool = True
 
 
@@ -68,7 +69,29 @@ async def admit_rows(kind, rows):
         raise ServiceUnavailableException(
             "Structured admission changed identities", code="EVIDENCE_UNAVAILABLE"
         )
+    if selected and kind not in {"schema", "table"}:
+        # Current admission does not bind protected metadata payloads to an
+        # immutable ledger record. A pointer or a cited query alone cannot
+        # prove the text that reached a model. Keep that uncertainty sticky.
+        scope.unproved_metadata_inputs = True
     return selected
+
+
+def require_authoring_inputs(*, tenant_id, workspace_id, dataset_id):
+    """Do not manufacture complete lineage from legacy metadata admissions."""
+    scope = current()
+    if scope is None or getattr(scope.observer, "structured_source_operation", None) is None:
+        return
+    if (tenant_id, str(workspace_id), str(dataset_id)) != (
+        scope.tenant_id,
+        scope.workspace_id,
+        scope.dataset_id,
+    ):
+        raise ServiceUnavailableException("Automatic example scope mismatch", code="EVIDENCE_UNAVAILABLE")
+    if scope.unproved_metadata_inputs:
+        raise ServiceUnavailableException(
+            "Automatic example inputs lack immutable provenance", code="EVIDENCE_UNAVAILABLE"
+        )
 
 
 def reject_product_legacy():

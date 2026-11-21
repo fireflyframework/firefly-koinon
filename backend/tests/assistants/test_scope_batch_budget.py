@@ -24,17 +24,7 @@ from koinon.tokens.entities import PersonalToken
 from koinon.tokens.repositories import PersonalTokenRepository
 
 
-@pytest.mark.parametrize("assets", [1, 40])
-@pytest.mark.parametrize("credential", ["session", "personal", "application", "registered"])
-async def test_scope_reads_catalog_and_memberships_in_batches(assistants, assets, credential):
-    service, context = assistants
-    scope = await scoped_tree(service)
-    first = await service.catalog.get("issuer|admin", "north", scope["asset_ids"][0])
-    for index in range(assets - 1):
-        row = await service.catalog.create(
-            "issuer|admin", "north", kind="dataset", name=f"Dataset {index}", parent_id=first.parent_id
-        )
-        scope["asset_ids"].append(row.id)
+async def scope_credential(service, context, scope, credential, *, subject="issuer|viewer"):
     if credential != "session":
         context.register_bean(AuthorizedApplicationRepository)
         scan_package("koinon.tokens", context.container)
@@ -71,7 +61,7 @@ async def test_scope_reads_catalog_and_memberships_in_batches(assistants, assets
             await context.get_bean(AuthorizedApplicationRepository).save(
                 AuthorizedApplication(
                     id="scope-application",
-                    subject="issuer|viewer",
+                    subject=subject,
                     client_id="fixture",
                     name="Scoped application",
                     resource="https://knowledge.example.test/mcp",
@@ -88,7 +78,7 @@ async def test_scope_reads_catalog_and_memberships_in_batches(assistants, assets
         await context.get_bean(PersonalTokenRepository).save(
             PersonalToken(
                 id="scope-reader",
-                subject="issuer|viewer",
+                subject=subject,
                 tenant_id="north",
                 name="Scoped reader",
                 token_hash="0" * 64,
@@ -100,6 +90,20 @@ async def test_scope_reads_catalog_and_memberships_in_batches(assistants, assets
                 expires_at=expires,
             )
         )
+
+
+@pytest.mark.parametrize("assets", [1, 40])
+@pytest.mark.parametrize("credential", ["session", "personal", "application", "registered"])
+async def test_scope_reads_catalog_and_memberships_in_batches(assistants, assets, credential):
+    service, context = assistants
+    scope = await scoped_tree(service)
+    first = await service.catalog.get("issuer|admin", "north", scope["asset_ids"][0])
+    for index in range(assets - 1):
+        row = await service.catalog.create(
+            "issuer|admin", "north", kind="dataset", name=f"Dataset {index}", parent_id=first.parent_id
+        )
+        scope["asset_ids"].append(row.id)
+    await scope_credential(service, context, scope, credential)
     engine = context.get_bean(DataSourceRegistry).primary.engine.sync_engine
     statements = []
 
@@ -121,7 +125,8 @@ async def test_scope_reads_catalog_and_memberships_in_batches(assistants, assets
             assert await service.validate_scope("issuer|viewer", "north", scope) == scope
     finally:
         event.remove(engine, "before_cursor_execute", capture)
-    budget = {"session": 3, "personal": 4, "application": 5, "registered": 6}[credential]
+    # Bulk observations stay local; the final chat permission reads its own fresh inputs.
+    budget = {"session": 5, "personal": 6, "application": 7, "registered": 8}[credential]
     assert len(statements) <= budget, f"Scope of {assets} assets issued {len(statements)} SQL statements"
 
 

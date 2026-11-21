@@ -11,10 +11,17 @@ import sqlalchemy as sa
 from alembic import command
 from psycopg import sql
 from psycopg.types.json import Json
+from test_connection_lifecycle import lifecycle as lifecycle
+from test_mapping_policy_service import empty_listing as empty_listing
+from test_mapping_review import review as review
 from test_source_concurrency_postgres import source_sessions as source_sessions
 from test_source_concurrency_postgres import wait_for_blocked_connection
 from test_source_migration_postgres import ROOT, load, upgrade_sources
 from test_source_migration_postgres import source_database as source_database
+from test_sync_publication_service import claimed_source_file as claimed_source_file
+from test_sync_publication_service import producer as producer
+from test_sync_publication_service import source_ack_port
+from test_sync_publication_service import source_files as source_files
 
 pytestmark = pytest.mark.integration
 OWNER = "issuer|alice"
@@ -31,6 +38,42 @@ TABLES = (
     "koinon_content_reader_selections",
     "koinon_content_reader_operations",
 )
+
+
+async def test_operational_history_starts_unknown_without_reclassifying_old_runs(source_sessions):
+    _, uri = source_sessions
+    with psycopg.connect(uri) as connection:
+        policy(connection)
+        state(connection)
+        job_and_run(connection, "legacy-success")
+        connection.execute(
+            "UPDATE koinon_content_sync_runs SET status='succeeded',finished_at=now() "
+            "WHERE id='legacy-success'"
+        )
+        columns = {
+            row[0]
+            for row in connection.execute(
+                "SELECT column_name FROM information_schema.columns "
+                "WHERE table_schema='public' AND table_name='koinon_content_sync_runs'"
+            )
+        }
+        assert {
+            "source_checked_at",
+            "source_check_kind",
+            "completion_outcome",
+            "completion_evidence_version",
+            "telemetry_revision",
+            "processing_revision",
+        } <= columns
+        assert connection.execute(
+            "SELECT source_checked_at,source_check_kind,completion_outcome,"
+            "completion_evidence_version,telemetry_revision,processing_revision "
+            "FROM koinon_content_sync_runs WHERE id='legacy-success'"
+        ).fetchone() == (None, None, None, None, 1, None)
+        assert connection.execute(
+            "SELECT last_complete_check_run_id,last_successful_sync_run_id "
+            "FROM koinon_content_sync_states WHERE mapping_id='mapping'"
+        ).fetchone() == (None, None)
 
 
 async def test_sync_schema_matches_entities_and_runtime_cannot_destroy_origins(
@@ -160,6 +203,7 @@ def policy(
     accepted=True,
     ancestry=None,
     authority_sha256="a" * 64,
+    policy_json=None,
 ):
     connection.execute(
         (
@@ -167,7 +211,7 @@ def policy(
             "mapping_revision,authority_sha256,policy_json,policy_sha256,root_ancestry_json,"
             "review_id,review_digest,review_expires_at,accepted_by,accepted_session_hash,"
             "accepted_operation_id,accepted_at,created_at) "
-            "VALUES(%s,%s,%s,%s,1,1,%s,'{}',%s,%s,%s,%s,now()+interval '1 day',%s,%s,%s,%s,now())"
+            "VALUES(%s,%s,%s,%s,1,1,%s,%s,%s,%s,%s,%s,now()+interval '1 day',%s,%s,%s,%s,now())"
         ),
         (
             "policy-" + mapping,
@@ -175,6 +219,7 @@ def policy(
             OWNER,
             mapping,
             authority_sha256,
+            Json(policy_json or {}),
             "b" * 64,
             Json(ancestry or ["root"]),
             "review-" + mapping,
@@ -237,7 +282,9 @@ def accept_policy(connection, mapping="mapping", *, tenant="retained"):
 
 def state(connection, mapping="mapping", *, tenant="retained", enabled=True):
     connection.execute(
-        "INSERT INTO koinon_content_sync_states VALUES(%s,%s,%s,%s,1,now(),NULL,0,0,now())",
+        "INSERT INTO koinon_content_sync_states(mapping_id,tenant_id,accepted_policy_id,enabled,"
+        "revision,next_run_at,cursor_ciphertext,scan_generation,last_complete_scan_generation,updated_at) "
+        "VALUES(%s,%s,%s,%s,1,now(),NULL,0,0,now())",
         (mapping, tenant, "policy-" + mapping, enabled),
     )
 
@@ -253,7 +300,20 @@ def clone_mapping(connection, identifier, *, root="child", tenant="retained", ac
     )
 
 
-def job_and_run(connection, identifier, *, mapping="mapping", tenant="retained"):
+def job_and_run(
+    connection,
+    identifier,
+    *,
+    mapping="mapping",
+    tenant="retained",
+    processing_revision=None,
+    trigger_kind="manual",
+    retry_of_run_id=None,
+):
+    processing_column = ",processing_revision" if processing_revision is not None else ""
+    processing_value = ",%s" if processing_revision is not None else ""
+    retry_column = ",retry_of_run_id" if retry_of_run_id is not None else ""
+    retry_value = ",%s" if retry_of_run_id is not None else ""
     connection.execute(
         (
             "INSERT INTO lattice_jobs(id,tenant_id,resource_id,kind,idempotency_key,"
@@ -268,23 +328,499 @@ def job_and_run(connection, identifier, *, mapping="mapping", tenant="retained")
             "INSERT INTO koinon_content_sync_runs(id,tenant_id,mapping_id,policy_id,"
             "mapping_revision,connection_revision,job_id,trigger_kind,operation_id,"
             "payload_sha256,status,page_sequence,scan_generation,enumeration_complete,"
-            "counters_json,created_at,updated_at) "
-            "VALUES(%s,%s,%s,%s,1,1,%s,'manual',%s,%s,'queued',0,1,false,'{}',now(),now())"
+            f"counters_json,created_at,updated_at{processing_column}{retry_column}) "
+            f"VALUES(%s,%s,%s,%s,1,1,%s,%s,%s,%s,'queued',0,1,false,'{{}}',now(),now(){processing_value}{retry_value})"
         ),
-        (identifier, tenant, mapping, "policy-" + mapping, "job-" + identifier, identifier, "b" * 64),
+        (
+            identifier,
+            tenant,
+            mapping,
+            "policy-" + mapping,
+            "job-" + identifier,
+            trigger_kind,
+            identifier,
+            "b" * 64,
+        )
+        + ((processing_revision,) if processing_revision is not None else ())
+        + ((retry_of_run_id,) if retry_of_run_id is not None else ()),
     )
 
 
+def settle_operational(connection, identifier="operational", *, outcome="no_changes", refs=True, job=True):
+    connection.execute(
+        "UPDATE koinon_content_sync_runs SET status='succeeded',finished_at=now(),"
+        "enumeration_complete=true,source_checked_at=now(),source_check_kind='full',"
+        "completion_outcome=%s,completion_evidence_version=%s WHERE id=%s",
+        (outcome, 1 if outcome is not None else None, identifier),
+    )
+    if refs:
+        connection.execute(
+            "UPDATE koinon_content_sync_states SET last_complete_check_run_id=%s,"
+            "last_successful_sync_run_id=%s WHERE mapping_id='mapping'",
+            (identifier, identifier if outcome is not None else None),
+        )
+    if job:
+        connection.execute("UPDATE lattice_jobs SET status='succeeded' WHERE id=%s", ("job-" + identifier,))
+
+
+async def test_operational_settlement_is_atomic_and_terminal_facts_are_immutable(source_sessions):
+    _, uri = source_sessions
+    with psycopg.connect(uri) as connection:
+        policy(connection)
+        state(connection)
+        job_and_run(connection, "operational", processing_revision="a" * 64)
+    for missing in ("refs", "job"):
+        with (
+            psycopg.connect(uri) as connection,
+            pytest.raises(psycopg.errors.CheckViolation),
+            connection.transaction(),
+        ):
+            settle_operational(connection, **{missing: False})
+        with psycopg.connect(uri) as reader:
+            assert reader.execute(
+                "SELECT status,source_checked_at FROM koinon_content_sync_runs"
+            ).fetchone() == ("queued", None)
+    with psycopg.connect(uri) as connection:
+        settle_operational(connection)
+    with psycopg.connect(uri) as connection:
+        assert connection.execute(
+            "SELECT completion_outcome,telemetry_revision FROM koinon_content_sync_runs"
+        ).fetchone() == ("no_changes", 1)
+        for column, value in (
+            ("source_checked_at", "NULL"),
+            ("completion_outcome", "'changes_applied'"),
+            ("processing_revision", "NULL"),
+            ("finished_at", "now()+interval '1 second'"),
+            ("telemetry_revision", "0"),
+        ):
+            with pytest.raises(psycopg.errors.CheckViolation), connection.transaction():
+                connection.execute(
+                    sql.SQL("UPDATE koinon_content_sync_runs SET {}={}").format(
+                        sql.Identifier(column), sql.SQL(value)
+                    )
+                )
+
+
+async def test_operational_success_requires_complete_immutable_observed_evidence(source_sessions):
+    _, uri = source_sessions
+    with psycopg.connect(uri) as connection:
+        policy(connection)
+        state(connection)
+        job_and_run(connection, "operational", processing_revision="a" * 64)
+        work_and_observation(connection, run="operational")
+        connection.execute("UPDATE koinon_content_sync_runs SET page_sequence=1 WHERE id='operational'")
+    with (
+        psycopg.connect(uri) as connection,
+        pytest.raises(psycopg.errors.CheckViolation),
+        connection.transaction(),
+    ):
+        settle_operational(connection)
+    with psycopg.connect(uri) as connection:
+        values = ("retained", "mapping", "operational", "work", "origin", 1, "skipped", False)
+        statement = (
+            "INSERT INTO koinon_content_sync_completion_evidence"
+            "(tenant_id,mapping_id,run_id,work_id,object_id,generation,outcome,changed) "
+            "VALUES(%s,%s,%s,%s,%s,%s,%s,%s)"
+        )
+        assert connection.execute(statement, values).rowcount == 1
+        assert connection.execute(statement, values).rowcount == 0
+        with pytest.raises(psycopg.errors.CheckViolation), connection.transaction():
+            connection.execute(statement, (*values[:-2], "retired", True))
+        settle_operational(connection)
+    with psycopg.connect(uri) as connection:
+        for action in (
+            "UPDATE koinon_content_sync_completion_evidence SET outcome='unchanged'",
+            "DELETE FROM koinon_content_sync_completion_evidence",
+            "TRUNCATE koinon_content_sync_completion_evidence",
+        ):
+            with pytest.raises(psycopg.errors.CheckViolation), connection.transaction():
+                connection.execute(action)
+        assert connection.execute("SELECT completion_outcome FROM koinon_content_sync_runs").fetchone() == (
+            "no_changes",
+        )
+        with pytest.raises(psycopg.errors.CheckViolation), connection.transaction():
+            connection.execute(
+                "INSERT INTO koinon_content_sync_observations SELECT "
+                "(jsonb_populate_record(NULL::koinon_content_sync_observations,"
+                'to_jsonb(o)||\'{"id":"late","item_sequence":1}\'::jsonb)).* '
+                "FROM koinon_content_sync_observations o"
+            )
+
+
+async def test_operational_complete_check_does_not_imply_success(source_sessions):
+    _, uri = source_sessions
+    with psycopg.connect(uri) as connection:
+        policy(connection)
+        state(connection)
+        job_and_run(connection, "operational", processing_revision="a" * 64)
+        work_and_observation(connection, run="operational")
+        connection.execute("UPDATE koinon_content_sync_runs SET page_sequence=1")
+        settle_operational(connection, outcome=None)
+    with psycopg.connect(uri) as connection:
+        assert connection.execute(
+            "SELECT r.status,r.source_check_kind,r.completion_outcome,s.last_complete_check_run_id,"
+            "s.last_successful_sync_run_id FROM koinon_content_sync_runs r "
+            "JOIN koinon_content_sync_states s ON s.mapping_id=r.mapping_id"
+        ).fetchone() == ("succeeded", "full", None, "operational", None)
+
+
+async def test_operational_reference_rejects_foreign_mapping_and_unqualified_run(source_sessions):
+    _, uri = source_sessions
+    with psycopg.connect(uri) as connection:
+        policy(connection)
+        state(connection)
+        job_and_run(connection, "own", processing_revision="a" * 64)
+        clone_mapping(connection, "other")
+        policy(connection, "other", ancestry=["child"])
+        job_and_run(connection, "foreign", mapping="other", processing_revision="a" * 64)
+        for run_id in ("own", "foreign"):
+            for column in ("last_complete_check_run_id", "last_successful_sync_run_id"):
+                with pytest.raises(psycopg.errors.CheckViolation), connection.transaction():
+                    connection.execute(
+                        sql.SQL(
+                            "UPDATE koinon_content_sync_states SET {}=%s WHERE mapping_id='mapping'"
+                        ).format(sql.Identifier(column)),
+                        (run_id,),
+                    )
+        assert connection.execute(
+            "SELECT last_complete_check_run_id,last_successful_sync_run_id FROM koinon_content_sync_states"
+        ).fetchone() == (None, None)
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("source_check_kind", "'full'"),
+        ("completion_outcome", "'no_changes'"),
+        ("completion_evidence_version", "1"),
+    ],
+)
+async def test_operational_partial_fact_is_rejected(source_sessions, field, value):
+    _, uri = source_sessions
+    with psycopg.connect(uri) as connection:
+        policy(connection)
+        state(connection)
+        job_and_run(connection, "operational", processing_revision="a" * 64)
+        with pytest.raises(psycopg.errors.CheckViolation), connection.transaction():
+            connection.execute(
+                sql.SQL("UPDATE koinon_content_sync_runs SET {}={}").format(
+                    sql.Identifier(field), sql.SQL(value)
+                )
+            )
+
+
+def seed_operational_mapping(connection):
+    connection.execute(
+        "INSERT INTO koinon_content_connections(id,tenant_id,owner,provider,status,revision,"
+        "config_fingerprint,scopes,created_at,updated_at) "
+        "VALUES('connection','retained',%s,'google_drive','connected',1,'','[]',now(),now())",
+        (OWNER,),
+    )
+    connection.execute(
+        "INSERT INTO koinon_content_mappings(id,tenant_id,owner,connection_id,provider,"
+        "external_subject,issuer,config_fingerprint,drive_id,root_id,workspace_id,project_id,"
+        "parent_id,request_json,request_sha256,status,revision,reviewed_at,created_at,updated_at) "
+        "VALUES('mapping','retained',%s,'connection','google_drive','subject','issuer','',"
+        "'drive','root','space','project','parent','{}',%s,'active',1,now(),now(),now())",
+        (OWNER, "a" * 64),
+    )
+    policy(connection)
+    state(connection)
+
+
+def test_operational_forward_upgrade_preserves_legacy_unknowns(source_database):
+    target, _, engine = source_database
+    with engine.connect() as connection:
+        config = load("deploy/migrate.py").history_config(
+            "native", ROOT / "deploy/migrations/native_versions", connection
+        )
+        command.upgrade(config, "koinon_0062_memory_writer_roles")
+        connection.commit()
+    with psycopg.connect(target.render_as_string(hide_password=False)) as connection:
+        seed_operational_mapping(connection)
+        job_and_run(connection, "historical")
+        connection.execute("UPDATE koinon_content_sync_runs SET status='succeeded',finished_at=now()")
+        before = connection.execute("SELECT to_jsonb(r) FROM koinon_content_sync_runs r").fetchone()[0]
+    upgrade_sources(engine)
+    assert "ix_content_completion_attempt" in {
+        index["name"] for index in sa.inspect(engine).get_indexes("koinon_content_sync_completion_evidence")
+    }
+    with psycopg.connect(target.render_as_string(hide_password=False)) as connection:
+        after = connection.execute("SELECT to_jsonb(r) FROM koinon_content_sync_runs r").fetchone()[0]
+        assert {key: after[key] for key in before} == before
+        assert after["telemetry_revision"] == 0
+        assert {
+            key: value for key, value in after.items() if key not in before and key != "telemetry_revision"
+        } == {
+            "source_checked_at": None,
+            "source_check_kind": None,
+            "completion_outcome": None,
+            "completion_evidence_version": None,
+            "executor_row_lock": None,
+            "processing_revision": None,
+        }
+        with pytest.raises(psycopg.errors.CheckViolation), connection.transaction():
+            connection.execute(
+                "UPDATE koinon_content_sync_runs SET source_check_kind='full',source_checked_at=finished_at"
+            )
+
+
+def test_operational_fresh_metadata_installs_equivalent_guards(source_database):
+    from pyfly.data.relational.sqlalchemy import Base
+
+    from koinon.integrations.content_sources import mapping_validation_entities, sync_entities
+
+    target, _, _ = source_database
+    name = "source_operational_metadata_" + uuid4().hex[:12]
+    url = target.set(database=name)
+    engine = sa.create_engine(url.set(drivername="postgresql+psycopg"))
+    with psycopg.connect(target.render_as_string(hide_password=False), autocommit=True) as owner:
+        owner.execute(
+            sql.SQL("CREATE DATABASE {} TEMPLATE template0 ENCODING 'UTF8'").format(sql.Identifier(name))
+        )
+    try:
+        selected = {
+            sync_entities.SourceSyncCompletionEvidence.__table__,
+            sync_entities.SourceSyncState.__table__,
+            sync_entities.SourceSyncObservation.__table__,
+            mapping_validation_entities.SourceMappingValidation.__table__,
+        }
+        pending = list(selected)
+        while pending:
+            for key in pending.pop().foreign_keys:
+                table = key.column.table
+                if table not in selected:
+                    selected.add(table)
+                    pending.append(table)
+        Base.metadata.create_all(engine, tables=list(selected))
+        assert "ix_content_completion_attempt" in {
+            index["name"]
+            for index in sa.inspect(engine).get_indexes("koinon_content_sync_completion_evidence")
+        }
+        with psycopg.connect(url.render_as_string(hide_password=False)) as connection:
+            connection.execute(
+                "INSERT INTO lattice_tenants(id,name,created_at) VALUES('retained','Retained',now())"
+            )
+            seed_operational_mapping(connection)
+            job_and_run(connection, "operational", processing_revision="a" * 64)
+            settle_operational(connection)
+        with psycopg.connect(url.render_as_string(hide_password=False)) as connection:
+            assert connection.execute(
+                "SELECT completion_outcome FROM koinon_content_sync_runs"
+            ).fetchone() == ("no_changes",)
+            with pytest.raises(psycopg.errors.CheckViolation), connection.transaction():
+                connection.execute("UPDATE koinon_content_sync_runs SET completion_outcome='changes_applied'")
+    finally:
+        engine.dispose()
+        with psycopg.connect(target.render_as_string(hide_password=False), autocommit=True) as owner:
+            owner.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(name)))
+
+
+async def test_operational_latest_history_uses_candidate_index(source_sessions, record_property):
+    _, uri = source_sessions
+    with psycopg.connect(uri) as connection:
+        policy(connection)
+        state(connection)
+        job_and_run(connection, "operational", processing_revision="a" * 64)
+        connection.execute(
+            "INSERT INTO lattice_jobs SELECT (jsonb_populate_record(NULL::lattice_jobs,"
+            "to_jsonb(j)||jsonb_build_object('id','history-job-'||n,'idempotency_key','history-'||n))).* "
+            "FROM lattice_jobs j CROSS JOIN generate_series(1,10000) n WHERE j.id='job-operational'"
+        )
+        connection.execute(
+            "INSERT INTO koinon_content_sync_runs SELECT "
+            "(jsonb_populate_record(NULL::koinon_content_sync_runs,to_jsonb(r)||jsonb_build_object("
+            "'id','history-'||n,'job_id','history-job-'||n,'operation_id','history-'||n,'status','failed',"
+            "'created_at',r.created_at+n*interval '1 second'))).* "
+            "FROM koinon_content_sync_runs r CROSS JOIN generate_series(1,10000) n WHERE r.id='operational'"
+        )
+        connection.execute("ANALYZE koinon_content_sync_runs")
+        query = (
+            "SELECT id FROM koinon_content_sync_runs WHERE tenant_id='retained' "
+            "AND mapping_id='mapping' ORDER BY created_at DESC,id DESC LIMIT 1"
+        )
+        plan = connection.execute("EXPLAIN(ANALYZE,BUFFERS,FORMAT JSON) " + query).fetchone()[0][0]
+        record_property("operational_latest_plan", plan)
+        assert connection.execute(query).fetchone() == ("history-10000",)
+        assert "Seq Scan" not in str(plan)
+        assert "ix_content_run_history" in str(plan)
+        assert plan["Plan"]["Actual Rows"] == 1
+
+
+async def test_operational_evidence_batches_are_bounded_and_use_run_index(source_sessions, record_property):
+    _, uri = source_sessions
+    with psycopg.connect(uri) as connection:
+        policy(connection)
+        state(connection)
+        job_and_run(connection, "operational", processing_revision="a" * 64)
+        work_and_observation(connection, run="operational")
+        connection.execute(
+            "INSERT INTO koinon_content_objects SELECT "
+            "(jsonb_populate_record(NULL::koinon_content_objects,to_jsonb(o)||jsonb_build_object("
+            "'id','batch-object-'||n,'item_id','batch-item-'||n))).* "
+            "FROM koinon_content_objects o CROSS JOIN generate_series(1,501) n WHERE o.id='origin'"
+        )
+        connection.execute(
+            "INSERT INTO koinon_content_sync_work SELECT "
+            "(jsonb_populate_record(NULL::koinon_content_sync_work,to_jsonb(w)||jsonb_build_object("
+            "'id','batch-work-'||n,'object_id','batch-object-'||n))).* "
+            "FROM koinon_content_sync_work w CROSS JOIN generate_series(1,501) n WHERE w.id='work'"
+        )
+        connection.execute(
+            "INSERT INTO koinon_content_sync_observations SELECT "
+            "(jsonb_populate_record(NULL::koinon_content_sync_observations,to_jsonb(o)||jsonb_build_object("
+            "'id','batch-observation-'||n,'object_id','batch-object-'||n,'work_id','batch-work-'||n,"
+            "'item_sequence',n))).* FROM koinon_content_sync_observations o "
+            "CROSS JOIN generate_series(1,501) n WHERE o.id='observation'"
+        )
+        connection.execute("UPDATE koinon_content_sync_runs SET page_sequence=1")
+        insert = (
+            "INSERT INTO koinon_content_sync_completion_evidence"
+            "(tenant_id,mapping_id,run_id,work_id,object_id,generation,outcome,changed) "
+            "SELECT tenant_id,mapping_id,run_id,work_id,object_id,generation,'skipped',false "
+            "FROM koinon_content_sync_observations WHERE run_id='operational' ORDER BY id LIMIT %s"
+        )
+        with pytest.raises(psycopg.errors.CheckViolation), connection.transaction():
+            connection.execute(insert, (501,))
+        assert connection.execute(
+            "SELECT count(*) FROM koinon_content_sync_completion_evidence"
+        ).fetchone() == (0,)
+        assert connection.execute(insert, (500,)).rowcount == 500
+        connection.execute("ANALYZE koinon_content_sync_completion_evidence")
+        connection.execute("ANALYZE koinon_content_sync_observations")
+        # A candidate run lookup is selective among actual unrelated run IDs.
+        query = (
+            "SELECT work_id FROM koinon_content_sync_observations WHERE tenant_id='retained' "
+            "AND mapping_id='mapping' AND run_id='unrelated-run'"
+        )
+        plan = connection.execute("EXPLAIN(ANALYZE,BUFFERS,FORMAT JSON) " + query).fetchone()[0][0]
+        record_property("operational_observed_work_plan", plan)
+        assert "Seq Scan" not in str(plan)
+        assert "ix_content_observation_run_work" in str(plan)
+
+
+async def test_operational_policy_change_wins_before_stale_settlement(source_sessions):
+    _, uri = source_sessions
+    with psycopg.connect(uri) as connection:
+        policy(connection)
+        state(connection)
+        job_and_run(connection, "operational", processing_revision="a" * 64)
+        connection.commit()
+        operation, receipt = str(uuid4()), str(uuid4())
+        connection.execute(
+            "INSERT INTO koinon_content_policies SELECT "
+            "(jsonb_populate_record(NULL::koinon_content_policies,to_jsonb(p)||%s::jsonb)).* "
+            "FROM koinon_content_policies p WHERE id='policy-mapping'",
+            (Json({"id": "next-policy", "revision": 2, "accepted_operation_id": operation}),),
+        )
+        connection.execute(
+            "INSERT INTO koinon_content_policy_operations SELECT "
+            "(jsonb_populate_record(NULL::koinon_content_policy_operations,to_jsonb(o)||%s::jsonb||"
+            "jsonb_build_object('result_json',o.result_json::jsonb||%s::jsonb))).* "
+            "FROM koinon_content_policy_operations o WHERE policy_id='policy-mapping'",
+            (
+                Json(
+                    {
+                        "id": receipt,
+                        "operation_id": operation,
+                        "policy_id": "next-policy",
+                        "expected_policy_revision": 2,
+                        "result_policy_revision": 2,
+                    }
+                ),
+                Json(
+                    {
+                        "receipt_id": receipt,
+                        "operation_id": operation,
+                        "policy_id": "next-policy",
+                        "expected_policy_revision": 2,
+                        "result_policy_revision": 2,
+                    }
+                ),
+            ),
+        )
+    first = await psycopg.AsyncConnection.connect(uri)
+    second = await psycopg.AsyncConnection.connect(uri, application_name="stale-operational-settlement")
+    task = None
+    try:
+        await first.execute(
+            "UPDATE koinon_content_sync_states SET accepted_policy_id='next-policy',revision=revision+1"
+        )
+        task = asyncio.create_task(
+            second.execute(
+                "UPDATE koinon_content_sync_runs SET status='succeeded',finished_at=now(),"
+                "enumeration_complete=true,source_checked_at=now(),source_check_kind='full' "
+                "WHERE id='operational'"
+            )
+        )
+        await wait_for_blocked_connection(uri, "stale-operational-settlement")
+        await first.commit()
+        with pytest.raises(psycopg.errors.CheckViolation):
+            await task
+        await second.rollback()
+        with psycopg.connect(uri) as reader:
+            assert reader.execute(
+                "SELECT status,source_checked_at FROM koinon_content_sync_runs"
+            ).fetchone() == ("queued", None)
+    finally:
+        if task is not None and not task.done():
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+        await first.close()
+        await second.close()
+
+
+@pytest.mark.parametrize(
+    "function,behavior",
+    [
+        (
+            "koinon_content_guard_operational_run",
+            test_operational_settlement_is_atomic_and_terminal_facts_are_immutable,
+        ),
+        (
+            "koinon_content_guard_operational_settlement",
+            test_operational_settlement_is_atomic_and_terminal_facts_are_immutable,
+        ),
+        (
+            "koinon_content_guard_completion_evidence",
+            test_operational_success_requires_complete_immutable_observed_evidence,
+        ),
+    ],
+)
+async def test_operational_behavior_detects_guard_removal(source_sessions, function, behavior):
+    _, uri = source_sessions
+    with psycopg.connect(uri) as connection:
+        assert connection.execute("SELECT current_database()").fetchone()[0].startswith("source_schema_")
+        if function == "koinon_content_guard_completion_evidence":
+            original = connection.execute(
+                "SELECT pg_get_functiondef(%s::regprocedure)", ("public." + function + "()",)
+            ).fetchone()[0]
+            clause = "RAISE EXCEPTION 'completion evidence is append-only' USING ERRCODE='23514';"
+            assert original.count(clause) == 1
+            connection.execute(original.replace(clause, "RETURN NEW;", 1))
+        else:
+            connection.execute(
+                sql.SQL(
+                    "CREATE OR REPLACE FUNCTION public.{}() RETURNS trigger LANGUAGE plpgsql AS "
+                    "$$ BEGIN RETURN NEW; END $$"
+                ).format(sql.Identifier(function))
+            )
+    with pytest.raises((pytest.fail.Exception, AssertionError)):
+        await behavior(source_sessions)
+
+
 async def opposing_write(uri, application, winner, loser, *, rejected=True):
-    """The second connection is observed blocked before the first commits."""
+    """A competing mutation retries after the integrity fence holder commits."""
     first = await psycopg.AsyncConnection.connect(uri)
     second = await psycopg.AsyncConnection.connect(uri, application_name=application)
     task = None
     try:
         await first.execute(*winner)
-        task = asyncio.create_task(second.execute(*loser))
-        await wait_for_blocked_connection(uri, application)
+        with pytest.raises(psycopg.errors.LockNotAvailable):
+            await second.execute(*loser)
+        await second.rollback()
         await first.commit()
+        task = asyncio.create_task(second.execute(*loser))
         if rejected:
             with pytest.raises(psycopg.errors.CheckViolation):
                 await task
@@ -399,6 +935,7 @@ async def test_active_run_admission_and_generation_cas_have_one_winner(source_se
                         "operation_id": "third",
                         "status": "queued",
                         "finished_at": None,
+                        "telemetry_revision": 0,
                     }
                 ),
             ),
@@ -414,6 +951,7 @@ async def test_active_run_admission_and_generation_cas_have_one_winner(source_se
                             "operation_id": "fourth",
                             "status": "queued",
                             "finished_at": None,
+                            "telemetry_revision": 0,
                         }
                     ),
                 ),
@@ -466,7 +1004,7 @@ async def test_reader_conflicting_put_and_abandoned_snapshot_cannot_advance(sour
         # A crash/bug omitting the header cannot leave a future snapshot committed.
 
 
-def work_and_observation(connection, identifier="observation", run="first"):
+def work_and_observation(connection, identifier="observation", run="first", *, event=None):
     connection.execute(
         (
             "INSERT INTO koinon_content_sync_work(id,tenant_id,mapping_id,object_id,"
@@ -480,9 +1018,9 @@ def work_and_observation(connection, identifier="observation", run="first"):
     connection.execute(
         (
             "INSERT INTO koinon_content_sync_observations VALUES(%s,'retained','mapping',%s,"
-            "1,0,'origin',1,'v1','{}',%s,'work',now())"
+            "1,0,'origin',1,'v1',%s,%s,'work',now())"
         ),
-        (identifier, run, "a" * 64),
+        (identifier, run, Json(event or {}), "a" * 64),
     )
 
 
@@ -527,51 +1065,78 @@ def attempt(connection):
     )
 
 
-async def test_import_marker_and_exact_receipt_are_immutable_and_roll_back_together(
-    source_sessions, source_database
-):
-    _, uri = source_sessions
-    _, role, _ = source_database
-    receipt = {
-        "domain": "canon",
-        "native_workspace_id": "native-space",
-        "native_source_id": "native-source",
-        "native_asset_id": "native-document",
-        "source_version_id": "native-version",
-        "extraction_id": "extraction",
-        "sha256": "d" * 64,
-        "size_bytes": 7,
-    }
-    version = (
-        "INSERT INTO koinon_content_imported_versions VALUES('attempt','retained',"
-        "'source','asset','canon','native-space','native-source','native-document',"
-        "'native-version','extraction',now())"
-    )
+async def assert_import_marker_integrity(current, source_database, *, mutation=None):
+    target, role, _ = source_database
+    uri = target.set(drivername="postgresql").render_as_string(hide_password=False)
+    lease = current.lease
+    port, receipt = await source_ack_port(current)
     with psycopg.connect(uri) as connection:
-        attempt(connection)
+        attempt_id = connection.execute(
+            "SELECT id FROM koinon_content_imports WHERE intake_item_id=%s", (lease.item_id,)
+        ).fetchone()[0]
         with pytest.raises(psycopg.errors.CheckViolation), connection.transaction():
             connection.execute(
-                "INSERT INTO koinon_content_imported_assets VALUES('asset','retained','source',"
-                "'missing-attempt',now())"
+                "INSERT INTO koinon_content_imported_assets VALUES(%s,%s,%s,'missing-attempt',now())",
+                (lease.asset_id, lease.tenant_id, lease.source_id),
             )
-        connection.execute(
-            "INSERT INTO koinon_content_imported_assets VALUES('asset','retained','source','attempt',now())"
-        )
         with pytest.raises(psycopg.errors.CheckViolation), connection.transaction():
-            connection.execute(version)
-        connection.execute(
-            "UPDATE koinon_content_imports SET receipt_json=%s,committed_at=now() WHERE id='attempt'",
-            (Json(receipt),),
-        )
-        connection.execute(version)
-        for statement in (
-            "UPDATE koinon_content_imported_assets SET source_id='folder'",
-            "UPDATE koinon_content_imported_versions SET native_version_id='substituted'",
-            "UPDATE koinon_content_imports SET receipt_json='{}'",
+            connection.execute(
+                "INSERT INTO koinon_content_imported_versions VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,now())",
+                (
+                    attempt_id,
+                    lease.tenant_id,
+                    lease.source_id,
+                    lease.asset_id,
+                    receipt.domain,
+                    receipt.native_workspace_id,
+                    receipt.native_source_id,
+                    receipt.native_asset_id,
+                    receipt.source_version_id,
+                    receipt.extraction_id,
+                ),
+            )
+
+    # The real primary producer commits its full acknowledgment, not only a receipt field.
+    await port.acknowledge(lease, receipt)
+    with psycopg.connect(uri) as connection:
+        assert connection.execute(
+            "SELECT initial_attempt_id FROM koinon_content_imported_assets WHERE asset_id=%s",
+            (lease.asset_id,),
+        ).fetchone() == (attempt_id,)
+        assert connection.execute(
+            "SELECT native_version_id FROM koinon_content_imported_versions WHERE attempt_id=%s",
+            (attempt_id,),
+        ).fetchone() == (receipt.source_version_id,)
+        assert connection.execute(
+            "SELECT acknowledgement_json IS NOT NULL FROM koinon_content_publication_baselines "
+            "WHERE attempt_id=%s",
+            (attempt_id,),
+        ).fetchone() == (True,)
+        if mutation is not None:
+            assert connection.execute("SELECT current_database()").fetchone()[0].startswith("source_schema_")
+            table, trigger = {
+                "version_identity": ("koinon_content_imported_versions", "retain_rows"),
+                "first_receipt": ("koinon_content_imports", "koinon_content_import_update"),
+            }[mutation]
+            connection.execute(
+                sql.SQL("DROP TRIGGER {} ON {}").format(sql.Identifier(trigger), sql.Identifier(table))
+            )
+        for statement, parameters in (
+            (
+                "UPDATE koinon_content_imported_assets SET source_id=%s WHERE asset_id=%s",
+                (lease.destination.parent_id, lease.asset_id),
+            ),
+            (
+                "UPDATE koinon_content_imported_versions SET native_version_id='substituted' "
+                "WHERE attempt_id=%s",
+                (attempt_id,),
+            ),
+            ("UPDATE koinon_content_imports SET receipt_json='{}' WHERE id=%s", (attempt_id,)),
         ):
             with pytest.raises(psycopg.errors.CheckViolation), connection.transaction():
-                connection.execute(statement)
+                connection.execute(statement, parameters)
         roles = load("deploy/provision_roles.py")
+        connection.execute(sql.SQL("GRANT USAGE ON SCHEMA public TO {}").format(sql.Identifier(role)))
         for table in TABLES:
             roles.grant_table(connection, table, role)
         connection.execute(sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(role)))
@@ -583,25 +1148,43 @@ async def test_import_marker_and_exact_receipt_are_immutable_and_roll_back_toget
             with pytest.raises(psycopg.errors.InsufficientPrivilege), connection.transaction():
                 connection.execute(statement)
     # Failed classification rolls back the pending catalog write in the same transaction.
+    pending_asset = str(uuid4())
     with psycopg.connect(uri) as connection:
         with pytest.raises(psycopg.errors.CheckViolation), connection.transaction():
             connection.execute(
                 "INSERT INTO lattice_catalog SELECT (jsonb_populate_record(NULL::lattice_catalog,"
-                'to_jsonb(c)||\'{"id":"pending-asset"}\'::jsonb)).* FROM lattice_catalog c WHERE '
-                "id='asset'"
+                "to_jsonb(c)||%s::jsonb)).* FROM lattice_catalog c WHERE id=%s",
+                (Json({"id": pending_asset}), lease.asset_id),
             )
             with psycopg.connect(uri) as reader:
                 assert reader.execute(
-                    "SELECT count(*) FROM lattice_catalog WHERE id='pending-asset'"
+                    "SELECT count(*) FROM lattice_catalog WHERE id=%s", (pending_asset,)
                 ).fetchone() == (0,)
             connection.execute(
-                "INSERT INTO koinon_content_imported_assets VALUES('pending-asset','retained',"
-                "'source','attempt',now())"
+                "INSERT INTO koinon_content_imported_assets VALUES(%s,%s,%s,%s,now())",
+                (pending_asset, lease.tenant_id, lease.source_id, attempt_id),
             )
         assert connection.execute(
-            "SELECT count(*) FROM lattice_catalog WHERE id='pending-asset'"
+            "SELECT count(*) FROM lattice_catalog WHERE id=%s", (pending_asset,)
         ).fetchone() == (0,)
         assert connection.execute("SELECT count(*) FROM koinon_content_imported_assets").fetchone() == (1,)
+
+
+@pytest.mark.parametrize("lifecycle", ["postgres"], indirect=True)
+async def test_import_marker_and_exact_receipt_are_immutable_and_roll_back_together(
+    claimed_source_file, source_database
+):
+    await assert_import_marker_integrity(claimed_source_file, source_database)
+
+
+@pytest.mark.parametrize("lifecycle", ["postgres"], indirect=True)
+@pytest.mark.parametrize("mutation", ["version_identity", "first_receipt"])
+async def test_published_marker_checks_detect_database_guard_removal(
+    claimed_source_file, source_database, mutation, record_property
+):
+    with pytest.raises(pytest.fail.Exception, match="DID NOT RAISE"):
+        await assert_import_marker_integrity(claimed_source_file, source_database, mutation=mutation)
+    record_property("detected_mutation", mutation)
 
 
 def test_upgrade_from_applied_source_schema_preserves_existing_object(source_database):
@@ -758,8 +1341,6 @@ async def test_due_and_owner_lookups_use_indexes_with_retained_history(source_se
         ("generation", test_object_generation_cannot_regress_or_change_identity),
         ("root_overlap", test_accepted_policy_and_cross_account_overlap_are_serialized_per_tenant),
         ("folder_identity", test_folder_binding_preserves_identity_and_validates_tenant_parent),
-        ("version_identity", test_import_marker_and_exact_receipt_are_immutable_and_roll_back_together),
-        ("first_receipt", test_import_marker_and_exact_receipt_are_immutable_and_roll_back_together),
         ("accepted_run", test_unaccepted_run_and_substituted_provider_origin_are_rejected),
         ("provider_origin", test_unaccepted_run_and_substituted_provider_origin_are_rejected),
     ],
@@ -786,8 +1367,6 @@ async def test_behavior_checks_detect_database_guard_removal(
                 "page_commit": [("koinon_content_sync_observations", "complete_page")],
                 "generation": [("koinon_content_objects", "guard_sync_object")],
                 "folder_identity": [("koinon_content_folder_bindings", "guard_folder")],
-                "version_identity": [("koinon_content_imported_versions", "retain_rows")],
-                "first_receipt": [("koinon_content_imports", "koinon_content_import_update")],
                 "accepted_run": [("koinon_content_sync_runs", "guard_sync_run")],
                 "provider_origin": [("koinon_content_imported_assets", "guard_marker")],
             }
@@ -796,8 +1375,5 @@ async def test_behavior_checks_detect_database_guard_removal(
                     sql.SQL("DROP TRIGGER {} ON {}").format(sql.Identifier(trigger), sql.Identifier(table))
                 )
     with pytest.raises(pytest.fail.Exception, match="DID NOT RAISE"):
-        if mutation in {"version_identity", "first_receipt"}:
-            await behavior(source_sessions, source_database)
-        else:
-            await behavior(source_sessions)
+        await behavior(source_sessions)
     record_property("detected_mutation", mutation)

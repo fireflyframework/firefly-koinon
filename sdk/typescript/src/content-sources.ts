@@ -9,13 +9,26 @@ import {createFolderSourcesApi} from './folder-sources.js';
 import type {ReaderSourceSelection,ReaderSelectionInput,ReaderSelectionOutput,SourceConnectionOutput,SourceConnectionPage,SourceConnectionRevision,SourceFolderPage,SourceLocationPage} from './generated.js';
 export type {ReaderSourceSelection,ReaderSelectionInput,ReaderSelectionOutput,SourceConnectionOutput,SourceConnectionPage,SourceConnectionRevision,SourceFolderPage,SourceLocationPage} from './generated.js';
 
+import type {FolderExistingPolicyReviewInput,FolderPolicyOperationOutput,FolderUpgradeOutput,FolderUpgradeItemsOutput} from './generated.js';
+
 const id=encodeURIComponent;
+const upgrades=(tenant:string,mappingId:string,operationId?:string)=>{
+ const path=`/tenants/${id(tenant)}/content-sources/mappings/${id(mappingId)}/upgrade-operations`;
+ return operationId===undefined ? path : path+'/'+id(operationId);
+};
 const root=(tenant:string)=>`/tenants/${id(tenant)}/content-sources/connections`;
 const connection=(tenant:string,value:string)=>`${root(tenant)}/${id(value)}`;
 /** Requires the verified owner's identity. Personal tokens cannot manage sources; consent is browser-only. */
 export function createContentSourcesApi(transport:KoinonTransport){
  return {
   ...createFolderSourcesApi(transport),
+  startFolderUpgrade:(tenant:string,mappingId:string,input:FolderExistingPolicyReviewInput,options:RequestOptions={})=>transport.request<FolderUpgradeOutput>('POST',upgrades(tenant,mappingId),{...options,apiVersion:2,body:input}),
+  folderUpgradeStatus:(tenant:string,mappingId:string,operationId:string,options:RequestOptions={})=>transport.request<FolderUpgradeOutput>('GET',upgrades(tenant,mappingId,operationId),{...options,apiVersion:2}),
+  folderUpgradeItems:(tenant:string,mappingId:string,operationId:string,filter:{limit?:number;cursor?:string}={},options:RequestOptions={})=>transport.request<FolderUpgradeItemsOutput>('GET',upgrades(tenant,mappingId,operationId)+'/items',{...options,apiVersion:2,query:{limit:filter.limit,cursor:filter.cursor}}),
+  cancelFolderUpgrade:(tenant:string,mappingId:string,operationId:string,options:RequestOptions={})=>transport.request<FolderUpgradeOutput>('POST',upgrades(tenant,mappingId,operationId)+'/cancel',{...options,apiVersion:2}),
+  renewFolderUpgrade:(tenant:string,mappingId:string,operationId:string,input:FolderExistingPolicyReviewInput,options:RequestOptions={})=>transport.request<FolderUpgradeOutput>('POST',upgrades(tenant,mappingId,operationId)+'/renew',{...options,apiVersion:2,body:input}),
+  reviewFolderUpgrade:(tenant:string,mappingId:string,operationId:string,input:FolderExistingPolicyReviewInput,options:RequestOptions={})=>transport.request<FolderPolicyOperationOutput>('POST',upgrades(tenant,mappingId,operationId)+'/review',{...options,apiVersion:2,body:input}),
+  applyFolderUpgrade:(tenant:string,mappingId:string,operationId:string,input:SourcePolicyApplyInput,options:RequestOptions={})=>transport.request<FolderPolicyOperationOutput>('POST',upgrades(tenant,mappingId,operationId)+'/apply',{...options,apiVersion:2,body:input}),
   preparations:(tenant:string,filter:{limit?:number;cursor?:string}={},options:RequestOptions={})=>transport.request<SourcePreparationPage>('GET',`/tenants/${id(tenant)}/content-sources/mapping-validations`,{...options,query:{limit:filter.limit,cursor:filter.cursor}}),
   discardPreparation:(tenant:string,validation_id:string,input:SourceMappingValidationAbandonInput,options:RequestOptions={})=>transport.request<SourcePreparationSummary>('POST',`/tenants/${id(tenant)}/content-sources/mapping-validations/${id(validation_id)}/discard`,{...options,body:{expected_revision:input.expected_revision}}),
   replacementPreview:(tenant:string,mapping_id:string,object_id:string,input:SourceReplacementPreviewInput,options:RequestOptions={})=>transport.request<SourceReplacementPreview>('POST',`/tenants/${id(tenant)}/content-sources/mappings/${id(mapping_id)}/objects/${id(object_id)}/replacement-preview`,{...options,body:{expected_revision:input.expected_revision,remote_version:input.remote_version}}),

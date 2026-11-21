@@ -17,13 +17,13 @@ from koinon.integrations.content_sources.errors import SourceError
 
 
 async def setup(lifecycle, monkeypatch, respond):
-    from koinon.integrations.content_sources.browse import PersonalSourceBrowser
+    from koinon.integrations.content_sources.provider_ports import ContentSourceFactory
     from koinon.integrations.content_sources.reader_access import PersonalSourceAccess
 
     connections, _, _, context = lifecycle
     start, state = await begin(connections)
     connection = await complete(connections, start, state)
-    browser = context.get_bean(PersonalSourceBrowser)
+    browser = context.get_bean(ContentSourceFactory)
 
     @asynccontextmanager
     async def source(scope, tokens):
@@ -35,7 +35,7 @@ async def setup(lifecycle, monkeypatch, respond):
 
         yield Adapter()
 
-    monkeypatch.setattr(browser, "_source", source)
+    monkeypatch.setattr(browser, "source", source)
     return PersonalSourceAccess(browser, connections), start, connection
 
 
@@ -160,7 +160,7 @@ async def test_folder_reader_uses_real_provider_metadata_and_retains_file_downlo
         async with source_class(scope, tokens, http_client=client) as adapter:
             yield adapter
 
-    access = PersonalSourceAccess(SimpleNamespace(_source=source), Connections())
+    access = PersonalSourceAccess(SimpleNamespace(source=source), Connections())
     folder = RemoteFolderReadTarget(
         provider,
         "my-drive" if provider == "google_drive" else "drive",

@@ -33,6 +33,7 @@ def test_intake_receipt_sql_never_selects_protected_filename_or_full_extraction_
             "logical_key",
             "predecessor_id",
             "expected_extraction_id",
+            "source_publication_json",
         },
         "artifact": {"id", "source_id", "sha256", "bytes", "object_key"},
         "extraction": {"id", "source_id", "version_id", "n_chunks"},
@@ -192,3 +193,40 @@ async def test_admission_requires_new_transaction_survives_outer_rollback(tmp_pa
         ).content == b"raw"
     finally:
         await registry.close()
+
+
+async def test_source_publication_refuses_a_vector_table_outside_the_installed_guards():
+    import pytest
+    from pyfly.agentic.vectorstores import TenantScopedVectorStore
+    from pyfly.kernel import ServiceUnavailableException
+
+    from flycanon.core.services.retrieval.corpus_factory import CorpusContext
+    from flycanon.core.services.retrieval.index_service import IndexService
+    from flycanon.core.services.retrieval.pgvector_store import RlsPgVectorVectorStore
+    from flycanon.core.services.sources.lineage.dtos import SourcePublicationBinding
+    from flycanon.core.services.sources.lineage.pipeline import DocumentLineagePipeline
+
+    dense = RlsPgVectorVectorStore(datasource="canon", dimension=64, table_name="other_vectors")
+    indexer = IndexService(context=CorpusContext(object(), TenantScopedVectorStore(dense), "pgvector"))
+    pipeline = DocumentLineagePipeline(
+        components=SimpleNamespace(
+            settings=SimpleNamespace(store_originals=True, vector_store="pgvector"), indexer=indexer
+        ),
+        lineage=SimpleNamespace(
+            require_schema=AsyncMock(side_effect=AssertionError("Entered unguarded intake"))
+        ),
+    )
+    with pytest.raises(ServiceUnavailableException) as failure:
+        await pipeline.run(
+            request=object(),
+            content=b"raw",
+            tenant_id="t",
+            workspace_id="w",
+            actor="actor",
+            filename="one.txt",
+            content_type="text/plain",
+            logical_key="doc",
+            operation_id="upload",
+            source_publication=SourcePublicationBinding("attempt", "b" * 64),
+        )
+    assert failure.value.code == "DOCUMENT_LINEAGE_INDEX_REQUIRED"

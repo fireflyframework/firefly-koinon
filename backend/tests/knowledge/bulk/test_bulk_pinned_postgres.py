@@ -4,9 +4,8 @@
 
 import importlib.util
 import json
-import os
+from hashlib import sha256
 from pathlib import Path
-from uuid import uuid4
 
 import psycopg
 import pytest
@@ -14,17 +13,19 @@ from alembic import command
 from psycopg import sql
 from pyfly.data.relational.datasource_registry import DataSourceRegistry
 from pyfly.data.transaction import infrastructure_unit
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
-from sqlalchemy.exc import DBAPIError
 from test_bulk_native import bulk as bulk
-from test_bulk_native import request
+from test_bulk_native import bulk_runtime, request
 from test_bulk_pinned_migration import invalid_references
 from test_bulk_writer_leases import expire_writer
 
 from koinon.communications.recovery_entities import WelcomeRecoveryRecord
 from koinon.knowledge.bulk.dtos import BulkAction
 from koinon.knowledge.bulk.repositories import BulkRepository
+from koinon.knowledge.bulk.service import FileBatches
+from tests.integrations.content_sources.retained_reader_fixture import single_item_batch
+from tests.private_postgres_socket import owned_bulk_database, owned_bulk_role
 
 pytestmark = pytest.mark.integration
 
@@ -41,34 +42,24 @@ def bulk_schema_migrated():
     return True
 
 
-@pytest.fixture
-def bulk_url(request):
-    uri = os.environ.get("KOINON_TEST_BULK_POSTGRES_URL")
-    if not uri:
-        pytest.skip("Requires an explicitly owned PostgreSQL fixture")
-    url = make_url(uri)
-    socket = Path(url.query.get("host", ""))
-    assert (url.host == "127.0.0.1" and url.port != 18783) or (
-        str(socket).startswith("/tmp/koinon-bulk-pg-")
-        and socket.is_dir()
-        and socket.stat().st_mode & 0o077 == 0
-    )
-    plain = url.set(drivername="postgresql").render_as_string(hide_password=False)
-    database = "pinned_bulk_" + uuid4().hex
-    with psycopg.connect(plain, autocommit=True) as connection:
-        connection.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(database)))
-    url = url.set(database=database)
+def migrate_bulk_database(url, revision="heads"):
     root = Path(__file__).resolve().parents[4]
     migrate = load(root / "deploy/migrate.py", "pinned_bulk_migrate")
     engine = create_engine(url.set(drivername="postgresql+psycopg"))
     try:
         with engine.connect() as connection:
             config = migrate.history_config("native", root / "deploy/migrations/native_versions", connection)
-            command.upgrade(config, getattr(request, "param", "heads"))
+            command.upgrade(config, revision)
             connection.commit()
     finally:
         engine.dispose()
-    return url.set(drivername="postgresql+asyncpg").render_as_string(hide_password=False)
+
+
+@pytest.fixture
+def bulk_url(request):
+    with owned_bulk_database("pinned_bulk_") as url:
+        migrate_bulk_database(url, getattr(request, "param", "heads"))
+        yield url.render_as_string(hide_password=False)
 
 
 async def original(bulk, tmp_path, content=b"original"):
@@ -166,18 +157,13 @@ async def test_migrated_postgres_pinned_reference_cannot_change_or_disappear(bul
 
 
 async def test_migrated_postgres_validates_first_pin_against_public_manifest_as_runtime(
-    bulk, tmp_path, bulk_url
+    bulk, tmp_path, bulk_url, request
 ):
     _, item, ticket, path = await original(bulk, tmp_path)
     reference = (await bulk.service.storage.put_file(ticket.object_key, path, ticket.sha256)).to_dict()
     uri = make_url(bulk_url).set(drivername="postgresql").render_as_string(hide_password=False)
-    role = "pinned_runtime_" + uuid4().hex[:12]
+    role = owned_bulk_role(request, uri, "pinned_runtime_")
     with psycopg.connect(uri, autocommit=True) as connection:
-        connection.execute(
-            sql.SQL(
-                "CREATE ROLE {} NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS"
-            ).format(sql.Identifier(role))
-        )
         connection.execute(sql.SQL("GRANT USAGE ON SCHEMA public TO {}").format(sql.Identifier(role)))
         connection.execute(
             sql.SQL("GRANT SELECT ON public.koinon_bulk_items TO {}").format(sql.Identifier(role))
@@ -238,45 +224,205 @@ async def test_migrated_postgres_validates_first_pin_against_public_manifest_as_
             )
 
 
+def seed_historical_upload(connection, size, digest, key, storage_identity):
+    connection.execute("INSERT INTO lattice_tenants VALUES ('north','North',now())")
+    connection.execute(
+        "INSERT INTO lattice_memberships(id,subject,tenant_id,role,active,created_at) "
+        "VALUES ('editor','issuer|editor','north','editor',true,now())"
+    )
+    for kind, parent, workspace, project in (
+        ("workspace", None, "workspace", None),
+        ("project", "workspace", "workspace", "project"),
+        ("collection", "project", "workspace", "project"),
+        ("source", "collection", "workspace", "project"),
+        ("document", "source", "workspace", "project"),
+    ):
+        connection.execute(
+            "INSERT INTO lattice_catalog(id,tenant_id,workspace_id,project_id,parent_id,kind,name,"
+            "description,status,metadata_json,created_by,created_at,updated_at,updated_by) "
+            "VALUES (%s,'north',%s,%s,%s,%s,%s,'','ready',%s,'issuer|editor',now(),now(),'issuer|editor')",
+            (kind, workspace, project, parent, kind, kind, json.dumps({"sha256": digest})),
+        )
+    batch = single_item_batch(
+        "batch",
+        "issuer|editor",
+        client_item_id="client",
+        filename="facts.md",
+        mode="document",
+        size_bytes=size,
+        sha256=digest,
+        destination=("workspace", "project", "collection"),
+    )
+    connection.execute(
+        "INSERT INTO koinon_bulk_batches(id,tenant_id,subject,workspace_id,project_id,parent_id,key_hash,"
+        "request_hash,request_json,actions_json,revision,submitted,cancelled,total_bytes,"
+        "created_at,expires_at) "
+        "VALUES ('batch','north','issuer|editor','workspace','project','collection',%s,%s,"
+        "%s,'{}',1,false,false,%s,now(),now()+interval '1 day')",
+        (batch["key_hash"], batch["request_hash"], json.dumps(batch["request_json"]), size),
+    )
+    connection.execute(
+        "INSERT INTO koinon_bulk_items(id,batch_id,ordinal,client_item_id,filename,mode,size_bytes,sha256,"
+        "source_id,asset_id,status,connection_json) VALUES ('item','batch',0,'client','facts.md','document',"
+        "%s,%s,'source','document','awaiting_upload','{}')",
+        (size, digest),
+    )
+    connection.execute(
+        "INSERT INTO koinon_bulk_quotas VALUES ('tenant:north',%s,1),('global:uploads',0,1)", (size,)
+    )
+    connection.execute(
+        "INSERT INTO koinon_bulk_uploads(id,item_id,key_hash,object_key,status,permit_held,created_at) "
+        "VALUES ('upload','item','upload-key',%s,'uploading',true,now()-interval '2 days')",
+        (key,),
+    )
+    connection.execute(
+        "INSERT INTO koinon_bulk_upload_states(upload_id,generation,owner_hash,operation,"
+        "lease_until,storage_identity) "
+        "VALUES ('upload',1,%s,'writing',now()-interval '1 hour',%s)",
+        ("a" * 64, storage_identity),
+    )
+
+
 @pytest.mark.parametrize("bulk_url", ["koinon_0039_answer_release"], indirect=True)
-async def test_upgrade_retains_failed_original_then_explicit_recovery_pins_once(bulk, tmp_path, bulk_url):
-    with psycopg.connect(
-        make_url(bulk_url).set(drivername="postgresql").render_as_string(hide_password=False)
-    ) as connection:
+async def test_upgrade_retains_failed_original_then_explicit_recovery_pins_once(tmp_path, bulk_url):
+    target = make_url(bulk_url)
+    uri = target.set(drivername="postgresql").render_as_string(hide_password=False)
+    key = "bulk/batch/item/upload.blob"
+    original_file = tmp_path / "original"
+    content = b"x" * (32 * 1024**2 + 1)
+    original_file.write_bytes(content)
+    digest = sha256(content).hexdigest()
+    with psycopg.connect(uri) as connection:
         assert connection.execute("SELECT version_num FROM koinon_native_version").fetchone() == (
             "koinon_0039_answer_release",
         )
         assert connection.execute(
             "SELECT to_regclass(%s)", (f"public.{WelcomeRecoveryRecord.__tablename__}",)
         ).fetchone() == (None,)
-    batch, item, ticket, path = await original(bulk, tmp_path, b"x" * (32 * 1024**2 + 1))
-    with pytest.raises(DBAPIError, match="Immutable bulk identity or receipt"):
-        await bulk.service.finish_stream(
-            "issuer|editor", "north", batch.id, item.id, ticket, path, ticket.size_bytes, ticket.sha256
-        )
-    uri = make_url(bulk_url).set(drivername="postgresql+psycopg")
-    engine = create_engine(uri)
-    root = Path(__file__).resolve().parents[4]
-    migrate = load(root / "deploy/migrate.py", "pinned_upgrade_migrate")
-    try:
-        with engine.connect() as connection:
-            before = connection.exec_driver_sql("SELECT to_jsonb(u) FROM public.koinon_bulk_uploads u").all()
-            config = migrate.history_config("native", root / "deploy/migrations/native_versions", connection)
-            command.upgrade(config, "heads")
-            connection.commit()
-            assert (
-                connection.exec_driver_sql("SELECT to_jsonb(u) FROM public.koinon_bulk_uploads u").all()
-                == before
+    async with bulk_runtime(tmp_path, bulk_url, schema_migrated=True) as context:
+        service = context.get_bean(FileBatches)
+        with psycopg.connect(uri) as connection:
+            seed_historical_upload(connection, len(content), digest, key, service.storage.identity())
+        reference = await service.storage.put_file(key, original_file, digest)
+        with psycopg.connect(uri) as connection:
+            with (
+                pytest.raises(psycopg.errors.RaiseException, match="Immutable bulk identity or receipt"),
+                connection.transaction(),
+            ):
+                connection.execute(
+                    "UPDATE koinon_bulk_uploads SET object_reference_json=%s, status='verified', "
+                    "permit_held=false WHERE id='upload'",
+                    (json.dumps(reference.to_dict()),),
+                )
+            before = connection.execute("SELECT to_jsonb(u) FROM koinon_bulk_uploads u").fetchall()
+        engine = create_engine(target.set(drivername="postgresql+psycopg"))
+        root = Path(__file__).resolve().parents[4]
+        migrate = load(root / "deploy/migrate.py", "pinned_upgrade_migrate")
+        try:
+            with engine.connect() as connection:
+                config = migrate.history_config(
+                    "native", root / "deploy/migrations/native_versions", connection
+                )
+                command.upgrade(config, "heads")
+                connection.commit()
+                assert (
+                    connection.exec_driver_sql("SELECT to_jsonb(u) FROM koinon_bulk_uploads u").all()
+                    == before
+                )
+        finally:
+            engine.dispose()
+        action = BulkAction(expected_revision=1)
+        for _ in range(2):
+            current = await service.recover_original(
+                "issuer|editor", "north", "batch", "item", action, "recover-original"
             )
-    finally:
-        engine.dispose()
-    current = await bulk.service.recover_original(
-        "issuer|editor",
-        "north",
-        batch.id,
-        item.id,
-        BulkAction(expected_revision=batch.revision),
-        "recover-original",
-    )
-    assert current.counts == {"staged": 1}
-    assert (await saved(bulk, ticket))["sha256"] == ticket.sha256
+            assert current.counts == {"staged": 1}
+        with psycopg.connect(uri) as connection:
+            assert connection.execute(
+                "SELECT object_reference_json,status,permit_held FROM koinon_bulk_uploads"
+            ).fetchall() == [(reference.to_dict(), "verified", False)]
+            assert connection.execute("SELECT count(*) FROM koinon_bulk_recoveries").fetchone() == (1,)
+
+
+async def test_busy_catalog_admission_rolls_back_and_accepts_the_same_key_after_release(bulk, bulk_url):
+    from pyfly.kernel import ServiceUnavailableException
+
+    manifest = request(bulk.target)
+    uri = make_url(bulk_url).set(drivername="postgresql").render_as_string(hide_password=False)
+    with psycopg.connect(uri) as holder:
+        holder.execute("SELECT revision FROM koinon_release_integrity_revision WHERE id=1 FOR UPDATE")
+        with pytest.raises(ServiceUnavailableException) as busy:
+            await bulk.service.create("issuer|editor", "north", manifest, "busy-admission")
+        assert busy.value.code == "BULK_ADMISSION_BUSY"
+        assert holder.execute("SELECT count(*) FROM koinon_bulk_batches").fetchone() == (0,)
+    accepted = await bulk.service.create("issuer|editor", "north", manifest, "busy-admission")
+    replay = await bulk.service.create("issuer|editor", "north", manifest, "busy-admission")
+    assert accepted.id == replay.id
+    with psycopg.connect(uri) as reader:
+        assert reader.execute("SELECT count(*) FROM koinon_bulk_batches").fetchone() == (1,)
+        assert reader.execute("SELECT count(*) FROM koinon_bulk_items").fetchone() == (len(manifest.items),)
+
+
+async def test_public_admission_waits_its_turn_before_locking_catalog_rows(bulk, bulk_url):
+    import asyncio
+
+    uri = make_url(bulk_url).set(drivername="postgresql").render_as_string(hide_password=False)
+    with psycopg.connect(uri) as blocker, psycopg.connect(uri, autocommit=True) as observer:
+        blocker.execute("SELECT pg_advisory_xact_lock(hashtext('koinon.bulk'), hashtext('catalog-write.v1'))")
+        task = asyncio.create_task(
+            bulk.service.create("issuer|editor", "north", request(bulk.target), "ordered-admission")
+        )
+        try:
+            async with asyncio.timeout(5):
+                while not observer.execute(
+                    "SELECT EXISTS(SELECT FROM pg_locks WHERE locktype='advisory' AND NOT granted "
+                    "AND database=(SELECT oid FROM pg_database WHERE datname=current_database()) "
+                    "AND classid=hashtext('koinon.bulk')::oid AND objid=hashtext('catalog-write.v1')::oid "
+                    "AND objsubid=2)"
+                ).fetchone()[0]:
+                    assert not task.done(), "Admission bypassed the catalog writer queue"
+                    await asyncio.sleep(0)
+            # The queued admission leaves the authority rows available to other operations.
+            observer.execute(
+                "SELECT id FROM lattice_catalog WHERE id=%s FOR UPDATE NOWAIT", (bulk.target["parent_id"],)
+            )
+        finally:
+            blocker.rollback()
+            batch = await task
+    assert (await bulk.service.get("issuer|editor", "north", batch.id)).id == batch.id
+
+
+async def test_catalog_write_wait_preserves_operator_timeout_and_rolls_back_on_contention(bulk, bulk_url):
+    from sqlalchemy.exc import DBAPIError
+
+    manager = bulk.context.get_bean(DataSourceRegistry).get("primary")
+    records = bulk.context.get_bean(BulkRepository)
+    uri = make_url(bulk_url).set(drivername="postgresql").render_as_string(hide_password=False)
+    with psycopg.connect(uri) as blocker:
+        blocker.execute("SELECT pg_advisory_xact_lock(hashtext('koinon.bulk'), hashtext('catalog-write.v1'))")
+        with pytest.raises(DBAPIError) as busy:
+            async with infrastructure_unit(manager):
+                session = records._require_session()
+                await session.execute(text("SET LOCAL lock_timeout='35ms'"))
+                await session.execute(text("SET LOCAL statement_timeout='1s'"))
+                await records.order_catalog_write()
+        assert busy.value.orig.sqlstate == "55P03"
+    async with infrastructure_unit(manager):
+        session = records._require_session()
+        await session.execute(text("SET LOCAL lock_timeout='7s'"))
+        await records.order_catalog_write()
+        assert await session.scalar(text("SHOW lock_timeout")) == "7s"
+
+
+async def test_existing_write_unit_preserves_its_catalog_lock_order(bulk, bulk_url):
+    manager = bulk.context.get_bean(DataSourceRegistry).get("primary")
+    uri = make_url(bulk_url).set(drivername="postgresql").render_as_string(hide_password=False)
+    with psycopg.connect(uri) as blocker:
+        blocker.execute("SELECT pg_advisory_xact_lock(hashtext('koinon.bulk'), hashtext('catalog-write.v1'))")
+        async with infrastructure_unit(manager):
+            records = bulk.context.get_bean(BulkRepository)
+            await records._require_session().execute(text("SET LOCAL lock_timeout='100ms'"))
+            batch = await bulk.service.create(
+                "issuer|editor", "north", request(bulk.target), "joined-admission"
+            )
+    assert (await bulk.service.get("issuer|editor", "north", batch.id)).id == batch.id

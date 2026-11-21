@@ -1,5 +1,6 @@
 # Copyright 2026 Firefly Software Foundation
 # SPDX-License-Identifier: Apache-2.0
+from contextlib import asynccontextmanager
 from hashlib import sha256
 from types import SimpleNamespace
 
@@ -30,44 +31,10 @@ async def bulk(tmp_path, request):
         schema_migrated = request.getfixturevalue("bulk_schema_migrated")
     except pytest.FixtureLookupError:
         schema_migrated = False
-    (tmp_path / "private").mkdir(mode=0o700)
-    context = ApplicationContext(
-        Config(
-            {
-                "pyfly": {
-                    "banner": {"mode": "off"},
-                    "eda": {"provider": "memory"},
-                    "data": {
-                        "relational": {
-                            "enabled": True,
-                            "ddl-auto": "none" if schema_migrated else "create",
-                            "url": bulk_url,
-                        }
-                    },
-                },
-                "koinon": {
-                    "knowledge": {
-                        "bulk": {"storage_root": str(tmp_path / "private"), "max_local_storage_operations": 8}
-                    }
-                },
-            }
-        )
-    )
-    for package in ["koinon.catalog", "koinon.jobs", "koinon.storage", "koinon.knowledge.bulk"]:
-        scan_package(package, context.container)
     from koinon.assistants.repositories import ProviderRepository
     from koinon.knowledge.connections.repositories import KnowledgeConnectionRepository
-    from koinon.knowledge.repositories import DomainBindingRepository
-    from koinon.tokens.authorization import TokenRestriction
-    from koinon.tokens.repositories import PersonalTokenRepository
 
-    context.register_bean(PersonalTokenRepository)
-    context.register_bean(TokenRestriction)
-    context.register_bean(ProviderRepository)
-    context.register_bean(KnowledgeConnectionRepository)
-    context.register_bean(DomainBindingRepository)
-    await context.start()
-    try:
+    async with bulk_runtime(tmp_path, bulk_url, schema_migrated=schema_migrated) as context:
         await context.get_bean(TenantRepository).save(Tenant(id="north", name="North"))
         members = context.get_bean(MembershipRepository)
         await members.save(Membership(id="editor", subject="issuer|editor", tenant_id="north", role="editor"))
@@ -119,6 +86,49 @@ async def bulk(tmp_path, request):
             members=members,
             target={"workspace_id": workspace.id, "project_id": project.id, "parent_id": parent.id},
         )
+
+
+@asynccontextmanager
+async def bulk_runtime(tmp_path, bulk_url, *, schema_migrated):
+    (tmp_path / "private").mkdir(mode=0o700)
+    context = ApplicationContext(
+        Config(
+            {
+                "pyfly": {
+                    "banner": {"mode": "off"},
+                    "eda": {"provider": "memory"},
+                    "data": {
+                        "relational": {
+                            "enabled": True,
+                            "ddl-auto": "none" if schema_migrated else "create",
+                            "url": bulk_url,
+                        }
+                    },
+                },
+                "koinon": {
+                    "knowledge": {
+                        "bulk": {"storage_root": str(tmp_path / "private"), "max_local_storage_operations": 8}
+                    }
+                },
+            }
+        )
+    )
+    for package in ["koinon.catalog", "koinon.jobs", "koinon.storage", "koinon.knowledge.bulk"]:
+        scan_package(package, context.container)
+    from koinon.assistants.repositories import ProviderRepository
+    from koinon.knowledge.connections.repositories import KnowledgeConnectionRepository
+    from koinon.knowledge.repositories import DomainBindingRepository
+    from koinon.tokens.authorization import TokenRestriction
+    from koinon.tokens.repositories import PersonalTokenRepository
+
+    context.register_bean(PersonalTokenRepository)
+    context.register_bean(TokenRestriction)
+    context.register_bean(ProviderRepository)
+    context.register_bean(KnowledgeConnectionRepository)
+    context.register_bean(DomainBindingRepository)
+    await context.start()
+    try:
+        yield context
     finally:
         await context.stop()
 
@@ -484,3 +494,19 @@ async def test_archived_dataset_file_version_cannot_admit_original_body(bulk):
     with pytest.raises(AccessDenied):
         await bulk.service.reserve_stream("issuer|editor", "north", batch.id, item.id, "never-read-body")
     assert not any(bulk.service.storage.configured().root.rglob("*.blob"))
+
+
+async def test_installed_staging_resource_uses_the_batch_owner_and_closes_with_context(bulk):
+    from pyfly.kernel import ServiceUnavailableException
+
+    storage = bulk.service.storage
+    assert bulk.context.contains_bean("storage.bulk_staging")
+    resource = bulk.context.get_bean_by_name("storage.bulk_staging")
+    location = resource.open()
+    assert location.store is storage.configured() and location.identity == storage.identity()
+    await storage.put("bulk/lifetime.blob", b"original", sha256(b"original").hexdigest())
+    assert await location.store.get_bounded("bulk/lifetime.blob", 8) == b"original"
+    await bulk.context.stop()
+    with pytest.raises(ServiceUnavailableException) as drained:
+        resource.open()
+    assert drained.value.code == "BULK_STORAGE_DRAINING"

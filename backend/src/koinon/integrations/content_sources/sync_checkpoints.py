@@ -12,13 +12,20 @@ from pyfly.container import repository
 from pyfly.data.relational.sqlalchemy import Repository
 from sqlalchemy import select
 
-from koinon.integrations.content_sources.dtos import bounded
-from koinon.integrations.content_sources.mapping_dtos import MappingReviewInput
+from koinon.integrations.content_sources.dtos import MAX_CHILDREN_PER_PAGE, bounded
+from koinon.integrations.content_sources.file_processing import RoutingCapabilities, resolve_file_processing
+from koinon.integrations.content_sources.file_processing_repository import SourceFileProcessingRepository
+from koinon.integrations.content_sources.import_entities import SourceImportAttempt
 from koinon.integrations.content_sources.mapping_entities import SourceObject
 from koinon.integrations.content_sources.mapping_preview import available_extensions, import_choice
+from koinon.integrations.content_sources.mapping_v2_dtos import (
+    AcceptedFolderMappingPolicy,
+    parse_mapping_policy,
+)
 from koinon.integrations.content_sources.read_authority import source_authority
 from koinon.integrations.content_sources.sync_entities import (
     SourceFolderPublication,
+    SourceImportedVersion,
     SourceMappingPolicy,
     SourceSyncObservation,
     SourceSyncState,
@@ -44,6 +51,7 @@ class SourceCheckpoints(Repository[SourceSyncObservation, str]):
         page: WalkPage,
         *,
         cursor_ciphertext: bytes | None,
+        processing_capabilities=None,
         at=None,
     ):
         """Caller holds canonical destination authority and owns the transaction.
@@ -54,9 +62,9 @@ class SourceCheckpoints(Repository[SourceSyncObservation, str]):
         if (
             type(expected_page) is not int
             or not 0 <= expected_page < 2147483646
-            or len(page.items) > 100
+            or len(page.items) > MAX_CHILDREN_PER_PAGE
             or type(page.raw_observed_count) is not int
-            or not len(page.items) <= page.raw_observed_count <= 100
+            or not len(page.items) <= page.raw_observed_count <= MAX_CHILDREN_PER_PAGE
             or page.complete != (page.next_state is None)
             or page.complete != (cursor_ciphertext is None)
             or cursor_ciphertext is not None
@@ -83,8 +91,14 @@ class SourceCheckpoints(Repository[SourceSyncObservation, str]):
             or current.scan_max_items is None
         ):
             raise lost()
-        request = MappingReviewInput.model_validate(policy.policy_json["request"])
-        available = available_extensions(request.mode)
+        request = parse_mapping_policy(policy.policy_json["request"])
+        folder_policy = isinstance(request, AcceptedFolderMappingPolicy)
+        if isinstance(request, AcceptedFolderMappingPolicy):
+            if not isinstance(processing_capabilities, RoutingCapabilities):
+                raise lost()
+            available = processing_capabilities
+        else:
+            available = available_extensions(request.mode)
         events = []
         for entry in page.items:
             item, ancestry = entry.item, entry.ancestry
@@ -197,6 +211,26 @@ class SourceCheckpoints(Repository[SourceSyncObservation, str]):
             await session.flush()
             return ()
         objects = {item.item_id: item for item in existing}
+        published_modes = {}
+        if folder_policy and existing:
+            published = (
+                await session.execute(
+                    select(SourceImportAttempt.object_id, SourceImportedVersion.domain)
+                    .join(SourceImportedVersion, SourceImportedVersion.attempt_id == SourceImportAttempt.id)
+                    .where(
+                        SourceImportAttempt.tenant_id == lease.tenant_id,
+                        SourceImportAttempt.mapping_id == mapping.id,
+                        SourceImportedVersion.tenant_id == lease.tenant_id,
+                        SourceImportAttempt.object_id.in_([item.id for item in existing]),
+                    )
+                    .distinct()
+                )
+            ).all()
+            for object_id, domain in published:
+                mode = {"canon": "document", "structured": "dataset"}.get(domain)
+                if mode is None or object_id in published_modes and published_modes[object_id] != mode:
+                    raise lost()
+                published_modes[object_id] = mode
         published_folders = set(
             (
                 await session.scalars(
@@ -288,6 +322,16 @@ class SourceCheckpoints(Repository[SourceSyncObservation, str]):
                     SourceSyncWork.generation == origin.generation,
                 )
             )
+            choice = import_choice(item, request, available)
+            if isinstance(request, AcceptedFolderMappingPolicy) and item.kind == "file":
+                if not isinstance(available, RoutingCapabilities):
+                    raise lost()
+                choice = resolve_file_processing(
+                    item, request.processing_policy, available, published_mode=published_modes.get(origin.id)
+                )
+            resolution = None
+            if folder_policy and item.kind == "file" and choice.reason is None:
+                resolution = await SourceFileProcessingRepository(session).admit(origin, policy, choice)
             if work is None:
                 work = SourceSyncWork(
                     id=str(uuid4()),
@@ -297,17 +341,24 @@ class SourceCheckpoints(Repository[SourceSyncObservation, str]):
                     generation=origin.generation,
                     remote_version=item.version,
                     event_sha256=digest,
-                    status="admitted",
-                    error_code=None,
+                    status=(
+                        "conflict"
+                        if choice.reason == "SOURCE_PROCESSING_KIND_CHANGED"
+                        else "skipped"
+                        if choice.reason is not None
+                        else "admitted"
+                    ),
+                    error_code=choice.reason,
+                    processing_resolution_id=resolution.id if resolution else None,
                     attempt_id=None,
                     expected_local_revision=origin.published_local_revision,
                     expected_sha256=origin.published_sha256,
                 )
                 session.add(work)
                 await session.flush()
-            choice = import_choice(item, request, available)
             if choice.reason is not None:
-                work.status, work.error_code = "skipped", choice.reason
+                work.status = "conflict" if choice.reason == "SOURCE_PROCESSING_KIND_CHANGED" else "skipped"
+                work.error_code = choice.reason
             elif metadata_pending:
                 work.status, work.error_code = "admitted", "SOURCE_METADATA_PENDING"
             elif unchanged_committed:

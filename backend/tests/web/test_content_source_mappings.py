@@ -8,11 +8,11 @@ from urllib.parse import unquote
 from uuid import uuid4
 
 import pytest
-from conftest import bearer
 from test_content_sources import sources as source_client
 
 from koinon.integrations.content_sources.mapping_policies import SourcePolicies
 from koinon.integrations.content_sources.sync_dtos import SourcePolicyOperationOutput
+from tests.web.http_fixtures import bearer, postgres_primary
 
 
 @pytest.fixture
@@ -43,6 +43,7 @@ def mappings(tmp_path, monkeypatch, request):
 
 
 @pytest.mark.parametrize("source_process_case", [("api", True)])
+@pytest.mark.parametrize("mappings", [{"database": "postgresql", "role": "api"}], indirect=True)
 def test_real_source_process_composition_limits_execution_to_enabled_workers(mappings, source_process_case):
     from koinon.integrations.content_sources.sync_files import SourceFiles
     from koinon.integrations.content_sources.sync_folders import SourceFolders
@@ -51,6 +52,11 @@ def test_real_source_process_composition_limits_execution_to_enabled_workers(map
     from koinon.workers.admission import WorkAdmission, WorkAdmissionSettings
 
     context = mappings.native_app.state.context
+    from koinon.integrations.content_sources.process_readiness import SourceProcessReadiness
+
+    assert context.get_bean(SourceProcessReadiness).process.username == context.config.get(
+        "koinon.answers.release_proofs.api_role"
+    )
     assert context.config.get("koinon.process.role") == source_process_case[0]
     expected = context.config.get("koinon.process.role") == "worker" and context.config.get(
         "koinon.content_sources.synchronization_enabled"
@@ -66,9 +72,18 @@ def test_real_source_process_composition_limits_execution_to_enabled_workers(map
         assert worker.admission is context.get_bean(WorkAdmission)
 
 
+@pytest.fixture
+def worker_primary(tmp_path, monkeypatch, record_property, synchronization_enabled):
+    if synchronization_enabled:
+        with postgres_primary(tmp_path, monkeypatch, record_property, role="worker") as primary:
+            yield primary
+    else:
+        yield None
+
+
 @pytest.mark.parametrize("synchronization_enabled", [False, True])
 async def test_real_worker_context_resolves_source_execution_and_drains_scheduling(
-    tmp_path, synchronization_enabled
+    tmp_path, synchronization_enabled, worker_primary
 ):
     import asyncio
     import base64
@@ -90,6 +105,7 @@ async def test_real_worker_context_resolves_source_execution_and_drains_scheduli
                 "legacy": {"enabled": False},
                 "knowledge": {"enabled": False},
                 "mcp": {"enabled": False},
+                "answers": {"release_proofs": worker_primary[1] if worker_primary else {}},
                 "content_sources": {
                     "enabled": True,
                     "master_key": base64.b64encode(bytes(range(32))).decode(),
@@ -110,8 +126,10 @@ async def test_real_worker_context_resolves_source_execution_and_drains_scheduli
                 "data": {
                     "relational": {
                         "enabled": True,
-                        "ddl-auto": "create",
-                        "url": f"sqlite+aiosqlite:///{tmp_path / 'worker.db'}",
+                        "ddl-auto": "none" if worker_primary else "create",
+                        "url": worker_primary[0]
+                        if worker_primary
+                        else f"sqlite+aiosqlite:///{tmp_path / 'worker.db'}",
                         "datasources": {
                             name: {
                                 "url": f"sqlite+aiosqlite:///{tmp_path / (name + '.db')}",
@@ -142,6 +160,11 @@ async def test_real_worker_context_resolves_source_execution_and_drains_scheduli
         for kind in (SourceSyncWorker, SourceFiles, SourceFolders, SourceReplacements):
             assert context.container.contains_type(kind) is synchronization_enabled
         if synchronization_enabled:
+            from koinon.integrations.content_sources.process_readiness import SourceProcessReadiness
+
+            assert context.get_bean(SourceProcessReadiness).process.username == context.config.get(
+                "koinon.answers.release_proofs.publisher_role"
+            )
             worker = context.get_bean(SourceSyncWorker)
             assert worker.files is context.get_bean(SourceFiles)
             assert worker.folders is context.get_bean(SourceFolders)

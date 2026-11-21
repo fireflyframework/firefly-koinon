@@ -1,5 +1,7 @@
 # Copyright 2026 Firefly Software Foundation
 # SPDX-License-Identifier: Apache-2.0
+import subprocess
+import sys
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
@@ -324,3 +326,15 @@ async def test_contact_freshness_and_twenty_four_hour_expiry_use_elapsed_utc_acr
         row = await service.admit(body)
         assert row.observed_at == observed_at
         assert row.expires_at == observed_at + timedelta(hours=24)
+
+
+def test_bootstrap_contact_resolves_grant_in_a_fresh_process():
+    # The rest of the suite imports bootstrap entities during test collection.
+    script = """
+from koinon.communications.entities import BootstrapContactRecord
+
+target, = BootstrapContactRecord.__table__.c.grant_id.foreign_keys
+print(target.column.table.name, target.column.name)
+"""
+    target = subprocess.check_output([sys.executable, "-c", script], text=True)
+    assert target.strip() == "koinon_bootstrap_identity_grants id"

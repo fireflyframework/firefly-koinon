@@ -12,13 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Cross-scope isolation for the external dense backends.
+"""Qdrant tenant and workspace isolation through the production scope wrapper.
 
-Proves that :class:`TenantScopedVectorStore` confines reads/writes to a
-``(tenant_id, workspace_id)`` scope when wrapping a REAL external backend (not a
-fake): Chroma in-process, and Qdrant via a container when one is available. The
-scope wrapper is backend-agnostic, so these exercise the same code path flycanon
-uses for every non-pgvector backend.
+The TLS Chroma deployment and its JSON adapter are exercised in
+tests/native/test_chroma_runtime.py.
 """
 
 from __future__ import annotations
@@ -34,38 +31,6 @@ pytestmark = pytest.mark.integration
 
 def _docs(id_: str, vec: list[float]) -> list[VectorDocument]:
     return [VectorDocument(id=id_, text=f"doc-{id_}", embedding=vec)]
-
-
-class TestChromaScopeIsolation:
-    async def test_scope_isolation_through_wrapper(self) -> None:
-        chromadb = pytest.importorskip("chromadb")
-        from pyfly.agentic.vectorstores import ChromaVectorStore
-
-        collection = f"canon_{uuid.uuid4().hex[:8]}"
-        store = TenantScopedVectorStore(
-            ChromaVectorStore(collection_name=collection, client=chromadb.EphemeralClient())
-        )
-        await store.upsert(_docs("a", [1.0, 0.0, 0.0]), tenant_id="acme", workspace_id="ws-a")
-        await store.upsert(_docs("b", [1.0, 0.0, 0.0]), tenant_id="acme", workspace_id="ws-b")
-
-        mine = await store.search([1.0, 0.0, 0.0], top_k=5, tenant_id="acme", workspace_id="ws-a")
-        assert [r.document.id for r in mine] == ["a"]
-
-        foreign = await store.search([1.0, 0.0, 0.0], top_k=5, tenant_id="nobody", workspace_id="ws-a")
-        assert foreign == []
-
-    async def test_delete_is_scoped(self) -> None:
-        chromadb = pytest.importorskip("chromadb")
-        from pyfly.agentic.vectorstores import ChromaVectorStore
-
-        collection = f"canon_{uuid.uuid4().hex[:8]}"
-        store = TenantScopedVectorStore(
-            ChromaVectorStore(collection_name=collection, client=chromadb.EphemeralClient())
-        )
-        await store.upsert(_docs("a", [1.0, 0.0, 0.0]), tenant_id="acme", workspace_id="ws-a")
-        await store.delete(["a"], tenant_id="acme", workspace_id="ws-a")
-        remaining = await store.search([1.0, 0.0, 0.0], top_k=5, tenant_id="acme", workspace_id="ws-a")
-        assert remaining == []
 
 
 class TestQdrantScopeIsolation:

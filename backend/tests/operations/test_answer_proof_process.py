@@ -112,3 +112,234 @@ def test_source_composition_honors_activation_and_process_boundaries(role, enabl
     assert container.contains_type(SourceMappingController) is (enabled and role == "api")
     if role == "worker":
         assert not hasattr(application, "router")
+
+
+@pytest.mark.parametrize("login", ["catalog_api", "answer_worker", "different"])
+def test_claimed_process_rejects_shared_and_wrong_primary_credentials(login):
+    with pytest.raises(ValueError, match="database identity"):
+        process_configuration(configuration("claimed", login), role="claimed")
+
+
+def test_claimed_process_only_installs_execution_resources_and_authenticates_its_login():
+    from test_role_composition import config
+
+    from koinon.answers.configuration import AnswerProofProcess, AnswerProofReadiness
+    from koinon.answers.release_proofs import AnswerReleaseProofPublisher
+    from koinon.app import create_application
+    from koinon.integrations.content_sources.sync_worker import SourceSyncWorker
+    from koinon.knowledge.bulk.execution import BulkExecutor
+    from koinon.knowledge.bulk_queries.execution import QueryBatchExecutor
+
+    values = configuration("claimed", "koinon_bulk_executor")
+    values["koinon"].update(config()["koinon"])
+    values["koinon"]["content_sources"] = {"enabled": True, "synchronization_enabled": True}
+    application = create_application(values, role="claimed")
+    context = application.state.context
+    assert context.get_bean(AnswerProofProcess).username == "koinon_bulk_executor"
+    assert context.container.contains_type(AnswerProofReadiness)
+    assert not context.container.contains_type(AnswerReleaseProofPublisher)
+    assert all(context.container.contains_type(kind) for kind in (BulkExecutor, QueryBatchExecutor))
+    from koinon.integrations.content_sources.configuration import (
+        SourceConnectionService,
+        SourceCredentialVault,
+    )
+    from koinon.integrations.content_sources.folder_readiness_worker import FolderReadinessObserver
+
+    assert not any(
+        context.container.contains_type(kind)
+        for kind in (
+            SourceSyncWorker,
+            FolderReadinessObserver,
+            SourceConnectionService,
+            SourceCredentialVault,
+        )
+    )
+    assert not context.config.get("pyfly.scheduling.enabled")
+    assert not context.config.get("pyfly.mcp.sessions.enabled")
+    assert not hasattr(application, "router")
+
+
+@pytest.fixture(scope="module")
+def claimed_login_database():
+    import runpy
+    from pathlib import Path
+    from uuid import uuid4
+
+    import psycopg
+    from psycopg import sql
+
+    from tests.private_postgres_socket import owned_bulk_database
+
+    with owned_bulk_database("claimed_start_") as url:
+        root = Path(__file__).resolve().parents[3]
+        admin_url = url.set(drivername="postgresql").render_as_string(hide_password=False)
+        runpy.run_path(str(root / "deploy/migrate.py"))["migrate"](admin_url)
+        login = "executor_" + uuid4().hex[:16]
+        name = sql.Identifier(login)
+        with psycopg.connect(admin_url, autocommit=True) as admin:
+            admin.execute(sql.SQL("CREATE ROLE {} LOGIN NOINHERIT").format(name))
+            try:
+                admin.execute(
+                    sql.SQL("GRANT SELECT ON koinon_bulk_items,koinon_query_batch_items TO {}").format(name)
+                )
+                yield url.set(username=login).render_as_string(hide_password=False), login, admin
+            finally:
+                admin.execute(sql.SQL("DROP OWNED BY {}").format(name))
+                admin.execute(sql.SQL("DROP ROLE {}").format(name))
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    "module,profile,excess_grant,message",
+    [
+        ("koinon.knowledge.bulk.worker", "environment", False, "Bulk worker lost its claimed item"),
+        ("koinon.knowledge.bulk_queries.worker", "file", False, "Query lease unavailable"),
+        ("koinon.knowledge.bulk.worker", "environment", True, "privileges do not match this process"),
+    ],
+)
+def test_real_claimed_entrypoint_reaches_exact_lease_with_restricted_login(
+    module,
+    profile,
+    excess_grant,
+    message,
+    claimed_login_database,
+    monkeypatch,
+    tmp_path,
+):
+    import subprocess
+    import sys
+    from datetime import UTC, datetime, timedelta
+
+    import yaml
+    from psycopg import sql
+
+    from koinon.knowledge.bulk.worker import claimed_child_environment
+
+    url, login, admin = claimed_login_database
+    issuer = "https://identity.example.test/realms/koinon"
+    if profile == "file":
+        child = tmp_path / "executor.yml"
+        child.write_text(
+            yaml.safe_dump(
+                {
+                    "pyfly": {
+                        "data": {
+                            "relational": {
+                                "url": url,
+                                "ddl-auto": "none",
+                                "datasources": {domain: {"url": url} for domain in ("canon", "structured")},
+                            }
+                        }
+                    },
+                    "koinon": {
+                        "security": {"issuer": issuer},
+                        "storage": {
+                            "structured": {"root": str(tmp_path / "tables")},
+                            "documents": {"root": str(tmp_path / "documents")},
+                        },
+                    },
+                }
+            )
+        )
+        parent = tmp_path / "supervisor.yml"
+        parent.write_text(
+            yaml.safe_dump(
+                {
+                    "koinon": {
+                        "answers": {"release_proofs": {"enabled": True, "executor_role": login}},
+                        "process": {"claimed_config_file": str(child)},
+                    }
+                }
+            )
+        )
+        monkeypatch.setenv("KOINON_CONFIG_FILE", str(parent))
+    else:
+        monkeypatch.setenv("KOINON_CLAIMED_DATABASE_URL", url)
+        monkeypatch.setenv("KOINON_CANON_DATABASE_URL", url)
+        monkeypatch.setenv("KOINON_STRUCTURED_DATABASE_URL", url)
+        monkeypatch.setenv("KOINON_CLAIMED_DATABASE_ROLE", login)
+        monkeypatch.setenv("KOINON_ANSWER_PROOFS_ENABLED", "true")
+        monkeypatch.setenv("KOINON_OIDC_ISSUER", issuer)
+        monkeypatch.setenv("KOINON_SCHEMA_POLICY", "none")
+        monkeypatch.setenv("KOINON_STRUCTURED_STORAGE_ROOT", str(tmp_path / "tables"))
+        monkeypatch.setenv("KOINON_DOCUMENT_STORAGE_ROOT", str(tmp_path / "documents"))
+    if excess_grant:
+        admin.execute(
+            sql.SQL(
+                "GRANT EXECUTE ON FUNCTION public.koinon_publish_release_proof(text,text,text,integer) TO {}"
+            ).format(sql.Identifier(login))
+        )
+    expiry = datetime.now(UTC) + timedelta(minutes=2)
+    try:
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-I",
+                "-B",
+                "-m",
+                module,
+                "--claimed-item",
+                "missing",
+                "--worker",
+                "owner",
+                "--attempt",
+                "1",
+                "--deadline-seconds",
+                "45",
+                "--lease-expires-at",
+                expiry.isoformat(),
+            ],
+            env=claimed_child_environment(),
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+    finally:
+        if excess_grant:
+            admin.execute(
+                sql.SQL(
+                    "REVOKE EXECUTE ON FUNCTION public.koinon_publish_release_proof"
+                    "(text,text,text,integer) FROM {}"
+                ).format(sql.Identifier(login))
+            )
+    assert result.returncode == 1
+    assert message in result.stderr, result.stderr[-2800:]
+
+
+def test_standalone_supervisor_keeps_worker_identity_without_running_extra_consumers(monkeypatch):
+    import asyncio
+    import os
+    import runpy
+    import sys
+
+    from test_role_composition import config
+
+    from koinon.answers.configuration import AnswerProofProcess
+    from koinon.app import create_application
+    from koinon.knowledge.bulk import worker
+
+    # Simulate the operator invoking either dedicated CLI in a fully enabled worker deployment.
+    for key, value in (
+        ("PYFLY_KOINON_PROCESS_ROLE", "worker"),
+        ("PYFLY_KOINON_KNOWLEDGE_BULK_WORKER_ENABLED", "true"),
+        ("PYFLY_KOINON_KNOWLEDGE_BULK_QUERY_WORKER_ENABLED", "true"),
+        ("PYFLY_SCHEDULING_ENABLED", "true"),
+        ("PYFLY_MCP_SESSIONS_ENABLED", "true"),
+    ):
+        monkeypatch.setenv(key, value)
+    monkeypatch.setattr(sys, "argv", ["bulk-worker"])
+    monkeypatch.setattr(asyncio, "run", lambda supervisor: supervisor.close())
+    runpy.run_path(worker.__file__, run_name="__main__")
+    assert os.environ["PYFLY_SCHEDULING_ENABLED"] == "false"
+    values = configuration("worker", "answer_worker")
+    values["koinon"].update(config()["koinon"])
+    application = create_application(
+        worker.claimed_child_configuration(values, role="supervisor"), role="supervisor"
+    )
+    ctx = application.state.context
+    assert ctx.get_bean(AnswerProofProcess).username == "answer_worker"
+    assert ctx.config.get("pyfly.scheduling.enabled") in (False, "false")
+    assert ctx.config.get("pyfly.session.enabled") is False
+    assert not hasattr(application, "router")
+    assert ctx.config.get("koinon.process.role") == "supervisor"

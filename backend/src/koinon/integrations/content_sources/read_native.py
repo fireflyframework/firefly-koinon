@@ -14,6 +14,57 @@ from koinon.integrations.content_sources.errors import SourceError
 
 @service(name="content_sources.read_native")
 class SourceReadNative:
+    async def document_ownership(self, actor, tenant, workspace, identifier):
+        """Read every immutable document admission without selecting content or names."""
+        from flycanon.core.services.sources.lineage.dtos import SourcePublicationBinding
+        from flycanon.models.entities.source_lineage import source_versions
+
+        from koinon.knowledge.adapters import native_scope
+
+        with native_scope("canon", tenant, workspace, actor):
+            async with infrastructure_unit("canon", read_only=True) as session:
+                rows = (
+                    await session.execute(
+                        select(
+                            source_versions.c.id,
+                            source_versions.c.logical_key,
+                            source_versions.c.source_publication_json,
+                        )
+                        .where(
+                            source_versions.c.tenant_id == tenant,
+                            source_versions.c.workspace_id == workspace,
+                            source_versions.c.source_id == identifier,
+                        )
+                        .order_by(source_versions.c.id)
+                        .limit(1001)
+                    )
+                ).all()
+        if not rows or len(rows) > 1000:
+            raise SourceError("unavailable")
+        lineage = []
+        for version, source, publication in rows:
+            if not isinstance(source, str) or not source or len(source) > 64:
+                raise SourceError("unavailable")
+            attempt, digest = None, None
+            if publication is not None:
+                if not isinstance(publication, dict) or set(publication) != {
+                    "attempt_id",
+                    "descriptor_sha256",
+                    "schema",
+                }:
+                    raise SourceError("unavailable")
+                try:
+                    binding = SourcePublicationBinding(
+                        publication["attempt_id"], publication["descriptor_sha256"]
+                    )
+                except ValueError:
+                    raise SourceError("unavailable") from None
+                if publication["schema"] != binding.schema:
+                    raise SourceError("unavailable")
+                attempt, digest = binding.attempt_id, binding.descriptor_sha256
+            lineage.append((version, source, attempt, digest))
+        return tuple(lineage)
+
     async def curated_version(self, actor, tenant, state, version):
         from flycanon.models.entities.knowledge_version import KnowledgeVersionRow
 

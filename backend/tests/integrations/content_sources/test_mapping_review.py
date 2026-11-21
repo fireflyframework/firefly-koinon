@@ -9,14 +9,13 @@ from types import SimpleNamespace
 
 import pytest
 from pyfly.data.transaction import current_unit_of_work
-from sqlalchemy import select, update
+from sqlalchemy import inspect, select, update
 from test_connection_lifecycle import begin, complete
 from test_connection_lifecycle import lifecycle as lifecycle
 
 from koinon.catalog.entities import CatalogEntry, Membership
 from koinon.catalog.errors import AccessDenied
 from koinon.catalog.service import CatalogService
-from koinon.integrations.content_sources.browse import PersonalSourceBrowser
 from koinon.integrations.content_sources.dtos import RemoteItem
 from koinon.integrations.content_sources.entities import PersonalSourceConnection
 from koinon.integrations.content_sources.errors import SourceError
@@ -24,6 +23,7 @@ from koinon.integrations.content_sources.mapping_dtos import MappingReviewInput
 from koinon.integrations.content_sources.mapping_entities import SourceMapping
 from koinon.integrations.content_sources.mapping_repository import SourceMappingRepository
 from koinon.integrations.content_sources.mapping_review import SourceMappingReviews
+from koinon.integrations.content_sources.provider_ports import ContentSourceFactory
 from koinon.security.authority import primary_authority
 
 
@@ -84,7 +84,7 @@ async def review(lifecycle, monkeypatch):
 
         yield Source()
 
-    monkeypatch.setattr(context.get_bean(PersonalSourceBrowser), "_source", source)
+    monkeypatch.setattr(context.get_bean(ContentSourceFactory), "source", source)
     yield SimpleNamespace(
         service=context.get_bean(SourceMappingReviews),
         records=records,
@@ -306,7 +306,7 @@ async def test_cancelled_review_saves_nothing_and_releases_reader_slot(review):
 async def test_candidate_guardrail_rejects_before_network_without_truncation(review):
     await review.service.review("issuer|alice", "tenant", review.request)
     stored = (await rows(review))[0]
-    values = {column.name: getattr(stored, column.name) for column in SourceMapping.__table__.columns}
+    values = {attr.key: getattr(stored, attr.key) for attr in inspect(SourceMapping).column_attrs}
     async with primary_authority(read_only=False):
         session = review.records._require_session()
         for index in range(99):

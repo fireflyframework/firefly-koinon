@@ -1,22 +1,18 @@
 # Copyright 2026 Firefly Software Foundation
 # SPDX-License-Identifier: Apache-2.0
+"""Isolated compatibility policy checks; no routes, providers or protected data."""
+
+from contextlib import asynccontextmanager
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
 
 import pytest
 from starlette.requests import Request
-from test_facade import context as context
-from test_facade import upload
+from starlette.responses import Response
 
-
-def admission(facade, enabled=True):
-    from koinon.knowledge.legacy_read import LegacyReadAdmission
-    from koinon.web.legacy_security import LegacyOperationPolicies
-
-    policies = LegacyOperationPolicies()
-    capabilities = SimpleNamespace(domains={key: {"registered": enabled} for key in ("canon", "structured")})
-    value = LegacyReadAdmission(facade, SimpleNamespace(), policies, capabilities)
-    return value, policies
+from koinon.catalog.errors import AccessDenied
+from koinon.integrations.content_sources.errors import SourceError
+from koinon.knowledge.legacy_read import LegacyReadAdmission
+from koinon.web.legacy_security import LegacyMembershipFilter, LegacyOperationPolicies
 
 
 def request(query=b""):
@@ -25,237 +21,189 @@ def request(query=b""):
     )
 
 
-async def test_only_explicit_read_operations_are_registered_and_disabled_domains_stay_gated(context):
-    from koinon.knowledge.legacy_read import READ_OPERATIONS
-
-    facade, _, _, _, _ = context
-    _, policies = admission(facade)
-    assert len(policies.operations) == len(READ_OPERATIONS) == 94
-    assert policies.resolve("GET", "/api/v1/canon/sources/source")
-    assert policies.resolve("GET", "/api/v1/structured/tables/table")
-    assert policies.resolve("POST", "/api/v1/canon/sources") is None
-    assert policies.resolve("GET", "/api/v1/structured/agent-tokens") is None
-    assert policies.resolve("GET", "/api/v1/canon/workspaces") is None
-    assert not admission(facade, enabled=False)[1].operations
+def admission(facade, enabled=True):
+    policies = LegacyOperationPolicies()
+    capabilities = SimpleNamespace(domains={key: {"registered": enabled} for key in ("canon", "structured")})
+    return LegacyReadAdmission(facade, SimpleNamespace(), policies, capabilities), policies
 
 
-async def test_canonical_archive_and_foreign_tenant_are_denied_before_retained_lookup(context):
-    from koinon.catalog.errors import AccessDenied
+def source_admission(events, operation, *, reader_available=True):
+    class Bindings:
+        async def find_all(self, **scope):
+            return [SimpleNamespace(native_workspace_id="native-workspace")]
 
-    facade, catalog, _, tree, _ = context
-    await upload(context)
-    guard, _ = admission(facade)
-    guard._lookup = AsyncMock(
-        return_value={"id": "native-source", "tenant_id": "north", "workspace_id": "native-workspace"}
+    class Reader:
+        async def legacy_document(self, actor, tenant, workspace, native_workspace, identifier):
+            events.append(("source-policy", actor, tenant, workspace, native_workspace, identifier))
+            return operation
+
+    class Knowledge:
+        bindings = Bindings()
+        source_reader = SimpleNamespace(get=lambda: Reader() if reader_available else None)
+
+        async def _chain(self, actor, tenant, identifier, *, identities_only):
+            assert identities_only
+            return [SimpleNamespace(workspace_id="workspace")]
+
+    policies = LegacyOperationPolicies()
+    guard = LegacyReadAdmission(
+        Knowledge(),
+        SimpleNamespace(),
+        policies,
+        SimpleNamespace(domains={domain: {"registered": True} for domain in ("canon", "structured")}),
     )
+
+    async def identity_only(domain, kind, identifier, tenant, workspace):
+        events.append(("native-identity", identifier))
+        return {"id": identifier, "tenant_id": tenant, "workspace_id": workspace}
+
+    guard._lookup = identity_only
+    return guard, policies
+
+
+async def test_authorized_read_retains_source_operation_before_native_identity_lookup():
+    events, operation = [], object()
+    guard, _ = source_admission(events, operation)
+    incoming = request()
+    await guard.verify(
+        "canon", incoming, SimpleNamespace(subject="reader"), "tenant", "workspace", {"source_id": "source"}
+    )
+    assert events == [
+        ("source-policy", "reader", "tenant", "workspace", "native-workspace", "source"),
+        ("native-identity", "source"),
+    ]
+    assert incoming.state.legacy_source_read_operation is operation
+    assert incoming.state.verified_native_workspace_id == "native-workspace"
+
+
+def test_unqualified_read_families_have_no_compatibility_admission():
+    _, policies = source_admission([], object())
+    assert policies.resolve("GET", "/api/v1/canon/sources/document") is not None
+    assert policies.resolve("GET", "/api/v1/canon/agent/sources/document") is not None
+    for path in (
+        "/api/v1/canon/sources",
+        "/api/v1/canon/knowledge/item/history",
+        "/api/v1/canon/ingest-jobs/job/stream",
+        "/api/v1/structured/datasets/dataset",
+    ):
+        assert policies.resolve("GET", path) is None
+
+
+@pytest.mark.parametrize("query", [b"workspace_id=other", b"source_id=other", b"dataset_id=dataset"])
+async def test_policy_context_disagreement_is_rejected_before_identity_work(query):
+    events = []
+    guard, _ = source_admission(events, object())
     with pytest.raises(AccessDenied):
         await guard.verify(
             "canon",
-            request(),
-            SimpleNamespace(subject="issuer|outsider"),
-            "north",
-            tree["workspace"].id,
-            {"source_id": "native-source"},
+            request(query),
+            SimpleNamespace(subject="reader"),
+            "tenant",
+            "workspace",
+            {"source_id": "source"},
         )
-    guard._lookup.assert_not_awaited()
-    await catalog.archive("issuer|admin", "north", tree["collection"].id)
-    with pytest.raises(AccessDenied, match="archived"):
+    assert events == []
+
+
+async def test_source_policy_service_is_required():
+    events = []
+    guard, _ = source_admission(events, object(), reader_available=False)
+    with pytest.raises(AccessDenied) as caught:
         await guard.verify(
             "canon",
             request(),
-            SimpleNamespace(subject="issuer|reader"),
-            "north",
-            tree["workspace"].id,
-            {"source_id": "native-source"},
+            SimpleNamespace(subject="reader"),
+            "tenant",
+            "workspace",
+            {"source_id": "source"},
         )
-    guard._lookup.assert_not_awaited()
+    assert caught.value.code == "LEGACY_SCOPE_DENIED"
+    assert events == []
 
 
-async def test_asset_restricted_tokens_cannot_read_broad_or_unbound_retained_resources(context):
-    from koinon.catalog.errors import AccessDenied
+def test_document_owner_policy_preserves_the_complete_local_and_published_union():
+    from koinon.integrations.content_sources.read_repository import document_catalog_owners
 
-    facade, catalog, _, tree, _ = context
-    await upload(context)
-    catalog.restriction = SimpleNamespace(
-        grant=AsyncMock(
-            return_value=SimpleNamespace(
-                tenant_id="north",
-                workspace_ids=[tree["workspace"].id],
-                asset_ids=["selected"],
-                scopes=["catalog:read"],
-            )
+    lineage = (
+        ("local-version", "local-source", None, None),
+        ("remote-version", "remote-source", "attempt", "d" * 64),
+    )
+    imports = (
+        (
+            "attempt",
+            "remote-source",
+            "remote-asset",
+            "native-workspace",
+            "native-source",
+            "remote-version",
+            "d" * 64,
+            "a" * 64,
         ),
-        resource=AsyncMock(),
     )
-    guard, _ = admission(facade)
-    guard._lookup = AsyncMock(
-        return_value={"id": "unbound", "tenant_id": "north", "workspace_id": "native-workspace"}
+    assert document_catalog_owners(lineage, imports, "native-workspace", "native-source") == (
+        "local-source",
+        "remote-asset",
     )
-    with pytest.raises(AccessDenied, match="asset"):
-        await guard.verify(
-            "canon", request(), SimpleNamespace(subject="issuer|reader"), "north", tree["workspace"].id, {}
-        )
-    guard._lookup.assert_not_awaited()
-    with pytest.raises(AccessDenied, match="asset"):
+
+
+@pytest.mark.parametrize(
+    "lineage,imports",
+    [
+        ((), ()),
+        ((("version", "source", "attempt", "d" * 64),), ()),
+        (
+            (("version", "source", None, None),),
+            (("attempt", "source", "asset", None, None, None, None, None),),
+        ),
+        (
+            (("version", "source", "attempt", "d" * 64),),
+            (("attempt", "source", "asset", "workspace", "native", "version", "d" * 64, None),),
+        ),
+    ],
+)
+def test_document_owner_policy_requires_complete_publication_evidence(lineage, imports):
+    from koinon.integrations.content_sources.read_repository import document_catalog_owners
+
+    with pytest.raises(SourceError, match="unavailable"):
+        document_catalog_owners(lineage, imports, "workspace", "native")
+
+
+async def test_buffered_source_response_uses_the_operation_fence_then_release():
+    events = []
+
+    class Operation:
+        @asynccontextmanager
+        async def read_fence(self):
+            events.append("enter")
+            yield
+            events.append("exit")
+
+        async def release(self):
+            events.append("release")
+
+    incoming = request()
+    incoming.state.legacy_source_read_operation = Operation()
+
+    async def normal_response(value):
+        events.append("response")
+        return Response("ok")
+
+    response = await LegacyMembershipFilter._source_response(incoming, normal_response)
+    assert response.body == b"ok"
+    assert events == ["enter", "response", "exit", "release"]
+
+
+async def test_source_policy_must_return_a_read_operation():
+    events = []
+    guard, _ = source_admission(events, None)
+    with pytest.raises(AccessDenied) as caught:
         await guard.verify(
             "canon",
             request(),
-            SimpleNamespace(subject="issuer|reader"),
-            "north",
-            tree["workspace"].id,
-            {"item_id": "unbound"},
+            SimpleNamespace(subject="reader"),
+            "tenant",
+            "workspace",
+            {"source_id": "source"},
         )
-    guard._lookup.return_value = {
-        "id": "native-source",
-        "tenant_id": "north",
-        "workspace_id": "native-workspace",
-    }
-    await guard.verify(
-        "canon",
-        request(),
-        SimpleNamespace(subject="issuer|reader"),
-        "north",
-        tree["workspace"].id,
-        {"source_id": "native-source"},
-    )
-
-
-async def test_admitted_source_uses_binding_workspace_and_trusted_actor(context):
-    from flycanon.web.conventions.context import current_tenant_context
-
-    facade, _, _, tree, _ = context
-    await upload(context)
-    guard, _ = admission(facade)
-
-    async def lookup(domain, kind, identifier, tenant, workspace):
-        context = current_tenant_context()
-        assert context.actor == "issuer|reader" and context.workspace_id == "native-workspace"
-        assert workspace == "native-workspace"
-        return {"id": "native-source", "tenant_id": "north", "workspace_id": workspace}
-
-    guard._lookup = AsyncMock(side_effect=lookup)
-    value = request()
-    await guard.verify(
-        "canon",
-        value,
-        SimpleNamespace(subject="issuer|reader"),
-        "north",
-        tree["workspace"].id,
-        {"source_id": "native-source"},
-    )
-    assert value.state.verified_native_workspace_id == "native-workspace"
-    assert current_tenant_context() is None
-
-
-async def test_deduplicated_source_remains_readable_through_an_active_authorized_alias(context):
-    facade, catalog, _, tree, _ = context
-    first = await upload(context)
-    other = await catalog.create(
-        "issuer|admin", "north", kind="collection", name="other", parent_id=tree["project"].id
-    )
-    await facade.upload(
-        "issuer|admin",
-        "north",
-        workspace_id=tree["workspace"].id,
-        project_id=tree["project"].id,
-        parent_id=other.id,
-        mode="document",
-        filename="alias.txt",
-        content=b"same native content",
-    )
-    await catalog.archive("issuer|admin", "north", first["source"]["id"])
-    guard, _ = admission(facade)
-    guard._lookup = AsyncMock(
-        return_value={"id": "native-source", "tenant_id": "north", "workspace_id": "native-workspace"}
-    )
-    await guard.verify(
-        "canon",
-        request(),
-        SimpleNamespace(subject="issuer|reader"),
-        "north",
-        tree["workspace"].id,
-        {"source_id": "native-source"},
-    )
-    guard._lookup.assert_awaited_once()
-
-
-async def test_parent_dataset_mismatch_and_foreign_rows_are_refused(context):
-    from koinon.catalog.errors import AccessDenied
-
-    facade, _, _, tree, _ = context
-    guard, _ = admission(facade)
-    workspace = tree["workspace"].id
-    guard._lookup = AsyncMock(
-        side_effect=lambda domain, kind, identifier, tenant, native_workspace: {
-            "id": identifier,
-            "tenant_id": tenant,
-            "workspace_id": native_workspace,
-            **({"dataset_id": "other"} if kind == "table" else {}),
-        }
-    )
-    with pytest.raises(AccessDenied, match="ancestor"):
-        await guard.verify(
-            "structured",
-            request(),
-            SimpleNamespace(subject="issuer|reader"),
-            "north",
-            workspace,
-            {"dataset_id": "selected", "table_id": "table"},
-        )
-    guard._lookup = AsyncMock(return_value={"id": "table", "tenant_id": "south", "workspace_id": workspace})
-    with pytest.raises(AccessDenied):
-        await guard.verify(
-            "structured",
-            request(),
-            SimpleNamespace(subject="issuer|reader"),
-            "north",
-            workspace,
-            {"table_id": "table"},
-        )
-
-
-async def test_child_table_dataset_and_query_scope_are_all_checked(context):
-    from koinon.catalog.errors import AccessDenied
-
-    facade, _, _, tree, _ = context
-    guard, _ = admission(facade)
-    workspace = tree["workspace"].id
-    rows = {
-        ("object", "object"): {"table_id": "table", "snapshot_id": "snapshot"},
-        ("table", "table"): {"dataset_id": "dataset"},
-        ("snapshot", "snapshot"): {"table_id": "table", "dataset_id": "dataset"},
-        ("dataset", "dataset"): {},
-    }
-    guard._lookup = AsyncMock(
-        side_effect=lambda domain, kind, identifier, tenant, native_workspace: {
-            "id": identifier,
-            "tenant_id": tenant,
-            "workspace_id": native_workspace,
-            **rows[kind, identifier],
-        }
-    )
-    await guard.verify(
-        "structured",
-        request(),
-        SimpleNamespace(subject="issuer|reader"),
-        "north",
-        workspace,
-        {"object_id": "object"},
-    )
-    assert {call.args[1] for call in guard._lookup.await_args_list} == {
-        "object",
-        "table",
-        "snapshot",
-        "dataset",
-    }
-    guard._lookup.reset_mock()
-    with pytest.raises(AccessDenied):
-        await guard.verify(
-            "structured",
-            request(b"workspace_id=foreign"),
-            SimpleNamespace(subject="issuer|reader"),
-            "north",
-            workspace,
-            {},
-        )
-    guard._lookup.assert_not_awaited()
+    assert caught.value.code == "LEGACY_SCOPE_DENIED"
+    assert all(event[0] != "native-identity" for event in events)

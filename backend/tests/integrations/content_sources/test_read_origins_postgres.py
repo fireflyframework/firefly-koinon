@@ -8,10 +8,18 @@ from types import SimpleNamespace
 import psycopg
 import pytest
 from psycopg.types.json import Json
+from pyfly.data.relational.datasource_registry import DataSourceRegistry
+from test_connection_lifecycle import lifecycle as lifecycle
+from test_mapping_policy_service import empty_listing as empty_listing
+from test_mapping_review import review as review
 from test_source_concurrency_postgres import TENANT
 from test_source_concurrency_postgres import source_sessions as source_sessions
 from test_source_migration_postgres import load
 from test_source_migration_postgres import source_database as source_database
+from test_sync_publication_service import claimed_source_file as claimed_source_file
+from test_sync_publication_service import producer as producer
+from test_sync_publication_service import source_ack_port
+from test_sync_publication_service import source_files as source_files
 from test_sync_schema_postgres import accept_policy, attempt
 
 from koinon.integrations.content_sources.errors import SourceError
@@ -93,73 +101,82 @@ async def test_marker_without_committed_exact_receipt_denies_even_retained_read(
             await SourceReadRepository(session=session).resolve(TENANT, (PIN,))
 
 
-def commit_origin(uri):
-    with psycopg.connect(uri) as connection:
-        connection.execute(
-            "UPDATE koinon_content_imports SET receipt_json=%s,committed_at=now() WHERE id='attempt'",
-            (
-                Json(
-                    {
-                        "domain": "canon",
-                        "native_workspace_id": "native-space",
-                        "native_source_id": "native-source",
-                        "native_asset_id": "native-source",
-                        "source_version_id": "native-version",
-                        "extraction_id": "extraction",
-                        "sha256": "d" * 64,
-                        "size_bytes": 7,
-                    }
-                ),
-            ),
-        )
-        connection.execute(
-            "INSERT INTO koinon_content_imported_versions VALUES('attempt','retained','source','asset',"
-            "'canon','native-space','native-source','native-source','native-version','extraction',now())"
-        )
+@pytest.fixture
+async def published_origin(claimed_source_file, source_database):
+    current = claimed_source_file
+    port, receipt = await source_ack_port(current)
+    await port.acknowledge(current.lease, receipt)
+    target, _, _ = source_database
+    registry = current.producer.review.context.get_bean(DataSourceRegistry)
+    return SimpleNamespace(
+        sessions=registry.primary.sessionmaker,
+        uri=target.render_as_string(hide_password=False),
+        tenant=current.lease.tenant_id,
+        connection_id=current.producer.review.connection.id,
+        parent_id=current.lease.destination.parent_id,
+        remote=current.producer.remote_item,
+        pin=LocalSourcePin(
+            current.lease.asset_id,
+            "canon",
+            receipt.native_workspace_id,
+            receipt.native_source_id,
+            receipt.source_version_id,
+            receipt.extraction_id,
+        ),
+    )
 
 
-async def test_exact_origin_rejects_other_version_tenant_and_disconnected_importer(retained_origin):
-    sessions, uri = retained_origin
-    commit_origin(uri)
+@pytest.mark.parametrize("lifecycle", ["postgres"], indirect=True)
+async def test_exact_origin_rejects_other_version_tenant_and_disconnected_importer(published_origin):
+    sessions, uri = published_origin.sessions, published_origin.uri
+    pin = published_origin.pin
     async with sessions() as session:
         reader = SourceReadRepository(session=session)
-        origin = (await reader.resolve(TENANT, (PIN,)))[0]
-        assert origin.target.item_id == "remote-file" and origin.target.version == "v1"
+        origin = (await reader.resolve(published_origin.tenant, (pin,)))[0]
+        assert origin.target.item_id == published_origin.remote.item_id
+        assert origin.target.version == published_origin.remote.version
         with pytest.raises(SourceError, match="unavailable"):
-            await reader.resolve(TENANT, (replace(PIN, version_id="other"),))
+            await reader.resolve(published_origin.tenant, (replace(pin, version_id="other"),))
         with pytest.raises(SourceError, match="access_denied"):
-            await reader.resolve("other-tenant", (PIN,))
+            await reader.resolve("other-tenant", (pin,))
     with psycopg.connect(uri) as connection:
+        scopes = connection.execute(
+            "SELECT scopes FROM koinon_content_connections WHERE id=%s", (published_origin.connection_id,)
+        ).fetchone()[0]
         connection.execute(
-            "UPDATE koinon_content_connections SET revision=2,secret_ciphertext=%s WHERE id='connection'",
-            (b"rotated-credential",),
+            "UPDATE koinon_content_connections SET revision=revision+1,secret_ciphertext=%s WHERE id=%s",
+            (b"rotated-credential", published_origin.connection_id),
         )
     async with sessions() as session:
-        assert (await SourceReadRepository(session=session).resolve(TENANT, (PIN,)))[0].target.version == "v1"
+        assert (await SourceReadRepository(session=session).resolve(published_origin.tenant, (pin,)))[
+            0
+        ].target.version == published_origin.remote.version
     with psycopg.connect(uri) as connection:
         connection.execute(
-            "UPDATE koinon_content_connections SET scopes=%s,revision=3 WHERE id='connection'",
-            (Json(["openid"]),),
+            "UPDATE koinon_content_connections SET scopes=%s,revision=revision+1 WHERE id=%s",
+            (Json(["openid"]), published_origin.connection_id),
         )
     async with sessions() as session:
         with pytest.raises(SourceError, match="authority_changed"):
-            await SourceReadRepository(session=session).resolve(TENANT, (PIN,))
+            await SourceReadRepository(session=session).resolve(published_origin.tenant, (pin,))
     with psycopg.connect(uri) as connection:
         connection.execute(
-            "UPDATE koinon_content_connections SET scopes=%s WHERE id='connection'",
-            (Json(["openid", "drive.readonly"]),),
+            "UPDATE koinon_content_connections SET scopes=%s WHERE id=%s",
+            (Json(scopes), published_origin.connection_id),
         )
         connection.execute(
-            "UPDATE koinon_content_connections SET status='disconnected',revision=4,secret_ciphertext=NULL"
-            " WHERE id='connection'"
+            "UPDATE koinon_content_connections SET status='disconnected',revision=revision+1,"
+            "secret_ciphertext=NULL WHERE id=%s",
+            (published_origin.connection_id,),
         )
     async with sessions() as session:
         with pytest.raises(SourceError, match="unavailable"):
-            await SourceReadRepository(session=session).resolve(TENANT, (PIN,))
+            await SourceReadRepository(session=session).resolve(published_origin.tenant, (pin,))
 
 
+@pytest.mark.parametrize("lifecycle", ["postgres"], indirect=True)
 async def test_restore_preflight_exempts_only_target_and_still_checks_current_origin(
-    retained_origin, monkeypatch
+    published_origin, monkeypatch
 ):
     from contextlib import asynccontextmanager
 
@@ -168,10 +185,10 @@ async def test_restore_preflight_exempts_only_target_and_still_checks_current_or
     from koinon.catalog.entities import CatalogEntry
     from koinon.integrations.content_sources.read_authority import SourceReadAuthority
 
-    sessions, uri = retained_origin
-    commit_origin(uri)
+    sessions, uri = published_origin.sessions, published_origin.uri
+    pin = published_origin.pin
     with psycopg.connect(uri) as connection:
-        connection.execute("UPDATE lattice_catalog SET status='archived' WHERE id='asset'")
+        connection.execute("UPDATE lattice_catalog SET status='archived' WHERE id=%s", (pin.asset_id,))
 
     @asynccontextmanager
     async def unit(**kwargs):
@@ -195,17 +212,35 @@ async def test_restore_preflight_exempts_only_target_and_still_checks_current_or
                 return value
 
         authority = SourceReadAuthority(SourceReadRepository(session=session), None, Catalog())
-        assert len(await authority._snapshot("issuer|alice", TENANT, (PIN,), archived_target="asset")) == 1
+        assert (
+            len(
+                await authority._snapshot(
+                    "issuer|alice", published_origin.tenant, (pin,), archived_target=pin.asset_id
+                )
+            )
+            == 1
+        )
         with pytest.raises(SourceError, match="access_denied"):
-            await authority._snapshot("issuer|alice", TENANT, (PIN,))
+            await authority._snapshot("issuer|alice", published_origin.tenant, (pin,))
         await session.rollback()
         with psycopg.connect(uri) as connection:
-            connection.execute("UPDATE lattice_catalog SET status='archived' WHERE id='folder'")
+            connection.execute(
+                "UPDATE lattice_catalog SET status='archived' WHERE id=%s", (published_origin.parent_id,)
+            )
         with pytest.raises(SourceError, match="access_denied"):
-            await authority._snapshot("issuer|alice", TENANT, (PIN,), archived_target="asset")
+            await authority._snapshot(
+                "issuer|alice", published_origin.tenant, (pin,), archived_target=pin.asset_id
+            )
         await session.rollback()
         with psycopg.connect(uri) as connection:
-            connection.execute("UPDATE lattice_catalog SET status='ready' WHERE id='folder'")
-            connection.execute("UPDATE koinon_content_objects SET remote_version='v2' WHERE id='origin'")
+            connection.execute(
+                "UPDATE lattice_catalog SET status='ready' WHERE id=%s", (published_origin.parent_id,)
+            )
+            connection.execute(
+                "UPDATE koinon_content_objects SET remote_version=%s WHERE item_id=%s",
+                ("new-source-version", published_origin.remote.item_id),
+            )
         with pytest.raises(SourceError, match="version_changed"):
-            await authority._snapshot("issuer|alice", TENANT, (PIN,), archived_target="asset")
+            await authority._snapshot(
+                "issuer|alice", published_origin.tenant, (pin,), archived_target=pin.asset_id
+            )

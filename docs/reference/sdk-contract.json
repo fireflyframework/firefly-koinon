@@ -4,7 +4,7 @@
   "license": "Apache-2.0",
   "api_prefix": "/api/v1",
   "status": "Canonical API contract; development snapshot",
-  "canonical_operation_count": 351,
+  "canonical_operation_count": 358,
   "qualified_compatibility_operations": [
     {
       "operation": "GlossaryController.create",
@@ -5453,6 +5453,339 @@
       "success_status": 200,
       "source_sha256": "5fa9f45f629b136f609346633fd8c1595802482c18b86122cca7180f03d362ba",
       "declaring_source_sha256": "5fa9f45f629b136f609346633fd8c1595802482c18b86122cca7180f03d362ba",
+      "sdk_typescript_factory": "createContentSourcesApi",
+      "sdk_typescript_module": "@fireflyframework/koinon-sdk/content-sources",
+      "encoding": "application/json",
+      "headers": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/tenants/{tenant_id}/content-sources/mappings/{mapping_id}/upgrade-operations",
+      "category": "canonical",
+      "operation": "FolderUpgradeController.start",
+      "source": "backend/src/koinon/integrations/content_sources/folder_upgrade_api.py",
+      "line": 54,
+      "declaring_source": "backend/src/koinon/integrations/content_sources/folder_upgrade_api.py",
+      "declaring_class": "FolderUpgradeController",
+      "parameters": [
+        {
+          "name": "tenant_id",
+          "annotation": "PathVar[str]",
+          "location": "path",
+          "required": true
+        },
+        {
+          "name": "mapping_id",
+          "annotation": "PathVar[str]",
+          "location": "path",
+          "required": true
+        },
+        {
+          "name": "body",
+          "annotation": "Valid[Body[FolderExistingPolicyReviewInput]]",
+          "location": "body",
+          "required": true
+        }
+      ],
+      "return_annotation": "FolderUpgradeOutput",
+      "sdk_python": "start_folder_upgrade",
+      "sdk_typescript": "contentSources.startFolderUpgrade",
+      "sdk_java": "client.contentSources.startFolderUpgrade",
+      "request_schema": "FolderExistingPolicyReviewInput",
+      "response_schema": "FolderUpgradeOutput",
+      "success_status": 202,
+      "source_sha256": "e7be3972310dfe608699551ef039859cbd87a21d7a91921627a7b24d532ebac8",
+      "declaring_source_sha256": "e7be3972310dfe608699551ef039859cbd87a21d7a91921627a7b24d532ebac8",
+      "sdk_typescript_factory": "createContentSourcesApi",
+      "sdk_typescript_module": "@fireflyframework/koinon-sdk/content-sources",
+      "encoding": "application/json",
+      "headers": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/tenants/{tenant_id}/content-sources/mappings/{mapping_id}/upgrade-operations/{operation_id}",
+      "category": "canonical",
+      "operation": "FolderUpgradeController.status",
+      "source": "backend/src/koinon/integrations/content_sources/folder_upgrade_api.py",
+      "line": 66,
+      "declaring_source": "backend/src/koinon/integrations/content_sources/folder_upgrade_api.py",
+      "declaring_class": "FolderUpgradeController",
+      "parameters": [
+        {
+          "name": "tenant_id",
+          "annotation": "PathVar[str]",
+          "location": "path",
+          "required": true
+        },
+        {
+          "name": "mapping_id",
+          "annotation": "PathVar[str]",
+          "location": "path",
+          "required": true
+        },
+        {
+          "name": "operation_id",
+          "annotation": "PathVar[UUID]",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "return_annotation": "FolderUpgradeOutput",
+      "sdk_python": "folder_upgrade_status",
+      "sdk_typescript": "contentSources.folderUpgradeStatus",
+      "sdk_java": "client.contentSources.folderUpgradeStatus",
+      "request_schema": null,
+      "response_schema": "FolderUpgradeOutput",
+      "success_status": 200,
+      "source_sha256": "e7be3972310dfe608699551ef039859cbd87a21d7a91921627a7b24d532ebac8",
+      "declaring_source_sha256": "e7be3972310dfe608699551ef039859cbd87a21d7a91921627a7b24d532ebac8",
+      "sdk_typescript_factory": "createContentSourcesApi",
+      "sdk_typescript_module": "@fireflyframework/koinon-sdk/content-sources",
+      "encoding": "application/json",
+      "headers": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/tenants/{tenant_id}/content-sources/mappings/{mapping_id}/upgrade-operations/{operation_id}/items",
+      "category": "canonical",
+      "operation": "FolderUpgradeController.items",
+      "source": "backend/src/koinon/integrations/content_sources/folder_upgrade_api.py",
+      "line": 74,
+      "declaring_source": "backend/src/koinon/integrations/content_sources/folder_upgrade_api.py",
+      "declaring_class": "FolderUpgradeController",
+      "parameters": [
+        {
+          "name": "tenant_id",
+          "annotation": "PathVar[str]",
+          "location": "path",
+          "required": true
+        },
+        {
+          "name": "mapping_id",
+          "annotation": "PathVar[str]",
+          "location": "path",
+          "required": true
+        },
+        {
+          "name": "operation_id",
+          "annotation": "PathVar[UUID]",
+          "location": "path",
+          "required": true
+        },
+        {
+          "name": "limit",
+          "annotation": "QueryParam[int]",
+          "location": "query",
+          "required": false,
+          "default": 25
+        },
+        {
+          "name": "cursor",
+          "annotation": "QueryParam[str | None]",
+          "location": "query",
+          "required": false,
+          "default": null
+        }
+      ],
+      "return_annotation": "FolderUpgradeItemsOutput",
+      "sdk_python": "folder_upgrade_items",
+      "sdk_typescript": "contentSources.folderUpgradeItems",
+      "sdk_java": "client.contentSources.folderUpgradeItems",
+      "request_schema": null,
+      "response_schema": "FolderUpgradeItemsOutput",
+      "success_status": 200,
+      "source_sha256": "e7be3972310dfe608699551ef039859cbd87a21d7a91921627a7b24d532ebac8",
+      "declaring_source_sha256": "e7be3972310dfe608699551ef039859cbd87a21d7a91921627a7b24d532ebac8",
+      "sdk_typescript_factory": "createContentSourcesApi",
+      "sdk_typescript_module": "@fireflyframework/koinon-sdk/content-sources",
+      "encoding": "application/json",
+      "headers": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/tenants/{tenant_id}/content-sources/mappings/{mapping_id}/upgrade-operations/{operation_id}/cancel",
+      "category": "canonical",
+      "operation": "FolderUpgradeController.cancel",
+      "source": "backend/src/koinon/integrations/content_sources/folder_upgrade_api.py",
+      "line": 92,
+      "declaring_source": "backend/src/koinon/integrations/content_sources/folder_upgrade_api.py",
+      "declaring_class": "FolderUpgradeController",
+      "parameters": [
+        {
+          "name": "tenant_id",
+          "annotation": "PathVar[str]",
+          "location": "path",
+          "required": true
+        },
+        {
+          "name": "mapping_id",
+          "annotation": "PathVar[str]",
+          "location": "path",
+          "required": true
+        },
+        {
+          "name": "operation_id",
+          "annotation": "PathVar[UUID]",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "return_annotation": "FolderUpgradeOutput",
+      "sdk_python": "cancel_folder_upgrade",
+      "sdk_typescript": "contentSources.cancelFolderUpgrade",
+      "sdk_java": "client.contentSources.cancelFolderUpgrade",
+      "request_schema": null,
+      "response_schema": "FolderUpgradeOutput",
+      "success_status": 200,
+      "source_sha256": "e7be3972310dfe608699551ef039859cbd87a21d7a91921627a7b24d532ebac8",
+      "declaring_source_sha256": "e7be3972310dfe608699551ef039859cbd87a21d7a91921627a7b24d532ebac8",
+      "sdk_typescript_factory": "createContentSourcesApi",
+      "sdk_typescript_module": "@fireflyframework/koinon-sdk/content-sources",
+      "encoding": "application/json",
+      "headers": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/tenants/{tenant_id}/content-sources/mappings/{mapping_id}/upgrade-operations/{operation_id}/renew",
+      "category": "canonical",
+      "operation": "FolderUpgradeController.renew",
+      "source": "backend/src/koinon/integrations/content_sources/folder_upgrade_api.py",
+      "line": 100,
+      "declaring_source": "backend/src/koinon/integrations/content_sources/folder_upgrade_api.py",
+      "declaring_class": "FolderUpgradeController",
+      "parameters": [
+        {
+          "name": "tenant_id",
+          "annotation": "PathVar[str]",
+          "location": "path",
+          "required": true
+        },
+        {
+          "name": "mapping_id",
+          "annotation": "PathVar[str]",
+          "location": "path",
+          "required": true
+        },
+        {
+          "name": "operation_id",
+          "annotation": "PathVar[UUID]",
+          "location": "path",
+          "required": true
+        },
+        {
+          "name": "body",
+          "annotation": "Valid[Body[FolderExistingPolicyReviewInput]]",
+          "location": "body",
+          "required": true
+        }
+      ],
+      "return_annotation": "FolderUpgradeOutput",
+      "sdk_python": "renew_folder_upgrade",
+      "sdk_typescript": "contentSources.renewFolderUpgrade",
+      "sdk_java": "client.contentSources.renewFolderUpgrade",
+      "request_schema": "FolderExistingPolicyReviewInput",
+      "response_schema": "FolderUpgradeOutput",
+      "success_status": 200,
+      "source_sha256": "e7be3972310dfe608699551ef039859cbd87a21d7a91921627a7b24d532ebac8",
+      "declaring_source_sha256": "e7be3972310dfe608699551ef039859cbd87a21d7a91921627a7b24d532ebac8",
+      "sdk_typescript_factory": "createContentSourcesApi",
+      "sdk_typescript_module": "@fireflyframework/koinon-sdk/content-sources",
+      "encoding": "application/json",
+      "headers": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/tenants/{tenant_id}/content-sources/mappings/{mapping_id}/upgrade-operations/{operation_id}/review",
+      "category": "canonical",
+      "operation": "FolderUpgradeController.review",
+      "source": "backend/src/koinon/integrations/content_sources/folder_upgrade_api.py",
+      "line": 113,
+      "declaring_source": "backend/src/koinon/integrations/content_sources/folder_upgrade_api.py",
+      "declaring_class": "FolderUpgradeController",
+      "parameters": [
+        {
+          "name": "tenant_id",
+          "annotation": "PathVar[str]",
+          "location": "path",
+          "required": true
+        },
+        {
+          "name": "mapping_id",
+          "annotation": "PathVar[str]",
+          "location": "path",
+          "required": true
+        },
+        {
+          "name": "operation_id",
+          "annotation": "PathVar[UUID]",
+          "location": "path",
+          "required": true
+        },
+        {
+          "name": "body",
+          "annotation": "Valid[Body[FolderExistingPolicyReviewInput]]",
+          "location": "body",
+          "required": true
+        }
+      ],
+      "return_annotation": "FolderPolicyOperationOutput",
+      "sdk_python": "review_folder_upgrade",
+      "sdk_typescript": "contentSources.reviewFolderUpgrade",
+      "sdk_java": "client.contentSources.reviewFolderUpgrade",
+      "request_schema": "FolderExistingPolicyReviewInput",
+      "response_schema": "FolderPolicyOperationOutput",
+      "success_status": 201,
+      "source_sha256": "e7be3972310dfe608699551ef039859cbd87a21d7a91921627a7b24d532ebac8",
+      "declaring_source_sha256": "e7be3972310dfe608699551ef039859cbd87a21d7a91921627a7b24d532ebac8",
+      "sdk_typescript_factory": "createContentSourcesApi",
+      "sdk_typescript_module": "@fireflyframework/koinon-sdk/content-sources",
+      "encoding": "application/json",
+      "headers": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/tenants/{tenant_id}/content-sources/mappings/{mapping_id}/upgrade-operations/{operation_id}/apply",
+      "category": "canonical",
+      "operation": "FolderUpgradeController.apply",
+      "source": "backend/src/koinon/integrations/content_sources/folder_upgrade_api.py",
+      "line": 124,
+      "declaring_source": "backend/src/koinon/integrations/content_sources/folder_upgrade_api.py",
+      "declaring_class": "FolderUpgradeController",
+      "parameters": [
+        {
+          "name": "tenant_id",
+          "annotation": "PathVar[str]",
+          "location": "path",
+          "required": true
+        },
+        {
+          "name": "mapping_id",
+          "annotation": "PathVar[str]",
+          "location": "path",
+          "required": true
+        },
+        {
+          "name": "operation_id",
+          "annotation": "PathVar[UUID]",
+          "location": "path",
+          "required": true
+        },
+        {
+          "name": "body",
+          "annotation": "Valid[Body[SourcePolicyApplyInput]]",
+          "location": "body",
+          "required": true
+        }
+      ],
+      "return_annotation": "FolderPolicyOperationOutput",
+      "sdk_python": "apply_folder_upgrade",
+      "sdk_typescript": "contentSources.applyFolderUpgrade",
+      "sdk_java": "client.contentSources.applyFolderUpgrade",
+      "request_schema": "SourcePolicyApplyInput",
+      "response_schema": "FolderPolicyOperationOutput",
+      "success_status": 200,
+      "source_sha256": "e7be3972310dfe608699551ef039859cbd87a21d7a91921627a7b24d532ebac8",
+      "declaring_source_sha256": "e7be3972310dfe608699551ef039859cbd87a21d7a91921627a7b24d532ebac8",
       "sdk_typescript_factory": "createContentSourcesApi",
       "sdk_typescript_module": "@fireflyframework/koinon-sdk/content-sources",
       "encoding": "application/json",

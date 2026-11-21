@@ -1,7 +1,9 @@
 # Copyright 2026 Firefly Software Foundation
 # SPDX-License-Identifier: Apache-2.0
+from dataclasses import dataclass
+
 from pyfly.container import repository
-from pyfly.data.relational.sqlalchemy import Repository
+from pyfly.data.relational.sqlalchemy import Repository, transactional
 from sqlalchemy import JSON, Text, and_, case, cast, column, exists, func, literal, or_, select
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import aliased
@@ -10,6 +12,17 @@ from sqlalchemy.sql.elements import ColumnElement
 from koinon.catalog.entities import AuditEvent, CatalogEntry, Membership, Tenant
 from koinon.knowledge.curated.entities import CuratedCatalogState, CuratedSourceRoot
 from koinon.security.authority import primary_authority
+
+
+@dataclass(frozen=True, slots=True)
+class CatalogIdentity:
+    id: str
+    tenant_id: str
+    workspace_id: str | None
+    project_id: str | None
+    parent_id: str | None
+    kind: str
+    status: str
 
 
 def curated_admission(tenant_id, allowed_workspaces, allowed_resources, allowed_assets):
@@ -119,6 +132,17 @@ class TenantRepository(Repository[Tenant, str]):
 class MembershipRepository(Repository[Membership, str]):
     """Durable grants, resolved for each protected operation."""
 
+    async def policy_rows(self, subject: str):
+        return tuple(
+            (
+                await self._require_session().execute(
+                    select(Membership.tenant_id, Membership.workspace_id, Membership.role).where(
+                        Membership.subject == subject, Membership.active.is_(True)
+                    )
+                )
+            ).all()
+        )
+
     async def find_page(
         self, tenant_id, *, q="", role=None, workspace_id=None, scope="all", page=1, page_size=25
     ):
@@ -220,6 +244,57 @@ class CatalogRepository(Repository[CatalogEntry, str]):
             .first()
         )
         return SimpleNamespace(**dict(row)) if row is not None else None
+
+    async def identity_ancestry(
+        self, tenant_id: str, entry_ids: tuple[str, ...]
+    ) -> tuple[CatalogIdentity, ...]:
+        """Bounded parent identities without hydrating any catalog content."""
+        from koinon.catalog.errors import AccessDenied
+
+        roots = tuple(dict.fromkeys(entry_ids))
+        if len(roots) > 1000:
+            raise AccessDenied("Catalog identity request is too large", code="ACCESS_DENIED")
+        fields = tuple(CatalogIdentity.__dataclass_fields__)
+        identities = {}
+        for start in range(0, len(roots), 200):
+            batch = roots[start : start + 200]
+            ancestors = (
+                select(*(getattr(CatalogEntry, name) for name in fields), literal(0).label("depth"))
+                .where(CatalogEntry.tenant_id == tenant_id, CatalogEntry.id.in_(batch))
+                .cte("catalog_identity_ancestors", recursive=True)
+            )
+            parent = aliased(CatalogEntry)
+            ancestors = ancestors.union(
+                select(*(getattr(parent, name) for name in fields), ancestors.c.depth + 1)
+                .join(ancestors, parent.id == ancestors.c.parent_id)
+                .where(parent.tenant_id == tenant_id, ancestors.c.depth < 17)
+            )
+            bound = len(batch) * 18
+            rows = (
+                await self._require_session().execute(
+                    select(*(getattr(ancestors.c, name) for name in fields)).distinct().limit(bound + 1)
+                )
+            ).all()
+            if len(rows) > bound:
+                raise AccessDenied("Catalog identity request is too large", code="ACCESS_DENIED")
+            for row in rows:
+                identities[row.id] = CatalogIdentity(*row)
+        return tuple(identities.values())
+
+    async def workspace_kinds(self, tenant_id: str, identifiers: tuple[str, ...]):
+        kinds = {}
+        for start in range(0, len(identifiers), 200):
+            kinds.update(
+                (
+                    await self._require_session().execute(
+                        select(CatalogEntry.id, CatalogEntry.kind).where(
+                            CatalogEntry.tenant_id == tenant_id,
+                            CatalogEntry.id.in_(identifiers[start : start + 200]),
+                        )
+                    )
+                ).all()
+            )
+        return kinds
 
     """Scoped catalog entries shared by both domains."""
 
@@ -600,6 +675,12 @@ class CatalogRepository(Repository[CatalogEntry, str]):
 @repository
 class AuditRepository(Repository[AuditEvent, str]):
     """Append-only application audit records."""
+
+    @transactional
+    async def append(self, event: AuditEvent) -> None:
+        session = self._require_session()
+        session.add(event)
+        await session.flush()
 
     @primary_authority()
     async def local_list(self, tenant_id):

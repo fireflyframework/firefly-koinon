@@ -160,3 +160,24 @@ def test_missing_explicit_file_fails_without_exposing_operator_path(tmp_path, mo
     with pytest.raises(ValueError) as error:
         environment_configuration()
     assert str(error.value) == "Could not load the operator configuration file"
+
+
+def test_retained_originals_profile_binds_worker_environment_and_validates_endpoint(monkeypatch):
+    from koinon.operations.configuration import environment_configuration
+    from koinon.storage.retained_originals import RetainedStorageSettings
+
+    monkeypatch.delenv("KOINON_CONFIG_FILE", raising=False)
+    monkeypatch.setenv("KOINON_OIDC_ISSUER", "https://identity.example/realm")
+    monkeypatch.setenv("KOINON_DATABASE_URL", "postgresql+asyncpg://worker@localhost/knowledge")
+    monkeypatch.setenv("KOINON_RETAINED_ORIGINALS_BACKEND", "s3")
+    monkeypatch.setenv("KOINON_RETAINED_ORIGINALS_S3_BUCKET", "retained-test")
+    monkeypatch.setenv("KOINON_RETAINED_ORIGINALS_S3_ENDPOINT_URL", "http://127.0.0.1:9000")
+    profile = Config(environment_configuration()).bind(RetainedStorageSettings)
+    assert (profile.backend, profile.s3_bucket, profile.s3_endpoint_url) == (
+        "s3",
+        "retained-test",
+        "http://127.0.0.1:9000",
+    )
+    monkeypatch.setenv("KOINON_RETAINED_ORIGINALS_S3_ENDPOINT_URL", "http://storage.example.test")
+    with pytest.raises(ValueError, match="requires HTTPS outside loopback"):
+        environment_configuration()

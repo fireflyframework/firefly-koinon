@@ -6,7 +6,10 @@ from pyfly.data.relational.sqlalchemy import Base, UtcDateTime
 from sqlalchemy import JSON, CheckConstraint, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column
 
+from koinon.workers.row_lock_schema import executor_lockable
 
+
+@executor_lockable
 class PersonalToken(Base):
     __tablename__ = "koinon_personal_tokens"
     __table_args__ = (

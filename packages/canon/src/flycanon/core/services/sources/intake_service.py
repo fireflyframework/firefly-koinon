@@ -224,6 +224,8 @@ class IntakeService:
         validate_processing: StageAuthorization | None = None,
         validate_publication: StageAuthorization | None = None,
         source_publication: SourcePublicationBinding | None = None,
+        source_revision: str | None = None,
+        processor_revision: str | None = None,
     ) -> SourceRow:
         """Run the full intake pipeline and return the populated row."""
         if source_publication is not None and logical_source_key is None:
@@ -247,6 +249,11 @@ class IntakeService:
                 validate_processing=validate_processing,
                 validate_publication=validate_publication,
                 source_publication=source_publication,
+                **(
+                    {"source_revision": source_revision, "processor_revision": processor_revision}
+                    if source_revision is not None
+                    else {}
+                ),
             )
         artifacts = await self._binary_normalizer.normalise(
             content,
@@ -428,6 +435,8 @@ class IntakeService:
         authorize_commit=None,
         publication_guard: PublicationGuard | None = None,
         source_publication: SourcePublicationBinding | None = None,
+        source_revision: str | None = None,
+        processor_revision: str | None = None,
     ) -> SourceRow:
         """Re-ingest an existing source in place, preserving the row id.
 
@@ -477,6 +486,11 @@ class IntakeService:
                 authorize_commit=authorize_commit,
                 correlation_id=correlation_id,
                 **({"publication_guard": publication_guard} if publication_guard is not None else {}),
+                **(
+                    {"source_revision": source_revision, "processor_revision": processor_revision}
+                    if source_revision is not None
+                    else {}
+                ),
                 **({"source_publication": source_publication} if source_publication is not None else {}),
             )
         existing = await self._sources.get(

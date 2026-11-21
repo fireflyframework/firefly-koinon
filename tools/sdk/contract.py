@@ -28,7 +28,7 @@ from koinon_sdk import organization_people, corporate_profiles, memory, bulk, bu
 from koinon_sdk import source_validation, recorded_evidence
 from koinon_sdk import source_mapping, source_sync, source_sync_pages
 from koinon_sdk import content_sources, reader_sources, catalog_browse, document_reads, provenance_reads
-from koinon_sdk import folder_sources
+from koinon_sdk import folder_sources, folder_upgrades
 
 rows = """
 SourceMappingValidationController.begin|begin_source_mapping_validation|contentSources.beginValidation|SourceMappingValidationInput|SourceMappingValidationOutput
@@ -370,6 +370,15 @@ PersonalTokenController.revoke|revoke_token|tokens.revoke|-|void
 CapabilitiesController.capabilities|capabilities|capabilities|-|Capabilities
 """
 rows += "\n" + folder_rows(rows)
+rows += """
+FolderUpgradeController.start|start_folder_upgrade|contentSources.startFolderUpgrade|FolderExistingPolicyReviewInput|FolderUpgradeOutput
+FolderUpgradeController.status|folder_upgrade_status|contentSources.folderUpgradeStatus|-|FolderUpgradeOutput
+FolderUpgradeController.items|folder_upgrade_items|contentSources.folderUpgradeItems|-|FolderUpgradeItemsOutput
+FolderUpgradeController.cancel|cancel_folder_upgrade|contentSources.cancelFolderUpgrade|-|FolderUpgradeOutput
+FolderUpgradeController.renew|renew_folder_upgrade|contentSources.renewFolderUpgrade|FolderExistingPolicyReviewInput|FolderUpgradeOutput
+FolderUpgradeController.review|review_folder_upgrade|contentSources.reviewFolderUpgrade|FolderExistingPolicyReviewInput|FolderPolicyOperationOutput
+FolderUpgradeController.apply|apply_folder_upgrade|contentSources.applyFolderUpgrade|SourcePolicyApplyInput|FolderPolicyOperationOutput
+"""
 mapping = {row.split("|")[0]: row.split("|")[1:] for row in rows.strip().splitlines() if row.strip()}
 operations = []
 errors = []
@@ -585,7 +594,7 @@ assert not mapping, mapping
 assert not unmapped, "Canonical API operations awaiting typed SDK mapping: " + ", ".join(unmapped)
 
 classes = {}
-for module in (folder_sources, recorded_evidence, source_validation, source_mapping, source_sync, source_sync_pages, document_reads, provenance_reads, history_browse, content_sources, reader_sources, catalog_browse, platform_health, availability, communications, communications_recovery, activity, models, contracts, indexes, identity, attachments, evidence, exports, sharing, proposals, glossary, answer_audit, provenance, coordinates, curated, dataset_files, authorized_applications, organization_chat, organization_knowledge, mode_transitions, organization_branding, mcp, external_reviews, external_file_reviews, mcp_applications, document_history, organization_people, corporate_profiles, memory, bulk, bulk_queries):
+for module in (folder_upgrades, folder_sources, recorded_evidence, source_validation, source_mapping, source_sync, source_sync_pages, document_reads, provenance_reads, history_browse, content_sources, reader_sources, catalog_browse, platform_health, availability, communications, communications_recovery, activity, models, contracts, indexes, identity, attachments, evidence, exports, sharing, proposals, glossary, answer_audit, provenance, coordinates, curated, dataset_files, authorized_applications, organization_chat, organization_knowledge, mode_transitions, organization_branding, mcp, external_reviews, external_file_reviews, mcp_applications, document_history, organization_people, corporate_profiles, memory, bulk, bulk_queries):
     classes.update(
         {
             name: value

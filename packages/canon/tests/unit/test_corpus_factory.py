@@ -27,6 +27,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
+from pydantic import SecretStr
 from pyfly.agentic.vectorstores import TenantScopedVectorStore
 
 from flycanon.core.services.retrieval import corpus_factory
@@ -48,6 +49,16 @@ def _settings(**overrides) -> object:
         "chroma_host": "",
         "chroma_port": 8000,
         "chroma_collection": "canon_vectors",
+        "chroma_endpoint": "https://chroma.internal",
+        "chroma_tenant": "default_tenant",
+        "chroma_database": "default_database",
+        "chroma_collection_id": "5b350812-9338-43b1-8583-816e2db287c1",
+        "chroma_api_key": SecretStr("fixture-credential"),
+        "chroma_profile_sha256": "a" * 64,
+        "chroma_ca_file": None,
+        "chroma_client_cert": None,
+        "chroma_client_key": None,
+        "chroma_batch_size": 256,
     }
     base["allow_in_memory_adapters"] = True
     base["native_datasource"] = lambda: "canon-test"
@@ -105,20 +116,69 @@ class TestBackendSelection:
         assert isinstance(ctx.vector_store, TenantScopedVectorStore)
         assert ctx.vector_store._inner is store_mock.return_value
 
-    def test_chroma_routes_to_chroma_store_wrapped_in_scope(self):
+    def test_chroma_never_constructs_sdk_models(self):
         settings = _settings(vector_store="chroma")
         with (
             patch("flycanon.core.services.retrieval.postgres_corpus.PostgresCorpus"),
-            patch("pyfly.agentic.vectorstores.ChromaVectorStore") as store_mock,
+            patch("pyfly.agentic.vectorstores.ChromaVectorStore") as unsafe,
         ):
             ctx = corpus_factory.build_corpus_context(settings=settings)
+        assert not unsafe.called, "factory must not construct Chroma SDK-backed models"
         assert ctx.backend == "chroma"
-        # No chroma_host configured -> ephemeral in-process client (client=None).
-        store_mock.assert_called_once_with(collection_name=settings.chroma_collection, client=None)
         assert isinstance(ctx.vector_store, TenantScopedVectorStore)
+        assert type(ctx.dense_backend).__name__ == "JsonChromaVectorStore"
 
     @pytest.mark.parametrize("backend", ["sqlite-vec", "memory", "pinecone", "weaviate", "bogus"])
     def test_unsupported_backends_raise(self, backend: str):
         settings = _settings(vector_store=backend)
         with pytest.raises(ValueError, match="unsupported FLYCANON_VECTOR_STORE"):
             corpus_factory.build_corpus_context(settings=settings)
+
+
+def test_actual_settings_require_explicit_chroma_migration_and_hide_credential():
+    from flycanon.config import CanonSettings
+
+    settings = CanonSettings(
+        _env_file=None, vector_store="chroma", chroma_host="localhost", allow_in_memory_adapters=True
+    )
+    with pytest.raises(ValueError, match="configuration migration required"):
+        corpus_factory._build_dense_store("chroma", settings)
+    settings = CanonSettings(_env_file=None, chroma_api_key="fixture-credential")
+    assert settings.vector_store == "pgvector"
+    assert "fixture-credential" not in repr(settings)
+    assert "fixture-credential" not in settings.model_dump_json()
+
+
+def test_opt_in_composes_the_search_generation_transport_with_the_native_writer():
+    from flycanon.core.services.retrieval.chroma_store import JsonChromaVectorStore
+    from flycanon.core.services.retrieval.index_service import IndexService
+    from flycanon.core.services.retrieval.pgvector_store import RlsPgVectorVectorStore
+
+    settings = _settings(
+        search_projection="chroma", chroma_route_revision=3, chroma_collection_incarnation="green"
+    )
+    context = corpus_factory.build_corpus_context(settings=settings)
+    writer = IndexService(context=context)
+    assert writer.supports_source_publication
+    assert isinstance(context.dense_backend, RlsPgVectorVectorStore)
+    assert writer.search_projection is not None
+    assert isinstance(writer.search_projection.transport, JsonChromaVectorStore)
+    assert (writer.search_projection.route_revision, writer.search_projection.collection_incarnation) == (
+        3,
+        "green",
+    )
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"vector_store": "chroma"},
+        {"search_projection": "unknown"},
+        {"chroma_route_revision": None},
+        {"chroma_collection_incarnation": None},
+    ],
+)
+def test_incomplete_or_ambiguous_projection_profiles_fail_at_composition(overrides):
+    fields = dict(search_projection="chroma", chroma_route_revision=3, chroma_collection_incarnation="green")
+    with pytest.raises(ValueError, match="requires"):
+        corpus_factory.build_corpus_context(settings=_settings(**(fields | overrides)))

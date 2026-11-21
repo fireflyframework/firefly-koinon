@@ -257,7 +257,10 @@ def test_predecessor_upgrade_is_atomic_and_preserves_retained_operations(source_
         event.listen(connection, "before_cursor_execute", interrupt)
         try:
             with pytest.raises(RuntimeError, match="owned function migration interruption"):
-                command.upgrade(migrate.history_config("structured", versions, connection), "head")
+                command.upgrade(
+                    migrate.history_config("structured", versions, connection),
+                    "0024_replacement_member_locators",
+                )
         finally:
             event.remove(connection, "before_cursor_execute", interrupt)
             connection.rollback()
@@ -271,7 +274,9 @@ def test_predecessor_upgrade_is_atomic_and_preserves_retained_operations(source_
         ):
             set_plan(connection, operation, plan)
     with engine.connect() as connection:
-        command.upgrade(migrate.history_config("structured", versions, connection), "head")
+        command.upgrade(
+            migrate.history_config("structured", versions, connection), "0024_replacement_member_locators"
+        )
         connection.commit()
         with pytest.raises(RuntimeError, match="reviewed forward migration"):
             command.downgrade(

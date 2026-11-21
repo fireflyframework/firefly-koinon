@@ -402,7 +402,7 @@ def test_malformed_cutover_rolls_back_and_excludes_concurrent_writers(source_dat
         config = load("deploy/migrate.py").history_config(
             "native", ROOT / "deploy/migrations/native_versions", connection
         )
-        command.upgrade(config, "head")
+        command.upgrade(config, "koinon_0051_audit_provenance")
         with psycopg.connect(uri) as writer:
             writer.execute("SET LOCAL lock_timeout='100ms'")
             with pytest.raises(psycopg.errors.LockNotAvailable), writer.transaction():

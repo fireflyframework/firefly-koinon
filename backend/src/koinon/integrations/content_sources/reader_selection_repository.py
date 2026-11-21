@@ -23,17 +23,25 @@ from koinon.integrations.content_sources.reader_entities import (
 
 @repository(name="content_sources.reader_selection_repository")
 class SourceReaderSelectionRepository(Repository[SourceReaderSelectionSet, str]):
-    async def validate_owned(self, actor, tenant, choices):
+    async def validate_owned(self, actor, tenant, choices, *, allow_disconnected=False):
         identifiers = {choice.connection_id for choice in choices}
         rows = (
             list(
-                await self._require_session().scalars(
-                    select(PersonalSourceConnection).where(
-                        PersonalSourceConnection.tenant_id == tenant,
-                        PersonalSourceConnection.owner == actor,
-                        PersonalSourceConnection.id.in_(identifiers),
+                (
+                    await self._require_session().execute(
+                        select(
+                            PersonalSourceConnection.id,
+                            PersonalSourceConnection.provider,
+                            PersonalSourceConnection.external_tenant,
+                            PersonalSourceConnection.external_subject,
+                            PersonalSourceConnection.status,
+                        ).where(
+                            PersonalSourceConnection.tenant_id == tenant,
+                            PersonalSourceConnection.owner == actor,
+                            PersonalSourceConnection.id.in_(identifiers),
+                        )
                     )
-                )
+                ).all()
             )
             if identifiers
             else []
@@ -43,7 +51,7 @@ class SourceReaderSelectionRepository(Repository[SourceReaderSelectionSet, str])
             row = available.get(choice.connection_id)
             if (
                 row is None
-                or row.status != "connected"
+                or (row.status != "connected" and not (allow_disconnected and row.status == "disconnected"))
                 or not row.external_subject
                 or (row.provider, row.external_tenant) != (choice.provider, choice.external_tenant)
             ):

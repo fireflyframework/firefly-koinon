@@ -1,0 +1,367 @@
+# Copyright 2026 Firefly Software Foundation
+# SPDX-License-Identifier: Apache-2.0
+"""Public mixed-folder activation over a provider HTTP feed, PostgreSQL and MinIO.
+
+With the product test environment, Docker and KOINON_CONTENT_SOURCES_TEST_PG_URL,
+run both public activation tests from the repository root with::
+
+    python -m pytest \
+        backend/tests/integrations/content_sources/test_folder_activation_journey_postgres.py
+
+The release gate exercises both enforced and unenforced native writers.
+"""
+
+import asyncio
+from contextlib import asynccontextmanager
+from dataclasses import asdict
+from io import BytesIO
+from multiprocessing import get_context
+from uuid import uuid4
+
+import httpx
+import pytest
+from provider_http_fixture import PDF, WORKBOOK, Entry
+from provider_http_fixture import provider_http as provider_http
+from pyfly.kernel import PyFlyException
+from pyfly.security.oauth2.session_security_filter import OAuth2SessionSecurityFilter
+from pyfly.session.filter import SessionFilter
+from pyfly.session.ports.outbound import SessionStore
+from pyfly.web.adapters.starlette.app import create_app
+from pyfly.web.adapters.starlette.errors import global_exception_handler
+from pyfly.web.adapters.starlette.filter_chain import WebFilterChainMiddleware
+from test_connection_lifecycle import lifecycle as lifecycle
+from test_mapping_review import review as review
+from test_source_migration_postgres import process_role_urls
+from test_source_migration_postgres import source_database as source_database
+
+from koinon.app import create_application
+from koinon.integrations.content_sources.provider_ports import ContentSourceFactory
+from koinon.integrations.content_sources.settings import ContentSourceSettings
+
+
+@asynccontextmanager
+async def public_client(context):
+    app = create_app(context=context, actuator_enabled=False)
+    app.add_exception_handler(PyFlyException, global_exception_handler)
+
+    app.add_middleware(
+        WebFilterChainMiddleware,
+        filters=[SessionFilter(context.get_bean(SessionStore)), OAuth2SessionSecurityFilter()],
+    )
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        cookies={"PYFLY_SESSION": "browser-a"},
+        base_url="https://koinon.test/bff/api/v2/tenants/tenant/content-sources/",
+    ) as client:
+        handshake = await client.get("capabilities")
+        assert handshake.status_code == 200, handshake.text
+        client.headers["X-XSRF-TOKEN"] = client.cookies["XSRF-TOKEN"]
+        yield client
+
+
+def mixed_folder(provider):
+    import pymupdf
+    from openpyxl import Workbook
+
+    with pymupdf.open() as document:
+        document.new_page().insert_text((72, 72), "Quarterly finance report")
+        pdf = document.tobytes()
+    guide = Entry("guide", "Guide.pdf", "selected", PDF, pdf)
+    output = BytesIO()
+    workbook = Workbook()
+    workbook.active.append(["Account", "Total"])
+    workbook.active.append(["Services", 25])
+    workbook.save(output)
+    workbook.close()
+    budget = Entry("budget", "Budget.xlsx", "selected", WORKBOOK, output.getvalue())
+    provider.put(guide)
+    provider.put(budget)
+    return guide, budget
+
+
+async def review_folder(client, selection):
+    capabilities = await client.get("capabilities")
+    assert capabilities.status_code == 200, capabilities.text
+    policy = {
+        **selection.model_dump(mode="json", exclude={"mode", "formats", "schema_version"}),
+        "schema_version": 2,
+        "source_kind": "folder",
+        "processing_policy": {
+            "kind": "by_file_type",
+            "routing_revision": capabilities.json()["folder_processing"]["routing_revision"],
+            "included_formats": [".pdf", ".xlsx"],
+        },
+    }
+    response = await client.post("mapping-validations", json={**policy, "operation_id": str(uuid4())})
+    assert response.status_code == 201, response.text
+    check = response.json()
+    path = f"mapping-validations/{check['validation_id']}"
+    for _ in range(10):
+        if check["state"] == "complete":
+            break
+        response = await client.post(
+            f"{path}/continue",
+            json={"expected_revision": check["revision"], "continuation_token": check["continuation_token"]},
+        )
+        assert response.status_code == 200, response.text
+        check = response.json()
+    assert check["state"] == "complete", check
+    preview = await client.get(f"{path}/items")
+    assert preview.status_code == 200, preview.text
+    assert {(item["name"], item["resolved_mode"]) for item in preview.json()["items"]} == {
+        ("Guide.pdf", "document"),
+        ("Budget.xlsx", "dataset"),
+    }
+    response = await client.post(
+        "mapping-reviews",
+        json={**policy, "operation_id": str(uuid4()), "validation_id": check["validation_id"]},
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def serve_folder_worker(config, control, verifier_socket):
+    """Run the production worker with its own transaction registry and process lifecycle."""
+
+    async def serve():
+        context = create_application(config, role="worker").state.context
+        if verifier_socket is not None:
+            import os
+
+            from koinon.integrations.content_sources.folder_policy_upgrades import UpgradeVerifier
+            from koinon.integrations.content_sources.folder_upgrade_worker_socket import (
+                OperationVerifierClient,
+            )
+
+            # Both local test processes run as the invoking user. Check that exact socket peer.
+            context.container.register_instance(
+                UpgradeVerifier, OperationVerifierClient(verifier_socket, expected_uid=os.getuid())
+            )
+        try:
+            await context.start()
+            control.send("started")
+            await asyncio.to_thread(control.recv)
+        finally:
+            await context.stop()
+
+    try:
+        asyncio.run(serve())
+    finally:
+        control.close()
+
+
+@asynccontextmanager
+async def running_folder_worker(config, verifier_socket=None):
+    processes = get_context("spawn")
+    parent, child = processes.Pipe()
+    process = processes.Process(target=serve_folder_worker, args=(config, child, verifier_socket))
+    process.start()
+    child.close()
+    try:
+        assert await asyncio.to_thread(parent.poll, 45), "Worker did not finish startup"
+        assert parent.recv() == "started"
+        yield
+    finally:
+        try:
+            if process.is_alive():
+                parent.send("stop")
+        except (BrokenPipeError, OSError):
+            pass
+        finally:
+            parent.close()
+        await asyncio.to_thread(process.join, 15)
+        if process.is_alive():
+            process.terminate()
+            await asyncio.to_thread(process.join, 5)
+        assert process.exitcode == 0, f"Worker exited with status {process.exitcode}"
+
+
+@pytest.fixture
+def folder_roles(source_database, tmp_path, monkeypatch):
+    with process_role_urls(source_database[0], tmp_path, monkeypatch, native_ack=True) as roles:
+        yield roles
+
+
+@pytest.fixture
+def folder_process(folder_roles, review, provider_http, managed_originals, monkeypatch, tmp_path):
+    """Build fresh source processes over shared deployment roles and retained originals."""
+    monkeypatch.setenv("FLYQUERY_OBJECT_STORE_BASE", str(tmp_path / "structured"))
+    roles = folder_roles
+    factory = review.context.get_bean(ContentSourceFactory)
+    monkeypatch.setattr(factory, "source", provider_http.source)
+
+    def connection(key):
+        return roles[key].set(drivername="postgresql+asyncpg").render_as_string(hide_password=False)
+
+    @asynccontextmanager
+    async def start(role, *, verifier_socket=None):
+        primary = "KOINON_DATABASE_URL" if role == "api" else "KOINON_ANSWER_PUBLISHER_DATABASE_URL"
+        config = {
+            "pyfly": {
+                "banner": {"mode": "off"},
+                "eda": {"provider": "memory"},
+                "data": {
+                    "relational": {
+                        "enabled": True,
+                        "ddl-auto": "none",
+                        "url": connection(primary),
+                        "datasources": {
+                            name.lower(): {
+                                "url": connection(f"KOINON_{name}_DATABASE_URL"),
+                                "ddl-auto": "none",
+                            }
+                            for name in ("CANON", "CANON_ADMIN", "STRUCTURED", "STRUCTURED_ADMIN")
+                        },
+                    }
+                },
+            },
+            "koinon": {
+                "process": {"role": role},
+                "answers": {
+                    "release_proofs": {
+                        "enabled": False,
+                        "api_role": roles["KOINON_DATABASE_URL"].username,
+                        "publisher_role": roles["KOINON_ANSWER_PUBLISHER_DATABASE_URL"].username,
+                    }
+                },
+                "content_sources": {
+                    **asdict(review.context.get_bean(ContentSourceSettings)),
+                    "enabled": True,
+                    "synchronization_enabled": True,
+                },
+                "knowledge": {"ingestion": {}},
+            },
+        }
+        config["koinon"]["security"] = {
+            "issuer": "https://identity.invalid",
+            "jwks_uri": "https://identity.invalid/keys",
+            "client_id": "folder-worker",
+            "api_audience": "api",
+            "authorization_uri": "https://identity.invalid/authorize",
+            "token_uri": "https://identity.invalid/token",
+            "redirect_uri": "http://127.0.0.1/callback",
+        }
+        config["koinon"]["storage"] = {"retained-originals": asdict(managed_originals().resource.settings)}
+        config["koinon"]["mcp"] = {"enabled": False}
+        if role == "worker":
+            async with running_folder_worker(config, verifier_socket):
+                yield
+            return
+        context = create_application(config, role="api").state.context
+        context.container.register_instance(ContentSourceFactory, factory)
+        context.container.register_instance(SessionStore, review.context.get_bean(SessionStore))
+        try:
+            await context.start()
+            yield context
+        finally:
+            await context.stop()
+
+    return start
+
+
+@pytest.fixture
+async def folder_api(folder_process):
+    async with folder_process("api") as context:
+        yield context
+
+
+def activation_request(receipt):
+    return {
+        "operation_id": str(uuid4()),
+        "expected_revision": receipt["result_policy_revision"],
+        "review_id": receipt["policy_id"],
+        "review_digest": receipt["review_digest"],
+    }
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("lifecycle", ["postgres"], indirect=True)
+async def test_unavailable_installation_preserves_review_without_starting_a_folder_run(
+    folder_api, review, provider_http, minio
+):
+    def retained_versions():
+        pages = minio[0].get_paginator("list_object_versions").paginate(Bucket="retained-bucket")
+        return {
+            (entry["Key"], entry["VersionId"])
+            for page in pages
+            for kind in ("Versions", "DeleteMarkers")
+            for entry in page.get(kind, ())
+        }
+
+    before = retained_versions()
+    mixed_folder(provider_http)
+    async with public_client(folder_api) as browser:
+        receipt = await review_folder(browser, review.request)
+        mapping = f"mappings/{receipt['mapping_id']}"
+        activation = activation_request(receipt)
+        response = await browser.post(f"{mapping}/apply", json=activation)
+        assert response.status_code == 503, response.text
+        assert response.json()["code"] == "SOURCE_PROCESSING_UNAVAILABLE"
+    async with public_client(folder_api) as reopened:
+        again = await reopened.post(f"{mapping}/apply", json=activation)
+        assert again.status_code == 503, again.text
+        assert again.json()["code"] == "SOURCE_PROCESSING_UNAVAILABLE"
+        result = await reopened.get(f"operations/{receipt['operation_id']}?action=review")
+        assert result.status_code == 200, result.text
+        assert result.json()["receipt"] == receipt
+        history = await reopened.get(f"{mapping}/runs")
+        assert history.status_code == 200, history.text
+        assert history.json()["items"] == []
+    assert not any(query.get("alt") == "media" for _, _, query in provider_http.requests)
+    assert retained_versions() == before
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("lifecycle", ["postgres"], indirect=True)
+async def test_new_folder_activation_survives_worker_shutdown(
+    folder_process, source_database, review, provider_http
+):
+    """A new folder starts via the API, and existing receipts survive worker shutdown."""
+    with source_database[2].begin() as migration:
+        migration.exec_driver_sql("SELECT canon_revision.enforce_writers(true)")
+        migration.exec_driver_sql("SELECT structured_revision.enforce_writers(true)")
+    mixed_folder(provider_http)
+    async with folder_process("worker"), folder_process("api") as api, public_client(api) as browser:
+        with source_database[2].connect() as database:
+            observations = database.exec_driver_sql(
+                "SELECT reason, native_epochs FROM koinon_folder_worker_readiness"
+            ).all()
+        assert any(
+            row.reason is None and {"document", "dataset"} <= row.native_epochs.keys() for row in observations
+        ), observations
+        capabilities = (await browser.get("capabilities")).json()
+        assert capabilities["folder_creation_available"]
+        review_receipt = await review_folder(browser, review.request)
+        mapping = f"mappings/{review_receipt['mapping_id']}"
+        activation = activation_request(review_receipt)
+        applied = await browser.post(f"{mapping}/apply", json=activation)
+        assert applied.status_code == 200, applied.text
+        apply_receipt = applied.json()
+        assert apply_receipt["disposition"] == "accepted"
+        details = await browser.get(mapping)
+        assert details.status_code == 200, details.text
+        sync = {"operation_id": str(uuid4()), "expected_revision": details.json()["control_revision"]}
+        response = await browser.post(f"{mapping}/sync", json=sync)
+        assert response.status_code == 200, response.text
+        queued = response.json()
+        assert queued["disposition"] == "queued"
+        run_id = queued["run_id"]
+        assert run_id
+
+    async with folder_process("api") as restarted, public_client(restarted) as reopened:
+        availability = await reopened.get("capabilities")
+        assert availability.status_code == 200, availability.text
+        assert availability.json()["folder_creation_available"] is False
+        for action, request, receipt in (("apply", activation, apply_receipt), ("sync", sync, queued)):
+            replay = await reopened.post(f"{mapping}/{action}", json=request)
+            assert replay.status_code == 200, replay.text
+            assert replay.json() == receipt
+            operation = await reopened.get(f"{mapping}/operations/{request['operation_id']}?action={action}")
+            assert operation.status_code == 200, operation.text
+            assert operation.json()["receipt"] == receipt
+        status = await reopened.get(f"runs/{run_id}")
+        assert status.status_code == 200, status.text
+        assert status.json()["mapping_id"] == review_receipt["mapping_id"]
+        history = await reopened.get(f"{mapping}/runs")
+        assert history.status_code == 200, history.text
+        assert [run["id"] for run in history.json()["items"]] == [run_id]

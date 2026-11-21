@@ -16,17 +16,26 @@ from sqlalchemy.dialects.postgresql import JSONB, JSONPATH
 from sqlalchemy.orm import aliased
 
 from koinon.catalog.entities import CatalogEntry
+from koinon.integrations.content_sources.acknowledgement_port import SourceAcknowledgements, unavailable
 from koinon.integrations.content_sources.dtos import Account, RemoteItem, SourceScope
+from koinon.integrations.content_sources.file_processing import FileProcessingChoice
+from koinon.integrations.content_sources.file_processing_repository import SourceFileProcessingRepository
 from koinon.integrations.content_sources.import_entities import SourceImportAttempt
 from koinon.integrations.content_sources.lifecycle import _no_remote_unit
 from koinon.integrations.content_sources.mapping_ancestry import FolderAncestry
-from koinon.integrations.content_sources.mapping_dtos import MappingReviewInput
 from koinon.integrations.content_sources.mapping_preview import (
     available_extensions,
     import_choice,
     source_name_key,
 )
-from koinon.integrations.content_sources.mapping_service import SourceMappings
+from koinon.integrations.content_sources.mapping_v2_dtos import (
+    AcceptedFolderMappingPolicy,
+    current_folder_processing,
+    parse_mapping_policy,
+    require_mapping_processing,
+)
+from koinon.integrations.content_sources.processing_presentation import SourceProcessing
+from koinon.integrations.content_sources.publication_authority import PublicationMappingReads
 from koinon.integrations.content_sources.publication_baselines import SourcePublicationBaselines
 from koinon.integrations.content_sources.publication_entities import (
     SourcePublicationBaseline,
@@ -49,12 +58,15 @@ from koinon.integrations.content_sources.sync_runs import (
     SourceRunLease,
     SourceRunRepository,
 )
+from koinon.integrations.content_sources.worker_ports import WorkerMapping, WorkerPolicy
 from koinon.jobs.entities import Job
 from koinon.knowledge.bulk.authority import BulkAuthority
 from koinon.knowledge.bulk.dataset_dtos import DatasetReservation
 from koinon.knowledge.bulk.entities import BulkBatch, BulkItem, BulkTableReservation
 from koinon.knowledge.bulk.ports import (
     NativeCommit,
+    NativePublicationLocations,
+    SourceExecutionAuthority,
     SourceIntakeAdmission,
     SourceIntakeWriter,
     SourcePublicationBinding,
@@ -192,13 +204,35 @@ class SourcePublicationWriter(SourceIntakeWriter):
         self,
         intake: SourceSyncIntake,
         authority: BulkAuthority,
-        mappings: Provider[SourceMappings | None] | None = None,
+        mappings: Provider[PublicationMappingReads | None] | None = None,
         lineage: Provider[NativeStructuredLineage | None] | None = None,
+        locations: NativePublicationLocations | None = None,
+        acknowledgements: SourceAcknowledgements | None = None,
+        claimed_authority: SourceExecutionAuthority | None = None,
+        processing: Provider[SourceProcessing | None] | None = None,
     ):
         self.intake, self.authority = intake, authority
         self.mappings = mappings
         self.lineage = lineage
+        self._locations = locations
+        self._acknowledgements = acknowledgements
+        self._claimed_authority = claimed_authority
+        self._processing_provider = processing
         self._preparations = {}
+
+    @property
+    def publication_locations(self) -> NativePublicationLocations:
+        if self._locations is None:
+            raise unavailable()
+        return self._locations
+
+    def owns_publication_resource(self, resource: object) -> bool:
+        return self.intake._require_session() is resource
+
+    def acknowledgement_for(self, location):
+        if self._acknowledgements is None:
+            raise unavailable()
+        return self._acknowledgements.for_writer(self, location)
 
     @asynccontextmanager
     async def structured_producer(self, admission, *, execution, operation, publication):
@@ -216,7 +250,8 @@ class SourcePublicationWriter(SourceIntakeWriter):
                 stored = await self.intake._require_session().get(CatalogEntry, attempt.content_operation_id)
                 marker = stored.metadata_json.get("_koinon_source_replacement", {}) if stored else {}
                 indexes = [
-                    target["pin"]["catalog_id"] for target in header.descriptor_json["targets"]
+                    target["pin"]["catalog_id"]
+                    for target in header.descriptor_json["targets"]
                     if target["pin"]["role"] == "new_index"
                 ]
                 if (
@@ -228,16 +263,32 @@ class SourcePublicationWriter(SourceIntakeWriter):
                     or marker.get("previous_attempt_id") != header.previous_attempt_id
                     or marker.get("native_workspace_id") != header.descriptor_json["native"]["workspace_id"]
                     or (
-                        str(operation.operation_id), operation.tenant_id, operation.actor,
-                        str(operation.workspace_id), str(operation.dataset_id), str(operation.file_id),
-                        operation.catalog_source_id, operation.catalog_dataset_id,
-                        operation.catalog_file_version_id, operation.filename, operation.sha256,
+                        str(operation.operation_id),
+                        operation.tenant_id,
+                        operation.actor,
+                        str(operation.workspace_id),
+                        str(operation.dataset_id),
+                        str(operation.file_id),
+                        operation.catalog_source_id,
+                        operation.catalog_dataset_id,
+                        operation.catalog_file_version_id,
+                        operation.filename,
+                        operation.sha256,
                         operation.size_bytes,
-                    ) != (
-                        attempt.content_operation_id, admission.tenant_id, admission.owner,
-                        marker.get("native_workspace_id"), marker.get("native_dataset_id"),
-                        marker.get("native_file_id"), attempt.source_id, attempt.asset_id,
-                        indexes[0], stored.name, attempt.sha256, attempt.size_bytes,
+                    )
+                    != (
+                        attempt.content_operation_id,
+                        admission.tenant_id,
+                        admission.owner,
+                        marker.get("native_workspace_id"),
+                        marker.get("native_dataset_id"),
+                        marker.get("native_file_id"),
+                        attempt.source_id,
+                        attempt.asset_id,
+                        indexes[0],
+                        stored.name,
+                        attempt.sha256,
+                        attempt.size_bytes,
                     )
                 ):
                     raise _denied()
@@ -296,8 +347,7 @@ class SourcePublicationWriter(SourceIntakeWriter):
         finally:
             producer.close()
 
-    @staticmethod
-    def is_run_execution(execution: object) -> bool:
+    def is_run_execution(self, execution: object) -> bool:
         return isinstance(execution, SourceRunLease)
 
     async def pin_table_targets(self, admission, execution, identifiers):
@@ -426,8 +476,7 @@ class SourcePublicationWriter(SourceIntakeWriter):
                 raise _denied()
             return True
 
-    @staticmethod
-    def creation_operations(entries: tuple) -> tuple:
+    def creation_operations(self, entries: tuple) -> tuple:
         return tuple(
             operation
             for identifier, parent, values in entries
@@ -458,20 +507,36 @@ class SourcePublicationWriter(SourceIntakeWriter):
             raise _denied()
         pin, item = admission.items[0], manifest[0]
         run = await session.get(SourceSyncRun, admission.run_id)
+        await self._processing(run)
         policy = await session.get(SourceMappingPolicy, run.policy_id)
         observation = await session.get(SourceSyncObservation, pin.observation_id)
         work = await session.get(SourceSyncWork, pin.work_id)
         try:
-            request = MappingReviewInput.model_validate(policy.policy_json["request"])
+            request = parse_mapping_policy(policy.policy_json["request"])
             remote = observed_item(observation.event_json)
-            choice = import_choice(remote, request, available_extensions(request.mode))
+            folder = isinstance(request, AcceptedFolderMappingPolicy)
+            choice = import_choice(
+                remote,
+                request,
+                current_folder_processing(self._processing_profile())
+                if folder
+                else available_extensions(request.mode),
+            )
+            if isinstance(request, AcceptedFolderMappingPolicy):
+                if not isinstance(choice, FileProcessingChoice):
+                    raise _denied()
+                mode = choice.mode
+            else:
+                mode = request.mode
+            if folder:
+                await SourceFileProcessingRepository(session).require(work, policy, run, choice)
         except (ValueError, TypeError, KeyError):
             raise _denied() from None
         if (
             work.status != "admitted"
             or work.attempt_id is not None
             or remote.kind != "file"
-            or item.mode != request.mode
+            or item.mode != mode
             or item.filename != choice.filename
             or choice.reason is not None
             or (
@@ -489,6 +554,27 @@ class SourcePublicationWriter(SourceIntakeWriter):
             )
             is not None
         ):
+            raise _denied()
+
+    def _processing_profile(self):
+        if self._processing_provider is not None:
+            processing = self._processing_provider.get()
+            if processing is not None:
+                return processing
+        mappings = self.mappings.get() if self.mappings is not None else None
+        if mappings is None:
+            raise _denied()
+        return mappings.processing
+
+    async def _processing(self, run):
+        if run is None:
+            raise _denied()
+        policy = await self.intake._require_session().get(SourceMappingPolicy, run.policy_id)
+        if policy is None or (policy.tenant_id, policy.mapping_id) != (run.tenant_id, run.mapping_id):
+            raise _denied()
+        selected = parse_mapping_policy(policy.policy_json["request"])
+        require_mapping_processing(selected, self._processing_profile(), run.processing_revision)
+        if policy.policy_json.get("processing_revision") != run.processing_revision:
             raise _denied()
 
     async def _execution(self, admission, execution, *, lock_job):
@@ -517,9 +603,10 @@ class SourcePublicationWriter(SourceIntakeWriter):
                 admission.connection_revision,
             ):
                 raise _denied()
-            _, _, job = await SourceRunRepository(session=session).fenced(
+            _, run, job = await SourceRunRepository(session=session).fenced(
                 execution, publication=True, lock_job=lock_job
             )
+            await self._processing(run)
             return job.lease_until
         if not isinstance(execution, BulkLease) or execution.token_id is not None:
             raise _denied()
@@ -528,6 +615,7 @@ class SourcePublicationWriter(SourceIntakeWriter):
         if resolved is None:
             raise _denied()
         attempt, _, run, _, work = resolved
+        await self._processing(run)
         batch = (
             await session.execute(
                 select(
@@ -654,7 +742,8 @@ class SourcePublicationWriter(SourceIntakeWriter):
             if (
                 type(execution.receipt) is not NativeCommit
                 or (work.status, work.error_code) != ("conflict", "SOURCE_PUBLICATION_NOT_ACKNOWLEDGED")
-                or attempt.receipt_json != {
+                or attempt.receipt_json
+                != {
                     **json.loads(json.dumps(asdict(execution.receipt))),
                     "operation_id": execution.content_operation_id,
                 }
@@ -684,30 +773,20 @@ class SourcePublicationWriter(SourceIntakeWriter):
             policy = await session.get(SourceMappingPolicy, run.policy_id)
             if policy is None:
                 raise _denied()
-            mapping_snapshot = SimpleNamespace(
-                **{
-                    key: getattr(mapping, key)
-                    for key in (
-                        "provider",
-                        "external_subject",
-                        "external_tenant",
-                        "connection_id",
-                        "drive_id",
-                        "root_id",
-                    )
-                }
+            mapping_snapshot = WorkerMapping(
+                mapping.connection_id,
+                mapping.provider,
+                mapping.external_subject,
+                mapping.external_tenant,
+                mapping.drive_id,
+                mapping.root_id,
             )
-            policy_snapshot = SimpleNamespace(
-                **{
-                    key: getattr(policy, key)
-                    for key in (
-                        "id",
-                        "policy_sha256",
-                        "authority_sha256",
-                        "root_ancestry_json",
-                        "policy_json",
-                    )
-                }
+            policy_snapshot = WorkerPolicy(
+                policy.id,
+                policy.policy_sha256,
+                policy.authority_sha256,
+                tuple(policy.root_ancestry_json),
+                json.dumps(policy.policy_json, separators=(",", ":")).encode(),
             )
             expected = []
             for pin in admission.items:
@@ -731,7 +810,7 @@ class SourcePublicationWriter(SourceIntakeWriter):
             prior = event.get("item", {})
             async with (
                 slots,
-                mappings.browser._source(scope, _OperationToken(account, grant.token)) as adapter,
+                mappings.browser.source(scope, _OperationToken(account, grant.token)) as adapter,
             ):
                 current = (
                     await adapter.get_item(item_id)
@@ -768,15 +847,14 @@ class SourcePublicationWriter(SourceIntakeWriter):
                 tasks.create_task(completed(value))
         if failures:
             raise failures[0]
-        async with mappings.browser._source(scope, _OperationToken(account, grant.token)) as adapter:
+        async with mappings.browser.source(scope, _OperationToken(account, grant.token)) as adapter:
             proof = await FolderAncestry(adapter, scope, max_roots=101, max_depth=256).capture(
                 (mapping_snapshot.root_id, *(path[0] for path in paths))
             )
-        if (
-            (mapping_snapshot.root_id, *proof.ancestors(mapping_snapshot.root_id))
-            != tuple(policy_snapshot.root_ancestry_json)
-            or proof.root_kind(mapping_snapshot.root_id)
-            != policy_snapshot.policy_json.get("root_kind", "folder")
+        if (mapping_snapshot.root_id, *proof.ancestors(mapping_snapshot.root_id)) != tuple(
+            policy_snapshot.root_ancestry_json
+        ) or proof.root_kind(mapping_snapshot.root_id) != policy_snapshot.policy_json.get(
+            "root_kind", "folder"
         ):
             raise _denied()
         for parent, expected_path, selected_file, version in paths:
@@ -807,7 +885,12 @@ class SourcePublicationWriter(SourceIntakeWriter):
             execution, (SourceRunLease, *_REPLACEMENT_EXECUTIONS, BulkLease)
         ):
             raise _denied()
-        await self._fresh(admission, execution)
+        if self._claimed_authority is None:
+            await self._fresh(admission, execution)
+        elif not isinstance(execution, BulkLease) or not await self._claimed_authority.permitted(
+            admission, execution
+        ):
+            raise _denied()
         self._preparations[id(admission)] = (admission, asyncio.current_task(), execution)
         try:
             yield
@@ -829,6 +912,7 @@ class SourcePublicationWriter(SourceIntakeWriter):
         await self.authority.source_destination(admission)
         await self.intake._fence(admission)
         await self._execution(admission, prepared[2], lock_job=False)
+        baseline = None
         if isinstance(prepared[2], _REPLACEMENT_EXECUTIONS):
             execution = prepared[2]
             _, baseline = await self.replacement_attempt(admission, execution)
@@ -915,7 +999,7 @@ class SourcePublicationWriter(SourceIntakeWriter):
             raise _denied()
         fences[id(admission)] = identity
         try:
-            yield
+            yield baseline
             state = identity[5]
             if state["invalid"] or state["opened"] and not state["written"]:
                 raise _denied()
@@ -1277,7 +1361,7 @@ class SourcePublicationWriter(SourceIntakeWriter):
             )
             if resolved is None:
                 raise _denied()
-            await SourcePublicationBaselines(session).acknowledge(resolved[0], receipt)
+            acknowledgement = await SourcePublicationBaselines(session).acknowledge(resolved[0], receipt)
             record = (
                 self,
                 admission,
@@ -1293,6 +1377,10 @@ class SourcePublicationWriter(SourceIntakeWriter):
                 raise _denied()
             await session.flush()
             await self._completed(admission, record)
+            if isinstance(execution, BulkLease):
+                await self.intake.capacity().settle_source_batch(
+                    admission.tenant_id, execution.batch_id, resolved[0].id, acknowledgement
+                )
             state["completion_verified"] = True
         except BaseException:
             state["invalid"] = True

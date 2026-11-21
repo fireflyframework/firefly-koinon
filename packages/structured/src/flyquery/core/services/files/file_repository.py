@@ -44,6 +44,7 @@ from pyfly.data.transaction import infrastructure_unit
 
 from flyquery.core.services.ingestion import lineage
 from flyquery.data import StructuredSessions, unwrap_sessions
+from flyquery.native_writers import claim_dataset_writes
 
 
 @repository(name="structured.FileRepository")
@@ -75,6 +76,7 @@ class FileRepository:
         snapshot, not the file row.
         """
         async with infrastructure_unit(self._factory) as s:
+            await claim_dataset_writes(s, tenant_id, workspace_id, [dataset_id])
             await s.execute(
                 sa.text(
                     """

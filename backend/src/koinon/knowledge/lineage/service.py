@@ -12,6 +12,7 @@ from flyquery.core.services.ingestion.lineage import LineageError, observe
 from flyquery.models.entities.file import File
 from flyquery.models.entities.schema import SchemaSnapshot
 from flyquery.models.entities.table import Table
+from flyquery.native_writers import claim_dataset_writes
 from pyfly.container import service
 from pyfly.data.relational.datasource_registry import DataSourceRegistry
 from pyfly.data.transaction import infrastructure_unit
@@ -332,6 +333,9 @@ class _Sink:
             return await self.write(session, event, values)
 
     async def write(self, session, event, values):
+        if self.dataset is None:
+            raise denied()
+        await claim_dataset_writes(session, self.tenant, self.workspace, [self.dataset])
         scoped = self.values()
         if event == "received":
             file = (

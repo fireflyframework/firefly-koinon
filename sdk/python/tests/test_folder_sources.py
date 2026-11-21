@@ -110,3 +110,102 @@ def test_folder_receipt_preserves_versioned_discriminant_and_null():
     }
     adapter = TypeAdapter(FolderOperationReceipt)
     assert adapter.dump_python(adapter.validate_python(wire), mode="json", by_alias=True) == wire
+
+
+async def test_paused_folder_verification_uses_scoped_routes_and_separate_receipts():
+    from koinon_sdk.folder_sources import FolderExistingPolicyReviewInput
+    from koinon_sdk.source_sync import SourcePolicyApplyInput
+
+    operation = "00000000-0000-0000-0000-000000000001"
+    selected = FolderExistingPolicyReviewInput.model_validate(
+        {
+            "schema_version": 2,
+            "source_kind": "folder",
+            "operation_id": operation,
+            "validation_id": operation,
+            "expected_revision": 2,
+            "connection_id": "connection",
+            "drive_id": "drive",
+            "root_id": "folder",
+            "recursive": True,
+            "removal_policy": "retire",
+            "destination": {"workspace_id": "workspace", "project_id": "project", "parent_id": "parent"},
+            "processing_policy": {
+                "kind": "by_file_type",
+                "routing_revision": "a" * 64,
+                "included_formats": [".pdf"],
+            },
+        }
+    )
+    applied = SourcePolicyApplyInput(
+        operation_id=operation, expected_revision=2, review_id="review", review_digest="b" * 64
+    )
+    timestamp = "2026-11-20T12:00:00Z"
+    status = {
+        "operation_id": operation,
+        "state": "verifying",
+        "verified": 1,
+        "failed": 0,
+        "total": 2,
+        "sealed": True,
+        "updated_at": timestamp,
+        "expires_at": timestamp,
+    }
+    receipt = {
+        "receipt_id": "receipt",
+        "operation_id": operation,
+        "mapping_id": "folder",
+        "policy_id": "policy",
+        "review_digest": "b" * 64,
+        "expected_policy_revision": 2,
+        "result_policy_revision": 3,
+        "review_expires_at": timestamp,
+    }
+    seen = []
+
+    def serve(request):
+        suffix = request.url.path.rsplit("/", 1)[-1]
+        seen.append(
+            (request.method, request.url.raw_path, json.loads(request.content) if request.content else None)
+        )
+        if suffix == "items":
+            return httpx.Response(
+                200, json={"items": [{"object_id": None, "state": "checking"}], "next_cursor": None}
+            )
+        if suffix in {"review", "apply"}:
+            return httpx.Response(
+                201 if suffix == "review" else 200,
+                json={
+                    **receipt,
+                    "action": suffix,
+                    "disposition": "reviewed" if suffix == "review" else "accepted",
+                },
+            )
+        return httpx.Response(202 if suffix == "upgrade-operations" else 200, json=status)
+
+    async with KoinonClient(
+        "https://example.test/mount/api/v1",
+        token_provider=lambda: "inert",
+        transport=httpx.MockTransport(serve),
+    ) as client:
+        mapping = ("tenant/a", "mapping/b")
+        key = (*mapping, operation)
+        assert str((await client.start_folder_upgrade(*mapping, selected)).operation_id) == operation
+        assert (await client.folder_upgrade_status(*key)).verified == 1
+        assert (await client.folder_upgrade_items(*key, limit=7, cursor="page/x")).items[0].object_id is None
+        await client.cancel_folder_upgrade(*key)
+        await client.renew_folder_upgrade(*key, selected)
+        assert (await client.review_folder_upgrade(*key, selected)).disposition == "reviewed"
+        assert (await client.apply_folder_upgrade(*key, applied)).disposition == "accepted"
+    root = b"/mount/api/v2/tenants/tenant%2Fa/content-sources/mappings/mapping%2Fb/upgrade-operations"
+    path = root + b"/" + operation.encode("ascii")
+    body = selected.model_dump(mode="json", by_alias=True, exclude_unset=True)
+    assert seen == [
+        ("POST", root, body),
+        ("GET", path, None),
+        ("GET", path + b"/items?limit=7&cursor=page%2Fx", None),
+        ("POST", path + b"/cancel", None),
+        ("POST", path + b"/renew", body),
+        ("POST", path + b"/review", body),
+        ("POST", path + b"/apply", applied.model_dump(mode="json", by_alias=True, exclude_unset=True)),
+    ]

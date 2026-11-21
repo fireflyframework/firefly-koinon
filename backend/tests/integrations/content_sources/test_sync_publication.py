@@ -23,6 +23,31 @@ pytestmark = pytest.mark.integration
 
 
 @pytest.fixture
+def mapping_provider(tmp_path):
+    from flycanon.config import CanonSettings
+    from pyfly.context import ApplicationContext
+    from pyfly.core import Config
+
+    from koinon.integrations.content_sources.mapping_service import SourceMappings
+    from koinon.integrations.content_sources.processing_presentation import SourceProcessing
+    from koinon.knowledge.bulk.service import FileBatches
+    from koinon.knowledge.bulk.settings import BulkSettings
+    from koinon.knowledge.bulk.storage import BulkStorage
+    from koinon.storage.scratch import ScratchAdmission
+
+    config = Config({"koinon": {"knowledge": {"ingestion": {"scratch_max_bytes": 268435456}}}})
+    context = ApplicationContext(config)
+    bulk_settings = BulkSettings(storage_root=str(tmp_path))
+    storage = BulkStorage(bulk_settings, ScratchAdmission(config))
+    files = FileBatches(None, None, storage, bulk_settings, None, None)
+    context.container.register_instance(FileBatches, files, name="knowledge.bulk.files")
+    context.container.register_instance(CanonSettings, CanonSettings(), name="canon.settings")
+    processing = SourceProcessing(context.container, config)
+    mappings = SourceMappings(None, None, None, None, None, processing)
+    return SimpleNamespace(get=lambda: mappings)
+
+
+@pytest.fixture
 async def execution(intake):
     async with intake.sessions.begin() as session:
         run = await session.get(SourceSyncRun, "run")
@@ -139,37 +164,64 @@ async def test_structured_replacement_producer_binds_the_retained_private_operat
     from koinon.knowledge.bulk.structured_dtos import StructuredOperationIdentity
 
     identity = StructuredOperationIdentity(
-        operation_id=uuid4(), tenant_id="tenant", workspace_id=uuid4(), dataset_id=uuid4(),
-        file_id=uuid4(), actor="owner", catalog_source_id="source", catalog_dataset_id="dataset",
-        catalog_file_version_id="version", filename="facts.csv", sha256="a" * 64, size_bytes=7,
+        operation_id=uuid4(),
+        tenant_id="tenant",
+        workspace_id=uuid4(),
+        dataset_id=uuid4(),
+        file_id=uuid4(),
+        actor="owner",
+        catalog_source_id="source",
+        catalog_dataset_id="dataset",
+        catalog_file_version_id="version",
+        filename="facts.csv",
+        sha256="a" * 64,
+        size_bytes=7,
     )
     lease = SourceRunLease(
-        "tenant", "owner", "mapping", "run", "job", "worker", 1, 1, 1, "policy",
-        datetime.now(UTC) + timedelta(minutes=1), False,
+        "tenant",
+        "owner",
+        "mapping",
+        "run",
+        "job",
+        "worker",
+        1,
+        1,
+        1,
+        "policy",
+        datetime.now(UTC) + timedelta(minutes=1),
+        False,
     )
     execution = SourceReplacementExecution(lease, "attempt", str(identity.operation_id))
     admission = SimpleNamespace(tenant_id="tenant", owner="owner")
     attempt = SimpleNamespace(
-        id="attempt", content_operation_id=str(identity.operation_id), source_id="source", asset_id="dataset",
-        sha256="a" * 64, size_bytes=7,
+        id="attempt",
+        content_operation_id=str(identity.operation_id),
+        source_id="source",
+        asset_id="dataset",
+        sha256="a" * 64,
+        size_bytes=7,
     )
     marker = {
-        "attempt_id": "attempt", "previous_attempt_id": "previous",
-        "native_workspace_id": str(identity.workspace_id), "native_dataset_id": str(identity.dataset_id),
+        "attempt_id": "attempt",
+        "previous_attempt_id": "previous",
+        "native_workspace_id": str(identity.workspace_id),
+        "native_dataset_id": str(identity.dataset_id),
         "native_file_id": str(identity.file_id),
     }
-    stored = SimpleNamespace(
-        name="facts.csv", metadata_json={"_koinon_source_replacement": marker}
-    )
+    stored = SimpleNamespace(name="facts.csv", metadata_json={"_koinon_source_replacement": marker})
     header = SimpleNamespace(
-        producer_kind="replace_dataset", previous_attempt_id="previous",
-        descriptor_json={"native": {"domain": "structured", "workspace_id": str(identity.workspace_id)},
-                         "targets": [{"pin": {"role": "new_index", "catalog_id": "version"}}]},
+        producer_kind="replace_dataset",
+        previous_attempt_id="previous",
+        descriptor_json={
+            "native": {"domain": "structured", "workspace_id": str(identity.workspace_id)},
+            "targets": [{"pin": {"role": "new_index", "catalog_id": "version"}}],
+        },
     )
     lineage = SimpleNamespace(sink=lambda **kwargs: object())
     writer = SourcePublicationWriter(
         SimpleNamespace(_require_session=lambda: SimpleNamespace(get=AsyncMock(return_value=stored))),
-        object(), lineage=SimpleNamespace(get=lambda: lineage),
+        object(),
+        lineage=SimpleNamespace(get=lambda: lineage),
     )
     writer.require_fence = lambda value: None
     writer.replacement_attempt = AsyncMock(return_value=(attempt, header))
@@ -235,36 +287,56 @@ async def test_single_file_publication_keeps_actual_parent_separate_from_relativ
         yield
 
     policy = SimpleNamespace(
-        id="policy", policy_sha256="a" * 64, authority_sha256="b" * 64,
-        root_ancestry_json=["file", "parent", "root"], policy_json={"root_kind": "file"},
+        id="policy",
+        policy_sha256="a" * 64,
+        authority_sha256="b" * 64,
+        root_ancestry_json=["file", "parent", "root"],
+        policy_json={"root_kind": "file"},
     )
 
     async def get(kind, identifier):
-        return policy if kind is SourceMappingPolicy else SimpleNamespace(
-            event_json={"item": asdict(selected), "ancestry": list(relative_path)}
+        return (
+            policy
+            if kind is SourceMappingPolicy
+            else SimpleNamespace(event_json={"item": asdict(selected), "ancestry": list(relative_path)})
         )
 
-    mapping = SimpleNamespace(provider="google_drive", external_subject="external", external_tenant=None,
-                              connection_id="connection", drive_id="drive", root_id="file")
+    mapping = SimpleNamespace(
+        provider="google_drive",
+        external_subject="external",
+        external_tenant=None,
+        connection_id="connection",
+        drive_id="drive",
+        root_id="file",
+    )
     grant = SimpleNamespace(revision=1, token="local-test-token")
     mappings = SimpleNamespace(
-        remote_capture=AsyncMock(), browser=SimpleNamespace(_source=remote),
+        remote_capture=AsyncMock(),
+        browser=SimpleNamespace(source=remote),
         connections=SimpleNamespace(read_grant=AsyncMock(return_value=grant), confirm_read_grant=AsyncMock()),
     )
     writer = source_publication.SourcePublicationWriter(
         SimpleNamespace(
             _require_session=lambda: SimpleNamespace(get=get),
-            _fence=AsyncMock(return_value=(mapping, {"object": SimpleNamespace(item_id="file")},
-                                          SimpleNamespace(policy_id="policy"))),
+            _fence=AsyncMock(
+                return_value=(
+                    mapping,
+                    {"object": SimpleNamespace(item_id="file")},
+                    SimpleNamespace(policy_id="policy"),
+                )
+            ),
         ),
-        SimpleNamespace(source_destination=AsyncMock(),
-                        catalog=SimpleNamespace(_refresh_managed_memberships=AsyncMock())),
+        SimpleNamespace(
+            source_destination=AsyncMock(), catalog=SimpleNamespace(_refresh_managed_memberships=AsyncMock())
+        ),
         SimpleNamespace(get=lambda: mappings),
     )
     writer._execution = AsyncMock()
     monkeypatch.setattr(source_publication, "primary_authority", local)
     admission = SimpleNamespace(
-        owner="owner", tenant_id="tenant", connection_revision=1,
+        owner="owner",
+        tenant_id="tenant",
+        connection_revision=1,
         items=(SimpleNamespace(object_id="object", observation_id="observation", remote_version="v1"),),
     )
     if relative_path:
@@ -276,7 +348,7 @@ async def test_single_file_publication_keeps_actual_parent_separate_from_relativ
 
 
 async def test_replacement_fence_binds_exact_command_and_current_run_lease(
-    source_sessions, source_database, monkeypatch
+    source_sessions, source_database, monkeypatch, mapping_provider
 ):
     from dataclasses import replace
     from datetime import UTC, datetime, timedelta
@@ -296,6 +368,7 @@ async def test_replacement_fence_binds_exact_command_and_current_run_lease(
 
     from koinon.integrations.content_sources.entities import PersonalSourceConnection
     from koinon.integrations.content_sources.import_entities import SourceImportAttempt
+    from koinon.integrations.content_sources.mapping_dtos import MappingReviewInput
     from koinon.integrations.content_sources.publication_baselines import SourcePublicationBaselines
     from koinon.integrations.content_sources.publication_entities import SourcePublicationBaseline
     from koinon.integrations.content_sources.read_authority import source_authority
@@ -309,13 +382,35 @@ async def test_replacement_fence_binds_exact_command_and_current_run_lease(
     from koinon.integrations.content_sources.sync_runs import SourceReplacementExecution
     from koinon.knowledge.bulk.ports import SourceIntakeAdmission
 
+    processing_revision = mapping_provider.get().processing.require("document").revision
+    selection = MappingReviewInput(
+        connection_id="connection",
+        drive_id="drive",
+        root_id="root",
+        recursive=True,
+        removal_policy="retire",
+        destination={"workspace_id": "workspace", "project_id": "project", "parent_id": "folder"},
+    )
+
     sessions, uri = source_sessions
     async with sessions.begin() as session:
         account = await session.get(PersonalSourceConnection, "connection")
         account.config_fingerprint = "a" * 64
         authority_digest = source_authority(account)[1]
+    insert_policy = publication_fixture.policy
+
+    def accepted_policy(connection, *, policy_json):
+        insert_policy(
+            connection,
+            authority_sha256=authority_digest,
+            policy_json={**policy_json, "processing_revision": processing_revision},
+        )
+
+    monkeypatch.setattr(publication_fixture, "policy", accepted_policy)
     monkeypatch.setattr(
-        publication_fixture, "policy", partial(publication_fixture.policy, authority_sha256=authority_digest)
+        publication_fixture,
+        "job_and_run",
+        partial(publication_fixture.job_and_run, processing_revision=processing_revision),
     )
     with psycopg.connect(uri) as connection:
         for table in (
@@ -334,7 +429,7 @@ async def test_replacement_fence_binds_exact_command_and_current_run_lease(
             "koinon_content_publication_targets",
         ):
             load("deploy/provision_roles.py").grant_table(connection, table, source_database[1])
-        source, asset, _ = reserve_document(connection)
+        source, asset, _ = reserve_document(connection, request=selection.model_dump(mode="json"))
         connection.execute("UPDATE lattice_catalog SET name='Other retained source' WHERE id='source'")
         pin(connection, source, "source")
         pin(connection, asset, "asset")
@@ -423,7 +518,9 @@ async def test_replacement_fence_binds_exact_command_and_current_run_lease(
         entered = False
         async with sessions.begin() as session:
             writer = SourcePublicationWriter(
-                SourceSyncIntake(session=session), SimpleNamespace(source_destination=AsyncMock())
+                SourceSyncIntake(session=session),
+                SimpleNamespace(source_destination=AsyncMock()),
+                mapping_provider,
             )
             writer._fresh = AsyncMock()
             try:
@@ -455,7 +552,9 @@ async def test_replacement_fence_binds_exact_command_and_current_run_lease(
     ):
         async with sessions.begin() as session:
             writer = SourcePublicationWriter(
-                SourceSyncIntake(session=session), SimpleNamespace(source_destination=AsyncMock())
+                SourceSyncIntake(session=session),
+                SimpleNamespace(source_destination=AsyncMock()),
+                mapping_provider,
             )
             writer._fresh = AsyncMock()
             if changed is None:
@@ -470,7 +569,9 @@ async def test_replacement_fence_binds_exact_command_and_current_run_lease(
         job.lease_until = datetime.now(UTC) - timedelta(seconds=1)
     async with sessions.begin() as session:
         writer = SourcePublicationWriter(
-            SourceSyncIntake(session=session), SimpleNamespace(source_destination=AsyncMock())
+            SourceSyncIntake(session=session),
+            SimpleNamespace(source_destination=AsyncMock()),
+            mapping_provider,
         )
         writer._fresh = AsyncMock()
         with pytest.raises(ConflictException):
@@ -484,7 +585,7 @@ async def test_replacement_fence_binds_exact_command_and_current_run_lease(
 @pytest.mark.parametrize(
     "change", [None, "job", "worker", "attempt", "expired", "source", "batch", "resource", "payload"]
 )
-async def test_bulk_publication_requires_the_exact_live_bound_attempt(intake, change):
+async def test_bulk_publication_requires_the_exact_live_bound_attempt(intake, change, mapping_provider):
     from dataclasses import replace
     from datetime import UTC, datetime, timedelta
 
@@ -551,7 +652,9 @@ async def test_bulk_publication_requires_the_exact_live_bound_attempt(intake, ch
     async def publish():
         async with intake.sessions.begin() as session:
             writer = SourcePublicationWriter(
-                SourceSyncIntake(session=session), SimpleNamespace(source_destination=AsyncMock())
+                SourceSyncIntake(session=session),
+                SimpleNamespace(source_destination=AsyncMock()),
+                mapping_provider,
             )
             writer._fresh = AsyncMock()
             async with (
@@ -626,7 +729,9 @@ async def test_private_destination_uses_only_identity_projection_and_same_ancest
         catalog.get.assert_not_awaited()
 
 
-async def test_source_write_permit_is_exact_one_use_task_and_transaction_bound(intake, execution):
+async def test_source_write_permit_is_exact_one_use_task_and_transaction_bound(
+    intake, execution, mapping_provider
+):
     from koinon.integrations.content_sources.source_publication import (
         SourcePublicationWriter,
         SourceWriteOperation,
@@ -635,9 +740,12 @@ async def test_source_write_permit_is_exact_one_use_task_and_transaction_bound(i
 
     async with intake.sessions.begin() as session:
         guard = SourceSyncIntake(session=session)
-        writer = SourcePublicationWriter(guard, SimpleNamespace(source_destination=AsyncMock()))
+        writer = SourcePublicationWriter(
+            guard, SimpleNamespace(source_destination=AsyncMock()), mapping_provider
+        )
         writer._fresh = AsyncMock()  # Remote preparation is separate from these capability boundary checks.
         operation = SourceWriteOperation("create", "new-source", "folder", {"kind": "source", "name": "new"})
+        permit = None
         with pytest.raises(ConflictException):
             async with writer.prepare(intake.admission, execution=execution), writer.fence(intake.admission):
                 with pytest.raises(ConflictException):
@@ -674,6 +782,7 @@ async def test_source_write_permit_is_exact_one_use_task_and_transaction_bound(i
         with pytest.raises(ConflictException):
             async with writer.open(intake.admission, (operation,)):
                 pass
+        assert permit is not None, "The private grant must be issued before checking its lifetime."
 
 
 @pytest.mark.parametrize(
@@ -687,7 +796,9 @@ async def test_source_write_permit_is_exact_one_use_task_and_transaction_bound(i
         {"changes": {"name": "forged"}},
     ],
 )
-async def test_wrong_write_descriptor_invalidates_grant_without_fallback(intake, execution, change):
+async def test_wrong_write_descriptor_invalidates_grant_without_fallback(
+    intake, execution, change, mapping_provider
+):
     from koinon.integrations.content_sources.source_publication import (
         SourcePublicationWriter,
         SourceWriteOperation,
@@ -696,10 +807,13 @@ async def test_wrong_write_descriptor_invalidates_grant_without_fallback(intake,
 
     async with intake.sessions.begin() as session:
         writer = SourcePublicationWriter(
-            SourceSyncIntake(session=session), SimpleNamespace(source_destination=AsyncMock())
+            SourceSyncIntake(session=session),
+            SimpleNamespace(source_destination=AsyncMock()),
+            mapping_provider,
         )
         operation = SourceWriteOperation("create", "new-source", "folder", {"name": "new"})
         writer._fresh = AsyncMock()
+        permit = None
         with pytest.raises(ConflictException):
             async with (
                 writer.prepare(intake.admission, execution=execution),
@@ -718,9 +832,12 @@ async def test_wrong_write_descriptor_invalidates_grant_without_fallback(intake,
                     consume_write(permit, session, **{**expected, **change})
                 with pytest.raises(ConflictException):
                     consume_write(permit, session, **expected)
+        assert permit is not None, "The private grant must be issued before checking its lifetime."
 
 
-async def test_catalog_decorator_consumes_private_permit_before_any_reader_check(intake, execution):
+async def test_catalog_decorator_consumes_private_permit_before_any_reader_check(
+    intake, execution, mapping_provider
+):
     from koinon.catalog.source_mutations import source_mutation
     from koinon.integrations.content_sources.source_publication import (
         SourcePublicationWriter,
@@ -756,7 +873,9 @@ async def test_catalog_decorator_consumes_private_permit_before_any_reader_check
                 called.append(_source_create_id)
 
         writer = SourcePublicationWriter(
-            SourceSyncIntake(session=session), SimpleNamespace(source_destination=AsyncMock())
+            SourceSyncIntake(session=session),
+            SimpleNamespace(source_destination=AsyncMock()),
+            mapping_provider,
         )
         changes = dict(kind="source", name="new", metadata={}, description="")
         operation = SourceWriteOperation("create", "new-source", "folder", changes)
@@ -789,7 +908,7 @@ async def test_catalog_decorator_consumes_private_permit_before_any_reader_check
         assert called == ["new-source"]
 
 
-async def test_publication_state_projects_only_exact_admitted_target(intake, execution):
+async def test_publication_state_projects_only_exact_admitted_target(intake, execution, mapping_provider):
     from dataclasses import asdict
 
     from koinon.catalog.service import CatalogService
@@ -801,7 +920,9 @@ async def test_publication_state_projects_only_exact_admitted_target(intake, exe
     await bind(intake)
     async with intake.sessions.begin() as session:
         writer = SourcePublicationWriter(
-            SourceSyncIntake(session=session), SimpleNamespace(source_destination=AsyncMock())
+            SourceSyncIntake(session=session),
+            SimpleNamespace(source_destination=AsyncMock()),
+            mapping_provider,
         )
         operation = SourceWriteOperation(
             "update", "fresh-source", "folder", {"status": "ready"}, expected_revision=1
@@ -816,7 +937,7 @@ async def test_publication_state_projects_only_exact_admitted_target(intake, exe
             ):
                 state = await CatalogService._publication_state(catalog, permit, "fresh-source")
                 assert asdict(state) == dict(
-                    id="fresh-source", mutation_revision=1, status="ready", latest_content_version_id=None
+                    id="fresh-source", mutation_revision=1, status="pending", latest_content_version_id=None
                 )
                 with pytest.raises(ConflictException):
                     await CatalogService._publication_state(catalog, permit, "fresh-asset")
@@ -825,7 +946,9 @@ async def test_publication_state_projects_only_exact_admitted_target(intake, exe
 
 
 @pytest.mark.parametrize("failure", [RuntimeError, asyncio.CancelledError])
-async def test_failed_domain_write_invalidates_all_remaining_descriptors(intake, execution, failure):
+async def test_failed_domain_write_invalidates_all_remaining_descriptors(
+    intake, execution, failure, mapping_provider
+):
     from koinon.catalog.source_mutations import source_mutation
     from koinon.integrations.content_sources.source_publication import (
         SourcePublicationWriter,
@@ -854,13 +977,18 @@ async def test_failed_domain_write_invalidates_all_remaining_descriptors(intake,
                 raise failure()
 
         writer = SourcePublicationWriter(
-            SourceSyncIntake(session=session), SimpleNamespace(source_destination=AsyncMock())
+            SourceSyncIntake(session=session),
+            SimpleNamespace(source_destination=AsyncMock()),
+            mapping_provider,
         )
         writer._fresh = AsyncMock()
-        changes = dict(kind="source", name="new", description="", metadata={})
         operations = tuple(
-            SourceWriteOperation("create", identifier, "folder", changes) for identifier in ("one", "two")
+            SourceWriteOperation(
+                "create", name, "folder", dict(kind="source", name=name, description="", metadata={})
+            )
+            for name in ("one", "two")
         )
+        permit = None
         with pytest.raises(ConflictException):
             async with (
                 writer.prepare(intake.admission, execution=execution),
@@ -872,7 +1000,7 @@ async def test_failed_domain_write_invalidates_all_remaining_descriptors(intake,
                         "issuer|alice",
                         "retained",
                         kind="source",
-                        name="new",
+                        name="one",
                         parent_id="folder",
                         _source_create_id="one",
                         _source_write=permit,
@@ -886,5 +1014,6 @@ async def test_failed_domain_write_invalidates_all_remaining_descriptors(intake,
                         action="create",
                         target="two",
                         parent="folder",
-                        changes=changes,
+                        changes=operations[1].changes,
                     )
+        assert permit is not None, "The private grant must be issued before checking its lifetime."

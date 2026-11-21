@@ -33,6 +33,17 @@ In a ChatGPT workspace, an authorized workspace administrator can import `https:
 
 Use the client's sync/update controls after reviewing a source change. Removing a plugin is separate from revoking its credentials: revoke the authorized application in koinon, or revoke the separately issued PAT, when access should end. No command in this repository writes global client settings or performs an account login.
 
+## Install the skill from a local checkout in Codex CLI
+
+From the Koinon repository root, run the following commands with Codex CLI 0.167.2:
+
+```sh
+codex plugin marketplace add "$PWD"
+codex plugin add koinon@firefly-koinon
+```
+
+The CLI prints the installed plugin directory. It contains `skills/koinon-evidence/SKILL.md` and its workflow reference. Connecting Codex to your Koinon deployment requires a separate MCP connection.
+
 ## Build a deployment-specific profile offline
 
 The builder uses Python, Pydantic and JSON Schema validation. Run it in an isolated environment with `pydantic>=2.14.1,<3` and `jsonschema==4.26.0`. It performs no network discovery, registration, credential acquisition or server request.
@@ -69,9 +80,9 @@ Install the extracted directory using Gemini CLI's extension controls, restart t
 
 The exact published Agent Plugins 1.0.0 schemas are preserved under `schemas/`, with origin hashes and upstream license attribution. The portable plugin manifest is validated against that schema. The generic marketplace package has no MCP server configuration.
 
-There is a current schema discrepancy: the OpenAI documentation places provided-client authentication in a server's `extensions.com.openai.auth`, while the published Agent Plugins 1.0.0 MCP schema rejects additional server properties. The generated portable OAuth profile therefore receives **two separate checks**: the exact portable MCP base, and a strict bounded local contract for the documented host extension. `BUILD.json` explicitly does not claim full MCP standard conformance for that variant. The OAuth configuration remains present in the package. See [the official provided-client fields](https://developers.openai.com/plugins/build/plugins).
+The OpenAI documentation places provided-client authentication in a server's `extensions.com.openai.auth`. The published Agent Plugins 1.0.0 MCP schema rejects additional server properties. The generated portable OAuth profile therefore receives **two separate checks**: the exact portable MCP base, and a strict bounded local contract for the documented host extension. `BUILD.json` explicitly does not claim full MCP standard conformance for that variant. The OAuth configuration remains present in the package. See [the official provided-client fields](https://developers.openai.com/plugins/build/plugins).
 
-Claude Code 2.1.329 installed and enabled the Koinon plugin from the repository marketplace in a fresh local profile. The installed package contained the canonical `koinon-evidence` skill. Hosted OAuth account linking and tool invocation still require a deployment with a registered client. [Qualification record](../../docs/operations/qualification.md).
+Claude Code 2.1.329 installed and enabled the Koinon plugin from the repository marketplace in a fresh local profile. The installed package contained the canonical `koinon-evidence` skill. With a separate local HTTP connection, the same CLI connected using a scoped personal token and lost access after revocation. The packaged desktop bridge also completed OAuth with PKCE in Chromium against a local Koinon installation. An already signed-in test user selected a workspace, approved access and read that workspace through the bridge. Revoking the application in Koinon prevented another read. Hosted account linking still needs verification in each advertised client. [Qualification record](../../docs/operations/qualification.md).
 
 Gemini validation checks the documented native manifest structure, public OAuth profile, bounded package inventory and absence of undeclared executable components. `BUILD.json` records that installed-host acceptance was not performed. Offline package tests do not establish live account linking or graphical MCP Apps review support in Gemini CLI.
 

@@ -1264,6 +1264,27 @@ export interface FolderRunItemPage {
  "items": Array<FolderRunItem>;
  "next_cursor": string | null;
 }
+export interface FolderUpgradeItem {
+ "state": "pending" | "checking" | "retrying" | "verified" | "stopped" | "access_required" | "needs_review" | "expired" | "canceled";
+ "object_id": string | null;
+}
+export interface FolderUpgradeItemsOutput {
+ "items": Array<FolderUpgradeItem>;
+ "next_cursor": string | null;
+}
+export interface FolderUpgradeOutput {
+ "operation_id": string;
+ "state": "enumerating" | "verifying" | "ready" | "applied" | "needs_review" | "access_required" | "canceled" | "expired";
+ "total": number;
+ "verified": number;
+ "failed": number;
+ "sealed": boolean;
+ "updated_at": string;
+ "expires_at": string;
+ "issue"?: string | null;
+ "object_id"?: string | null;
+ "retry_after"?: number | null;
+}
 export interface FolderValidationItem {
  "item_id": string;
  "name": string;

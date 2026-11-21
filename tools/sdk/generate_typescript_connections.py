@@ -44,7 +44,7 @@ def kind(schema):
 
 def render():
     modules = (
-        'folder_sources', 'recorded_evidence', 'source_validation', 'source_mapping',
+        'folder_upgrades', 'folder_sources', 'recorded_evidence', 'source_validation', 'source_mapping',
         'source_sync', 'source_sync_pages', 'reader_sources', 'document_reads',
         'provenance_reads', 'catalog_browse', 'history_browse', 'content_sources',
         'communications_recovery', 'platform_health', 'availability', 'activity',

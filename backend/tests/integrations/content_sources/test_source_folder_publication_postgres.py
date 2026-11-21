@@ -274,8 +274,8 @@ async def test_incomplete_publication_rolls_back_folder_ledger_audit_and_baselin
 
 
 async def test_publication_grants_and_guards_preserve_history(source_sessions, source_database):
-    _, uri = source_sessions
-    target, role, _ = source_database
+    sessions, uri = source_sessions
+    _, role, _ = source_database
     with psycopg.connect(uri) as connection:
         prepare(connection)
         folder(connection)
@@ -289,7 +289,7 @@ async def test_publication_grants_and_guards_preserve_history(source_sessions, s
         ):
             with pytest.raises(psycopg.errors.CheckViolation, match="immutable"), connection.transaction():
                 connection.execute(statement)
-    runtime_uri = target.set(drivername="postgresql", username=role, password=None).render_as_string(
+    runtime_uri = sessions.kw["bind"].url.set(drivername="postgresql").render_as_string(
         hide_password=False
     )
     with psycopg.connect(runtime_uri) as runtime:

@@ -26,11 +26,11 @@ from koinon.evidence.dtos import SourceReference
 from koinon.evidence.ports import SourceResolverPort
 from koinon.integrations.content_sources.entities import PersonalSourceConnection
 from koinon.integrations.content_sources.errors import SourceError
+from koinon.integrations.content_sources.mapping_entities import SourceObject
 from koinon.integrations.content_sources.read_context import reader_source_scope
 from koinon.integrations.content_sources.read_dtos import ReaderSelectionInput
 from koinon.integrations.content_sources.read_repository import SourceReadRepository
 from koinon.integrations.content_sources.reader_selection_repository import SourceReaderSelectionRepository
-from koinon.integrations.content_sources.sync_entities import SourceImportedVersion
 from koinon.knowledge.capture_dtos import CapturedEvidence
 
 spec = importlib.util.spec_from_file_location(
@@ -39,10 +39,12 @@ spec = importlib.util.spec_from_file_location(
 assert spec and spec.loader
 source_fixture = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(source_fixture)
-pytestmark = pytest.mark.integration
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.parametrize("pg_assistants", [{"retained_source": True}], indirect=True),
+]
 
 
-@pytest.mark.parametrize("pg_assistants", [{"migrated_primary": True}], indirect=True)
 @pytest.mark.parametrize("mode", ["saved", "explicit"])
 async def test_queued_selection_rejects_stored_unicode_size_before_insert(pg_assistants, mode):
     from pyfly.kernel import InvalidRequestException
@@ -123,7 +125,6 @@ async def test_queued_selection_rejects_stored_unicode_size_before_insert(pg_ass
     assert row[1] == len(json.dumps(row[0]).encode("utf-8")) <= 131072
 
 
-@pytest.mark.parametrize("pg_assistants", [{"migrated_primary": True}], indirect=True)
 async def test_queued_source_choice_is_part_of_idempotent_request(pg_assistants, monkeypatch):
     from pyfly.kernel import ConflictException
 
@@ -138,7 +139,6 @@ async def test_queued_source_choice_is_part_of_idempotent_request(pg_assistants,
     assert denied.value.code == "IDEMPOTENCY_CONFLICT"
 
 
-@pytest.mark.parametrize("pg_assistants", [{"migrated_primary": True}], indirect=True)
 async def test_concurrent_enqueue_and_lease_recovery_keep_one_immutable_request(pg_assistants):
     import asyncio
     from datetime import timedelta
@@ -182,7 +182,6 @@ async def test_concurrent_enqueue_and_lease_recovery_keep_one_immutable_request(
 
 
 @pytest.mark.parametrize("mode", ["saved", "explicit", "local_only", "saved_empty"])
-@pytest.mark.parametrize("pg_assistants", [{"migrated_primary": True}], indirect=True)
 async def test_queue_restart_preserves_choice_without_resolving_new_defaults(
     pg_assistants, monkeypatch, mode
 ):
@@ -265,7 +264,6 @@ async def running_imported(pg_assistants, monkeypatch):
     return service, run, reader, remote, sessions, context
 
 
-@pytest.mark.parametrize("pg_assistants", [{"migrated_primary": True}], indirect=True)
 @pytest.mark.parametrize("cancelled", [False, True])
 async def test_forensic_observation_keeps_only_exact_safe_correlation(pg_assistants, monkeypatch, cancelled):
     from sqlalchemy import select
@@ -374,7 +372,6 @@ async def test_forensic_observation_keeps_only_exact_safe_correlation(pg_assista
     assert remote.calls == []
 
 
-@pytest.mark.parametrize("pg_assistants", [{"migrated_primary": True}], indirect=True)
 @pytest.mark.parametrize(
     "substitution", ["generation", "worker", "attempt", "tenant", "takeover", "publish", "unbound"]
 )
@@ -448,7 +445,6 @@ async def test_cancelled_observation_rejects_substituted_producer(pg_assistants,
 
 
 @pytest.mark.parametrize("action", ["execute", "presentation", "policy", "capture_limits", "citations"])
-@pytest.mark.parametrize("pg_assistants", [{"migrated_primary": True}], indirect=True)
 async def test_revoked_queue_operations_do_not_hydrate_protected_bodies(pg_assistants, monkeypatch, action):
     from koinon.assistants.execution import AssistantExecutor
 
@@ -516,7 +512,6 @@ async def test_revoked_queue_operations_do_not_hydrate_protected_bodies(pg_assis
         "read_escalation",
     ],
 )
-@pytest.mark.parametrize("pg_assistants", [{"migrated_primary": True}], indirect=True)
 async def test_queue_admission_rejects_context_and_payload_reuse(pg_assistants, monkeypatch, attack):
     import asyncio
     from contextvars import copy_context
@@ -576,7 +571,6 @@ async def test_queue_admission_rejects_context_and_payload_reuse(pg_assistants, 
 
 
 @pytest.mark.parametrize("mutation", ["message", "memory", "result", "lease", "saved"])
-@pytest.mark.parametrize("pg_assistants", [{"migrated_primary": True}], indirect=True)
 async def test_queue_rechecks_preflight_identity_after_provider_io(pg_assistants, monkeypatch, mutation):
     from sqlalchemy import select
 
@@ -647,7 +641,6 @@ async def test_queue_rechecks_preflight_identity_after_provider_io(pg_assistants
     assert protected_reads == []
 
 
-@pytest.mark.parametrize("pg_assistants", [{"migrated_primary": True}], indirect=True)
 @pytest.mark.parametrize("mutation", ["capture", "result"])
 async def test_incoming_evidence_cannot_change_during_source_preflight(pg_assistants, monkeypatch, mutation):
     from sqlalchemy import func, select
@@ -686,7 +679,6 @@ async def test_incoming_evidence_cannot_change_during_source_preflight(pg_assist
         )
 
 
-@pytest.mark.parametrize("pg_assistants", [{"migrated_primary": True}], indirect=True)
 @pytest.mark.parametrize("boundary", ["fact_pool", "capture_limits", "citations"])
 async def test_queue_consumption_keeps_original_token_authority(pg_assistants, monkeypatch, boundary):
     from pyfly.kernel import ServiceUnavailableException
@@ -706,7 +698,6 @@ async def test_queue_consumption_keeps_original_token_authority(pg_assistants, m
             await getattr(queue, boundary)(run.id, "source-worker")
 
 
-@pytest.mark.parametrize("pg_assistants", [{"migrated_primary": True}], indirect=True)
 @pytest.mark.parametrize("configuration", ["agent", "provider"])
 async def test_run_admission_rejects_live_configuration_change_during_provider_check(
     pg_assistants, monkeypatch, configuration
@@ -739,7 +730,6 @@ async def test_run_admission_rejects_live_configuration_change_during_provider_c
     assert changed and not entered
 
 
-@pytest.mark.parametrize("pg_assistants", [{"migrated_primary": True}], indirect=True)
 async def test_queued_native_generation_keeps_source_reader_active(pg_assistants, monkeypatch):
     service, _, snapshot, _, _, _, _ = await native_imported_output(
         pg_assistants, monkeypatch, bind_before=True
@@ -797,7 +787,6 @@ async def test_queue_source_denial_precedes_executor_metadata_and_model(pg_assis
         "title_provider",
     ],
 )
-@pytest.mark.parametrize("pg_assistants", [{"migrated_primary": True}], indirect=True)
 async def test_real_queued_model_source_boundaries(pg_assistants, monkeypatch, case):
     import json
     from time import perf_counter
@@ -1163,7 +1152,7 @@ async def native_imported_output(pg_assistants, monkeypatch, *, create_local=Fal
         await context.get_bean(MembershipRepository).save(
             Membership(id=actor, subject=actor, tenant_id="north", role="admin")
         )
-    reader, sessions, remote = await assistant_source_reader(context, source_fixture.imported_graph)
+    reader, sessions, remote = await assistant_source_reader(context)
     evidence = SimpleNamespace(source_reader=SimpleNamespace(get=lambda: reader))
     if bind_before:
         from koinon.assistants.memory.egress import MemoryEgress
@@ -1413,7 +1402,11 @@ async def test_native_recipient_denial_precedes_history_body(pg_assistants, monk
                     .values(status="disconnected", revision=2)
                 )
             else:
-                await session.execute(update(SourceImportedVersion).values(native_version_id="v2"))
+                await session.execute(
+                    update(SourceObject)
+                    .where(SourceObject.id == "object")
+                    .values(generation=2, remote_version="v2")
+                )
     queries = []
     engine = context.get_bean(DataSourceRegistry).primary.engine.sync_engine
 

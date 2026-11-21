@@ -42,7 +42,7 @@ async def artifact(lineage, scope, source_id, content, role, media_type):
             f"koinon/{scope.tenant_id}/{scope.workspace_id}/document-lineage/{source_id}/{identifier}"
         ),
     }
-    await lineage.store.put(record["object_key"], content, media_type)
+    await lineage._write_artifact(record, content, media_type)
     await lineage._verified(record, len(content))
     return record
 

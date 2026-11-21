@@ -158,21 +158,7 @@ def record_disposition(output, images):
 
 def source_state():
     git = ["git", "-C", str(ROOT)]
-    status = subprocess.check_output(
-        [
-            *git,
-            "status",
-            "--porcelain",
-            "--",
-            "deploy/chroma",
-            "deploy/docker/chroma.Dockerfile",
-            "deploy/docker/chroma-ingress.Dockerfile",
-            "packages/canon",
-            "packages/shared",
-            "packages/storage",
-            "packages/structured",
-        ]
-    ).strip()
+    status = subprocess.check_output([*git, "status", "--porcelain"]).strip()
     return subprocess.check_output(
         [*git, "rev-parse", "HEAD"], text=True
     ).strip(), not status
@@ -185,6 +171,10 @@ def main():
     )
     parser.add_argument("--output", type=Path, required=True)
     options = parser.parse_args()
+    if not os.environ.get("KOINON_CONTENT_SOURCES_TEST_PG_URL"):
+        parser.error(
+            "Set KOINON_CONTENT_SOURCES_TEST_PG_URL to an owned local PostgreSQL test service"
+        )
     output = options.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     if any(output.iterdir()):
@@ -255,13 +245,10 @@ def main():
     record_disposition(output, images)
     # Tags are unique to this execution. Compose resolves these locally, including on engines
     # whose SHA256 image IDs cannot be used as Compose image names.
-    operations = exercise(
-        platform,
-        tags["chroma"],
-        tags["ingress"],
-        output,
-        os.environ.get("KOINON_CHROMA_TEST_PYTHON", sys.executable),
-    )
+    python = os.environ.get("KOINON_CHROMA_TEST_PYTHON", sys.executable)
+    arguments = (platform, tags["chroma"], tags["ingress"], output, python)
+    operations = exercise(*arguments)
+    operations.update(exercise(*arguments, product_projection=True))
     for role, tag in tags.items():
         actual = json.loads(
             docker("image", "inspect", tag, capture_output=True).stdout

@@ -5,7 +5,7 @@ from hashlib import sha256
 
 import pytest
 from pyfly.kernel import InvalidRequestException
-from test_catalog_proposals import proposal_fixture
+from test_catalog_proposals import claim_document_run
 from test_service import assistants as assistants
 
 from koinon.assistants.queue import AssistantQueue
@@ -16,7 +16,7 @@ from koinon.evidence.ports import ConversationSnapshotPort
 
 async def fixture(assistants):
     service, context = assistants
-    _, _, run, entry = await proposal_fixture(service, context)
+    run, entry = await claim_document_run(service, context)
     data = {
         "hits": [
             {

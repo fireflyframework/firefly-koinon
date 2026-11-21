@@ -85,11 +85,18 @@ class SourceReaderSelections:
             .order_by(PersonalSourceConnection.id)
             .with_for_update()
         )
-        await self.confirm_local(actor, tenant, snapshot)
+        await self.confirm_local(actor, tenant, snapshot, writing=True)
 
-    async def confirm_local(self, actor, tenant, snapshot):
+    async def confirm_local(self, actor, tenant, snapshot, *, writing=False):
         if snapshot.revision is not None:
             current = await self.records.snapshot(tenant, actor)
             if current.revision != snapshot.revision or set(current.connections) != set(snapshot.connections):
                 raise SourceError("authority_changed")
-        await self.records.validate_owned(actor, tenant, snapshot.connections)
+        await self.records.validate_owned(
+            actor,
+            tenant,
+            snapshot.connections,
+            allow_disconnected=snapshot.browsing_saved_choices
+            and snapshot.revision is not None
+            and not writing,
+        )

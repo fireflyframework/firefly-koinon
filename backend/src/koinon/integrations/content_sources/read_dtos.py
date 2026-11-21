@@ -111,3 +111,4 @@ class ResolvedFolderSourceOrigin:
 class ReaderSelectionSnapshot:
     connections: tuple[ReaderSourceSelection, ...]
     revision: int | None
+    browsing_saved_choices: bool = False

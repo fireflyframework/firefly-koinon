@@ -65,6 +65,17 @@ def source_mutation(method):
                 "Source publication authority is required", code="SOURCE_PUBLICATION_DENIED"
             )
         policy = catalog.source_policy.get() if catalog.source_policy is not None else None
+        from koinon.assistants.proposal_sources import consume_mutation
+
+        if await consume_mutation(
+            catalog,
+            actor=arguments["subject"],
+            tenant=arguments["tenant_id"],
+            action=method.__name__,
+            target=arguments.get("entry_id"),
+            changes=arguments.get("changes", {}),
+        ):
+            return await method(self, *args, **kwargs)
         if policy is None:
             return await method(self, *args, **kwargs)
         target = arguments.get("entry_id")

@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 Identifier = Annotated[str, Field(strict=True, min_length=1, max_length=64)]
 Digest = Annotated[str, Field(strict=True, pattern=r"^[a-f0-9]{64}$")]
@@ -17,6 +17,20 @@ BatchStatus = Literal[
 
 class Input(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class NativeFailureProof(Input):
+    version_id: Identifier
+    event_id: Identifier
+    failed_at: AwareDatetime
+    attempt: int = Field(strict=True, ge=1, le=2147483647)
+    attempt_started_at: AwareDatetime
+
+    @model_validator(mode="after")
+    def current_attempt(self):
+        if self.failed_at < self.attempt_started_at:
+            raise ValueError("Native failure predates the processing attempt")
+        return self
 
 
 class BulkDestination(Input):

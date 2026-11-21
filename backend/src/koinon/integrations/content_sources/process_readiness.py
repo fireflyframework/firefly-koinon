@@ -4,14 +4,18 @@
 
 from dataclasses import dataclass
 
+from pyfly.container import Container
 from pyfly.context import ApplicationContext
 from pyfly.context.lifecycle import post_construct
+from pyfly.data.relational.datasource_registry import DataSourceRegistry
 from pyfly.data.relational.sqlalchemy import transactional
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 
+from koinon.integrations.content_sources.database_topology import verify_folder_databases
+from koinon.integrations.content_sources.operation_privileges import operation_privileges_match
 from koinon.integrations.content_sources.read_repository import SourceReadRepository
-from koinon.operations.process import verify_isolated_process_identity
+from koinon.operations.process import proof_identities, verify_isolated_process_identity
 
 
 @dataclass(frozen=True)
@@ -29,10 +33,12 @@ async def verify_source_process(session, process: SourceProcessIdentity) -> None
     )
 
     await verify_isolated_process_identity(session, process.username)
-    if process.role not in {"api", "worker"}:
+    if process.role not in {"api", "worker", "claimed", "supervisor"}:
         raise ValueError("Source process identity requires an API or worker role")
+    if not await operation_privileges_match(session, process.role):
+        raise ValueError("Folder operation privileges do not match the source process identity")
     allowed: set[str] = set(READ_ENTRYPOINTS)
-    if process.role == "worker":
+    if process.role in {"worker", "supervisor"}:
         allowed.update(ENTRYPOINTS)
     functions = await session.execute(
         text(
@@ -62,27 +68,36 @@ async def verify_source_process(session, process: SourceProcessIdentity) -> None
 
 
 class SourceProcessReadiness:
-    def __init__(self, repository: SourceReadRepository, process: SourceProcessIdentity):
+    def __init__(
+        self,
+        repository: SourceReadRepository,
+        process: SourceProcessIdentity,
+        container: Container,
+        datasources: DataSourceRegistry,
+    ):
         self.repository = repository
         self.process = process
+        self.container, self.datasources = container, datasources
 
     @post_construct
     @transactional(read_only=True, read_from_primary=True)
     async def check(self):
-        await verify_source_process(self.repository._require_session(), self.process)
+        primary = self.repository._require_session()
+        await verify_source_process(primary, self.process)
+        sources = []
+        for name in ("canon.settings", "structured.settings"):
+            if self.container.contains(name):
+                settings = self.container.resolve_by_name(name)
+                sources.append(self.datasources.get(settings.datasource_name))
+        await verify_folder_databases(primary, sources)
 
 
 def register_source_process(context: ApplicationContext) -> None:
     role = context.config.get("koinon.process.role")
-    api = context.config.get("koinon.answers.release_proofs.api_role", "koinon_catalog")
-    worker = context.config.get("koinon.answers.release_proofs.publisher_role", "koinon_answer_publisher")
-    if (
-        role not in {"api", "worker"}
-        or not all(isinstance(name, str) and 1 <= len(name.encode()) <= 63 for name in (api, worker))
-        or api == worker
-    ):
-        raise ValueError("Source process identity requires distinct bounded API and worker roles")
-    username = worker if role == "worker" else api
+    identities = proof_identities(context.config)
+    if role not in identities:
+        raise ValueError("Source process identity requires a known process role")
+    username = identities[role]
     try:
         primary = make_url(context.config.get("pyfly.data.relational.url", ""))
     except Exception:

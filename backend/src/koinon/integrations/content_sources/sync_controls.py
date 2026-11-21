@@ -10,12 +10,13 @@ from uuid import uuid4
 
 from pyfly.container import repository
 from pyfly.data.relational.sqlalchemy import Repository
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from koinon.integrations.content_sources.entities import PersonalSourceConnection
+from koinon.integrations.content_sources.folder_execution_gate import FolderExecutionHold
 from koinon.integrations.content_sources.import_entities import SourceImportAttempt
-from koinon.integrations.content_sources.mapping_dtos import MappingReviewInput
 from koinon.integrations.content_sources.mapping_entities import SourceMapping, SourceObject
+from koinon.integrations.content_sources.mapping_v2_dtos import parse_mapping_policy
 from koinon.integrations.content_sources.read_authority import source_authority
 from koinon.integrations.content_sources.sync_dtos import (
     ControlAction,
@@ -30,6 +31,11 @@ from koinon.integrations.content_sources.sync_entities import (
     SourceSyncWork,
 )
 from koinon.integrations.content_sources.sync_schedule import advance_occurrence, next_occurrence
+from koinon.integrations.content_sources.sync_scheduler_claims import (
+    ScheduledClaim,
+    clear_claim,
+    matches_claim,
+)
 from koinon.jobs.entities import Job
 from koinon.jobs.errors import JobConflict
 from koinon.knowledge.bulk.entities import BulkItem
@@ -38,10 +44,22 @@ ACTIVE_RUNS = ("queued", "running", "reconciling")
 RETRYABLE_RUNS = ("failed", "partial", "reconnect_required", "cancelled")
 
 
-def control_digest(mapping: str, action: str, request: SourceControlInput, target: str | None, occurrence: datetime | None = None) -> str:
+def control_digest(
+    mapping: str,
+    action: str,
+    request: SourceControlInput,
+    target: str | None,
+    occurrence: datetime | None = None,
+    *,
+    api_version: int = 1,
+) -> str:
     payload = [mapping, action, request.model_dump(mode="json"), target]
     if occurrence is not None:
         payload.append(["scheduled", occurrence.isoformat()])
+    if api_version not in {1, 2}:
+        raise ValueError("Unsupported content-source API version")
+    if api_version == 2:
+        payload.append(["api_version", 2])
     return hashlib.sha256(
         json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
     ).hexdigest()
@@ -53,12 +71,36 @@ class SyncAuthorityCapture:
     authority_sha256: str
     policy_id: str
     policy_sha256: str
+    processing_revision: str | None = None
 
 
 def _conflict(code="SOURCE_CONTROL_CONFLICT"):
     return JobConflict(
         "Source control changed; read current state before submitting a new command", code=code
     )
+
+
+def require_scheduled_command(
+    mapping: SourceMapping,
+    request: SourceControlInput,
+    occurrence: datetime | None,
+    claim: ScheduledClaim | None,
+    api_version: int,
+) -> None:
+    if occurrence is None and claim is None:
+        return
+    if (
+        occurrence is None
+        or claim is None
+        or mapping.owner != claim.owner
+        or mapping.tenant_id != claim.tenant
+        or mapping.id != claim.mapping
+        or claim.occurrence != occurrence
+        or claim.revision != request.expected_revision
+        or claim.operation_id != request.operation_id
+        or not (mapping.schema_version == claim.schema_version == api_version)
+    ):
+        raise _conflict("SOURCE_SCHEDULE_CLAIM_CHANGED")
 
 
 @repository(name="content_sources.controls")
@@ -75,6 +117,9 @@ class SourceControlRepository(Repository[SourceSyncState, str]):
         capture: SyncAuthorityCapture | None = None,
         at: datetime | None = None,
         _occurrence: datetime | None = None,
+        _claim: ScheduledClaim | None = None,
+        api_version: int = 1,
+        hold_folder_execution: FolderExecutionHold | None = None,
     ) -> SourceControlOutput:
         """Caller holds canonical tenant/destination authority before entering.
 
@@ -86,7 +131,11 @@ class SourceControlRepository(Repository[SourceSyncState, str]):
             raise _conflict()
         if (action in {"cancel", "retry"}) != (target_run_id is not None):
             raise _conflict()
-        if _occurrence is not None and (action != "sync" or _occurrence.tzinfo is None or _occurrence.utcoffset() != UTC.utcoffset(_occurrence)):
+        if _occurrence is not None and (
+            action != "sync"
+            or _occurrence.tzinfo is None
+            or _occurrence.utcoffset() != UTC.utcoffset(_occurrence)
+        ):
             raise _conflict()
         session = self._require_session()
         # Ownership is checked before a command UUID can reveal even safe receipt metadata.
@@ -117,7 +166,10 @@ class SourceControlRepository(Repository[SourceSyncState, str]):
         )
         if mapping is None:
             raise _conflict("SOURCE_UNAVAILABLE")
-        digest = control_digest(mapping_id, action, request, target_run_id, _occurrence)
+        require_scheduled_command(mapping, request, _occurrence, _claim, api_version)
+        digest = control_digest(
+            mapping_id, action, request, target_run_id, _occurrence, api_version=api_version
+        )
         receipt = await session.scalar(
             select(SourceControlOperation).where(
                 SourceControlOperation.tenant_id == tenant,
@@ -126,7 +178,7 @@ class SourceControlRepository(Repository[SourceSyncState, str]):
             )
         )
         if receipt is not None:
-            if receipt.payload_sha256 != digest:
+            if receipt.api_version != api_version or receipt.payload_sha256 != digest:
                 raise _conflict("IDEMPOTENCY_CONFLICT")
             return SourceControlOutput.model_validate(receipt.result_json)
         current = await session.scalar(
@@ -138,6 +190,10 @@ class SourceControlRepository(Repository[SourceSyncState, str]):
         if current is None or current.revision != request.expected_revision or mapping.status == "retired":
             raise _conflict()
         now = at or datetime.now(UTC)
+        if _occurrence is not None:
+            database_now = (await session.execute(select(func.clock_timestamp()))).scalar_one()
+            if _claim is None or not matches_claim(current, _claim) or _claim.expires_at <= database_now:
+                raise _conflict("SOURCE_SCHEDULE_CLAIM_CHANGED")
         if _occurrence is not None and (current.next_run_at != _occurrence or _occurrence > now):
             raise _conflict()
         policy = await session.get(SourceMappingPolicy, current.accepted_policy_id)
@@ -163,7 +219,9 @@ class SourceControlRepository(Repository[SourceSyncState, str]):
                 or policy.authority_sha256 != capture.authority_sha256
             ):
                 raise _conflict("SOURCE_AUTHORITY_CHANGED")
-            request_policy = MappingReviewInput.model_validate(policy.policy_json["request"])
+            request_policy = parse_mapping_policy(policy.policy_json["request"])
+            if hold_folder_execution is not None:
+                await hold_folder_execution()
         if action == "retire":
             objects = list(
                 (
@@ -256,7 +314,9 @@ class SourceControlRepository(Repository[SourceSyncState, str]):
                 if unknown is not None:
                     raise _conflict()
             run_id, job_id = str(uuid4()), str(uuid4())
-            if _occurrence is not None and (request_policy is None or request_policy.schedule.kind == "manual"):
+            if _occurrence is not None and (
+                request_policy is None or request_policy.schedule.kind == "manual"
+            ):
                 raise _conflict()
             session.add(
                 Job(
@@ -277,13 +337,20 @@ class SourceControlRepository(Repository[SourceSyncState, str]):
                     tenant_id=tenant,
                     mapping_id=mapping_id,
                     policy_id=policy.id,
+                    processing_revision=capture.processing_revision if capture else None,
                     mapping_revision=mapping.revision,
                     connection_revision=connection.revision,
                     job_id=job_id,
-                    trigger_kind=request_policy.schedule.kind if _occurrence is not None and request_policy else "retry" if action == "retry" else "manual",
+                    trigger_kind=request_policy.schedule.kind
+                    if _occurrence is not None and request_policy
+                    else "retry"
+                    if action == "retry"
+                    else "manual",
                     operation_id=request.operation_id,
                     payload_sha256=digest,
-                    occurrence_key=policy.id + ":" + _occurrence.isoformat() if _occurrence is not None else None,
+                    occurrence_key=policy.id + ":" + _occurrence.isoformat()
+                    if _occurrence is not None
+                    else None,
                     status="queued",
                     page_sequence=0,
                     cursor_ciphertext=None,
@@ -300,6 +367,7 @@ class SourceControlRepository(Repository[SourceSyncState, str]):
             current.scan_max_items, current.scan_observed_count = None, 0
             if _occurrence is not None and request_policy is not None:
                 current.next_run_at = advance_occurrence(request_policy.schedule, _occurrence, now)
+        clear_claim(current, reset_failures=True)
         current.revision += 1
         current.updated_at, mapping.updated_at = now, now
         result = SourceControlOutput(
@@ -312,6 +380,7 @@ class SourceControlRepository(Repository[SourceSyncState, str]):
         )
         session.add(
             SourceControlOperation(
+                **({"api_version": 2} if api_version == 2 else {}),
                 id=result.receipt_id,
                 tenant_id=tenant,
                 owner=owner,
@@ -334,3 +403,11 @@ class SourceControlRepository(Repository[SourceSyncState, str]):
                 run.updated_at = now
         await session.flush()
         return result
+
+    async def _verify_scheduled_expiry(self, claim: ScheduledClaim) -> None:
+        """Fence new effects after audit using the original admitted claim's expiry."""
+        session = self._require_session()
+        await session.flush()
+        database_now = (await session.execute(select(func.clock_timestamp()))).scalar_one()
+        if claim.expires_at <= database_now:
+            raise _conflict("SOURCE_SCHEDULE_CLAIM_CHANGED")

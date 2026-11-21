@@ -6,11 +6,14 @@ from pyfly.data.relational.sqlalchemy import Base, UtcDateTime
 from sqlalchemy import JSON, CheckConstraint, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
+from koinon.workers.row_lock_schema import executor_lockable
+
 
 def timestamp():
     return datetime.now(UTC)
 
 
+@executor_lockable
 class KnowledgeConnection(Base):
     __tablename__ = "koinon_knowledge_connections"
     __table_args__ = (

@@ -189,6 +189,7 @@ class SourceImportRepository(Repository[SourceImportAttempt, str]):
         )
         if (
             attempt is None
+            or attempt.intake_item_id is None
             or (attempt.mapping_id, attempt.mapping_revision, attempt.object_id, attempt.generation)
             != captured
         ):

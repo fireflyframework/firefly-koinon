@@ -25,6 +25,7 @@ from pathlib import Path
 import aiofiles
 import aiofiles.os
 from koinon_storage.client_lifecycle import ClientLifecycle
+from koinon_storage.cloud import validate_key
 from koinon_storage.local_files import create_file
 from pyfly.context.lifecycle import pre_destroy
 
@@ -45,11 +46,12 @@ class LocalFsObjectStore:
         self._presign_ttl_s = presign_ttl_s
         self._file_lifecycle = ClientLifecycle()
 
-    def _abs(self, key: str) -> Path:
-        # Reject path traversal
-        if ".." in key.split("/"):
-            raise ValueError(f"illegal key {key!r}")
-        return self._base / key
+    def _abs(self, key: str, *, prefix: bool = False) -> Path:
+        path = self._base / validate_key(key, prefix=prefix)
+        resolved = path.resolve()
+        if not resolved.is_relative_to(self._base) or (resolved == self._base and key):
+            raise ValueError("Object key is outside the configured storage root")
+        return path
 
     async def put(
         self,
@@ -80,8 +82,6 @@ class LocalFsObjectStore:
 
     async def create_file(self, key: str, path: str, content_type: str) -> ObjectMeta:
         target = self._abs(key)
-        if not target.resolve().is_relative_to(self._base):
-            raise ValueError("Structured artifact key is outside its configured storage root")
         reference = await self._file_lifecycle.run(
             lambda: create_file(self._base, target, key, path, 256 * 1024**2)
         )
@@ -126,9 +126,9 @@ class LocalFsObjectStore:
 
     async def list(self, prefix: str) -> AsyncIterator[ObjectMeta]:
         async def _gen() -> AsyncIterator[ObjectMeta]:
-            root = self._abs(prefix) if prefix else self._base
+            root = self._abs(prefix, prefix=True)
             for path in root.rglob("*"):
-                if path.is_file():
+                if not path.is_symlink() and path.is_file():
                     rel = path.relative_to(self._base).as_posix()
                     stat = path.stat()
                     yield ObjectMeta(
@@ -142,7 +142,7 @@ class LocalFsObjectStore:
         return _gen()
 
     async def presign_get(self, key: str, ttl_s: int) -> str:
-        return f"file://{self._abs(key).as_posix()}"
+        return self._abs(key).as_uri()
 
     async def copy(self, src_key: str, dst_key: str) -> None:
         src, dst = self._abs(src_key), self._abs(dst_key)

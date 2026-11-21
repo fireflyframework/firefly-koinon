@@ -373,6 +373,7 @@ async def test_primary_acknowledgement_retries_only_rolled_back_lock_conflicts(
     from sqlalchemy.exc import DBAPIError
 
     from koinon.knowledge.bulk.native import NativeBulkIntake
+    from koinon.knowledge.bulk.ports import ReceiptPublicationBusy
 
     port = NativeBulkIntake(None, None, SimpleNamespace(source_writers=None))
     lease, receipt = object(), object()
@@ -387,6 +388,11 @@ async def test_primary_acknowledgement_retries_only_rolled_back_lock_conflicts(
     monkeypatch.setattr(port, "_acknowledge", acknowledge)
     if completes:
         await port.acknowledge(lease, receipt)
+    elif sqlstate == "55P03":
+        with pytest.raises(ReceiptPublicationBusy) as busy:
+            await port.acknowledge(lease, receipt)
+        assert isinstance(busy.value.__cause__, DBAPIError)
+        assert busy.value.__cause__.orig is driver_error
     else:
         with pytest.raises(DBAPIError) as error:
             await port.acknowledge(lease, receipt)

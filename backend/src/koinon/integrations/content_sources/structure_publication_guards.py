@@ -604,6 +604,7 @@ def install_on_create(_metadata, connection, **_kwargs):
         return
     for statement in statements():
         connection.execute(text(statement))
+    connection.execute(text(adopted_folder_structure_statement()))
 
 
 FUNCTIONS.extend(
@@ -834,3 +835,239 @@ FUNCTIONS.extend(
     END $$""",
     ]
 )
+
+
+def folder_structure_statement() -> str:
+    """Extend the frozen structural guard without changing the original migration."""
+    begin = next(
+        sql
+        for sql in FUNCTIONS
+        if sql.startswith("CREATE OR REPLACE FUNCTION public.koinon_begin_source_structure(")
+    )
+    begin = _replace_once(
+        begin, "json_array_length(p_operations) NOT BETWEEN 1 AND 100", "json_array_length(p_operations)>100"
+    )
+    begin = _replace_once(
+        begin,
+        "n integer; depth integer;",
+        r"""n integer; depth integer;
+      request jsonb; prior_item jsonb; previous_event jsonb; ancestry jsonb;
+      desired_name text; desired_parent text; extension text; target_mime text; mode text;
+      strict_placement boolean; native boolean;
+      -- Non-control whitespace handled by Python str.strip(), independent of the database locale.
+      edge_spaces constant text := U&'\0020\0085\00A0\1680\2000\2001\2002\2003\2004\2005\2006\2007'
+        ||U&'\2008\2009\200A\2028\2029\202F\205F\3000';
+      resolution public.koinon_content_file_processing_resolutions;""",
+    )
+    marker = "      before_states=public.koinon_structure_states"
+    begin = _replace_once(
+        begin,
+        marker,
+        """
+      SELECT obs.event_json::jsonb INTO previous_event FROM public.koinon_content_sync_observations obs
+        WHERE obs.id=h.descriptor_json#>>'{observation,observation_id}'
+          AND (obs.tenant_id,obs.mapping_id,obs.object_id,obs.generation,obs.remote_version)=
+              (o.tenant_id,o.mapping_id,o.id,o.generation,o.remote_version);
+      prior_item=previous_event->'item';
+      desired_name=item->>'name';
+      native=coalesce(item->>'mime_type' LIKE 'application/vnd.google-apps.%',false);
+      strict_placement=jsonb_array_length(operations)=0 OR h.evidence_version=2 OR native
+        OR coalesce(prior_item->>'mime_type' LIKE 'application/vnd.google-apps.%',false);
+      IF strict_placement THEN
+        -- Authority has locked the current mapping; use that revision for every placement decision.
+        SELECT * INTO m FROM public.koinon_content_mappings WHERE id=o.mapping_id;
+        SELECT policy.policy_json::jsonb->'request' INTO request FROM public.koinon_content_policies policy
+          WHERE policy.id=authority->>'policy_id' AND policy.schema_version=h.evidence_version;
+        ancestry=observation.event_json::jsonb->'ancestry';
+        IF prior_item IS NULL OR request IS NULL OR item->'scope' IS DISTINCT FROM prior_item->'scope'
+          OR prior_item->>'item_id' IS DISTINCT FROM o.item_id OR prior_item->>'kind' IS DISTINCT FROM 'file'
+          OR prior_item->>'version' IS DISTINCT FROM o.remote_version
+          OR item->>'mime_type' IS NULL OR item->>'mime_type' IS DISTINCT FROM prior_item->>'mime_type'
+          OR item->'can_download'='false'::jsonb
+          OR ROW(item#>>'{scope,account,provider}',item#>>'{scope,account,subject}',
+             item#>>'{scope,account,tenant_id}',item#>>'{scope,drive_id}') IS DISTINCT FROM
+             ROW(m.provider,m.external_subject,m.external_tenant,m.drive_id)
+          OR ancestry->>0 IS DISTINCT FROM m.root_id
+          OR ancestry->>-1 IS DISTINCT FROM item#>>'{parents,0}'
+          OR EXISTS(SELECT 1 FROM jsonb_array_elements(ancestry) s WHERE jsonb_typeof(s)<>'string' OR s='""')
+          OR (SELECT count(DISTINCT s) FROM jsonb_array_elements(ancestry) s)<>jsonb_array_length(ancestry)
+          OR NOT coalesce(request->>'hierarchy' IN ('flatten','preserve'),false) THEN
+          RAISE EXCEPTION 'structural file provenance is unavailable' USING ERRCODE='23514';
+        END IF;
+        IF native THEN
+          SELECT f.suffix,f.mime,f.mode INTO extension,target_mime,mode FROM (VALUES
+            ('application/vnd.google-apps.document','.docx',
+             'application/vnd.openxmlformats-officedocument.wordprocessingml.document','document'),
+            ('application/vnd.google-apps.presentation','.pptx',
+             'application/vnd.openxmlformats-officedocument.presentationml.presentation','document'),
+            ('application/vnd.google-apps.spreadsheet','.xlsx',
+             'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','dataset')
+          ) AS f(provider_mime,suffix,mime,mode) WHERE f.provider_mime=item->>'mime_type';
+          IF m.provider<>'google_drive' OR extension IS NULL THEN
+            RAISE EXCEPTION 'structural export route is unavailable' USING ERRCODE='23514';
+          END IF;
+        END IF;
+        IF h.evidence_version=2 THEN
+          SELECT * INTO resolution FROM public.koinon_content_file_processing_resolutions r
+            WHERE r.id=h.processing_resolution_id AND r.id=w.processing_resolution_id
+              AND (r.tenant_id,r.mapping_id,r.object_id,r.generation,r.remote_version)=
+                (o.tenant_id,o.mapping_id,o.id,o.generation,o.remote_version)
+              AND r.policy_id=authority->>'policy_id'
+              AND r.policy_revision=(authority->>'policy_revision')::int;
+          IF resolution.id IS NULL OR resolution.export_mime IS DISTINCT FROM target_mime
+            OR (native AND (resolution.resolved_format,resolution.resolved_mode)
+                IS DISTINCT FROM (extension,mode))
+          THEN RAISE EXCEPTION 'structural processing resolution differs' USING ERRCODE='23514'; END IF;
+          desired_name=normalize(desired_name,NFC);
+          IF desired_name IN ('.','..') OR desired_name<>btrim(desired_name,edge_spaces) THEN
+            RAISE EXCEPTION 'structural title is not a plain filename' USING ERRCODE='23514';
+          END IF;
+          IF NOT native AND resolution.resolved_format IS DISTINCT FROM (
+            SELECT suffix FROM jsonb_array_elements_text(
+              request#>'{processing_policy,available_formats}') suffix
+              WHERE right(lower(desired_name),length(suffix))=suffix ORDER BY length(suffix) DESC LIMIT 1)
+          THEN RAISE EXCEPTION 'structural filename changes the accepted route' USING ERRCODE='23514'; END IF;
+          mode=resolution.resolved_mode;
+          extension=resolution.resolved_format;
+        ELSIF h.evidence_version=1 THEN
+          IF NOT native THEN
+            SELECT suffix INTO extension FROM jsonb_array_elements_text(request->'formats') suffix
+              WHERE left(suffix,1)='.' AND right(lower(desired_name),length(suffix))=suffix
+              ORDER BY length(suffix) DESC LIMIT 1;
+            mode=request->>'mode';
+          END IF;
+          IF request->>'mode' IS DISTINCT FROM mode OR NOT coalesce(request->'formats' ? extension,false) THEN
+            RAISE EXCEPTION 'structural format was not accepted' USING ERRCODE='23514';
+          END IF;
+        ELSE RAISE EXCEPTION 'unknown structural evidence version' USING ERRCODE='23514'; END IF;
+        IF native AND right(lower(desired_name),length(extension))<>extension THEN
+          desired_name=desired_name||extension;
+        END IF;
+        IF length(desired_name)>255 OR desired_name~('['||chr(1)||'-'||chr(31)||']')
+          OR strpos(desired_name,chr(127))>0 OR strpos(desired_name,'/')>0 OR strpos(desired_name,chr(92))>0
+          OR desired_name<>btrim(desired_name,edge_spaces) OR desired_name IN ('.','..')
+          OR extension IS NULL OR right(lower(desired_name),length(extension)) IS DISTINCT FROM extension
+          OR NOT coalesce(mode IN ('dataset','document'),false)
+          OR h.acknowledgement_json#>>'{native_receipt,domain}' IS DISTINCT FROM
+            (CASE WHEN mode='dataset' THEN 'structured' ELSE 'canon' END) THEN
+          RAISE EXCEPTION 'structural canonical filename differs from accepted representation'
+            USING ERRCODE='23514';
+        END IF;
+        IF request->>'hierarchy'='flatten' OR item#>>'{parents,0}'=m.root_id THEN
+          desired_parent=m.parent_id;
+        ELSE
+          SELECT b.local_folder_id INTO desired_parent FROM public.koinon_content_folder_bindings b
+            WHERE (b.tenant_id,b.mapping_id,b.remote_folder_id)=(m.tenant_id,m.id,item#>>'{parents,0}');
+        END IF;
+        IF jsonb_array_length(operations)=0 THEN
+          IF anchor->>'structure_publication_id' IS NOT NULL THEN
+            SELECT sp.payload_json#>'{observation,event_json}' INTO previous_event
+              FROM public.koinon_content_structure_publications sp
+              WHERE sp.id=anchor->>'structure_publication_id';
+          END IF;
+          IF request->>'hierarchy'<>'flatten' OR previous_event#>>'{item,name}' IS DISTINCT FROM item->>'name'
+            OR previous_event->'ancestry' IS DISTINCT FROM o.remote_ancestry_json::jsonb
+            OR previous_event#>>'{item,parents,0}' IS DISTINCT FROM o.remote_parent_id
+            OR o.remote_name IS DISTINCT FROM item->>'name' OR o.remote_parent_id IS NULL
+            OR o.remote_ancestry_json IS NULL OR o.remote_ancestry_json::jsonb=ancestry THEN
+            RAISE EXCEPTION 'empty structural program requires a verified flattened move'
+              USING ERRCODE='23514';
+          END IF;
+        END IF;
+      END IF;
+"""
+        + marker,
+    )
+    begin = _replace_once(
+        begin,
+        "operation->'fields'->>'name' IS DISTINCT FROM item->>'name'",
+        "operation->'fields'->>'name' IS DISTINCT FROM desired_name",
+    )
+    marker = "        after_states=public.koinon_structure_step(after_states,operation::jsonb);"
+    begin = _replace_once(
+        begin,
+        marker,
+        """
+        IF strict_placement AND EXISTS(SELECT 1 FROM jsonb_array_elements(after_states) s
+          WHERE s#>>'{pin,catalog_id}'=operation->>'catalog_id' AND
+            ((operation->>'action'='rename' AND s->>'name'=desired_name)
+            OR (operation->>'action'='move' AND (s#>>'{pin,parent_id}'=desired_parent
+              OR operation#>>'{fields,parent_id}' IS DISTINCT FROM desired_parent)))) THEN
+          RAISE EXCEPTION 'structural program includes an unnecessary change' USING ERRCODE='23514';
+        END IF;
+"""
+        + marker,
+    )
+    marker = "      IF EXISTS(SELECT 1 FROM jsonb_array_elements(descendants) d WHERE NOT EXISTS("
+    return _replace_once(
+        begin,
+        marker,
+        """
+      IF strict_placement AND (desired_parent IS NULL OR NOT EXISTS(
+        SELECT 1 FROM jsonb_array_elements(after_states) s, jsonb_array_elements(after_states) a
+        WHERE (s#>>'{pin,catalog_id}',s#>>'{pin,parent_id}',s->>'name')
+            =(h.source_id,desired_parent,desired_name)
+          AND (a#>>'{pin,catalog_id}',a#>>'{pin,parent_id}',a->>'name')
+            =(h.asset_id,h.source_id,desired_name))) THEN
+        RAISE EXCEPTION 'structural program does not establish accepted placement' USING ERRCODE='23514';
+      END IF;
+"""
+        + marker,
+    )
+
+
+def adopted_folder_structure_statement() -> str:
+    """Keep creation-time guards and migrated guards identical while preserving the older revision."""
+    statement = folder_structure_statement()
+    replacements = (
+        (
+            "anchor jsonb; authority jsonb;",
+            "adoption jsonb; anchor jsonb; authority jsonb;",
+        ),
+        (
+            "authority=public.koinon_structure_authority(p_run,p_worker,p_attempt);",
+            """authority=public.koinon_structure_authority(p_run,p_worker,p_attempt);
+      IF w.attempt_id IS NULL AND w.processing_resolution_id IS NOT NULL
+        AND to_regprocedure('koinon_adoption.current_effect(text,text,text,text)') IS NOT NULL THEN
+        adoption=koinon_adoption.current_effect(w.id,p_run,observation.id,o.published_local_revision);
+      END IF;""",
+        ),
+        (
+            "OR w.attempt_id IS DISTINCT FROM h.attempt_id OR o.state<>'imported'\n"
+            "        OR o.generation<>(anchor->>'generation')::integer",
+            """OR (adoption IS NULL AND (w.attempt_id IS DISTINCT FROM h.attempt_id
+              OR o.generation<>(anchor->>'generation')::integer))
+        OR (adoption IS NOT NULL AND adoption->>'producer_attempt_id' IS DISTINCT FROM h.attempt_id)
+        OR o.state<>'imported'""",
+        ),
+        (
+            "(o.tenant_id,o.mapping_id,o.id,o.generation,o.remote_version);\n      prior_item=",
+            "(o.tenant_id,o.mapping_id,o.id,(anchor->>'generation')::integer,o.remote_version);\n"
+            "      prior_item=",
+        ),
+        (
+            "OR h.evidence_version=2 OR native",
+            "OR h.evidence_version=2 OR adoption IS NOT NULL OR native",
+        ),
+        (
+            "policy.schema_version=h.evidence_version",
+            "policy.schema_version=CASE WHEN adoption IS NULL THEN h.evidence_version ELSE 2 END",
+        ),
+        (
+            "IF h.evidence_version=2 THEN",
+            "IF h.evidence_version=2 OR adoption IS NOT NULL THEN",
+        ),
+        (
+            "r.id=h.processing_resolution_id AND r.id=w.processing_resolution_id",
+            "r.id=coalesce(adoption->>'resolution_id',h.processing_resolution_id) "
+            "AND r.id=w.processing_resolution_id",
+        ),
+        (
+            "IF octet_length(body::text)>262144 THEN",
+            "IF adoption IS NOT NULL THEN body=body||jsonb_build_object('adoption',adoption); END IF;\n"
+            "      IF octet_length(body::text)>262144 THEN",
+        ),
+    )
+    for before, after in replacements:
+        statement = _replace_once(statement, before, after)
+    return statement

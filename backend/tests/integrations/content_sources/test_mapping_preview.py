@@ -69,9 +69,16 @@ def test_unsupported_names_shortcuts_and_permissions_remain_explicit():
         (item("path/report.txt"), "SOURCE_NAME_UNSUPPORTED"),
         (replace(item(), kind="shortcut"), "SOURCE_FORMAT_UNSUPPORTED"),
         (replace(item(), can_download=False), "SOURCE_DOWNLOAD_DENIED"),
-        (item("report.exe"), "SOURCE_FORMAT_UNSELECTED"),
+        (item("report.exe"), "SOURCE_PARSER_UNAVAILABLE"),
     ):
         assert import_choice(value, request(), {".txt"}).reason == reason
+
+
+def test_supported_unselected_format_is_an_intentional_exclusion():
+    selected = request().model_copy(update={"formats": [".txt"]})
+    assert import_choice(item("report.docx"), selected, {".docx", ".txt"}).reason == (
+        "SOURCE_FORMAT_UNSELECTED"
+    )
 
 
 def test_preserved_folders_need_no_file_parser_or_download_permission():
@@ -111,9 +118,7 @@ async def test_selected_file_checks_destination_without_inventing_folder_ancestr
         "filename": "report.txt", "relative_path": ["report.txt"],
         "ancestry": [], "collision": "none",
     }]
-    preview = SourceMappingPreview(
-        review.service.authority, review.service.connections, review.service.browser
-    )
+    preview = review.context.get_bean(SourceMappingPreview)
     async with primary_authority(read_only=False):
         await preview.local_conflicts("issuer|alice", "tenant", selected, entries)
     assert entries[0]["collision"] == ("destination_name" if occupied else "none")
@@ -126,7 +131,7 @@ async def test_verified_file_review_derives_effective_policy_without_mutating_cr
 ):
     from pyfly.kernel import ConflictException
 
-    original = review.service.browser._source
+    original = review.service.browser.source
 
     @asynccontextmanager
     async def source(scope, token):
@@ -140,7 +145,7 @@ async def test_verified_file_review_derives_effective_policy_without_mutating_cr
             adapter.get_item = get_item
             yield adapter
 
-    monkeypatch.setattr(review.service.browser, "_source", source)
+    monkeypatch.setattr(review.service.browser, "source", source)
     creation = review.request.model_copy(update={"excluded_ids": ["other"] if excluded else []})
     before = creation.model_dump()
     if excluded:
@@ -160,7 +165,7 @@ async def test_verified_file_review_derives_effective_policy_without_mutating_cr
 async def test_preview_checks_each_item_after_enumeration_without_remote_database_units(
     review, monkeypatch, changed, incomplete
 ):
-    original = review.service.browser._source
+    original = review.service.browser.source
 
     @asynccontextmanager
     async def source(scope, tokens):
@@ -191,10 +196,8 @@ async def test_preview_checks_each_item_after_enumeration_without_remote_databas
             adapter.children, adapter.get_item = children, get_item
             yield adapter
 
-    monkeypatch.setattr(review.service.browser, "_source", source)
-    preview = SourceMappingPreview(
-        review.service.authority, review.service.connections, review.service.browser
-    )
+    monkeypatch.setattr(review.service.browser, "source", source)
+    preview = review.context.get_bean(SourceMappingPreview)
     if changed:
         with pytest.raises(SourceError, match="version_changed"):
             await preview.capture("issuer|alice", "tenant", review.request)

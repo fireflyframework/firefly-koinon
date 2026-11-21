@@ -77,7 +77,10 @@ For a production installation with answer proofs enabled:
 1. Apply the migrations and provision the three distinct primary database logins. The API uses
    `koinon_catalog`, the worker or standalone supervisor uses `koinon_answer_publisher`, and the
    child uses `koinon_bulk_executor` by default. Supply ordinary Canon and Structured logins for
-   native work. The executor can finish its claimed work. Proof sealing belongs to the publisher.
+   native work. On startup the child checks both database connections and their configured read
+   replicas. Each must be a direct, isolated login without superuser, role memberships, row-security
+   bypass, database or schema creation, or ownership of persistent database objects.
+   The executor can finish its claimed work. Proof sealing belongs to the publisher.
 2. In the supervisor's private configuration, set `KOINON_CLAIMED_DATABASE_URL` to the executor's
    connection secret. If you provisioned a different executor name, set `KOINON_CLAIMED_DATABASE_ROLE`
    to the same login. The provisioner also needs those settings when applying and checking grants.
@@ -90,6 +93,13 @@ For a production installation with answer proofs enabled:
    the provisioned grants before resuming intake. Give each
    process its designated profile when restoring service. For a rollback, drain claimed work,
    stop the supervisors, then revoke the executor's login.
+
+The supervisor and its claimed child run under the same OS account. The subprocess receives its
+own database login and a filtered environment. Treat the installed parsers and worker code as
+trusted code running with that account's filesystem permissions. The folder verifier and the
+provider observer use separate Linux accounts and authenticate their Unix-socket peers. Install
+both units and verify their readiness as described in `deploy/production/folder-verifier.md`
+in the release checkout before resuming a previously populated folder.
 
 Before enabling synchronized-folder ingestion, run a complete connected-folder publication with
 the configured deployment identities. Verify that a revoked Drive or SharePoint grant stops
@@ -119,6 +129,15 @@ claim time fell from 249 ms to 9 ms. With another 100,000 idle organizations the
 241 ms to 8 ms. These measurements cover selecting and claiming work. Measure parsing, storage and
 embedding separately when sizing a deployment.
 
+Apply the claimed embedding-history migration to the primary database and rerun role provisioning
+before starting restricted file executors. On first ingestion, the executor checks whether the
+selected embedding configuration conflicts with a previous one under its current job lease.
+The executor needs no access to raw audit events.
+
+Configure the workspace search index before enabling ingestion. The document worker writes vectors
+in the document transaction. The index provisioner builds the physical search index separately,
+so two organizations publishing their first files can progress concurrently.
+
 Two local runs each drained 120 prequeued Word documents of 36,702 bytes across two organizations,
 with deterministic local embeddings. Each document produced one native version on its first attempt.
 
@@ -127,9 +146,20 @@ with deterministic local embeddings. Each document produced one native version o
 | 2 | 5.08–5.41 | 691–694 MiB | 0.46–0.47 s |
 | 4 | 5.61–5.76 | 1,375–1,378 MiB | 0.67–0.75 s |
 
-Both runs used a privileged PostgreSQL fixture login and prestarted executors on the same ARM64 Mac.
-Measure child startup, ordinary-role access, external model latency, OCR, and continuously arriving
-jobs separately on the target deployment. See the [qualification record](qualification.md).
+In a subsequent run after separating index creation from document commits, two workers processed
+120 files at 5.75 documents/s using 690 MiB, and four reached 6.19 documents/s using 1,384 MiB.
+With two workers and four successive arrivals of 20 files, each new group started uploading while
+19 earlier documents were outstanding. All 80 finished in one attempt with one version each.
+Extending the run to 50 groups produced 1,000 matching Canon receipts in 250 seconds
+(4.00 files/s). The 95th percentile from submission to completion was 8.63 seconds.
+The client retried batch admission 67 times. Each admitted file needed one processing attempt.
+
+The warm runs used a privileged PostgreSQL fixture login and prestarted executors on the same ARM64 Mac.
+Two separate recovery checks launched fresh executors with restricted database credentials.
+Recovering a previously committed file took 4.19 seconds and peaked at 353 MiB. Recovering a
+query took 7.83 seconds and peaked at 351 MiB. Each measurement covers one process from launch
+to exit. Measure sustained throughput with the deployed credentials, representative files, external
+model latency, OCR and continuously arriving jobs on the target deployment. See the [qualification record](qualification.md).
 
 To repeat the study, use the backend test environment and the private PostgreSQL and Blob fixtures
 from the product CI job. From `backend/`, inside that fixture environment, run:
@@ -137,6 +167,14 @@ from the product CI job. From `backend/`, inside that fixture environment, run:
 ```bash
 KOINON_WORKER_LOAD_STUDY=1 python -m pytest -q -s tests/knowledge/bulk/test_worker_load_postgres.py
 ```
+
+If a bulk client receives `BULK_BATCH_LIMIT`, wait for an active batch to settle before
+retrying its creation with the same idempotency key. A busy catalog writer can also delay
+admission. If the server exhausts its short retries, it returns `BULK_ADMISSION_BUSY`
+(HTTP 503). Retry the same manifest and key after a bounded backoff.
+
+The arrivals case uses four successive groups of 20 documents by default. Set
+`KOINON_WORKER_LOAD_BATCHES` to an integer from 2 to 50 to vary the sustained workload.
 
 On a non-root Linux runner with Docker access, use `tools/ci/run-bulk-private-linux.sh` from the
 source checkout to create the fixtures. Pass the test command as arguments and export the opt-in

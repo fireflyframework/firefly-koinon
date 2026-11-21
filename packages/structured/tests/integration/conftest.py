@@ -16,7 +16,9 @@
 
 from __future__ import annotations
 
+import base64
 import os
+import secrets
 import subprocess
 from collections.abc import AsyncIterator, Iterator
 from contextlib import suppress
@@ -26,9 +28,10 @@ from uuid import uuid4
 
 import pytest
 import pytest_asyncio
-from docker.errors import ImageNotFound
+from docker.errors import DockerException, ImageNotFound
 from testcontainers.core.container import DockerContainer
 from testcontainers.core.image import DockerImage
+from testcontainers.core.wait_strategies import HttpWaitStrategy
 from testcontainers.core.waiting_utils import wait_for_logs
 from testcontainers.minio import MinioContainer
 from testcontainers.postgres import PostgresContainer
@@ -122,14 +125,18 @@ class AzuriteContainer(DockerContainer):
     """Thin wrapper around mcr.microsoft.com/azure-storage/azurite."""
 
     BLOB_PORT = 10000
-    # Well-known Azurite dev account + key
-    ACCOUNT_NAME = "devstoreaccount1"
-    ACCOUNT_KEY = "Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tiqIFBg=="
+    ACCOUNT_NAME = "flyquerytest"
 
     def __init__(self) -> None:
-        super().__init__("mcr.microsoft.com/azure-storage/azurite:latest")
+        super().__init__(
+            "mcr.microsoft.com/azure-storage/azurite:3.38.0"
+            "@sha256:c26024d62bf4a5b88a40968afd217234c00e1fc9a4790dc6105d1ca7979f6eec"
+        )
+        self.account_key = base64.b64encode(secrets.token_bytes(64)).decode("ascii")
+        self.with_env("AZURITE_ACCOUNTS", f"{self.ACCOUNT_NAME}:{self.account_key}")
         self.with_command("azurite-blob --blobHost 0.0.0.0 --blobPort 10000")
         self.with_exposed_ports(self.BLOB_PORT)
+        self.waiting_for(HttpWaitStrategy(self.BLOB_PORT).for_status_code(400).with_startup_timeout(30))
 
     def get_connection_string(self) -> str:
         host = self.get_container_host_ip()
@@ -137,23 +144,20 @@ class AzuriteContainer(DockerContainer):
         return (
             f"DefaultEndpointsProtocol=http;"
             f"AccountName={self.ACCOUNT_NAME};"
-            f"AccountKey={self.ACCOUNT_KEY};"
+            f"AccountKey={self.account_key};"
             f"BlobEndpoint=http://{host}:{port}/{self.ACCOUNT_NAME};"
         )
 
 
 @pytest.fixture(scope="session")
-def azurite_container() -> Iterator[Any]:
-    """Session-scoped Azurite testcontainer.
-
-    Yields ``None`` when Docker is unavailable so Azure tests can skip.
-    """
+def azurite_container() -> Iterator[AzuriteContainer]:
+    """Start a Blob emulator with an isolated account for this test session."""
     try:
-        with AzuriteContainer() as c:
-            wait_for_logs(c, "Azurite Blob service is successfully listening", timeout=30)
-            yield c
-    except Exception:  # pragma: no cover
-        yield None
+        container = AzuriteContainer()
+    except DockerException:
+        pytest.skip("Docker unavailable for the Azure Blob conformance fixture")
+    with container:
+        yield container
 
 
 def _build_urls(postgres_container: PostgresContainer) -> tuple[str, str, str]:

@@ -12,7 +12,7 @@ from sqlalchemy import text
 
 from koinon.answers.release_proof_repository import AnswerReleaseProofRepository
 from koinon.answers.release_proofs import AnswerReleaseProofPublisher
-from koinon.operations.process import verify_isolated_process_identity
+from koinon.operations.process import proof_identities, verify_isolated_process_identity
 
 
 @dataclass(frozen=True)
@@ -34,7 +34,7 @@ async def verify_process_role(session, process):
         )
     ).one()
     expected = (
-        process.role == "worker",
+        process.role in {"worker", "supervisor"},
         process.role == "maintenance",
     )
     if tuple(row) != expected:
@@ -70,11 +70,18 @@ def register_release_proofs(context, values):
     if not parse_bool(config.get("koinon.answers.release_proofs.enabled", False), "answer proofs"):
         return
     role = config.get("koinon.process.role")
-    key = "publisher_role" if role == "worker" else "api_role"
-    default = "koinon_answer_publisher" if role == "worker" else "koinon_catalog"
     context.container.register_instance(
-        AnswerProofProcess,
-        AnswerProofProcess(role, config.get("koinon.answers.release_proofs." + key, default)),
+        AnswerProofProcess, AnswerProofProcess(role, proof_identities(config)[role])
     )
-    for cls in (AnswerReleaseProofRepository, AnswerProofReadiness, AnswerReleaseProofPublisher):
+    for cls in (AnswerReleaseProofRepository, AnswerProofReadiness):
         context.register_bean(cls)
+    if role == "claimed":
+        from koinon.operations.native_process_identity import ClaimedNativeIdentityReadiness
+
+        context.register_bean(ClaimedNativeIdentityReadiness)
+    if role in {"api", "worker"}:
+        context.register_bean(AnswerReleaseProofPublisher)
+    if role == "api" and parse_bool(config.get("koinon.knowledge.enabled", True), "knowledge"):
+        from koinon.evidence.configuration import register_recorded_document_reader
+
+        register_recorded_document_reader(context)

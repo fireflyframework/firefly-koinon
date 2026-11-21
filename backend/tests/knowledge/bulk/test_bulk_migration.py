@@ -29,20 +29,19 @@ def test_additive_bulk_migration_metadata_and_immutable_receipts_preserve_retain
         with Operations.context(MigrationContext.configure(connection)):
             migration.upgrade()
         actual = inspect(connection)
-        for entity in [BulkBatch, BulkItem, BulkUpload, BulkQuota]:
+        # Compare only columns introduced by this revision.
+        later_columns = {
+            BulkBatch: set(),
+            BulkItem: {"reservation_json"},
+            BulkUpload: {"object_reference_json"},
+            BulkQuota: {"last_intake_tenant", "last_query_tenant"},
+        }
+        for entity, added_later in later_columns.items():
             table = entity.__table__
             columns = {c["name"]: c for c in actual.get_columns(table.name)}
-            expected = set(table.columns.keys()) - (
-                {"reservation_json"}
-                if entity is BulkItem
-                else {"object_reference_json"}
-                if entity is BulkUpload
-                else set()
-            )
-            assert set(columns) == expected
-            for column in table.columns:
-                if column.name in {"reservation_json", "object_reference_json"}:
-                    continue  # Added by the separately tested additive 0026 migration.
+            assert set(columns) == set(table.columns.keys()) - added_later
+            for name in columns:
+                column = table.columns[name]
                 assert columns[column.name]["nullable"] == column.nullable
                 assert str(columns[column.name]["type"]) == str(
                     column.type.compile(dialect=connection.dialect)

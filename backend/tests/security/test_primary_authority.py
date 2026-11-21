@@ -213,7 +213,12 @@ async def authority(tmp_path):
             get(PersonalTokenRepository), local_catalog, TokenSettings(), NoProvider()
         )
         yield SimpleNamespace(
-            seeded_at=seeded_at, ctx=ctx, managed=managed_catalog, catalog=local_catalog, restriction=restriction, tokens=tokens
+            seeded_at=seeded_at,
+            ctx=ctx,
+            managed=managed_catalog,
+            catalog=local_catalog,
+            restriction=restriction,
+            tokens=tokens,
         )
     finally:
         await ctx.stop()

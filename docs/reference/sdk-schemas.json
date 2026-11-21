@@ -13185,6 +13185,170 @@
       "title": "FolderRunItemPage",
       "type": "object"
     },
+    "FolderUpgradeItem": {
+      "additionalProperties": true,
+      "properties": {
+        "state": {
+          "enum": [
+            "pending",
+            "checking",
+            "retrying",
+            "verified",
+            "stopped",
+            "access_required",
+            "needs_review",
+            "expired",
+            "canceled"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "object_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Object Id"
+        }
+      },
+      "required": [
+        "state",
+        "object_id"
+      ],
+      "title": "FolderUpgradeItem",
+      "type": "object"
+    },
+    "FolderUpgradeItemsOutput": {
+      "additionalProperties": true,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/FolderUpgradeItem"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Next Cursor"
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor"
+      ],
+      "title": "FolderUpgradeItemsOutput",
+      "type": "object"
+    },
+    "FolderUpgradeOutput": {
+      "additionalProperties": true,
+      "properties": {
+        "operation_id": {
+          "format": "uuid",
+          "title": "Operation Id",
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "enumerating",
+            "verifying",
+            "ready",
+            "applied",
+            "needs_review",
+            "access_required",
+            "canceled",
+            "expired"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "total": {
+          "title": "Total",
+          "type": "integer"
+        },
+        "verified": {
+          "title": "Verified",
+          "type": "integer"
+        },
+        "failed": {
+          "title": "Failed",
+          "type": "integer"
+        },
+        "sealed": {
+          "title": "Sealed",
+          "type": "boolean"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "title": "Expires At",
+          "type": "string"
+        },
+        "issue": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Issue"
+        },
+        "object_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Object Id"
+        },
+        "retry_after": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Retry After"
+        }
+      },
+      "required": [
+        "operation_id",
+        "state",
+        "total",
+        "verified",
+        "failed",
+        "sealed",
+        "updated_at",
+        "expires_at"
+      ],
+      "title": "FolderUpgradeOutput",
+      "type": "object"
+    },
     "FolderValidationItem": {
       "additionalProperties": true,
       "properties": {
@@ -36743,6 +36907,15 @@
     }
   },
   "models": {
+    "FolderUpgradeOutput": {
+      "$ref": "#/$defs/FolderUpgradeOutput"
+    },
+    "FolderUpgradeItem": {
+      "$ref": "#/$defs/FolderUpgradeItem"
+    },
+    "FolderUpgradeItemsOutput": {
+      "$ref": "#/$defs/FolderUpgradeItemsOutput"
+    },
     "FolderProcessingPolicyInput": {
       "$ref": "#/$defs/FolderProcessingPolicyInput"
     },

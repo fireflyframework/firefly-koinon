@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 from pyfly.container import service
-from pyfly.kernel import ConflictException, ServiceUnavailableException
+from pyfly.kernel import ConflictException
 from sqlalchemy import select, text
 
 from koinon.integrations.content_sources.account_operation_dtos import (
@@ -17,6 +17,9 @@ from koinon.integrations.content_sources.account_operation_dtos import (
     AccountOperationIdentity,
     AccountOperationLease,
     AccountOperationRequest,
+)
+from koinon.integrations.content_sources.account_operation_dtos import (
+    SourceAccountBusy as SourceAccountBusy,
 )
 from koinon.integrations.content_sources.account_operation_repository import SourceAccountOperationRepository
 from koinon.integrations.content_sources.entities import PersonalSourceConnection
@@ -49,12 +52,6 @@ def account_identity(connection: PersonalSourceConnection) -> AccountOperationId
             encoded = value.encode("utf-8")
             digest.update(b"\x01" + len(encoded).to_bytes(4, "big") + encoded)
     return AccountOperationIdentity(tenant_id=connection.tenant_id, account_key=digest.digest())
-
-
-class SourceAccountBusy(ServiceUnavailableException):
-    def __init__(self, retry_after_seconds: int):
-        super().__init__("Source account is busy; retry later", code="SOURCE_ACCOUNT_BUSY")
-        self.retry_after_seconds = retry_after_seconds
 
 
 @dataclass(frozen=True, slots=True)

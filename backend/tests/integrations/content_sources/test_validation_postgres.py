@@ -20,6 +20,7 @@ from test_source_migration_postgres import load
 from test_source_migration_postgres import source_database as source_database
 
 from koinon.integrations.content_sources.errors import SourceError
+from koinon.integrations.content_sources.mapping_preview_repository import SqlMappingPreviewRecords
 from koinon.integrations.content_sources.mapping_validation_entities import (
     SourceMappingValidation as Validation,
 )
@@ -29,6 +30,7 @@ from koinon.integrations.content_sources.mapping_validation_entities import (
 from koinon.integrations.content_sources.mapping_validation_repository import (
     SourceMappingValidationRepository,
 )
+from koinon.integrations.content_sources.processing_presentation import SourceProcessing
 from koinon.jobs.errors import JobConflict
 
 pytestmark = pytest.mark.integration
@@ -47,6 +49,7 @@ async def validations(source_sessions, source_database):
 def header(**changes):
     now = datetime.now(UTC)
     return Validation(
+        api_version=changes.pop("api_version", 1),
         id=uuid4(),
         tenant_id="retained",
         owner="issuer|alice",
@@ -252,7 +255,7 @@ async def validation_service(review, monkeypatch):
     from koinon.integrations.content_sources.settings import ContentSourceSettings
     from koinon.workers.admission import WorkAdmission, WorkAdmissionSettings
 
-    original = review.service.browser._source
+    original = review.service.browser.source
     state = {
         "count": 101,
         "collision": False,
@@ -375,17 +378,23 @@ async def validation_service(review, monkeypatch):
             adapter.children, adapter.start_cursor, adapter.changes = children, start_cursor, changes
             yield adapter
 
-    monkeypatch.setattr(review.service.browser, "_source", source)
+    monkeypatch.setattr(review.service.browser, "source", source)
     settings = review.context.get_bean(ContentSourceSettings)
     records = review.context.get_bean(SourceMappingValidationRepository)
     service = SourceMappingValidations(
         records,
         review.service,
-        SourceMappingPreview(review.service.authority, review.service.connections, review.service.browser),
+        SourceMappingPreview(
+            review.service.authority,
+            review.service.connections,
+            review.service.browser,
+            SqlMappingPreviewRecords(review.service.authority.records),
+        ),
         review.context.get_bean(SourceBrowserSessions),
         settings,
         WorkAdmission(WorkAdmissionSettings()),
         review.context.get_bean(SourceAccountOperations),
+        review.context.get_bean(SourceProcessing),
     )
     body = SourceMappingValidationInput(**review.request.model_dump(), operation_id=uuid4())
     return service, body, state
@@ -409,6 +418,42 @@ async def finish_preparation(service, output):
             ),
         )
     raise AssertionError("A 101-item validation did not reach a bounded terminal outcome")
+
+
+@pytest.mark.parametrize("lifecycle", ["postgres"], indirect=True)
+async def test_owned_recovery_lists_metadata_without_hydration_and_discards_across_sessions(
+    validation_service,
+):
+    service, body, state = validation_service
+    created = await service.begin_validation("issuer|alice", "tenant", "browser-a", body)
+    await service.sessions.store.save("browser-renewed", await service.sessions.store.get("browser-a"), 600)
+    page = await service.list_preparations("issuer|alice", "tenant", "browser-renewed")
+    assert [item.validation_id for item in page.items] == [created.validation_id]
+    assert page.items[0].recovery_reason == "different_session"
+    assert not page.items[0].can_resume and page.items[0].can_abandon
+    assert set(page.limits.model_dump()) == {
+        "max_active_per_owner",
+        "max_scan_items",
+        "max_lifetime_seconds",
+        "lifetime_limited_by_session",
+    }
+    with pytest.raises(SourceError, match="access_denied"):
+        await service.validation_status("issuer|alice", "tenant", "browser-renewed", created.validation_id)
+    with pytest.raises(JobConflict) as stale:
+        await service.discard_preparation(
+            "issuer|alice", "tenant", "browser-renewed", created.validation_id, created.revision + 1
+        )
+    assert stale.value.code == "SOURCE_VALIDATION_CHANGED"
+    result = await service.discard_preparation(
+        "issuer|alice", "tenant", "browser-renewed", created.validation_id, created.revision
+    )
+    assert result.state == "cleaning" and result.revision == created.revision + 1
+    assert result.recovery_reason == "cleaning" and not result.can_resume
+    replay = await service.discard_preparation(
+        "issuer|alice", "tenant", "browser-renewed", created.validation_id, result.revision
+    )
+    assert replay == result
+    assert state["opens"] == 0
 
 
 @pytest.mark.parametrize("lifecycle", ["postgres"], indirect=True)
@@ -517,7 +562,7 @@ async def test_terminal_provider_error_keeps_account_settlement_atomic(
 
     service, body, _state = validation_service
     output = await service.begin_validation("issuer|alice", "tenant", "browser-a", body)
-    original = service.reviews.browser._source
+    original = service.reviews.browser.source
 
     @asynccontextmanager
     async def source(scope, tokens):
@@ -529,7 +574,7 @@ async def test_terminal_provider_error_keeps_account_settlement_atomic(
             adapter.start_cursor = fail_bookmark
             yield adapter
 
-    monkeypatch.setattr(service.reviews.browser, "_source", source)
+    monkeypatch.setattr(service.reviews.browser, "source", source)
     if expire_on_checkpoint:
         async with primary_authority(read_only=False):
             session = service.records._require_session()
@@ -683,6 +728,7 @@ async def test_real_begin_reserves_final_slot_before_any_provider_call_and_repla
         service.settings,
         WorkAdmission(WorkAdmissionSettings()),
         service.accounts,
+        service.processing,
     )
     results = await asyncio.gather(
         service.begin_validation("issuer|alice", "tenant", "browser-a", second),
@@ -824,7 +870,10 @@ async def test_single_file_captures_and_seals_without_children_or_rewriting_crea
     assert '"recursive":false' in sealed.selection_json and '"hierarchy":"preserve"' in sealed.selection_json
     async with primary_authority():
         row = await service.records._require_session().get(Validation, result.validation_id)
-        assert row.request_sha256 == digest(body.selection().model_dump(mode="json"))
+        assert row.request_sha256 == digest({
+            "selection": body.selection().model_dump(mode="json"),
+            "processing_revision": service.processing.require(body.selection().mode).revision,
+        })
         assert row.eligible_count == 1
         entry = await service.records.entry(row, "selected")
         presentation = await service._presentation(row, entry, selected, {})

@@ -21,12 +21,14 @@ from sqlalchemy.sql.expression import Grouping
 
 from koinon.answers.guards import release_guards
 from koinon.assistants.history.entities import ChatFolder
+from koinon.workers.row_lock_schema import executor_lockable
 
 
 def now() -> datetime:
     return datetime.now(UTC)
 
 
+@executor_lockable
 class Provider(Base):
     __tablename__ = "koinon_providers"
     id: Mapped[str] = mapped_column(String(64), primary_key=True)

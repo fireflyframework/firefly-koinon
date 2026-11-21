@@ -26,6 +26,23 @@ class AttachmentRef:
 
 
 @dataclass(frozen=True, slots=True)
+class AttachmentPolicyRef:
+    """Current attachment identity; protected filenames remain inside PostgreSQL."""
+
+    id: str
+    tenant_id: str
+    thread_id: str
+    subject: str
+    sha256: str
+    revision: int
+    filename_native_sha256: str
+    media_type: str
+    kind: str
+    size_bytes: int
+    expires_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
 class AttachmentBudget:
     """The executor's native remaining-context check receives the exact proposed text."""
 

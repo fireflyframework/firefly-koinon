@@ -21,12 +21,14 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from koinon.catalog.system_guards import system_space_guards
+from koinon.workers.row_lock_schema import executor_lockable
 
 INTERNAL_METADATA_KEYS = frozenset(
     {"_koinon_lifecycle", "_koinon_intake", "_koinon_external_review", "_koinon_processing"}
 )
 
 
+@executor_lockable
 class Tenant(Base):
     __tablename__ = "lattice_tenants"
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
@@ -70,6 +72,7 @@ class CatalogEntry(Base):
     )
 
 
+@executor_lockable
 class Membership(Base):
     __tablename__ = "lattice_memberships"
     __table_args__ = (

@@ -139,6 +139,22 @@ def snapshot(source, destination, commit):
     return hashes
 
 
+def verify_document_extra(metadata):
+    """The existing Chroma extra selects the built-in HTTP transport."""
+    from packaging.requirements import Requirement
+
+    require("chroma" in metadata.get_all("Provides-Extra", []), "Missing Chroma compatibility extra")
+    for value in metadata.get_all("Requires-Dist", []):
+        requirement = Requirement(value)
+        selected = requirement.marker is None or requirement.marker.evaluate({"extra": "chroma"})
+        if selected:
+            require(
+                requirement.name.lower() != "chromadb"
+                and "agentic-vectorstores-chroma" not in requirement.extras,
+                "Canon selected the external Python Chroma SDK",
+            )
+
+
 def isolated(args):
     require(
         sys.flags.isolated and Path(sys.prefix).resolve() == args.environment.resolve(),
@@ -158,6 +174,8 @@ def isolated(args):
             args.assets
             / f"{distribution.replace('-', '_')}-{args.version}-py3-none-any.whl"
         )
+        if distribution == "firefly-koinon-documents":
+            verify_document_extra(importlib.metadata.metadata(distribution))
         count = verify_namespace(wheel, site, namespace)
         module = importlib.import_module(namespace)
         require(

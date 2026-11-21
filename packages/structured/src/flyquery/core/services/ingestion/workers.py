@@ -835,7 +835,7 @@ class IngestWorker:
                             ),
                         )
                         .values(status="RUNNING", started_at=now, attempts=JOBS.c.attempts + 1)
-                        .returning(JOBS.c.attempts)
+                        .returning(JOBS.c.attempts, JOBS.c.dataset_id)
                     )
                 )
                 .mappings()
@@ -850,6 +850,7 @@ class IngestWorker:
                 row["attempts"],
                 now,
                 now + timedelta(seconds=max(1, int(self._settings.processing_lease_s))),
+                dataset_id=row["dataset_id"],
             )
 
     async def _mark_succeeded(self, job_id: uuid.UUID) -> None:

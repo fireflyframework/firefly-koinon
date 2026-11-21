@@ -1,6 +1,8 @@
 # Copyright 2026 Firefly Software Foundation
 # SPDX-License-Identifier: Apache-2.0
-from conftest import ISSUER, bearer
+import pytest
+
+from tests.web.http_fixtures import ISSUER, bearer
 
 
 def test_signed_native_identity_and_context(client):
@@ -78,6 +80,7 @@ def test_memberships_last_admin_and_revocation(client):
     )
 
 
+@pytest.mark.parametrize("client", [{"database": "postgresql"}], indirect=True)
 def test_health_readiness_capabilities_and_audit_are_honest(client):
     assert client.get("/health").json()["status"] == "up"
     assert client.get("/ready").status_code == 200
@@ -143,6 +146,7 @@ def test_admin_can_handover_but_cannot_remove_final_admin(client):
     assert client.get(url, headers=bearer()).status_code == 403
 
 
+@pytest.mark.parametrize("client", [{"database": "postgresql"}], indirect=True)
 def test_job_listing_and_cancellation_validate_actual_resource_scope(client):
     from koinon.catalog.service import CatalogService
     from koinon.jobs.service import JobService

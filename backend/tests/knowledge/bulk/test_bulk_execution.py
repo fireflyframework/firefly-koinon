@@ -125,11 +125,14 @@ async def test_cancelled_source_unknown_outcome_never_finalizes_or_reprocesses()
 
 async def test_local_permission_denial_cannot_become_a_source_receipt_recovery():
     from pyfly.kernel import ConflictException
+
     from koinon.catalog.errors import AccessDenied
 
     worker, queue, native, store, lease = setup("committed")
     queue.check.side_effect = AccessDenied("Revoked", code="ACCESS_DENIED")
-    queue.reconcile_source = AsyncMock(side_effect=ConflictException("Not a source", code="SOURCE_PUBLICATION_DENIED"))
+    queue.reconcile_source = AsyncMock(
+        side_effect=ConflictException("Not a source", code="SOURCE_PUBLICATION_DENIED")
+    )
     await worker.execute(lease)
     native.inspect_committed.assert_not_awaited()
     native.execute.assert_not_awaited()

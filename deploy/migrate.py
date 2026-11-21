@@ -55,11 +55,13 @@ def migrate(url: str, *, check: bool = False) -> dict:
                     if not check:
                         command.upgrade(config, "heads")
                         connection.commit()
-                    actual = set(
-                        MigrationContext.configure(
-                            connection, opts={"version_table": f"koinon_{name}_version"}
-                        ).get_current_heads()
-                    )
+                    # End the head read before the next history takes ownership of its transactions.
+                    with connection.begin():
+                        actual = set(
+                            MigrationContext.configure(
+                                connection, opts={"version_table": f"koinon_{name}_version"}
+                            ).get_current_heads()
+                        )
                     if actual != expected:
                         raise RuntimeError(f"{name} migration revision is not current")
                     results[name] = sorted(actual)

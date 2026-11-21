@@ -16,6 +16,8 @@ from koinon.integrations.content_sources.mapping_validation_dtos import (
     SourceMappingValidationInput,
     SourceMappingValidationItemPage,
     SourceMappingValidationOutput,
+    SourcePreparationPage,
+    SourcePreparationSummary,
 )
 
 
@@ -24,6 +26,42 @@ from koinon.integrations.content_sources.mapping_validation_dtos import (
 class SourceMappingValidationController:
     def __init__(self, validations: SourceMappingValidations):
         self.validations = validations
+
+    @get_mapping("/mapping-validations")
+    async def owned(
+        self,
+        tenant_id: PathVar[str],
+        request: Request,
+        cursor: QueryParam[str | None] = None,
+        limit: QueryParam[int] = 25,
+    ) -> SourcePreparationPage:
+        return await _safe(
+            self.validations.list_preparations(
+                _actor(request),
+                tenant_id,
+                _session(request),
+                cursor=cursor,
+                limit=limit,
+            )
+        )
+
+    @post_mapping("/mapping-validations/{validation_id}/discard")
+    async def discard(
+        self,
+        tenant_id: PathVar[str],
+        validation_id: PathVar[UUID],
+        body: Valid[Body[SourceMappingValidationAbandonInput]],
+        request: Request,
+    ) -> SourcePreparationSummary:
+        return await _safe(
+            self.validations.discard_preparation(
+                _actor(request),
+                tenant_id,
+                _session(request),
+                validation_id,
+                body.expected_revision,
+            )
+        )
 
     @post_mapping("/mapping-validations", status_code=201)
     async def begin(

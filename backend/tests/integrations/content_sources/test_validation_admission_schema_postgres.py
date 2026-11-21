@@ -259,7 +259,7 @@ async def test_upgrade_preserves_proved_seal_and_cleaned_creation_identity(sourc
         before = connection.execute(
             "SELECT id,to_jsonb(v) FROM koinon_content_mapping_validations v ORDER BY id"
         ).fetchall()
-    upgrade(engine, "head")
+    upgrade(engine, "koinon_0055_validation_root")
     with psycopg.connect(uri) as connection:
         assert (
             connection.execute(

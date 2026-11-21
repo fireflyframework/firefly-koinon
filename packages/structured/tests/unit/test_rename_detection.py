@@ -69,7 +69,7 @@ async def test_reconcile_guards_snapshot_writes_and_predecessor_lookup(monkeypat
 
     from flyquery.core.services.ingestion.stages import reconcile
 
-    snapshot, table = uuid4(), uuid4()
+    snapshot, table, workspace, dataset = uuid4(), uuid4(), uuid4(), uuid4()
     state = {"phase": None, "writes": 0, "reads": 0}
 
     class Denied(Exception):
@@ -89,8 +89,25 @@ async def test_reconcile_guards_snapshot_writes_and_predecessor_lookup(monkeypat
                 state["phase"] = None
 
     class Session:
+        claimed = False
+
+        def get_bind(self):
+            return SimpleNamespace(dialect=SimpleNamespace(name="postgresql"))
+
+        async def scalar(self, statement):
+            assert state["phase"] == "reconcile_write"
+            assert "has_function_privilege" in str(statement)
+            return True
+
         async def execute(self, statement, values):
             assert state["phase"] == "reconcile_write"
+            sql = str(statement).strip()
+            if sql.startswith("SELECT public.flyquery_claim_dataset_writes"):
+                assert values == {"tenant": "tenant", "workspace": workspace, "roots": [dataset]}
+                self.claimed = True
+                return
+            if sql.startswith("INSERT INTO flyquery_schema_snapshots"):
+                assert self.claimed
             state["writes"] += 1
 
     @asynccontextmanager
@@ -111,8 +128,8 @@ async def test_reconcile_guards_snapshot_writes_and_predecessor_lookup(monkeypat
     monkeypatch.setattr(reconcile.lineage, "emit", bind)
     invocation = reconcile.run_reconcile(
         tenant_id="tenant",
-        workspace_id=uuid4(),
-        dataset_id=uuid4(),
+        workspace_id=workspace,
+        dataset_id=dataset,
         actor="actor",
         triggered_by="test",
         session_factory=object(),

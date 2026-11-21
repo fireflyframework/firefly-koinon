@@ -43,6 +43,26 @@ class SourceValidationLimits(BaseModel):
     lifetime_limited_by_session: Literal[True] = True
 
 
+class SourceProcessingLimits(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    max_file_bytes: int | None = Field(default=None, gt=0)
+    max_batch_bytes: int | None = Field(default=None, gt=0)
+    max_expanded_bytes: int | None = Field(default=None, gt=0)
+    max_processing_seconds: int | None = Field(default=None, gt=0)
+    max_text_bytes: int | None = Field(default=None, gt=0)
+    max_chunks: int | None = Field(default=None, gt=0)
+
+
+class SourceProcessingPresentation(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    authority: Literal["installation"] = "installation"
+    revision: str = Field(min_length=1, max_length=128)
+    mode: Literal["document", "dataset"]
+    available: bool
+    formats: list[str]
+    limits: SourceProcessingLimits
+
+
 class SourceCapabilitiesOutput(BaseModel):
     model_config = ConfigDict(frozen=True)
     accounts_available: bool
@@ -53,6 +73,8 @@ class SourceCapabilitiesOutput(BaseModel):
     formats: list[SourceFormatCapability]
     schedule: SourceScheduleCapability
     validation_limits: SourceValidationLimits
+    processing: list[SourceProcessingPresentation] | None = None
+    processing_unavailable_reason: Literal["not_configured", "unavailable"] | None = None
 
 
 class SourceAuthorizationInput(BaseModel):

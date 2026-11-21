@@ -283,6 +283,7 @@ class WholeDocumentReader:
                 if authorize is not None:
                     await authorize()
                 session = await guards.enter_async_context(self.lineage.repository.write())
+                await session.claim_source(scope, source_id)
                 await session.insert("artifact", dict(**output))
                 await session.insert(
                     "extraction",

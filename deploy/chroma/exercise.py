@@ -23,6 +23,7 @@ from deployment import (
     tls_config,
 )
 from monitor import deliver, observe
+from projection_qualification import exercise_projection
 from provision import provision
 from recovery import backup, restore
 
@@ -74,7 +75,8 @@ def measure():
     return measurements
 
 
-def exercise(platform, server, ingress, output, python):
+def exercise(platform, server, ingress, output, python, *, product_projection=False):
+    dimension = 64 if product_projection else 2
     project = "chroma-qualification-" + uuid4().hex
     volumes = {
         role: f"{project}-{role}" for role in ("data", "restore", "config", "tls")
@@ -213,13 +215,14 @@ def exercise(platform, server, ingress, output, python):
                             "Reference volumes need separate mounted filesystems"
                         )
                     devices.add(mount.stat().st_dev)
+                    directory = mount / ("projection" if product_projection else "content")
                     options = [
                         "--opt",
                         "type=none",
                         "--opt",
                         "o=bind",
                         "--opt",
-                        f"device={mount / 'content'}",
+                        f"device={directory}",
                     ]
 
                 docker(
@@ -251,7 +254,9 @@ def exercise(platform, server, ingress, output, python):
                 {"chroma.yaml": b"persist_path: /data\nport: 8000\n"},
             )
             compose("up", "-d", "--wait", "--wait-timeout", "90", "chroma")
-            collection = provision(ingress, platform, project + "_backend", NAME, 2)
+            collection = provision(
+                ingress, platform, project + "_backend", NAME, dimension
+            )
             identity = collection["id"]
             row = json.dumps(collection).encode()
             profile = (
@@ -289,12 +294,16 @@ def exercise(platform, server, ingress, output, python):
                 "collection_name": NAME,
                 "collection_id": identity,
                 "profile_sha256": profile,
-                "dimension": 2,
+                "dimension": dimension,
                 "tenant": "default_tenant",
                 "database": "default_database",
             }
             (private / "runtime.json").write_text(json.dumps(descriptor))
             healthy()
+            if product_projection:
+                return exercise_projection(
+                    ROOT, python, output, test_env, server, ingress
+                )
             tests("adapter", "not restart and not unavailable")
             tests("seed", "restart", KOINON_CHROMA_RESTART_STAGE="seed")
             measured = subprocess.check_output(

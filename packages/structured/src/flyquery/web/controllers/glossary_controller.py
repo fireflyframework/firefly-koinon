@@ -43,6 +43,7 @@ from pyfly.web import (
 from starlette.requests import Request
 from starlette.responses import Response
 
+from flyquery.core.services.glossary.authored import authoring_options
 from flyquery.core.services.glossary.glossary_service import GlossaryService
 from flyquery.interfaces.glossary import (
     GlossaryTermCreate,
@@ -71,7 +72,7 @@ class GlossaryController:
         """Create a glossary term; (workspace_id, term) must be unique."""
         ctx = tenant_context_from_request(http_request)
         ws = uuid.UUID(ctx.workspace_id)
-        row = await self._service.create(ctx.tenant_id, ws, body)
+        row = await self._service.create(ctx.tenant_id, ws, body, **authoring_options(http_request))
         return GlossaryTermRead.model_validate(row)
 
     @get_mapping("")
@@ -111,7 +112,10 @@ class GlossaryController:
         """Sparse-update a glossary term."""
         expected = expected_glossary_revision(http_request)
         row = await self._service.update(
-            term_id, body, **({"expected_updated_at": expected} if expected is not None else {})
+            term_id,
+            body,
+            **({"expected_updated_at": expected} if expected is not None else {}),
+            **authoring_options(http_request),
         )
         return GlossaryTermRead.model_validate(row)
 
@@ -123,6 +127,8 @@ class GlossaryController:
             raise ResourceNotFound(f"glossary term {term_id!r} not found")
         expected = expected_glossary_revision(http_request)
         await self._service.delete(
-            term_id, **({"expected_updated_at": expected} if expected is not None else {})
+            term_id,
+            **({"expected_updated_at": expected} if expected is not None else {}),
+            **authoring_options(http_request),
         )
         return Response(status_code=204)

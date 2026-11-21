@@ -101,20 +101,19 @@ class GraphDiscovery(_Discovery):
         bounded(query, limit=256)
         return await self._page("/v1.0/sites", "sites:" + query, "site", {"search": query}, cursor)
 
-    async def drives(
-        self,
-        *,
-        site_id: str | None = None,
-        cursor: DiscoveryCursor | None = None,
-    ) -> LocationPage:
+    def drive_operation(self, site_id: str | None) -> str:
         if self.account.provider == "sharepoint":
             if site_id is None:
                 raise SourceError("unsupported")
-            path = "/v1.0/sites/" + path_id(site_id) + "/drives"
-        else:
-            if site_id is not None:
-                raise SourceError("unsupported")
-            path = "/v1.0/me/drives"
+            return "/v1.0/sites/" + path_id(bounded(site_id)) + "/drives"
+        if site_id is not None:
+            raise SourceError("unsupported")
+        return "/v1.0/me/drives"
+
+    async def drives(
+        self, *, site_id: str | None = None, cursor: DiscoveryCursor | None = None
+    ) -> LocationPage:
+        path = self.drive_operation(site_id)
         return await self._page(path, path, "drive", {"$top": 200}, cursor)
 
 
@@ -126,8 +125,18 @@ class GoogleDriveDiscovery(_Discovery):
             raise ValueError("Google delegated identity required")
         super().__init__(account, tokens, **kwargs)
 
-    async def drives(self, cursor: DiscoveryCursor | None = None) -> LocationPage:
-        token = self._resume(cursor, "shared-drives")
+    def drive_operation(self, site_id: str | None) -> str:
+        if site_id is not None:
+            raise SourceError("unsupported")
+        return "shared-drives"
+
+    async def sites(self, query: str, cursor: DiscoveryCursor | None = None) -> LocationPage:
+        raise SourceError("unsupported")
+
+    async def drives(
+        self, cursor: DiscoveryCursor | None = None, *, site_id: str | None = None
+    ) -> LocationPage:
+        token = self._resume(cursor, self.drive_operation(site_id))
         params = {"pageSize": 100, "useDomainAdminAccess": "false", "fields": "nextPageToken,drives(id,name)"}
         if token is not None:
             params["pageToken"] = token

@@ -10,15 +10,11 @@ from datetime import UTC, datetime, timedelta
 from pyfly.container import service
 
 from koinon.integrations.content_sources.credentials import SourceCredentialVault
-from koinon.integrations.content_sources.discovery import GoogleDriveDiscovery, GraphDiscovery
 from koinon.integrations.content_sources.discovery_dtos import DiscoveryCursor, SourceLocation
 from koinon.integrations.content_sources.dtos import Account, Cursor, RemoteItem, SourceScope, bounded
 from koinon.integrations.content_sources.errors import SourceError
-from koinon.integrations.content_sources.google_drive import GoogleDriveSource
 from koinon.integrations.content_sources.lifecycle import SourceConnectionService, SourceReadGrant
-from koinon.integrations.content_sources.microsoft import OneDriveSource, SharePointSource
-from koinon.integrations.content_sources.parsing import path_id
-from koinon.integrations.content_sources.settings import ContentSourceSettings
+from koinon.integrations.content_sources.provider_ports import ContentSourceFactory
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,27 +54,10 @@ class PersonalSourceBrowser:
         self,
         connections: SourceConnectionService,
         vault: SourceCredentialVault,
-        settings: ContentSourceSettings,
+        providers: ContentSourceFactory,
     ):
         self.connections, self.vault = connections, vault
-        self.settings = settings
-
-    def _discovery(self, account, tokens):
-        adapter = GoogleDriveDiscovery if account.provider == "google_drive" else GraphDiscovery
-        return adapter(account, tokens, **self.settings.transport_options())
-
-    def _source(self, scope, tokens):
-        adapters = {
-            "google_drive": GoogleDriveSource,
-            "onedrive": OneDriveSource,
-            "sharepoint": SharePointSource,
-        }
-        options = self.settings.transport_options()
-        if scope.account.provider == "google_drive":
-            return GoogleDriveSource(scope, tokens, **options)
-        return adapters[scope.account.provider](
-            scope, tokens, **options, download_hosts=frozenset(self.settings.microsoft_download_hosts)
-        )
+        self.providers = providers
 
     async def _reader(self, actor, tenant, identifier):
         connection = await self.connections.connected(actor, tenant, identifier)
@@ -139,14 +118,10 @@ class PersonalSourceBrowser:
 
     async def sites(self, actor: str, tenant: str, identifier: str, query: str, *, cursor: str | None = None):
         account, tokens = await self._reader(actor, tenant, identifier)
-        if account.provider != "sharepoint":
-            raise SourceError("unsupported")
         operation = "sites:" + bounded(query, limit=256)
         token = self._open(actor, tenant, identifier, account, operation, cursor, tokens)
         continuation = DiscoveryCursor(account, operation, token) if token else None
-        async with self._discovery(account, tokens) as adapter:
-            if not isinstance(adapter, GraphDiscovery):
-                raise SourceError("unsupported")
+        async with self.providers.discovery(account, tokens) as adapter:
             page = await adapter.sites(query, continuation)
         await self._confirm(actor, tenant, identifier, account, tokens)
         return Locations(
@@ -172,25 +147,11 @@ class PersonalSourceBrowser:
         cursor: str | None = None,
     ):
         account, tokens = await self._reader(actor, tenant, identifier)
-        if account.provider == "google_drive":
-            if site_id is not None:
-                raise SourceError("unsupported")
-            operation = "shared-drives"
-        elif account.provider == "sharepoint":
-            if site_id is None:
-                raise SourceError("unsupported")
-            operation = "/v1.0/sites/" + path_id(bounded(site_id)) + "/drives"
-        else:
-            if site_id is not None:
-                raise SourceError("unsupported")
-            operation = "/v1.0/me/drives"
-        token = self._open(actor, tenant, identifier, account, operation, cursor, tokens)
-        continuation = DiscoveryCursor(account, operation, token) if token else None
-        async with self._discovery(account, tokens) as adapter:
-            if isinstance(adapter, GoogleDriveDiscovery):
-                page = await adapter.drives(continuation)
-            else:
-                page = await adapter.drives(site_id=site_id, cursor=continuation)
+        async with self.providers.discovery(account, tokens) as adapter:
+            operation = adapter.drive_operation(site_id)
+            token = self._open(actor, tenant, identifier, account, operation, cursor, tokens)
+            continuation = DiscoveryCursor(account, operation, token) if token else None
+            page = await adapter.drives(site_id=site_id, cursor=continuation)
         await self._confirm(actor, tenant, identifier, account, tokens)
         return Locations(
             page.items,
@@ -217,7 +178,7 @@ class PersonalSourceBrowser:
     ):
         account, tokens = await self._reader(actor, tenant, identifier)
         scope = SourceScope(account, drive_id)
-        async with self._source(scope, tokens) as adapter:
+        async with self.providers.source(scope, tokens) as adapter:
             folder = await adapter.root() if folder_id is None else await adapter.get_item(folder_id)
             if folder.kind != "folder":
                 raise SourceError("unsupported")

@@ -62,8 +62,10 @@ class AnswerAudits:
                 )
             )
         with context:
-            await self.assistants.thread(subject, tenant_id, run.thread_id)
-            await self.assistants.validate_scope(subject, tenant_id, run.scope)
+            thread = await self.assistants.thread(subject, tenant_id, run.thread_id)
+            # The thread read has already authorized its scope in this policy snapshot.
+            if run.scope != thread.scope:
+                await self.assistants.validate_scope(subject, tenant_id, run.scope)
             await self.assistants.authorize_results(subject, tenant_id, run.id, require_memory=False)
 
     # Final memory/output checks own fresh primary units; do not retain an enclosing connection.

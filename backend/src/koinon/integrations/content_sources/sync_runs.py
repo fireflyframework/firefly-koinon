@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Source-run leases use canonical Jobs and never discard unknown native effects."""
 
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
@@ -12,56 +12,31 @@ from pyfly.kernel import ConflictException
 from sqlalchemy import exists, func, select, update
 
 from koinon.integrations.content_sources.entities import PersonalSourceConnection
-from koinon.integrations.content_sources.mapping_dtos import MappingReviewInput
 from koinon.integrations.content_sources.mapping_entities import SourceMapping, SourceObject
+from koinon.integrations.content_sources.mapping_v2_dtos import parse_mapping_policy
 from koinon.integrations.content_sources.read_authority import source_authority
 from koinon.integrations.content_sources.sync_controls import SyncAuthorityCapture
 from koinon.integrations.content_sources.sync_entities import (
+    SourceFolderPublication,
+    SourceImportedVersion,
     SourceMappingPolicy,
+    SourceSyncCompletionEvidence,
     SourceSyncObservation,
     SourceSyncRun,
     SourceSyncState,
     SourceSyncWork,
 )
+from koinon.integrations.content_sources.sync_execution import (
+    SourceReplacementAcknowledgementExecution as SourceReplacementAcknowledgementExecution,
+)
+from koinon.integrations.content_sources.sync_execution import (
+    SourceReplacementExecution as SourceReplacementExecution,
+)
+from koinon.integrations.content_sources.sync_execution import (
+    SourceRunLease,
+    lost,
+)
 from koinon.jobs.entities import Job
-from koinon.knowledge.bulk.ports import NativeCommit
-
-
-def lost():
-    return ConflictException("Source execution lease is unavailable", code="SOURCE_LEASE_LOST")
-
-
-@dataclass(frozen=True, slots=True)
-class SourceRunLease:
-    tenant_id: str
-    owner: str
-    mapping_id: str
-    run_id: str
-    job_id: str
-    worker_id: str
-    attempt: int
-    mapping_revision: int
-    connection_revision: int
-    policy_id: str
-    expires_at: datetime
-    reconciliation_only: bool
-
-
-@dataclass(frozen=True, slots=True)
-class SourceReplacementExecution:
-    run_lease: SourceRunLease
-    attempt_id: str
-    content_operation_id: str
-
-
-@dataclass(frozen=True, slots=True)
-class SourceReplacementAcknowledgementExecution:
-    """Confirm one persisted native receipt without granting producer execution."""
-
-    run_lease: SourceRunLease
-    attempt_id: str
-    content_operation_id: str
-    receipt: NativeCommit
 
 
 @repository(name="content_sources.runs")
@@ -71,6 +46,160 @@ class SourceRunRepository(Repository[SourceSyncRun, str]):
         return exists().where(
             SourceSyncObservation.run_id == run_id, SourceSyncObservation.work_id == SourceSyncWork.id
         )
+
+    async def _completion_batch(self, run, mapping):
+        """Capture at most100 checked identities; an unacknowledged result never means success."""
+        from koinon.catalog.entities import CatalogEntry
+        from koinon.integrations.content_sources.publication_baselines import SourcePublicationBaselines
+        from koinon.integrations.content_sources.structure_publication_entities import (
+            SourceStructurePublication,
+        )
+
+        session = self._require_session()
+        policy = await session.get(SourceMappingPolicy, run.policy_id)
+        if policy is None:
+            return "incomplete"
+        evidence_version = policy.schema_version
+        retained = exists().where(
+            SourceSyncCompletionEvidence.tenant_id == run.tenant_id,
+            SourceSyncCompletionEvidence.mapping_id == run.mapping_id,
+            SourceSyncCompletionEvidence.run_id == run.id,
+            SourceSyncCompletionEvidence.work_id == SourceSyncWork.id,
+        )
+        rows = (
+            await session.execute(
+                select(SourceSyncWork, SourceObject)
+                .join(SourceObject, SourceObject.id == SourceSyncWork.object_id)
+                .where(
+                    SourceSyncWork.tenant_id == run.tenant_id,
+                    SourceSyncWork.mapping_id == run.mapping_id,
+                    self._observed_work(run.id),
+                    ~retained,
+                )
+                .order_by(SourceSyncWork.id)
+                .limit(101)
+                .with_for_update(of=(SourceSyncWork, SourceObject))
+            )
+        ).all()
+        structural_work = [
+            work.id
+            for work, origin in rows[:100]
+            if work.status == "imported" and (origin.published_local_revision or "").startswith("spv1:")
+        ]
+        structural_changes = set()
+        if structural_work:
+            proofs = await session.execute(
+                select(SourceStructurePublication.work_id, SourceStructurePublication.proof_sha256)
+                .join(
+                    SourceSyncObservation,
+                    SourceSyncObservation.id == SourceStructurePublication.observation_id,
+                )
+                .where(
+                    SourceStructurePublication.tenant_id == run.tenant_id,
+                    SourceStructurePublication.mapping_id == mapping.id,
+                    SourceStructurePublication.work_id.in_(structural_work),
+                    SourceSyncObservation.run_id == run.id,
+                )
+            )
+            structural_changes = {(work_id, "spv1:" + digest) for work_id, digest in proofs}
+        for work, origin in rows[:100]:
+            if (origin.generation, origin.remote_version) != (work.generation, work.remote_version):
+                return "incomplete"
+            changed, outcome, attempt = False, None, None
+            resolution_id, resolution_sha256 = None, None
+            if work.status == "skipped" and work.error_code in {
+                "SOURCE_FORMAT_UNSELECTED",
+                "SOURCE_HIERARCHY_FLATTENED",
+            }:
+                outcome = "skipped"
+            elif work.status == "imported" and origin.state == "imported" and origin.remote_kind == "file":
+                try:
+                    header = await SourcePublicationBaselines(session).current_origin(
+                        run.tenant_id,
+                        mapping.id,
+                        (mapping.workspace_id, mapping.project_id),
+                        origin,
+                    )
+                except ConflictException:
+                    return "incomplete"
+                version = await session.get(SourceImportedVersion, header.attempt_id)
+                if (
+                    work.attempt_id != header.attempt_id
+                    or version is None
+                    or version.native_version_id != origin.published_native_version_id
+                ):
+                    return "incomplete"
+                if evidence_version == 2:
+                    if (
+                        header.evidence_version != 2
+                        or header.processing_resolution_id != work.processing_resolution_id
+                        or header.processing_resolution_id is None
+                        or header.resolution_sha256 is None
+                    ):
+                        return "incomplete"
+                    resolution_id, resolution_sha256 = (
+                        header.processing_resolution_id,
+                        header.resolution_sha256,
+                    )
+                attempt, outcome = header.attempt_id, "searchable_file"
+                if header.descriptor_json is None:
+                    return "incomplete"
+                changed = (
+                    header.descriptor_json["observation"]["run_id"] == run.id
+                    or (work.id, origin.published_local_revision) in structural_changes
+                )
+            elif work.status == "imported" and origin.state == "imported" and origin.remote_kind == "folder":
+                published = (
+                    await session.execute(
+                        select(SourceFolderPublication, SourceSyncObservation.run_id)
+                        .join(CatalogEntry, CatalogEntry.id == SourceFolderPublication.local_folder_id)
+                        .join(
+                            SourceSyncObservation,
+                            SourceSyncObservation.id == SourceFolderPublication.observation_id,
+                        )
+                        .where(
+                            SourceFolderPublication.tenant_id == run.tenant_id,
+                            SourceFolderPublication.object_id == origin.id,
+                            SourceFolderPublication.work_id == work.id,
+                            CatalogEntry.status == "ready",
+                            CatalogEntry.mutation_revision == SourceFolderPublication.canonical_revision,
+                            SourceFolderPublication.canonical_sha256 == origin.published_sha256,
+                        )
+                        .with_for_update(of=CatalogEntry)
+                    )
+                ).one_or_none()
+                if (
+                    published is None
+                    or str(published[0].canonical_revision) != origin.published_local_revision
+                ):
+                    return "incomplete"
+                outcome, changed = "synchronized_folder", published[1] == run.id
+            if outcome is None:
+                # Removed work requires an acknowledged archival vector, beyond source revocation.
+                return "incomplete"
+            session.add(
+                SourceSyncCompletionEvidence(
+                    tenant_id=run.tenant_id,
+                    mapping_id=run.mapping_id,
+                    run_id=run.id,
+                    work_id=work.id,
+                    object_id=work.object_id,
+                    generation=work.generation,
+                    evidence_version=evidence_version,
+                    processing_resolution_id=resolution_id,
+                    resolution_sha256=resolution_sha256,
+                    attempt_id=attempt,
+                    published_native_version_id=origin.published_native_version_id if attempt else None,
+                    published_local_revision=origin.published_local_revision
+                    if outcome != "skipped"
+                    else None,
+                    published_sha256=origin.published_sha256 if outcome != "skipped" else None,
+                    outcome=outcome,
+                    changed=changed,
+                )
+            )
+        await session.flush()
+        return "more" if len(rows) > 100 else "complete"
 
     async def finish(self, lease: SourceRunLease, *, capture: SyncAuthorityCapture | None = None, at=None):
         """Settle known work and retire only an authoritative complete enumeration.
@@ -90,6 +219,8 @@ class SourceRunRepository(Repository[SourceSyncRun, str]):
             .with_for_update()
             .execution_options(populate_existing=True)
         )
+        if current is None:
+            raise lost()
         cancelled = run.cancel_requested_at is not None or mapping.status == "retired"
         work_filter = (
             SourceSyncWork.tenant_id == lease.tenant_id,
@@ -112,6 +243,8 @@ class SourceRunRepository(Repository[SourceSyncRun, str]):
                 )
             ).all()
         )
+        if not cancelled and counts.get("admitted") and "intake_capacity" in run.counters_json:
+            counts["intake_capacity"] = run.counters_json["intake_capacity"]
         run.counters_json, run.updated_at = counts, now
         if counts.get("processing", 0):
             run.status = "reconciling"
@@ -211,7 +344,7 @@ class SourceRunRepository(Repository[SourceSyncRun, str]):
                         )
                     )
                 run.page_sequence = page
-                selected = MappingReviewInput.model_validate(policy.policy_json["request"])
+                selected = parse_mapping_policy(policy.policy_json["request"])
                 if selected.removal_policy == "pause_for_review":
                     mapping.status, current.enabled, current.next_run_at = "paused", False, None
                     current.revision += 1
@@ -228,6 +361,26 @@ class SourceRunRepository(Repository[SourceSyncRun, str]):
                 run.counters_json = counts
                 if len(missing) > 100:
                     return False
+        qualification = None
+        completion_changed = False
+        if not cancelled and run.processing_revision is not None:
+            if capture is None or capture.processing_revision != run.processing_revision:
+                raise lost()
+            qualification = await self._completion_batch(run, mapping)
+            if qualification == "more":
+                return False
+            if qualification == "complete":
+                completion_changed = await session.scalar(
+                    select(
+                        exists().where(
+                            SourceSyncCompletionEvidence.tenant_id == run.tenant_id,
+                            SourceSyncCompletionEvidence.mapping_id == mapping.id,
+                            SourceSyncCompletionEvidence.run_id == run.id,
+                            SourceSyncCompletionEvidence.changed.is_(True),
+                        )
+                    )
+                )
+        if not cancelled:
             current.last_complete_scan_generation = run.scan_generation
             current.cursor_ciphertext = run.cursor_ciphertext
             current.revision += 1
@@ -238,10 +391,20 @@ class SourceRunRepository(Repository[SourceSyncRun, str]):
             "cancelled"
             if cancelled
             else "partial"
-            if counts.get("failed", 0) or counts.get("conflict", 0)
+            if counts.get("failed", 0) or counts.get("conflict", 0) or qualification == "incomplete"
             else "succeeded"
         )
         run.finished_at, run.updated_at = now, now
+        if qualification is not None:
+            run.source_checked_at, run.source_check_kind = now, "full"
+            current.last_complete_check_run_id = run.id
+            if qualification == "complete":
+                run.completion_outcome = "changes_applied" if completion_changed else "no_changes"
+                policy = await session.get(SourceMappingPolicy, run.policy_id)
+                if policy is None:
+                    raise lost()
+                run.completion_evidence_version = policy.schema_version
+                current.last_successful_sync_run_id = run.id
         job.status = "cancelled" if cancelled else "succeeded"
         job.result, job.progress, job.error = {"run_id": run.id, "status": run.status}, 100, None
         job.worker_id, job.lease_until, job.updated_at = None, None, now

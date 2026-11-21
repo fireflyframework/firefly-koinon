@@ -10,32 +10,31 @@ from dataclasses import asdict, dataclass
 
 from pyfly.container import service
 from pyfly.kernel import ConflictException
-from sqlalchemy import select
 
-from koinon.catalog.entities import CatalogEntry
-from koinon.integrations.content_sources.browse import PersonalSourceBrowser
 from koinon.integrations.content_sources.dtos import RemoteItem, SourceScope
 from koinon.integrations.content_sources.errors import SourceError
-from koinon.integrations.content_sources.google_drive import _EXPORTS
-from koinon.integrations.content_sources.import_entities import SourceImportAttempt
+from koinon.integrations.content_sources.export_formats import export_format, requires_export
+from koinon.integrations.content_sources.file_processing import (
+    FileProcessingChoice,
+    RoutingCapabilities,
+    resolve_file_processing,
+)
 from koinon.integrations.content_sources.lifecycle import SourceConnectionService, _no_remote_unit
 from koinon.integrations.content_sources.mapping_ancestry import FolderAncestry
 from koinon.integrations.content_sources.mapping_dtos import MappingReviewInput
-from koinon.integrations.content_sources.mapping_entities import SourceObject
-from koinon.integrations.content_sources.publication_baselines import SourcePublicationBaselines
+from koinon.integrations.content_sources.mapping_preview_port import MappingPreviewRecords
+from koinon.integrations.content_sources.mapping_v2_dtos import (
+    AcceptedFolderMappingPolicy,
+    current_folder_processing,
+)
+from koinon.integrations.content_sources.processing_presentation import SourceProcessing
+from koinon.integrations.content_sources.provider_ports import ContentSourceFactory
 from koinon.integrations.content_sources.reader_access import _OperationToken
-from koinon.integrations.content_sources.sync_entities import SourceFolderBinding, SourceImportedAsset
 from koinon.integrations.content_sources.sync_walk import walk_page
 from koinon.knowledge.bulk.authority import BulkAuthority
 from koinon.knowledge.bulk.dtos import FileManifestItem
 from koinon.knowledge.bulk.upload_formats import upload_formats
 from koinon.security.authority import primary_authority
-
-_EXTENSIONS = {
-    "application/vnd.google-apps.document": ".docx",
-    "application/vnd.google-apps.spreadsheet": ".xlsx",
-    "application/vnd.google-apps.presentation": ".pptx",
-}
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,10 +44,34 @@ class ImportChoice:
     reason: str | None
 
 
-def import_choice(item: RemoteItem, policy: MappingReviewInput, available: set[str]) -> ImportChoice:
-    extension = _EXTENSIONS.get(item.mime_type)
+def import_choice(
+    item: RemoteItem,
+    policy: MappingReviewInput | AcceptedFolderMappingPolicy,
+    available: set[str] | RoutingCapabilities,
+) -> ImportChoice | FileProcessingChoice:
+    if isinstance(policy, AcceptedFolderMappingPolicy):
+        if not isinstance(available, RoutingCapabilities):
+            raise ValueError("Folder preview requires current routing capabilities")
+        if item.kind != "folder":
+            return resolve_file_processing(item, policy.processing_policy, available)
+        reason = (
+            "SOURCE_FORMAT_UNSUPPORTED"
+            if item.version is None
+            else ("SOURCE_HIERARCHY_FLATTENED" if policy.hierarchy == "flatten" else None)
+        )
+        try:
+            FileManifestItem.plain_filename(item.name)
+            if not 1 <= len(item.name) <= 255:
+                raise ValueError
+        except ValueError:
+            reason = "SOURCE_NAME_UNSUPPORTED"
+        return ImportChoice(item.name, None, reason)
+    if not isinstance(available, set):
+        raise ValueError("Legacy preview requires its mode's available extensions")
+    representation = export_format(item)
+    extension = representation.extension if representation else None
     filename = item.name + extension if extension and not item.name.lower().endswith(extension) else item.name
-    export_mime = _EXPORTS.get(item.mime_type)
+    export_mime = representation.export_mime if representation else None
     reason = None
     try:
         FileManifestItem.plain_filename(filename)
@@ -59,19 +82,33 @@ def import_choice(item: RemoteItem, policy: MappingReviewInput, available: set[s
     if reason is None:
         if item.kind == "folder" and item.version is not None:
             reason = "SOURCE_HIERARCHY_FLATTENED" if policy.hierarchy == "flatten" else None
-        elif item.kind != "file" or item.version is None:
+        elif (
+            item.kind != "file" or item.version is None or (requires_export(item) and representation is None)
+        ):
             reason = "SOURCE_FORMAT_UNSUPPORTED"
         elif item.can_download is False:
             reason = "SOURCE_DOWNLOAD_DENIED"
-        elif not any(filename.lower().endswith(ext) for ext in policy.formats):
-            reason = "SOURCE_FORMAT_UNSELECTED"
         elif not any(filename.lower().endswith(ext) for ext in available):
             reason = "SOURCE_PARSER_UNAVAILABLE"
+        elif not any(filename.lower().endswith(ext) for ext in policy.formats):
+            reason = "SOURCE_FORMAT_UNSELECTED"
     return ImportChoice(filename, export_mime, reason)
 
 
 def source_name_key(name: str) -> str:
     return unicodedata.normalize("NFC", name.strip()).casefold()
+
+
+def preserve_native_kind(item, domain):
+    """A proposed route cannot replace an existing native object of another kind."""
+    previous = {"canon": "document", "structured": "dataset"}.get(domain)
+    if item.get("resolved_mode") is not None and item["resolved_mode"] != previous:
+        item.update(
+            reason="SOURCE_PROCESSING_KIND_CHANGED",
+            resolved_mode=None,
+            processing_revision=None,
+            collision="local_edit",
+        )
 
 
 def preview_collisions(entries, hierarchy):
@@ -122,12 +159,24 @@ class CapturedPreview:
 @service(name="content_sources.mapping_preview")
 class SourceMappingPreview:
     def __init__(
-        self, authority: BulkAuthority, connections: SourceConnectionService, browser: PersonalSourceBrowser
+        self,
+        authority: BulkAuthority,
+        connections: SourceConnectionService,
+        browser: ContentSourceFactory,
+        records: MappingPreviewRecords,
+        processing: SourceProcessing | None = None,
     ):
         self.authority, self.connections, self.browser = authority, connections, browser
+        self.records = records
+        self.processing = processing
 
     async def capture(
-        self, actor: str, tenant: str, request: MappingReviewInput, *, mapping_id=None
+        self,
+        actor: str,
+        tenant: str,
+        request: MappingReviewInput | AcceptedFolderMappingPolicy,
+        *,
+        mapping_id=None,
     ) -> CapturedPreview:
         _no_remote_unit()
         await self.authority.catalog._refresh_managed_memberships(actor)
@@ -139,15 +188,22 @@ class SourceMappingPreview:
             raise SourceError("reconnect_required")
         grant = await self.connections.read_grant(actor, tenant, request.connection_id, account)
         scope = SourceScope(account, request.drive_id)
-        available = available_extensions(request.mode)
+        folder_policy = isinstance(request, AcceptedFolderMappingPolicy)
+        available = (
+            current_folder_processing(self.processing)
+            if isinstance(request, AcceptedFolderMappingPolicy)
+            else available_extensions(request.mode)
+        )
         entries, complete, state = [], False, None
         names = {}
         try:
             async with (
                 asyncio.timeout(120),
-                self.browser._source(scope, _OperationToken(account, grant.token)) as adapter,
+                self.browser.source(scope, _OperationToken(account, grant.token)) as adapter,
             ):
                 before = await FolderAncestry(adapter, scope).capture((request.root_id,))
+                if folder_policy and before.root_kind(request.root_id) != "folder":
+                    raise ConflictException("Select a source folder.", code="SOURCE_INVALID_SELECTION")
                 observed = []
                 for _ in range(10):
                     page = await walk_page(
@@ -179,6 +235,15 @@ class SourceMappingPreview:
                                     choice.filename,
                                 ],
                                 "size_bytes": item.size_bytes,
+                                **(
+                                    {
+                                        "resolved_mode": getattr(choice, "mode", None),
+                                        "resolved_format": getattr(choice, "format", None),
+                                        "processing_revision": getattr(choice, "processor_revision", None),
+                                    }
+                                    if folder_policy
+                                    else {}
+                                ),
                             }
                         )
                         observed.append(item)
@@ -218,65 +283,11 @@ class SourceMappingPreview:
     async def local_conflicts(self, actor, tenant, request, entries, *, mapping_id=None):
         """Check the bounded proposed namespace under canonical authority and its tenant lock."""
         source_preview_paths(entries, request.hierarchy)
-        session = self.authority.records._require_session()
-        folders, origins, sources = {}, {}, {}
-        if mapping_id is not None:
-            relevant = {identifier for item in entries for identifier in (*item["ancestry"], item["item_id"])}
-            folders = {
-                row.remote_folder_id: row.local_folder_id
-                for row in (
-                    await session.scalars(
-                        select(SourceFolderBinding).where(
-                            SourceFolderBinding.tenant_id == tenant,
-                            SourceFolderBinding.mapping_id == mapping_id,
-                            SourceFolderBinding.remote_folder_id.in_(relevant),
-                        )
-                    )
-                ).all()
-            }
-            origins = {
-                row.item_id: row
-                for row in (
-                    await session.scalars(
-                        select(SourceObject).where(
-                            SourceObject.tenant_id == tenant,
-                            SourceObject.mapping_id == mapping_id,
-                            SourceObject.item_id.in_([item["item_id"] for item in entries]),
-                        )
-                    )
-                ).all()
-            }
-            sources = dict(
-                (
-                    await session.execute(
-                        select(SourceImportAttempt.object_id, SourceImportedAsset.source_id)
-                        .join(
-                            SourceImportedAsset,
-                            SourceImportedAsset.initial_attempt_id == SourceImportAttempt.id,
-                        )
-                        .where(
-                            SourceImportAttempt.tenant_id == tenant,
-                            SourceImportAttempt.mapping_id == mapping_id,
-                            SourceImportAttempt.object_id.in_([origin.id for origin in origins.values()]),
-                        )
-                    )
-                ).all()
-            )
-        parents = {request.destination.parent_id, *folders.values()}
-        siblings = (
-            await session.execute(
-                select(
-                    CatalogEntry.id,
-                    CatalogEntry.parent_id,
-                    CatalogEntry.name,
-                    CatalogEntry.mutation_revision,
-                )
-                .where(CatalogEntry.tenant_id == tenant, CatalogEntry.parent_id.in_(parents))
-                .limit(100001)
-            )
-        ).all()
-        if len(siblings) > 100000:
-            raise SourceError("size_exceeded")
+        item_ids = {item["item_id"] for item in entries}
+        folder_ids = item_ids.union(parent for item in entries for parent in item["ancestry"])
+        folders, origins, sources, siblings = await self.records.namespace(
+            tenant, mapping_id, request.destination.parent_id, item_ids, folder_ids
+        )
         indexed = {}
         for sibling in siblings:
             indexed.setdefault((sibling.parent_id, source_name_key(sibling.name)), []).append(sibling)
@@ -291,7 +302,7 @@ class SourceMappingPreview:
             parent = (
                 request.destination.parent_id
                 if selected_file or request.hierarchy == "flatten" or remote_parent == request.root_id
-                else folders.get(remote_parent)
+                else folders.get(item["ancestry"][-1])
             )
             if parent is None:
                 continue
@@ -304,11 +315,17 @@ class SourceMappingPreview:
                 else None
             )
             if origin is not None and owned is not None and item["kind"] == "file":
+                if mapping_id is None:
+                    raise SourceError("scope_mismatch")
                 try:
-                    await SourcePublicationBaselines(session).current_origin(
-                        tenant, mapping_id,
-                        (request.destination.workspace_id, request.destination.project_id), origin,
+                    domain = await self.records.current_domain(
+                        tenant,
+                        mapping_id,
+                        (request.destination.workspace_id, request.destination.project_id),
+                        origin,
                     )
+                    if getattr(request, "schema_version", 1) == 2:
+                        preserve_native_kind(item, domain)
                 except ConflictException:
                     item["collision"] = "local_edit"
             for sibling in indexed.get((parent, source_name_key(item["filename"])), ()):
@@ -319,7 +336,8 @@ class SourceMappingPreview:
                 if sibling.id != owned:
                     item["collision"] = "destination_name"
                 elif (
-                    origin is not None and item["kind"] == "folder"
+                    origin is not None
+                    and item["kind"] == "folder"
                     and origin.published_local_revision != str(sibling.mutation_revision)
                 ):
                     item["collision"] = "local_edit"

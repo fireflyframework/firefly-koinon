@@ -14,58 +14,14 @@ def partition_material(rows, values, current_evidence=()):
     by_tag = {}
     for item in rows:
         by_tag.setdefault(item[0], []).append(item)
-    entries = {item[1]: item for item in by_tag.get("entry", [])}
     if any(item[1] not in {"true", "True", "1"} for item in by_tag.get("result_budget", [])):
         raise AccessDenied("Request a smaller conversation page", code="MEMORY_PAGE_TOO_WIDE")
     if any(item[2] not in {"true", "True", "1"} for item in by_tag.get("capture_check", [])):
         raise AccessDenied("Conversation changed before delivery", code="MEMORY_UNAVAILABLE")
     current_sha256 = current_material(by_tag, current_evidence) if current_evidence else None
     output = {"__current__": MemoryAuthorityStamp("", "", {}, current_sha256)} if current_evidence else {}
-    shared = {"deployment", "org_policy", "membership"}
     for value in values:
-        runs = {ref.run_id for ref in value.dependencies}
-        results = {pin.id for ref in value.dependencies for pin in ref.result_pins}
-        generations = {ref.generation_id for ref in value.dependencies if ref.generation_id}
-        threads = {value.thread_id, *(ref.thread_id for ref in value.dependencies)}
-        messages = {key for ref in value.dependencies for key in (ref.user_message_id, ref.answer_message_id)}
-        assets = set(value.asset_ids)
-        roots = [item for item in by_tag.get("curated_root", []) if item[3] in assets]
-        ancestry = assets | {item[5] for item in roots}
-        for _ in range(16):
-            expanded = ancestry | {entries[key][5] for key in ancestry if key in entries and entries[key][5]}
-            if expanded == ancestry:
-                break
-            ancestry = expanded
-        tokens = {value.origin_token_id, *(ref.origin_token_id for ref in value.dependencies)}
-        tokens.update(item[2] for item in by_tag.get("target_origin", []) if item[1] == value.run_id)
-        tokens.update(item[5] for item in by_tag.get("result", []) if item[2] in runs)
-        token_rows = [item for item in by_tag.get("token", []) if item[1] in tokens]
-        apps = {item[5] for item in token_rows if item[5]}
-        app_rows = [item for item in by_tag.get("application", []) if item[1] in apps]
-        clients = {item[3] for item in app_rows}
-        allowed = {
-            "target_origin": lambda item, run=value.run_id: item[1] == run,
-            "thread": lambda item, captured=threads: item[1] in captured,
-            "thread_private": lambda item, captured=threads: item[1] in captured,
-            "folder": lambda item, folder=value.folder_id: item[1] == folder,
-            "run": lambda item, captured=runs: item[1] in captured,
-            "message": lambda item, captured=messages: item[1] in captured,
-            "result": lambda item, captured=results: item[1] in captured,
-            "manifest": lambda item, captured=generations: item[1] in captured,
-            "entry": lambda item, captured=ancestry: item[1] in captured,
-            "binding": lambda item, captured=ancestry: item[3] in captured,
-            "curated_state": lambda item, captured=assets: item[1] in captured,
-            "curated_root": lambda item, captured=assets: item[3] in captured,
-            "token": lambda item, captured=tokens: item[1] in captured,
-            "application": lambda item, captured=apps: item[1] in captured,
-            "registration": lambda item, captured=clients: item[3] in captured,
-        }
-        origin = [
-            item
-            for tag, items in by_tag.items()
-            for item in items
-            if tag in shared or tag in allowed and allowed[tag](item)
-        ]
+        origin = _origin_material(by_tag, value)
         callers = [item for tag, items in by_tag.items() if tag.startswith("caller/") for item in items]
         output[value.generation_id] = MemoryAuthorityStamp(
             material_digest(origin),
@@ -74,6 +30,75 @@ def partition_material(rows, values, current_evidence=()):
             current_sha256,
         )
     return output
+
+
+def origin_material(rows, value):
+    """Return the original canonical origin partition for trusted translation.
+
+    This selects the same rows used by ordinary authority stamps. It never
+    authorizes the caller, and protected row values belong only in trusted capture.
+    """
+    by_tag = {}
+    for item in rows:
+        by_tag.setdefault(item[0], []).append(item)
+    return tuple(_origin_material(by_tag, value))
+
+
+def _complete_ancestry(rows, assets, tenant_id):
+    entries = {item[1]: item for item in rows.get("entry", [])}
+    roots = [item for item in rows.get("curated_root", []) if item[3] in assets]
+    ancestry = set()
+    for initial in assets | {item[5] for item in roots}:
+        key, seen = initial, set()
+        while key is not None:
+            entry = entries.get(key)
+            if key in seen or len(seen) > 16 or entry is None or entry[2] != tenant_id:
+                raise AccessDenied("Memory catalog ancestry is incomplete", code="MEMORY_UNAVAILABLE")
+            seen.add(key)
+            ancestry.add(key)
+            key = entry[5]
+    return ancestry
+
+
+def _origin_material(by_tag, value):
+    runs = {ref.run_id for ref in value.dependencies}
+    results = {pin.id for ref in value.dependencies for pin in ref.result_pins}
+    generations = {ref.generation_id for ref in value.dependencies if ref.generation_id}
+    threads = {value.thread_id, *(ref.thread_id for ref in value.dependencies)}
+    messages = {key for ref in value.dependencies for key in (ref.user_message_id, ref.answer_message_id)}
+    assets = set(value.asset_ids)
+    ancestry = _complete_ancestry(by_tag, assets, value.tenant_id)
+    tokens = {value.origin_token_id, *(ref.origin_token_id for ref in value.dependencies)}
+    tokens.update(item[2] for item in by_tag.get("target_origin", []) if item[1] == value.run_id)
+    tokens.update(item[5] for item in by_tag.get("result", []) if item[2] in runs)
+    token_rows = [item for item in by_tag.get("token", []) if item[1] in tokens]
+    apps = {item[5] for item in token_rows if item[5]}
+    app_rows = [item for item in by_tag.get("application", []) if item[1] in apps]
+    clients = {item[3] for item in app_rows}
+    allowed = {
+        "target_origin": lambda item: item[1] == value.run_id,
+        "thread": lambda item: item[1] in threads,
+        "thread_private": lambda item: item[1] in threads,
+        "folder": lambda item: item[1] == value.folder_id,
+        "run": lambda item: item[1] in runs,
+        "message": lambda item: item[1] in messages,
+        "result": lambda item: item[1] in results,
+        "manifest": lambda item: item[1] in generations,
+        "entry": lambda item: item[1] in ancestry,
+        "binding": lambda item: item[3] in ancestry,
+        "curated_state": lambda item: item[1] in assets,
+        "curated_root": lambda item: item[3] in assets,
+        "token": lambda item: item[1] in tokens,
+        "application": lambda item: item[1] in apps,
+        "registration": lambda item: item[3] in clients,
+    }
+    shared = {"deployment", "org_policy", "membership"}
+    return [
+        item
+        for tag, items in by_tag.items()
+        for item in items
+        if tag in shared or tag in allowed and allowed[tag](item)
+    ]
 
 
 def source_availability(value, rows):

@@ -87,6 +87,74 @@ async function mount<T>(
 }
 describe('source interface behavior', () => {
   beforeEach(() => sessionStorage.clear());
+  it('rechecks a paused folder before showing the processing upgrade and preserves an active or single-file mapping', async () => {
+    let status = 'paused',
+      compatibility = 'legacy_single_mode';
+    const policy = {
+      schema_version: 1,
+      mode: 'document',
+      formats: ['.pdf'],
+      excluded_ids: [],
+      connection_id: 'account',
+      drive_id: 'drive',
+      root_id: 'root',
+      recursive: true,
+      hierarchy: 'preserve',
+      removal_policy: 'pause_for_review',
+      schedule: { kind: 'manual' },
+      destination: { workspace_id: 'space', project_id: 'project', parent_id: 'folder' },
+    };
+    const writes: string[] = [];
+    const { fixture, root } = await mount(KoinonSynchronizationPage, async (method, path) => {
+      if (method !== 'GET') writes.push(path);
+      if (path.endsWith('/capabilities'))
+        return { ...capabilities, synchronization_available: true };
+      if (path.endsWith('/mappings/mapping'))
+        return {
+          id: 'mapping',
+          revision: 3,
+          policy_revision: 3,
+          latest_review_revision: 3,
+          control_revision: 5,
+          connection_id: 'account',
+          policy,
+          status,
+          compatibility,
+          can_resume: status === 'paused',
+          can_sync: false,
+          can_pause: status === 'active',
+          can_retire: true,
+          presentation: {
+            source_root: { name: 'Research', relative_path: [] },
+            destination: { segments: [] },
+            unavailable_reason: null,
+          },
+        };
+      return { items: path.endsWith('/connections') ? [account] : [], next_cursor: null };
+    });
+    const page = fixture.componentInstance;
+    const update = () =>
+      Array.from(root.querySelectorAll('button')).find(
+        (b) => b.textContent.trim() === 'Review file processing',
+      );
+    page.open('mapping');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(update()).toBeDefined();
+    status = 'active';
+    update()!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(page.screen()).toBe('detail');
+    expect(update()).toBeUndefined();
+    status = 'paused';
+    compatibility = 'legacy_file';
+    page.open('mapping');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(update()).toBeUndefined();
+    expect(writes).toEqual([]);
+  });
   it('keeps new folder setup unavailable when no folder processors are configured', async () => {
     const { fixture, root } = await mount(KoinonSynchronizationPage, async (_method, path) =>
       path.endsWith('capabilities')
@@ -792,6 +860,94 @@ describe('source interface behavior', () => {
       vi.useRealTimers();
     }
   });
+  it('explains intake capacity in run history and updates the selected run in both languages', async () => {
+    const run = (id: string, counters?: Record<string, number>) => ({
+      id,
+      mapping_id: 'mapping',
+      status: 'running',
+      created_at: '2026-11-01T10:00:00Z',
+      enumeration_complete: true,
+      counters,
+    });
+    const history = [
+      run('retained', { BULK_RETAINED_ITEM_LIMIT: 1, capacity_used: 17, capacity_limit: 20 }),
+      run('history-without-counts', { BULK_HISTORY_LIMIT: 1 }),
+      run('active', { BULK_BATCH_LIMIT: 1, capacity_used: 0, capacity_limit: 2 }),
+      run('older'),
+      run('storage', { BULK_QUOTA_EXCEEDED: 1, capacity_used: 2, capacity_limit: 3 }),
+      run('batch-history', { BULK_HISTORY_LIMIT: 1, capacity_used: 7, capacity_limit: 10 }),
+    ];
+    let retained = history[0];
+    const { fixture, root } = await mount(KoinonSynchronizationPage, async (_method, path) => {
+      if (path.endsWith('capabilities'))
+        return { ...capabilities, synchronization_available: true };
+      if (path.endsWith('/mappings/mapping'))
+        return {
+          id: 'mapping',
+          connection_id: 'account',
+          status: 'active',
+          presentation: { source_root: { name: 'Policies' }, destination: { segments: [] } },
+          policy: {
+            hierarchy: 'preserve',
+            mode: 'document',
+            formats: ['.pdf'],
+            schedule: { kind: 'manual' },
+          },
+        };
+      if (path.endsWith('/mappings/mapping/runs')) return { items: history, next_cursor: null };
+      if (path.endsWith('/runs/retained')) return retained;
+      if (path.endsWith('/runs/older')) return history[3];
+      return { items: path.endsWith('/connections') ? [account] : [], next_cursor: null };
+    });
+    fixture.componentInstance.open('mapping');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const rows = Array.from(root.querySelectorAll<HTMLButtonElement>('button'))
+      .filter((button) => button.textContent.trim() === 'View run')
+      .map((button) => button.closest('.source-row')!);
+    expect(rows[0].textContent).toContain(
+      'Ask an administrator to review the retained item limit.',
+    );
+    expect(rows[0].textContent).toContain('Retained files: 17 of 20');
+    expect(rows[1].textContent).toContain(
+      'Batch history is full. Ask an administrator to review the recorded batches.',
+    );
+    expect(rows[1].textContent).not.toMatch(/undefined|NaN| of /);
+    expect(rows[2].textContent).toContain('Wait for active imports to finish');
+    expect(rows[2].textContent).toContain('Active batches: 0 of 2');
+    expect(rows[3].textContent).not.toMatch(/limit|Wait for|undefined/i);
+    expect(rows[4].textContent).toContain('Storage used: 2 of 3 bytes');
+    expect(rows[5].textContent).toContain('Batch history slots used: 7 of 10');
+    rows[0].querySelector('button')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const detail = root.querySelector('section[aria-label="Run details"]')!;
+    expect(detail.querySelector('[role="status"]')?.textContent).toContain('17 of 20');
+    TestBed.inject(KoinonI18n).apply({
+      locale: 'es-ES',
+      time_zone: 'UTC',
+      response_language: 'es',
+    });
+    fixture.detectChanges();
+    expect(detail.textContent).toContain(
+      'Pide a un administrador que revise el límite de elementos conservados.',
+    );
+    expect(detail.textContent).toContain('Archivos conservados: 17 de 20');
+    expect(rows[2].textContent).toContain('Lotes activos: 0 de 2');
+    expect(rows[4].textContent).toContain('Almacenamiento utilizado: 2 de 3 bytes');
+    expect(rows[5].textContent).toContain('Plazas ocupadas en el historial de lotes: 7 de 10');
+    expect(rows[1].textContent).toContain(
+      'El historial de lotes está lleno. Pide a un administrador que revise los lotes registrados.',
+    );
+    expect(rows[1].textContent).not.toContain('Plazas ocupadas');
+    expect(rows[2].textContent).toContain('Espera a que terminen las importaciones activas');
+    expect(root.textContent).not.toContain('BULK_');
+    retained = run('retained', {});
+    await fixture.componentInstance.state.openRun('retained');
+    await fixture.componentInstance.state.openRun('older');
+    fixture.detectChanges();
+    expect(rows[0].textContent).not.toContain('límite');
+  });
   it('shows authorized run reasons and finish time before history and clears them on access loss', async () => {
     const { fixture, root, f } = await mount(KoinonSynchronizationPage, async (_method, path) => {
       if (path.endsWith('capabilities'))
@@ -916,6 +1072,112 @@ describe('source interface behavior', () => {
     expect(root.textContent).not.toContain('published-report');
     expect(root.textContent).not.toContain('List.xlsx');
   });
+  it.each([
+    {
+      reason: 'SOURCE_INVALID_SELECTION',
+      folder: [
+        'Choose a source folder your connected account can access.',
+        'Elige una carpeta de origen a la que tenga acceso tu cuenta conectada.',
+      ],
+      retained: [
+        'Check that your connected account can still access the original source.',
+        'Comprueba que tu cuenta conectada siga teniendo acceso al origen original.',
+      ],
+    },
+    {
+      reason: 'SOURCE_SCAN_LIMIT_EXCEEDED',
+      folder: [
+        'This folder exceeds the preparation limit. Choose a smaller subfolder.',
+        'Esta carpeta supera el límite de preparación. Elige una subcarpeta más pequeña.',
+      ],
+      retained: [
+        'This selection exceeds the preparation limit. Ask an administrator to review the limit.',
+        'Esta selección supera el límite de preparación. Pide a un administrador que revise el límite.',
+      ],
+    },
+  ])(
+    'shows actionable recovery for a new folder and a retained file when preparation reports $reason',
+    async ({ reason, folder, retained }) => {
+      const destination = { workspace_id: 'space', project_id: 'project', parent_id: 'folder' };
+      const { fixture, root } = await mount(KoinonSynchronizationPage, async (_method, path) => {
+        if (path.endsWith('/capabilities'))
+          return { ...capabilities, synchronization_available: true };
+        if (path.endsWith('/mappings/mapping'))
+          return {
+            id: 'mapping',
+            compatibility: 'legacy_file',
+            latest_review_revision: 1,
+            policy: {
+              schema_version: 1,
+              connection_id: 'account',
+              drive_id: 'drive',
+              root_id: 'file',
+              mode: 'document',
+              formats: ['.pdf'],
+              recursive: false,
+              hierarchy: 'preserve',
+              excluded_ids: [],
+              destination,
+              removal_policy: 'pause_for_review',
+              schedule: { kind: 'manual' },
+            },
+            presentation: {
+              source_root: { name: 'Report.pdf', relative_path: [] },
+              destination: { segments: [] },
+            },
+          };
+        if (path.endsWith('/mapping-validations'))
+          return {
+            validation_id: 'validation',
+            revision: 1,
+            state: 'blocked',
+            reason_code: reason,
+            expires_at: '2099-01-01T00:00:00Z',
+            enumeration_complete: false,
+            continuation_token: null,
+          };
+        return { items: path.endsWith('/connections') ? [account] : [], next_cursor: null };
+      });
+      const page = fixture.componentInstance;
+      const checkGuidance = async (messages: string[]) => {
+        page.prepareReview();
+        await fixture.whenStable();
+        for (const [index, locale] of ['en-US', 'es-ES'].entries()) {
+          TestBed.inject(KoinonI18n).apply({
+            locale,
+            time_zone: 'UTC',
+            response_language: index ? 'es' : 'en',
+          });
+          fixture.detectChanges();
+          expect(root.querySelector('.wizard-main')?.textContent).toContain(messages[index]);
+        }
+      };
+      page.begin();
+      page.chooseAccount('account');
+      page.chooseSource({
+        driveId: 'drive',
+        root: {
+          item_id: 'root',
+          name: 'Reports',
+          kind: 'folder',
+          version: 'v1',
+          size_bytes: null,
+          mime_type: 'folder',
+          parents: [],
+          can_download: null,
+          modified_at: null,
+        },
+        excluded: [],
+      });
+      page.destination.set(destination);
+      await checkGuidance(folder);
+      page.open('mapping');
+      await fixture.whenStable();
+      page.edit();
+      await fixture.whenStable();
+      await checkGuidance(retained);
+    },
+  );
   it('disambiguates wizard accounts and explains installation processing separately from preparation limits', async () => {
     const { fixture, root } = await mount(KoinonSynchronizationPage, async (_method, path) =>
       path.endsWith('capabilities')

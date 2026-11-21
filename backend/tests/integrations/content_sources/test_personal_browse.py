@@ -42,7 +42,7 @@ async def test_personal_browse_uses_reader_grant_and_opaque_bound_continuation(l
         ) as adapter:
             yield adapter
 
-    monkeypatch.setattr(browser, "_discovery", discovery)
+    monkeypatch.setattr(browser.providers, "discovery", discovery)
     page = await browser.drives("issuer|alice", "tenant", start.connection_id)
     assert page.items[0].id == "drive"
     assert page.next_cursor and "private-provider-cursor" not in page.next_cursor
@@ -83,7 +83,7 @@ async def test_disconnect_during_remote_browse_suppresses_returned_metadata(life
         ) as adapter:
             yield adapter
 
-    monkeypatch.setattr(browser, "_discovery", discovery)
+    monkeypatch.setattr(browser.providers, "discovery", discovery)
     with pytest.raises(SourceError):
         await browser.drives("issuer|alice", "tenant", start.connection_id)
 
@@ -128,7 +128,7 @@ async def test_revised_credentials_invalidate_browse_metadata_and_old_cursor(
         ) as adapter:
             yield adapter
 
-    monkeypatch.setattr(browser, "_discovery", discovery)
+    monkeypatch.setattr(browser.providers, "discovery", discovery)
     if during_read:
         with pytest.raises(SourceError):
             await browser.drives("issuer|alice", "tenant", start.connection_id)

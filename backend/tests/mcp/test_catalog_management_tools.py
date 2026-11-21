@@ -3,9 +3,6 @@
 import asyncio
 
 import pytest
-from http_fixtures import ISSUER, bearer
-from http_fixtures import client as client
-from http_fixtures import oauth_client as oauth_client
 from starlette.applications import Starlette
 from starlette.responses import JSONResponse
 from starlette.routing import Route
@@ -15,6 +12,9 @@ from test_mcp_server import protocol, settings
 
 from koinon.catalog.repositories import MembershipRepository
 from koinon.mcp.server import create_mcp_server
+from tests.mcp.http_fixtures import ISSUER, bearer
+from tests.mcp.http_fixtures import client as client
+from tests.mcp.http_fixtures import oauth_client as oauth_client
 
 
 def create(client, kind, parent, name="Folder"):

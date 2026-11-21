@@ -168,6 +168,7 @@ class DocumentLineage:
                         "This operation already admitted different document content",
                         code="DOCUMENT_OPERATION_CONFLICT",
                     )
+                await session.claim_source(scope, previous["source_id"])
                 current = await session.first(
                     LineageQuery(
                         "head",
@@ -198,9 +199,7 @@ class DocumentLineage:
                         )
                 await self._verified(artifact, content_size, read_content=False)
                 return self._admission(previous, artifact)
-            head = await session.first(
-                LineageQuery("head", scope, lock="update", equal={"logical_key": logical_key})
-            )
+            head = await session.first(LineageQuery("head", scope, equal={"logical_key": logical_key}))
             if head is not None and source_id is not None and head["source_id"] != source_id:
                 raise ConflictException("Logical document binding changed", code="DOCUMENT_BINDING_CONFLICT")
             if head is not None and source_id is None:
@@ -208,6 +207,11 @@ class DocumentLineage:
                     "This logical document already has an admission; use its reviewed operation",
                     code="DOCUMENT_OPERATION_CONFLICT",
                 )
+            identifier = source_id or str(uuid4())
+            await session.claim_source(scope, identifier)
+            head = await session.first(LineageQuery(
+                "head", scope, source_id=identifier, lock="update", equal={"logical_key": logical_key}
+            ))
             if source_id is not None:
                 observed = (head["version_id"], head["extraction_id"]) if head else (None, None)
                 wanted = (expected_source_version_id, expected_extraction_id)
@@ -216,7 +220,6 @@ class DocumentLineage:
                         "Document version or extraction changed before raw admission",
                         code="DOCUMENT_VERSION_CONFLICT" if all(wanted) else "DOCUMENT_VERSION_REQUIRED",
                     )
-            identifier = head["source_id"] if head is not None else source_id or str(uuid4())
             row = await session.source(
                 LineageQuery(
                     "source",
@@ -260,7 +263,7 @@ class DocumentLineage:
             }
             try:
                 if original_reference is None:
-                    await self.store.put(key, content, media_type)
+                    await self._write_artifact(artifact, content, media_type)
                 await self._verified(artifact, content_size, read_content=False)
             except Exception as error:
                 raise ServiceUnavailableException(
@@ -309,7 +312,14 @@ class DocumentLineage:
     def _admission(version, artifact):
         return to_admission(version, artifact)
 
+    async def _write_artifact(self, artifact, content, media_type):
+        receipt = await self.store.put_artifact(artifact["object_key"], content, media_type)
+        if receipt is not None:
+            artifact["object_reference_json"] = receipt.to_dict()
+
     async def _verified(self, artifact, max_bytes, *, read_content=True):
+        from flycanon.core.services.sources.lineage.recorded_parts import observe_artifact
+
         captured = artifact.get("object_reference_json")
         if captured is not None:
             reference = StoredObjectReference.from_dict(captured)
@@ -324,7 +334,9 @@ class DocumentLineage:
             with tempfile.TemporaryDirectory(prefix="koinon-original-") as directory:
                 path = Path(directory) / "original"
                 await self.store.download_file(reference, path, max_bytes=max_bytes)
+                observe_artifact(self, reference)
                 return path.read_bytes() if read_content else None
+        observe_artifact(self, None)
         try:
             data = await self.store.get_bounded(artifact["object_key"], max_bytes)
         except FileNotFoundError as error:
@@ -446,6 +458,7 @@ class DocumentLineage:
 
     async def failed(self, scope: DocumentScope, admission: Admission, reason: str) -> None:
         async with self.repository.write() as session:
+            await session.claim_source(scope, admission.source_id)
             await session.insert(
                 "event",
                 dict(

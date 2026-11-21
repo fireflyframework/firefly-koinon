@@ -575,8 +575,17 @@ class AssistantService:
             rows, reset=reset, run_id=run.id, artifacts=message.artifacts if message is not None else None
         )
 
-    async def origin_authority(self, subject, tenant_id, run, rows, *, include_run=True):
+    async def origin_authority(
+        self, subject, tenant_id, run, rows, *, include_run=True, identities_only=False
+    ):
         from pyfly.security.context import SecurityContext
+
+        from koinon.assistants.proposal_sources import identity_policy
+
+        identity = identity_policy(subject, tenant_id)
+        entry_reader = (
+            self.catalog.get_identity if identities_only or identity is not None else self.catalog.get
+        )
 
         identifiers = {row.payload.get("origin_token_id") for row in rows}
         if include_run or any("origin_token_id" not in row.payload for row in rows):
@@ -598,7 +607,7 @@ class AssistantService:
                 await self.validate_scope(subject, tenant_id, run.scope)
                 for row in rows:
                     for asset_id in row.payload.get("asset_ids", []):
-                        await self.catalog.get(subject, tenant_id, asset_id)
+                        await entry_reader(subject, tenant_id, asset_id)
 
     async def authorize_prompt_run(self, subject, tenant_id, run_id):
         run = await self.scoped(self.runs, tenant_id, run_id)
@@ -619,7 +628,16 @@ class AssistantService:
         require_memory=True,
         result_rows=None,
         reader_subject=None,
+        identities_only=False,
     ):
+        from koinon.assistants.proposal_sources import identity_policy
+
+        identity = identity_policy(subject, tenant_id)
+        if (identities_only or identity is not None) and result_rows is None:
+            raise AccessDenied("Identity evidence is required before hydration", code="MEMORY_UNAVAILABLE")
+        entry_reader = (
+            self.catalog.get_identity if identities_only or identity is not None else self.catalog.get
+        )
         if result_rows is None:
             run = await self.scoped(self.runs, tenant_id, run_id)
         else:
@@ -641,9 +659,15 @@ class AssistantService:
         rows = await self.active_results(run) if result_rows is None else result_rows
         for result in rows:
             for asset_id in result.payload.get("asset_ids", []):
-                await self.catalog.get(subject, tenant_id, asset_id)
+                await entry_reader(subject, tenant_id, asset_id)
         if require_origin:
-            await self.origin_authority(subject, tenant_id, run, rows)
+            await self.origin_authority(
+                subject,
+                tenant_id,
+                run,
+                rows,
+                **({"identities_only": True} if identities_only else {}),
+            )
         if require_memory and require_origin and self.memory is not None:
             access = self.memory.get()
             if access is not None:

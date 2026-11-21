@@ -51,6 +51,7 @@ from flyquery.core.services.execution.scope_guard import ScopeGuard
 from flyquery.core.services.execution.table_resolver import TableResolver
 from flyquery.core.services.storage.object_store import ObjectStore
 from flyquery.data import StructuredSessions, unwrap_sessions
+from flyquery.native_writers import claim_dataset_writes
 from flyquery.web.conventions import FireflyHTTPException
 
 logger = logging.getLogger(__name__)
@@ -198,6 +199,7 @@ class DerivedTableService:
         snapshot_id = uuid.uuid4()
 
         async with infrastructure_unit(self._factory) as s:
+            await claim_dataset_writes(s, tenant_id, workspace_id, [dataset_id])
             # Step 4 — flyquery_tables row (kind=DERIVED)
             await s.execute(
                 sa.text("""

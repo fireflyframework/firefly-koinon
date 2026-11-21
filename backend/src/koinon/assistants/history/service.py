@@ -292,7 +292,11 @@ class ChatHistoryService:
         if body.folder_id and body.unfiled:
             raise InvalidRequestException("Choose valid conversation filters", code="INVALID_PAGE")
         reader = self.assistants.source_reader.get() if self.assistants.source_reader is not None else None
-        operation = await reader.begin(subject, tenant_id, body.reader_source_connections) if reader else None
+        operation = (
+            await reader.begin(subject, tenant_id, body.reader_source_connections, browse=True)
+            if reader
+            else None
+        )
         cursors = self.cursors.get() if self.cursors is not None else None
         cursors = cursors or SourceBrowseCursors()
         binding = sha256(
@@ -364,7 +368,11 @@ class ChatHistoryService:
     ) -> MessageBrowsePage:
         await self.assistants.thread_identity(subject, tenant_id, thread_id)
         reader = self.assistants.source_reader.get() if self.assistants.source_reader is not None else None
-        operation = await reader.begin(subject, tenant_id, body.reader_source_connections) if reader else None
+        operation = (
+            await reader.begin(subject, tenant_id, body.reader_source_connections, browse=True)
+            if reader
+            else None
+        )
         cursors = self.cursors.get() if self.cursors is not None else None
         cursors = cursors or SourceBrowseCursors()
         async with primary_authority(fresh=True):

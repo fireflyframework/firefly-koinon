@@ -398,6 +398,7 @@ async def test_required_legacy_whole_source_needs_explicit_versioned_intake(
     from flycanon.core.agents import model_bindings
     from flycanon.core.services.query import provenance
     from flycanon.core.services.query.rlm.corpus import CanonCorpusBuilder
+    from flycanon.interfaces.dtos.rlm_corpus import Filters
     from flycanon.models.entities.source import SourceRow
 
     await repositories["source"].add(
@@ -414,9 +415,16 @@ async def test_required_legacy_whole_source_needs_explicit_versioned_intake(
         )
     )
     monkeypatch.setattr(model_bindings, "current_scope", lambda: SimpleNamespace(required=True))
+    async def admit_legacy(pins):
+        return tuple(pin for pin in pins if pin.source_id == "legacy")
+
     with (
         provenance.observe(
-            SimpleNamespace(authorize=AsyncMock()), tenant_id="t", workspace_id="w", actor="actor"
+            SimpleNamespace(authorize=AsyncMock(), admit_document_candidates=admit_legacy),
+            tenant_id="t",
+            workspace_id="w",
+            actor="actor",
+            source_ids=("legacy",),
         ),
         pytest.raises(ServiceUnavailableException) as rejected,
     ):
@@ -424,7 +432,7 @@ async def test_required_legacy_whole_source_needs_explicit_versioned_intake(
             source_repository=repositories["source"],
             knowledge_repository=repositories["knowledge"],
             object_store=lineage.store,
-        ).build(tenant_id="t", workspace_id="w")
+        ).build(tenant_id="t", workspace_id="w", filters=Filters(source_ids=("legacy",)))
     assert rejected.value.code == "RLM_DOCUMENT_VIEWS_REQUIRED"
     assert rejected.value.__cause__.code == "DOCUMENT_EXTRACTION_UNAVAILABLE"
 

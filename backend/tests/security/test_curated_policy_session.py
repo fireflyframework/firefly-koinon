@@ -14,6 +14,7 @@ from koinon.catalog.repositories import MembershipRepository
 from koinon.corporate_identity.entities import CorporateGrant, CorporateMapping, CorporateProvider
 from koinon.corporate_identity.repositories import CorporateGrantRepository
 from koinon.knowledge.curated.corpus import CuratedBodyCorpus, ServingVersion
+from koinon.knowledge.curated.reads import CuratedKnowledgeReads
 from koinon.knowledge.curated.release_dtos import CuratedReleaseStamp
 from koinon.security.authority import PRIMARY_POLICY_UNIT, primary_authority
 
@@ -93,8 +94,10 @@ async def test_curated_release_keeps_catalog_ciam_and_fresh_checks_in_one_fixed_
         async def require_unchanged(self, *args):
             return None
 
+    reads = CuratedKnowledgeReads(SimpleNamespace(catalog=authority.managed), native=None, datasources=None)
+    reads.version, reads.scope = version, scope
     corpus = CuratedBodyCorpus(
-        SimpleNamespace(version=version, scope=scope, authority=SimpleNamespace(catalog=authority.managed)),
+        reads,
         SimpleNamespace(),
         SimpleNamespace(),
         SimpleNamespace(catalog=authority.managed),
@@ -104,9 +107,10 @@ async def test_curated_release_keeps_catalog_ciam_and_fresh_checks_in_one_fixed_
         ServingVersion(item, "workspace", item + "-native", "native", item + "-version", 1)
         for item in ("first", "second")
     )
-    async with TransactionTemplate("primary", read_only=True).transaction() as replica:
-        await corpus.authorize_release(SUBJECT, "tenant", selected)
-        assert fixed[0] is not replica and current_unit_of_work("primary") is replica
+    # Public admission may perform provider I/O and starts outside database units.
+    assert current_unit_of_work("primary") is None
+    await corpus.authorize_release(SUBJECT, "tenant", selected)
+    assert current_unit_of_work("primary") is None
     assert fixed[0].definition.name == PRIMARY_POLICY_UNIT and fixed[0].read_from_primary
     assert {name for name, _, _ in participants} == {"catalog", "ciam", "fresh", "observation"}
     assert all(unit is fixed[0] and session is fixed[0].resource for _, unit, session in participants)

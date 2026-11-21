@@ -34,13 +34,17 @@ class EvidenceAccess:
             rows.extend(await self.catalog.managed_memberships.load_managed_memberships(subject))
         return rows
 
-    async def _chain(self, tenant_id, identifier):
+    async def _chain(self, tenant_id, identifier, *, identities_only=False):
         rows, seen = [], set()
         while identifier is not None:
             if identifier in seen or len(seen) >= 16:
                 raise unavailable()
             seen.add(identifier)
-            matches = await self.catalog.catalog_repository.find_all(id=identifier, tenant_id=tenant_id)
+            if identities_only:
+                identity = await self.catalog.catalog_repository.identity(tenant_id, identifier)
+                matches = [identity] if identity is not None else []
+            else:
+                matches = await self.catalog.catalog_repository.find_all(id=identifier, tenant_id=tenant_id)
             if not matches or matches[0].status == "archived":
                 raise unavailable()
             row = matches[0]
@@ -84,10 +88,17 @@ class EvidenceAccess:
         originating_token_ids: tuple[str, ...] = (),
         creator_token_id: str | None = None,
         creator_permission: str | None = None,
+        identities_only: bool = False,
     ):
         if permission in {"shares:read", "shares:write", "exports:read", "exports:write"} and any(
             source.kind == "knowledge_version" for source in sources
         ):
+            if identities_only:
+                # Full curated verification hydrates protected content; no identity attestation exists yet.
+                raise AccessDenied(
+                    "Knowledge source permissions cannot be verified",
+                    code="CURATED_TRANSITIVE_AUTHORITY_UNQUALIFIED",
+                )
             resolver = self.sources.get() if self.sources else None
             if not isinstance(resolver, TransitiveSourceResolverPort):
                 raise AccessDenied(
@@ -115,9 +126,13 @@ class EvidenceAccess:
             if source.asset_id in admitted:
                 continue
             admitted.add(source.asset_id)
-            entry = await self.catalog.get(subject, tenant_id, source.asset_id)
+            entry = await (
+                self.catalog.get_identity(subject, tenant_id, source.asset_id)
+                if identities_only
+                else self.catalog.get(subject, tenant_id, source.asset_id)
+            )
             await self.catalog.authorize(subject, tenant_id, permission, entry.workspace_id)
-            chain = await self._chain(tenant_id, source.asset_id)
+            chain = await self._chain(tenant_id, source.asset_id, identities_only=identities_only)
             if not any(
                 (member.workspace_id is None or member.workspace_id == entry.workspace_id)
                 and "catalog:read" in ROLE_PERMISSIONS.get(member.role, ())

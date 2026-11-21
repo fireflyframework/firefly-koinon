@@ -133,12 +133,16 @@ def generate(directory: Path):
         f"postgresql+asyncpg://koinon_answer_publisher:{secrets.token_urlsafe(36)}@127.0.0.1:18783/koinon"
     )
     worker["PYFLY_DATA_RELATIONAL_URL"] = worker["KOINON_DATABASE_URL"]
+    worker["KOINON_CLAIMED_DATABASE_URL"] = (
+        f"postgresql+asyncpg://koinon_bulk_executor:{secrets.token_urlsafe(36)}@127.0.0.1:18783/koinon"
+    )
     maintenance = {
         "KOINON_ANSWER_MAINTENANCE_DATABASE_URL": (
             f"postgresql+asyncpg://koinon_answer_maintenance:{secrets.token_urlsafe(36)}@127.0.0.1:18783/koinon"
         )
     }
     migration["KOINON_ANSWER_PUBLISHER_DATABASE_URL"] = worker["KOINON_DATABASE_URL"]
+    migration["KOINON_CLAIMED_DATABASE_URL"] = worker["KOINON_CLAIMED_DATABASE_URL"]
     migration.update(maintenance)
     write("worker.env", "\n".join(f"{key}={value}" for key, value in worker.items()))
     write(

@@ -30,8 +30,8 @@ class StructureWrite(BaseModel):
 
 
 def encode_structure_writes(writes: tuple[StructureWrite, ...]) -> str:
-    if not 1 <= len(writes) <= 100:
-        raise ValueError("structural publication requires 1 to 100 writes")
+    if len(writes) > 100:
+        raise ValueError("structural publication exceeds 100 writes")
     encoded = json.dumps([write.command() for write in writes], separators=(",", ":"), ensure_ascii=False)
     if len(encoded.encode("utf-8")) > 262144:
         raise ValueError("structural publication exceeds its byte bound")

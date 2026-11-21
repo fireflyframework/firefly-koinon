@@ -3,6 +3,7 @@
 """Real Canon22 and primary44 fences span the actual settings transaction commit."""
 
 import asyncio
+import os
 from contextvars import Context
 from types import SimpleNamespace
 from uuid import uuid4
@@ -13,6 +14,7 @@ from flycanon.config import CanonSettings
 from flycanon.models.repositories.source_repository import SourceRepository
 from flyquery.config import FlyquerySettings
 from pyfly.data.relational.datasource_registry import DataSourceRegistry
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from test_native_readiness_postgres import connect
 
@@ -102,7 +104,10 @@ async def test_canon_writer_remains_fenced_while_primary_commit_is_blocked(
     ).render_as_string(hide_password=False)
     commit_app, writer_app = "mode-commit-" + uuid4().hex, "mode-native-" + uuid4().hex
     advisory = int(uuid4().hex[:12], 16)
-    with psycopg.connect(primary_uri) as owner:
+    admin = make_url(os.environ["KOINON_MEMORY_AUTHORITY_TEST_PG_URL"]).set(
+        database=primary.engine.url.database
+    )
+    with psycopg.connect(admin.render_as_string(hide_password=False)) as owner:
         owner.execute(
             "CREATE FUNCTION controlled_mode_commit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN "
             f"PERFORM set_config('application_name','{commit_app}',true); "

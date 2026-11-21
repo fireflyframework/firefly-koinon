@@ -140,12 +140,13 @@ def test_persistent_agent_adapters_never_silently_fall_back_to_memory():
         )
 
 
-def test_chroma_requires_a_server_unless_development_memory_is_explicit():
+@pytest.mark.parametrize("allow_memory", [False, True])
+def test_chroma_requires_preprovisioned_tls_configuration_even_in_development(allow_memory):
     from flycanon.config import CanonSettings
-    from flycanon.core.services.retrieval.corpus_factory import _chroma_client
+    from flycanon.core.services.retrieval.corpus_factory import _build_dense_store
 
-    with pytest.raises(RuntimeError, match="FLYCANON_CHROMA_HOST"):
-        _chroma_client(CanonSettings(chroma_host="", allow_in_memory_adapters=False))
+    with pytest.raises(ValueError, match="FLYCANON_CHROMA_ENDPOINT.*FLYCANON_CHROMA_COLLECTION_ID.*FLYCANON_CHROMA_API_KEY"):
+        _build_dense_store("chroma", CanonSettings(chroma_host="localhost", allow_in_memory_adapters=allow_memory))
 
 
 async def test_native_duplicate_key_keeps_the_typed_relation_conflict():

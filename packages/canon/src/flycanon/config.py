@@ -27,7 +27,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import TYPE_CHECKING
 
-from pydantic import AliasChoices, Field, PrivateAttr, field_validator
+from pydantic import AliasChoices, Field, PrivateAttr, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 if TYPE_CHECKING:
@@ -302,7 +302,7 @@ class CanonSettings(BaseSettings):
     # BM25 half always rides on the ``tsv`` column of ``canon_chunks`` on the
     # canonical Postgres instance; only the dense projection is pluggable.
     # ``pgvector`` (default) co-locates dense vectors with Postgres; ``qdrant``
-    # and ``chroma`` use the adapters that ship in fireflyframework-agentic.
+    # uses the framework adapter and ``chroma`` the bounded JSON transport.
     # Whatever the backend, isolation is enforced per ``(tenant_id,
     # workspace_id)`` by the scoped vector-store wrapper.
     vector_store: str = Field(
@@ -324,11 +324,26 @@ class CanonSettings(BaseSettings):
     qdrant_collection: str = Field(default="canon_vectors")
 
     # -- chroma backend (FLYCANON_VECTOR_STORE=chroma) -----------------
-    # Requires ``uv sync --extra chroma``. An empty ``chroma_host`` uses an
-    # in-process ephemeral client (dev/test); set it for a Chroma server.
+    # Host/port remain readable for migration diagnostics. Runtime requires
+    # TLS, credentials and a preprovisioned UUID/profile; no ephemeral fallback.
     chroma_host: str = Field(default="")
     chroma_port: int = Field(default=8000, ge=1, le=65535)
     chroma_collection: str = Field(default="canon_vectors")
+    search_projection: str | None = None
+    chroma_route_revision: int | None = Field(default=None, ge=1, le=9223372036854775807)
+    chroma_collection_incarnation: str | None = Field(
+        default=None, min_length=1, max_length=256, pattern=r"^[^\x00]+$"
+    )
+    chroma_endpoint: str = Field(default="")
+    chroma_tenant: str = Field(default="default_tenant")
+    chroma_database: str = Field(default="default_database")
+    chroma_collection_id: str = Field(default="")
+    chroma_profile_sha256: str = Field(default="")
+    chroma_api_key: SecretStr | None = Field(default=None, repr=False)
+    chroma_ca_file: str | None = Field(default=None)
+    chroma_client_cert: str | None = Field(default=None)
+    chroma_client_key: str | None = Field(default=None, repr=False)
+    chroma_batch_size: int = Field(default=256, ge=1, le=256)
     # BM25 / Postgres FTS text-search configuration. ``simple`` is
     # the safest multilingual default (no stemming, no stopwords);
     # switch to ``english`` / ``spanish`` / etc. when the deployment
@@ -458,6 +473,9 @@ class CanonSettings(BaseSettings):
     object_store_s3_endpoint_url: str = Field(default="")
     # Optional region; empty defers to boto3's standard region resolution.
     object_store_s3_region: str = Field(default="")
+    # Immutable operator marker at <prefix>/.koinon/installation, for exact S3 lineage receipts.
+    object_store_s3_installation_version: str = ""
+    object_store_s3_installation_sha256: str = ""
     object_store_azure_account_url: str = ""
     object_store_azure_container: str = ""
     object_store_azure_prefix: str = ""

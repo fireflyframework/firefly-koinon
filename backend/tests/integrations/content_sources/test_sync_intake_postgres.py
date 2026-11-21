@@ -3,7 +3,7 @@
 """Private intake identity and source publication races on migrated PostgreSQL."""
 
 import asyncio
-from dataclasses import asdict, replace
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from uuid import uuid4
@@ -12,15 +12,39 @@ import psycopg
 import pytest
 from pyfly.kernel import ConflictException
 from sqlalchemy import select
+from test_folder_sync_execution_postgres import (
+    empty_listing as empty_listing,
+)
+from test_folder_sync_execution_postgres import (
+    lifecycle as lifecycle,
+)
+from test_folder_sync_execution_postgres import (
+    mixed_intake as mixed_intake,
+)
+from test_folder_sync_execution_postgres import (
+    producer as producer,
+)
+from test_folder_sync_execution_postgres import (
+    real_document_receipt as real_document_receipt,
+)
+from test_folder_sync_execution_postgres import (
+    review as review,
+)
+from test_folder_sync_execution_postgres import (
+    source_files as source_files,
+)
 from test_source_concurrency_postgres import source_sessions as source_sessions
 from test_source_migration_postgres import load
 from test_source_migration_postgres import source_database as source_database
 
 from koinon.catalog.entities import CatalogEntry
 from koinon.integrations.content_sources.entities import PersonalSourceConnection
+from koinon.integrations.content_sources.import_entities import SourceImportAttempt
 from koinon.integrations.content_sources.mapping_dtos import MappingReviewInput
 from koinon.integrations.content_sources.mapping_entities import SourceMapping, SourceObject
+from koinon.integrations.content_sources.publication_entities import SourcePublicationBaseline
 from koinon.integrations.content_sources.read_authority import source_authority
+from koinon.integrations.content_sources.settings import ContentSourceSettings
 from koinon.integrations.content_sources.sync_controls import SourceControlRepository, SyncAuthorityCapture
 from koinon.integrations.content_sources.sync_dtos import SourceControlInput
 from koinon.integrations.content_sources.sync_entities import (
@@ -38,16 +62,21 @@ from koinon.jobs.entities import Job
 from koinon.jobs.errors import JobConflict
 from koinon.knowledge.bulk.entities import BulkBatch, BulkItem
 from koinon.knowledge.bulk.ports import NativeCommit, SourceIntakeAdmission, SourceIntakeItem
+from koinon.security.authority import primary_authority
+from tests.integrations.content_sources.retained_reader_fixture import charge_seeded_batch, single_item_batch
 
 pytestmark = pytest.mark.integration
 
 
 @pytest.fixture
-async def intake(source_sessions, source_database):
+async def intake(source_sessions, source_database, *, scan_max_items=None):
     sessions, uri = source_sessions
     _, role, _ = source_database
     with psycopg.connect(uri) as connection:
+        roles = load("deploy/provision_roles.py")
+        roles.provision_intake_capacity(connection, role, None, None, configured_roles=[role])
         for table in (
+            "koinon_bulk_quotas",
             "lattice_jobs",
             "lattice_domain_bindings",
             "lattice_memberships",
@@ -63,7 +92,7 @@ async def intake(source_sessions, source_database):
             "koinon_content_control_operations",
             "koinon_content_policy_operations",
         ):
-            load("deploy/provision_roles.py").grant_table(connection, table, role)
+            roles.grant_table(connection, table, role)
     admission = SourceIntakeAdmission(
         "retained",
         "issuer|alice",
@@ -150,6 +179,10 @@ async def intake(source_sessions, source_database):
                 next_run_at=None,
                 cursor_ciphertext=None,
                 scan_generation=1,
+                scan_max_items=(
+                    ContentSourceSettings().sync_max_scan_items if scan_max_items is None else scan_max_items
+                ),
+                scan_observed_count=1,
             )
         )
         session.add(
@@ -202,21 +235,6 @@ async def intake(source_sessions, source_database):
                 expected_sha256=None,
             )
         )
-        session.add(
-            BulkBatch(
-                id="source-batch",
-                tenant_id="retained",
-                subject="issuer|alice",
-                workspace_id="workspace",
-                project_id="project",
-                parent_id="folder",
-                key_hash="1" * 64,
-                request_hash="2" * 64,
-                request_json={"_source_admission": asdict(admission)},
-                total_bytes=7,
-                expires_at=now + timedelta(days=1),
-            )
-        )
         await session.flush()
         session.add(
             SourceSyncObservation(
@@ -249,7 +267,7 @@ async def intake(source_sessions, source_database):
     return SimpleNamespace(sessions=sessions, uri=uri, admission=admission, lease=lease)
 
 
-async def reserve_targets(session):
+async def reserve_targets(session, admission):
     for identifier, kind, parent in (
         ("fresh-source", "source", "folder"),
         ("fresh-asset", "document", "fresh-source"),
@@ -268,21 +286,31 @@ async def reserve_targets(session):
             )
         )
         await session.flush()
-    item = BulkItem(
-        id="source-item",
-        batch_id="source-batch",
-        ordinal=0,
+    batch = single_item_batch(
+        "source-batch",
+        "issuer|alice",
         client_item_id="remote-file",
         filename="report.docx",
         mode="document",
         size_bytes=7,
         sha256="d" * 64,
+        destination=admission.destination,
+        admission=admission,
+    )
+    session.add(BulkBatch(**batch, tenant_id="retained", expires_at=datetime.now(UTC) + timedelta(days=1)))
+    await session.flush()
+    item = BulkItem(
+        id="source-item",
+        batch_id="source-batch",
+        ordinal=0,
+        **batch["request_json"]["items"][0],
         source_id="fresh-source",
         asset_id="fresh-asset",
         status="awaiting_upload",
     )
     session.add(item)
     await session.flush()
+    await charge_seeded_batch(session, "retained", batch)
     return item
 
 
@@ -290,23 +318,23 @@ async def bind(intake):
     async with intake.sessions.begin() as session:
         guard = SourceSyncIntake(session=session)
         await guard.admit(intake.admission)
-        await guard.bind(intake.admission, 0, await reserve_targets(session))
+        item = await reserve_targets(session, intake.admission)
+        await guard.bind(intake.admission, 0, item.id)
 
 
 async def test_binding_and_marker_are_atomic_and_reject_new_transaction_reuse(intake):
     async with intake.sessions.begin() as session:
         guard = SourceSyncIntake(session=session)
         await guard.admit(intake.admission)
-        await guard.bind(intake.admission, 0, await reserve_targets(session))
+        item = await reserve_targets(session, intake.admission)
+        await guard.bind(intake.admission, 0, item.id)
         async with intake.sessions() as reader:
             assert await reader.get(SourceImportedAsset, "fresh-asset") is None
     async with intake.sessions() as reader:
         assert (await reader.get(SourceImportedAsset, "fresh-asset")).initial_attempt_id
     async with intake.sessions.begin() as other:
         with pytest.raises(ConflictException):
-            await SourceSyncIntake(session=other).bind(
-                intake.admission, 0, await other.get(BulkItem, "source-item")
-            )
+            await SourceSyncIntake(session=other).bind(intake.admission, 0, "source-item")
 
 
 async def test_cancelled_receipt_preflight_reads_only_safe_identity_columns(intake):
@@ -440,41 +468,42 @@ async def test_cancellation_blocks_old_run_publication_without_losing_reconcilia
         assert (await session.get(SourceObject, "origin")).generation == 1
 
 
-@pytest.mark.parametrize(
-    "action,expected", [("retire", ("excluded", 2, None)), ("cancel", ("pending", 1, None))]
-)
-async def test_cancelled_origin_receipt_is_retained_without_restoring_its_state(intake, action, expected):
-    await bind(intake)
-    async with intake.sessions.begin() as session:
+@pytest.mark.parametrize("lifecycle", ["postgres"], indirect=True)
+@pytest.mark.parametrize("producer", ["mixed"], indirect=True)
+@pytest.mark.parametrize("action,expected", [("retire", ("excluded", 2)), ("cancel", ("pending", 1))])
+async def test_cancelled_origin_receipt_is_retained_without_restoring_its_state(
+    real_document_receipt, action, expected
+):
+    current = real_document_receipt
+    value, lease, receipt = current.producer, current.lease, current.receipt
+    async with primary_authority(read_only=False):
+        session = value.guard._require_session()
+        state = await session.get(SourceSyncState, value.admission.mapping_id)
         await SourceControlRepository(session=session).apply(
-            "retained",
-            "issuer|alice",
-            "mapping",
+            value.admission.tenant_id,
+            value.admission.owner,
+            value.admission.mapping_id,
             action,
-            SourceControlInput(expected_revision=1, operation_id=str(uuid4())),
-            target_run_id="run" if action == "cancel" else None,
+            SourceControlInput(expected_revision=state.revision, operation_id=str(uuid4())),
+            target_run_id=value.admission.run_id if action == "cancel" else None,
+            api_version=2,
         )
-    receipt = NativeCommit(
-        "canon",
-        "native-space",
-        "native-source",
-        "native-asset",
-        "d" * 64,
-        7,
-        source_version_id="native-version",
-        extraction_id="extraction",
-    )
-    async with intake.sessions.begin() as session:
-        guard = SourceSyncIntake(session=session)
-        await guard.reconcile(intake.lease)
-        await guard.committed(intake.lease, receipt)
-    async with intake.sessions() as session:
-        origin = await session.get(SourceObject, "origin")
-        assert (origin.state, origin.generation, origin.published_native_version_id) == expected
-        version = await session.scalar(select(SourceImportedVersion))
-        assert version.native_version_id == "native-version"
-        work = await session.get(SourceSyncWork, "work")
-        assert work.status == "imported" and work.error_code is None
+    with pytest.raises(ConflictException):
+        await current.port.acknowledge(lease, receipt)
+    await current.port.settle_source_receipt(lease, receipt)
+    await current.port.settle_source_receipt(lease, receipt)
+    async with primary_authority():
+        session = value.guard._require_session()
+        origin = await session.get(SourceObject, value.admission.items[0].object_id)
+        assert (origin.state, origin.generation) == expected
+        assert origin.published_native_version_id is None
+        assert await session.get(SourceImportedVersion, receipt.source_attempt_id) is None
+        attempt = await session.get(SourceImportAttempt, receipt.source_attempt_id)
+        assert attempt.receipt_json["source_attempt_id"] == receipt.source_attempt_id
+        header = await session.get(SourcePublicationBaseline, receipt.source_attempt_id)
+        assert header.acknowledgement_json is None
+        work = await session.get(SourceSyncWork, value.admission.items[0].work_id)
+        assert (work.status, work.error_code) == ("conflict", "SOURCE_PUBLICATION_NOT_ACKNOWLEDGED")
 
 
 async def test_receipt_only_settlement_never_advances_an_otherwise_active_baseline(intake):
@@ -520,53 +549,81 @@ async def test_receipt_only_settlement_never_advances_an_otherwise_active_baseli
         assert await session.scalar(select(SourceImportedVersion)) is None
 
 
-@pytest.mark.parametrize("commit_first", [True, False])
-async def test_cancel_and_native_acknowledgement_serialize_without_reactivation(intake, commit_first):
-    await bind(intake)
+async def native_ack_order(current, first_ack, action):
+    """Overlap real canonical publication and a competing primary transaction."""
     locked, competing = asyncio.Event(), asyncio.Event()
-    receipt = NativeCommit(
-        "canon",
-        "native-space",
-        "native-source",
-        "native-asset",
-        "d" * 64,
-        7,
-        source_version_id="native-version",
-        extraction_id="extraction",
-    )
-    command = SourceControlInput(expected_revision=1, operation_id=str(uuid4()))
+    original = current.port._record_success
 
-    async def cancel(session):
-        return await SourceControlRepository(session=session).apply(
-            "retained", "issuer|alice", "mapping", "cancel", command, target_run_id="run"
-        )
+    async def gated(*args):
+        await original(*args)
+        locked.set()
+        await competing.wait()
 
-    async def acknowledge(session):
-        guard = SourceSyncIntake(session=session)
-        await guard.reconcile(intake.lease)
-        await guard.committed(intake.lease, receipt)
+    if first_ack:
+        current.port._record_success = gated
 
     async def first():
-        async with intake.sessions.begin() as session:
-            await (acknowledge(session) if commit_first else cancel(session))
-            locked.set()
-            await competing.wait()
+        if first_ack:
+            await current.port.acknowledge(current.lease, current.receipt)
+        else:
+            async with primary_authority(read_only=False, fresh=True):
+                await action(current.producer.guard._require_session())
+                locked.set()
+                await competing.wait()
 
     async def second():
         await locked.wait()
-        async with intake.sessions.begin() as session:
-            competing.set()
-            await (cancel(session) if commit_first else acknowledge(session))
+        competing.set()
+        if first_ack:
+            async with primary_authority(read_only=False, fresh=True):
+                await action(current.producer.guard._require_session())
+        else:
+            with pytest.raises(ConflictException):
+                await current.port.acknowledge(current.lease, current.receipt)
 
-    await asyncio.wait_for(asyncio.gather(first(), second()), 10)
-    async with intake.sessions.begin() as session:
-        await acknowledge(session)
-        await cancel(session)
-        origin = await session.get(SourceObject, "origin")
+    try:
+        await asyncio.wait_for(asyncio.gather(first(), second()), 20)
+    finally:
+        current.port._record_success = original
+
+
+@pytest.mark.parametrize("lifecycle", ["postgres"], indirect=True)
+@pytest.mark.parametrize("producer", ["mixed"], indirect=True)
+@pytest.mark.parametrize("commit_first", [True, False])
+async def test_cancel_and_native_acknowledgement_serialize_without_reactivation(
+    real_document_receipt, commit_first
+):
+    current = real_document_receipt
+    value, receipt = current.producer, current.receipt
+
+    async def cancel(session):
+        state = await session.get(SourceSyncState, value.admission.mapping_id)
+        await SourceControlRepository(session=session).apply(
+            value.admission.tenant_id,
+            value.admission.owner,
+            value.admission.mapping_id,
+            "cancel",
+            SourceControlInput(expected_revision=state.revision, operation_id=str(uuid4())),
+            target_run_id=value.admission.run_id,
+            api_version=2,
+        )
+
+    await native_ack_order(current, commit_first, cancel)
+    if commit_first:
+        await current.port.acknowledge(current.lease, receipt)
+    else:
+        await current.port.settle_source_receipt(current.lease, receipt)
+    async with primary_authority():
+        session = value.guard._require_session()
+        origin = await session.get(SourceObject, value.admission.items[0].object_id)
+        header = await session.get(SourcePublicationBaseline, receipt.source_attempt_id)
+        version = await session.get(SourceImportedVersion, receipt.source_attempt_id)
         assert origin.generation == 1
-        assert origin.published_native_version_id == ("native-version" if commit_first else None)
-        assert (await session.get(SourceSyncWork, "work")).status == "imported"
-        assert len(list((await session.scalars(select(SourceImportedVersion))).all())) == 1
+        assert origin.published_native_version_id == (receipt.source_version_id if commit_first else None)
+        assert (header.acknowledgement_json is not None) == commit_first
+        assert (version is not None) == commit_first
+        work = await session.get(SourceSyncWork, value.admission.items[0].work_id)
+        assert work.status == ("imported" if commit_first else "conflict")
 
 
 async def test_retry_rejects_an_indeterminate_native_attempt(intake):
@@ -654,71 +711,51 @@ async def test_pause_stops_new_intake_but_allows_already_admitted_publication(in
             await guard.admit(intake.admission)
 
 
+@pytest.mark.parametrize("lifecycle", ["postgres"], indirect=True)
+@pytest.mark.parametrize("producer", ["mixed"], indirect=True)
 @pytest.mark.parametrize("publication_first", [False, True])
-async def test_observation_and_publication_serialize_in_both_lock_orders(intake, publication_first):
-    await bind(intake)
-    locked, competing = asyncio.Event(), asyncio.Event()
-    receipt = NativeCommit(
-        "canon",
-        "native-space",
-        "native-source",
-        "native-asset",
-        "d" * 64,
-        7,
-        source_version_id="native-version",
-        extraction_id="extraction",
-    )
+async def test_observation_and_publication_serialize_in_both_lock_orders(
+    real_document_receipt, publication_first
+):
+    from koinon.integrations.content_sources.sync_checkpoints import event_hash
+
+    current = real_document_receipt
+    value, receipt = current.producer, current.receipt
+    pin = value.admission.items[0]
 
     async def observe(session):
-        run = await session.get(SourceSyncRun, "run")
+        await session.scalar(select(SourceObject).where(SourceObject.id == pin.object_id).with_for_update())
+        run = await session.get(SourceSyncRun, value.admission.run_id)
+        old = await session.get(SourceSyncObservation, pin.observation_id)
+        event = {**old.event_json, "item": {**old.event_json["item"], "name": "Renamed.pdf"}}
         session.add(
             SourceSyncObservation(
-                id="opposing-observation",
-                tenant_id="retained",
-                mapping_id="mapping",
-                run_id="run",
+                id=str(uuid4()),
+                tenant_id=value.admission.tenant_id,
+                mapping_id=value.admission.mapping_id,
+                run_id=run.id,
                 page_sequence=run.page_sequence + 1,
                 item_sequence=0,
-                object_id="origin",
-                generation=1,
-                remote_version="v1",
-                event_json={"name": "changed"},
-                event_sha256="a" * 64,
-                work_id="work",
+                object_id=pin.object_id,
+                generation=pin.generation,
+                remote_version=pin.remote_version,
+                event_json=event,
+                event_sha256=event_hash(event),
+                work_id=pin.work_id,
             )
         )
         await session.flush()
         run.page_sequence += 1
 
-    async def first():
-        async with intake.sessions.begin() as session:
-            guard = SourceSyncIntake(session=session)
-            await guard.check(intake.lease)
-            if publication_first:
-                await guard.committed(intake.lease, receipt)
-            else:
-                await observe(session)
-            locked.set()
-            await competing.wait()
-
-    async def second():
-        await locked.wait()
-        async with intake.sessions.begin() as session:
-            competing.set()
-            guard = SourceSyncIntake(session=session)
-            if publication_first:
-                await guard.check(intake.lease)
-                await observe(session)
-            else:
-                with pytest.raises(ConflictException):
-                    await guard.check(intake.lease)
-
-    await asyncio.wait_for(asyncio.gather(first(), second()), timeout=10)
-    async with intake.sessions() as session:
-        versions = list((await session.scalars(select(SourceImportedVersion))).all())
-        assert len(versions) == (1 if publication_first else 0)
-        if publication_first:
-            assert versions[0].native_version_id == "native-version"
+    await native_ack_order(current, publication_first, observe)
+    async with primary_authority():
+        session = value.guard._require_session()
+        version = await session.get(SourceImportedVersion, receipt.source_attempt_id)
+        header = await session.get(SourcePublicationBaseline, receipt.source_attempt_id)
+        assert (version is not None) == publication_first
+        assert (header.acknowledgement_json is not None) == publication_first
+        if version is not None:
+            assert version.native_version_id == receipt.source_version_id
 
 
 async def test_new_generation_cannot_restart_an_indeterminate_prior_native_attempt(intake):

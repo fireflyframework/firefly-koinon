@@ -31,6 +31,7 @@ from flycanon.core.services.query import provenance
 from flycanon.models.entities.knowledge_chunk import KnowledgeChunkRow
 from flycanon.models.entities.source import SourceRow
 from flycanon.models.repositories._engine import build_session_factory
+from flycanon.models.repositories.native_writers import claim_source_writes, source_writers_enforced
 
 
 class ChunkRepository:
@@ -399,6 +400,25 @@ class ChunkRepository:
         if not chunk_ids:
             return 0
         async with infrastructure_unit(self._session_factory) as session:
+            if await source_writers_enforced(session):
+                existing = (
+                    await session.execute(
+                        select(
+                            KnowledgeChunkRow.tenant_id,
+                            KnowledgeChunkRow.workspace_id,
+                            KnowledgeChunkRow.source_id,
+                        )
+                        .where(KnowledgeChunkRow.id.in_(chunk_ids))
+                        .distinct()
+                    )
+                ).all()
+                if not existing:
+                    return len(chunk_ids)
+                groups: dict[tuple[str, str], list[str]] = {}
+                for tenant, workspace, source_id in existing:
+                    groups.setdefault((tenant, workspace), []).append(source_id)
+                for (tenant, workspace), roots in sorted(groups.items()):
+                    await claim_source_writes(session, tenant, workspace, roots)
             await session.execute(
                 sa_update(KnowledgeChunkRow)
                 .where(KnowledgeChunkRow.id.in_(list(chunk_ids)))
@@ -419,6 +439,20 @@ class ChunkRepository:
         """
         prepared = list(rows)
         async with infrastructure_unit(self._session_factory) as session:
+            if await source_writers_enforced(session):
+                if prepared:
+                    scope = (prepared[0].tenant_id, prepared[0].workspace_id)
+                else:
+                    scope = (
+                        await session.execute(
+                            select(KnowledgeChunkRow.tenant_id, KnowledgeChunkRow.workspace_id)
+                            .where(KnowledgeChunkRow.source_id == source_id)
+                            .limit(1)
+                        )
+                    ).one_or_none()
+                    if scope is None:
+                        return 0
+                await claim_source_writes(session, scope[0], scope[1], [source_id])
             await session.execute(delete(KnowledgeChunkRow).where(KnowledgeChunkRow.source_id == source_id))
             if prepared:
                 session.add_all(prepared)

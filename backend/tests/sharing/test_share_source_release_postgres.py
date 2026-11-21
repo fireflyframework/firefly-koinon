@@ -67,7 +67,7 @@ async def test_provider_checks_never_retain_a_sharing_transaction(reviews, monke
 
 async def test_legacy_list_hides_imported_and_unknown_lineage_but_quota_counts_them(reviews):
     context = reviews[2]
-    sessions = await fixtures.imported_graph(context)
+    sessions = context.get_bean(DataSourceRegistry).primary.sessionmaker
     now = datetime.now(UTC)
     async with sessions.begin() as session:
         for identifier, manifest, snapshot in (
@@ -189,6 +189,14 @@ async def test_browse_rechecks_source_and_binds_cursor_filters_and_selection(rev
         assert changed.value.code == "SOURCE_CURSOR_EXPIRED"
         async with sessions.begin() as session:
             await session.execute(update(PersonalSourceConnection).values(status="disconnected", revision=2))
+        with pytest.raises(SourceError, match="access_denied"):
+            await service.browse(
+                "owner",
+                "north",
+                ShareBrowseInput(
+                    reader_source_connections=[{"provider": "google_drive", "connection_id": "connection"}]
+                ),
+            )
         second = await service.browse(
             "owner", "north", ShareBrowseInput(page_size=1, cursor=first.next_cursor)
         )
@@ -374,6 +382,20 @@ async def test_disconnected_source_does_not_hydrate_review_content(reviews, monk
         event.remove(engine, "before_cursor_execute", observed)
     assert queries
     assert not any("koinon_evidence_reviews.title" in statement for statement in queries)
+
+
+async def test_disconnected_saved_account_preserves_unrelated_local_share(reviews, monkeypatch):
+    _, local = await created_share(reviews[2])
+    service, sessions, remote = await reader_share(reviews, monkeypatch)
+    await created_share(reviews[2])
+    async with sessions.begin() as session:
+        await session.execute(update(PersonalSourceConnection).values(status="disconnected", revision=2))
+    remote.calls.clear()
+
+    page = await service.browse("owner", "north", ShareBrowseInput())
+
+    assert [item.id for item in page.items] == [local.id]
+    assert remote.calls == []
 
 
 async def test_unavailable_output_authority_does_not_consume_share_review(reviews):

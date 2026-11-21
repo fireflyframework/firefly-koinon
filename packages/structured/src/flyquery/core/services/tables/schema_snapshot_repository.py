@@ -38,6 +38,7 @@ from pyfly.container import repository
 from pyfly.data.transaction import infrastructure_unit
 
 from flyquery.data import StructuredSessions, unwrap_sessions
+from flyquery.native_writers import claim_dataset_writes
 
 
 @repository(name="structured.SchemaSnapshotRepository")
@@ -171,6 +172,7 @@ class SchemaSnapshotRepository:
         on ``POST /sql:execute`` for DERIVED tables.
         """
         async with infrastructure_unit(self._factory) as s:
+            await claim_dataset_writes(s, tenant_id, workspace_id, [dataset_id])
             await s.execute(
                 sa.text(
                     """

@@ -11,43 +11,39 @@ from uuid import uuid4
 
 from pyfly.container import service
 from pyfly.context.conditions import conditional_on_property
+from pyfly.kernel import RateLimitException
 from pyfly.scheduling import scheduled
 from pyfly.security.context_holder import SecurityContextHolder
-from sqlalchemy import exists, select
 
 from koinon.integrations.content_sources.account_operation_dtos import (
     AccountOperationBusy,
-    AccountOperationRequest,
+    SourceAccountBusy,
 )
-from koinon.integrations.content_sources.account_operations import SourceAccountBusy, SourceAccountOperations
-from koinon.integrations.content_sources.credentials import SourceCredentialVault
+from koinon.integrations.content_sources.adoption_work import AdoptionWork, FolderAdoptionVerifier
 from koinon.integrations.content_sources.dtos import Account, SourceScope
-from koinon.integrations.content_sources.import_entities import SourceImportAttempt
-from koinon.integrations.content_sources.mapping_dtos import MappingReviewInput
-from koinon.integrations.content_sources.mapping_entities import SourceMapping, SourceObject
-from koinon.integrations.content_sources.mapping_service import SourceMappings
-from koinon.integrations.content_sources.publication_entities import SourcePublicationBaseline
-from koinon.integrations.content_sources.reader_access import _OperationToken
-from koinon.integrations.content_sources.settings import ContentSourceSettings
-from koinon.integrations.content_sources.sync_checkpoints import SourceCheckpoints
-from koinon.integrations.content_sources.sync_entities import (
-    SourceFolderBinding,
-    SourceSyncObservation,
-    SourceSyncRun,
-    SourceSyncWork,
+from koinon.integrations.content_sources.folder_publication import FolderPublications
+from koinon.integrations.content_sources.mapping_v2_dtos import (
+    AcceptedFolderMappingPolicy,
+    parse_mapping_policy,
 )
-from koinon.integrations.content_sources.sync_files import SourceFiles
-from koinon.integrations.content_sources.sync_folders import SourceFolders
-from koinon.integrations.content_sources.sync_heartbeat import SourceSyncHeartbeat
-from koinon.integrations.content_sources.sync_intake import retained_admission
-from koinon.integrations.content_sources.sync_replacement import SourceReplacements
-from koinon.integrations.content_sources.sync_runs import SourceRunLease, SourceRunRepository, lost
+from koinon.integrations.content_sources.provider_ports import OperationToken
+from koinon.integrations.content_sources.replacement_operations import ReplacementOperations
+from koinon.integrations.content_sources.settings import ContentSourceSettings
+from koinon.integrations.content_sources.sync_admission import retained_admission
+from koinon.integrations.content_sources.sync_execution import SourceRunLease, lost
 from koinon.integrations.content_sources.sync_walk import walk_page
-from koinon.jobs.entities import Job
+from koinon.integrations.content_sources.worker_ports import (
+    SourceWorkerOperations,
+    WorkerAccounts,
+    WorkerAdmission,
+    WorkerCheckpoints,
+    WorkerFileIntake,
+    WorkerHeartbeat,
+    WorkerMappingReads,
+    WorkerMetadata,
+)
 from koinon.knowledge.bulk.authority import execution_context
-from koinon.knowledge.bulk.ports import SourceIntakeAdmission
-from koinon.security.authority import primary_authority
-from koinon.workers.admission import WorkAdmission
+from koinon.knowledge.bulk.ports import INTAKE_CAPACITY_CODES, SourceIntakeAdmission
 
 logger = logging.getLogger(__name__)
 
@@ -57,101 +53,37 @@ logger = logging.getLogger(__name__)
 class SourceSyncWorker:
     def __init__(
         self,
-        mappings: SourceMappings,
-        folders: SourceFolders,
-        files: SourceFiles,
-        replacements: SourceReplacements,
-        admission: WorkAdmission,
+        mappings: WorkerMappingReads,
+        folders: FolderPublications,
+        files: WorkerFileIntake,
+        replacements: ReplacementOperations,
+        admission: WorkerAdmission,
         settings: ContentSourceSettings,
-        vault: SourceCredentialVault,
-        accounts: SourceAccountOperations,
-        heartbeat: SourceSyncHeartbeat,
+        vault: WorkerCheckpoints,
+        accounts: WorkerAccounts,
+        heartbeat: WorkerHeartbeat,
+        operations: SourceWorkerOperations,
+        metadata: WorkerMetadata | None = None,
+        adoption: FolderAdoptionVerifier | None = None,
     ):
         self.mappings, self.folders, self.files, self.replacements = mappings, folders, files, replacements
         self.admission, self.settings, self.vault = admission, settings, vault
         self.accounts, self.heartbeat = accounts, heartbeat
+        self.operations, self.metadata = operations, metadata
+        self.adoption = adoption
         self.worker_id = "source-" + uuid4().hex
         self._lease: SourceRunLease | None = None
         self._busy = asyncio.Lock()
 
-    @asynccontextmanager
-    async def _unit(self, tenant, owner, run_id):
-        async with primary_authority(read_only=False, fresh=True):
-            session = self.mappings.controls._require_session()
-            run = await session.get(SourceSyncRun, run_id)
-            if run is None or run.tenant_id != tenant:
-                raise lost()
-            mapping, state, policy = await self.mappings._scope(owner, tenant, run.mapping_id, write=True)
-            yield session, mapping, state, policy, SourceRunRepository(session=session)
-
     async def admit_scan(self, execution: SourceRunLease):
-        """Capture the configured limit once, before any page, without inferring legacy counts."""
         self.settings.synchronization_options()
-        async with self._unit(execution.tenant_id, execution.owner, execution.run_id) as values:
-            session, _, state, _, records = values
-            _, run, _ = await records.fenced(execution, publication=True)
-            if state.scan_generation != run.scan_generation:
-                raise lost()
-            if state.scan_max_items is None:
-                if run.page_sequence != 0 or state.scan_observed_count != 0:
-                    raise lost()
-                state.scan_max_items = self.settings.sync_max_scan_items
-                state.revision += 1
-                state.updated_at = datetime.now(UTC)
-                await session.flush()
-            elif state.scan_max_items != self.settings.sync_max_scan_items:
-                raise lost()
-            return state.scan_max_items
+        return await self.operations.admit_scan(execution, self.settings.sync_max_scan_items)
 
     async def _claim(self, tenant, owner, run_id):
-        async with self._unit(tenant, owner, run_id) as values:
-            _, _, _, _, records = values
-            connection, mapping, run = await records.identity(tenant, owner, run_id)
-            job = await records._job(run)
-            now = datetime.now(UTC)
-            if job.available_at > now:
-                self._lease = None
-                return None
-            current = None
-            if (
-                job.worker_id == self.worker_id
-                and job.status == "running"
-                and job.lease_until is not None
-                and job.lease_until > now
-            ):
-                current = SourceRunLease(
-                    tenant,
-                    owner,
-                    mapping.id,
-                    run.id,
-                    job.id,
-                    self.worker_id,
-                    job.attempts,
-                    run.mapping_revision,
-                    run.connection_revision,
-                    run.policy_id,
-                    job.lease_until,
-                    run.cancel_requested_at is not None
-                    or mapping.status not in {"active", "paused"}
-                    or mapping.revision != run.mapping_revision
-                    or connection.status != "connected"
-                    or connection.revision != run.connection_revision
-                    or connection.refresh_operation is not None,
-                )
-                if not current.reconciliation_only:
-                    current = await records.renew_owned(
-                        current, lease_seconds=self.settings.sync_lease_seconds
-                    )
-                    if current is None:
-                        raise lost()
-                self._lease = current
-                return current
-            self._lease = None
-            current = await records.claim(
-                tenant, owner, run_id, self.worker_id, lease_seconds=self.settings.sync_lease_seconds
-            )
-            self._lease = current
-            return current
+        self._lease = await self.operations.claim(
+            tenant, owner, run_id, self.worker_id, self.settings.sync_lease_seconds
+        )
+        return self._lease
 
     async def _page(self, execution):
         async with self._account_slice(execution) as permit, self.accounts.remote(permit):
@@ -159,19 +91,7 @@ class SourceSyncWorker:
 
     @asynccontextmanager
     async def _account_slice(self, execution):
-        async with self._unit(execution.tenant_id, execution.owner, execution.run_id) as values:
-            _, mapping, _, _, records = values
-            _, run, _ = await records.fenced(execution, publication=True)
-            request = AccountOperationRequest(
-                kind="synchronization",
-                operation_id=execution.run_id,
-                revision=run.page_sequence,
-                generation=run.scan_generation,
-                connection_id=mapping.connection_id,
-                connection_revision=execution.connection_revision,
-                owner=execution.owner,
-                process_instance_id=self.worker_id,
-            )
+        request = await self.operations.account_request(execution, self.worker_id)
         permit = await self.accounts.acquire(execution.tenant_id, request)
         if isinstance(permit, AccountOperationBusy):
             raise SourceAccountBusy(permit.retry_after_seconds)
@@ -185,17 +105,16 @@ class SourceSyncWorker:
             raise
 
     async def _page_with_permit(self, execution, permit):
-        async with self._unit(execution.tenant_id, execution.owner, execution.run_id) as values:
-            session, mapping, _, policy, records = values
-            _, run, _ = await records.fenced(execution, publication=True)
-            if run.enumeration_complete or run.counters_json.get("error_code"):
-                await self.accounts.assert_current(permit, session)
-                await self.accounts.finish(permit, session)
-                return
-            sequence, ciphertext = run.page_sequence, run.cursor_ciphertext
-            request = MappingReviewInput.model_validate(policy.policy_json["request"])
+        snapshot = await self.operations.page_snapshot(execution, permit)
+        if snapshot is None:
+            return
+        mapping, policy = snapshot.mapping, snapshot.policy
+        sequence, ciphertext = snapshot.sequence, snapshot.cursor_ciphertext
+        request = parse_mapping_policy(policy.policy_json["request"])
         capture = await self.mappings.remote_capture(execution.owner, execution.tenant_id, mapping, policy)
         if capture.connection_revision != execution.connection_revision:
+            raise lost()
+        if capture.processing_revision != snapshot.processing_revision:
             raise lost()
         account = Account(mapping.provider, mapping.external_subject, mapping.external_tenant)
         scope = SourceScope(account, mapping.drive_id)
@@ -212,7 +131,7 @@ class SourceSyncWorker:
             if retained.get("run_id") != execution.run_id or retained.get("page_sequence") != sequence:
                 raise lost()
             state = retained["walk"]
-        async with self.mappings.browser._source(scope, _OperationToken(account, grant.token)) as adapter:
+        async with self.mappings.browser.source(scope, OperationToken(account, grant.token)) as adapter:
             chosen = await adapter.get_item(mapping.root_id)
             if chosen.kind == "file" and request.recursive:
                 raise lost()
@@ -244,148 +163,18 @@ class SourceSyncWorker:
                 {"run_id": execution.run_id, "page_sequence": sequence + 1, "walk": page.next_state},
             )
         )
-        async with self._unit(execution.tenant_id, execution.owner, execution.run_id) as values:
-            session, _, _, _, records = values
-            await records.fenced(execution, publication=True)
-            await self.accounts.assert_current(permit, session)
-            await SourceCheckpoints(session=session).append(
-                execution, sequence, page, cursor_ciphertext=next_cursor
-            )
-            await self.accounts.finish(permit, session)
+        await self.operations.append_page(
+            execution, permit, sequence, page, next_cursor, isinstance(request, AcceptedFolderMappingPolicy)
+        )
 
     async def _pending(self, execution):
-        async with self._unit(execution.tenant_id, execution.owner, execution.run_id) as values:
-            session, mapping, _, policy, records = values
-            await records.fenced(execution)
-            # The newest observation supplies authority for a retained work identity.
-            selected = (
-                select(SourceSyncObservation)
-                .join(SourceSyncWork, SourceSyncWork.id == SourceSyncObservation.work_id)
-                .where(
-                    SourceSyncObservation.tenant_id == execution.tenant_id,
-                    SourceSyncObservation.run_id == execution.run_id,
-                    SourceSyncWork.status.in_(("admitted", "processing")),
-                    SourceSyncObservation.remote_version.is_not(None),
-                )
-                .distinct(SourceSyncObservation.object_id)
-                .order_by(
-                    SourceSyncObservation.object_id,
-                    SourceSyncObservation.page_sequence.desc(),
-                    SourceSyncObservation.item_sequence.desc(),
-                )
-                .subquery()
-            )
-            from sqlalchemy.orm import aliased
-
-            observations = aliased(SourceSyncObservation, selected)
-            rows = list(
-                (
-                    await session.scalars(
-                        select(observations)
-                        .order_by(observations.page_sequence, observations.item_sequence)
-                        .limit(100)
-                    )
-                ).all()
-            )
-            request = MappingReviewInput.model_validate(policy.policy_json["request"])
-            parents = {
-                row.event_json["ancestry"][-1]
-                for row in rows
-                if request.hierarchy == "preserve"
-                and row.event_json.get("ancestry")
-                and row.event_json["ancestry"][-1] != mapping.root_id
-            }
-            bindings = (
-                dict(
-                    (
-                        await session.execute(
-                            select(
-                                SourceFolderBinding.remote_folder_id, SourceFolderBinding.local_folder_id
-                            ).where(
-                                SourceFolderBinding.tenant_id == execution.tenant_id,
-                                SourceFolderBinding.mapping_id == mapping.id,
-                                SourceFolderBinding.remote_folder_id.in_(parents),
-                            )
-                        )
-                    ).all()
-                )
-                if parents
-                else {}
-            )
-            result = []
-            for row in rows:
-                ancestry = row.event_json.get("ancestry", [])
-                parent = mapping.parent_id
-                if request.hierarchy == "preserve" and ancestry and ancestry[-1] != mapping.root_id:
-                    parent = bindings.get(ancestry[-1])
-                    if parent is None:
-                        raise lost()
-                result.append(
-                    SourceIntakeAdmission(
-                        execution.tenant_id,
-                        execution.owner,
-                        mapping.id,
-                        execution.mapping_revision,
-                        execution.connection_revision,
-                        execution.run_id,
-                        (mapping.workspace_id, mapping.project_id, parent),
-                        (SourceCheckpoints.pin(row),),
-                    )
-                )
-            return tuple(result)
+        return await self.operations.pending(execution)
 
     async def _defer(self, tenant, owner, run_id, execution, *, retry_after=None):
-        """Delay one failed slice without touching another live worker or its command identity."""
-        async with primary_authority(read_only=False, fresh=True):
-            session = self.mappings.controls._require_session()
-            run = await session.scalar(
-                select(SourceSyncRun)
-                .join(SourceMapping, SourceMapping.id == SourceSyncRun.mapping_id)
-                .where(
-                    SourceSyncRun.id == run_id,
-                    SourceSyncRun.tenant_id == tenant,
-                    SourceMapping.tenant_id == tenant,
-                    SourceMapping.owner == owner,
-                )
-                .with_for_update(of=SourceSyncRun)
-                .execution_options(populate_existing=True)
-            )
-            if run is None:
-                return False
-            job = await session.scalar(
-                select(Job)
-                .where(
-                    Job.id == run.job_id,
-                    Job.tenant_id == tenant,
-                    Job.resource_id == run.mapping_id,
-                    Job.kind == "content.source.reconcile",
-                )
-                .with_for_update()
-                .execution_options(populate_existing=True)
-            )
-            if job is None:
-                return False
-            now = datetime.now(UTC)
-            if (
-                run.cancel_requested_at is not None
-                or run.status not in {"queued", "running", "reconciling"}
-                or job.status not in {"queued", "running"}
-                or job.worker_id not in {None, self.worker_id}
-                and job.lease_until is not None
-                and job.lease_until > now
-                or execution is not None
-                and (job.id, job.worker_id, job.attempts)
-                != (execution.job_id, execution.worker_id, execution.attempt)
-            ):
-                return False
-            delay = (
-                min(300, max(1, self.settings.metadata_timeout_seconds))
-                if retry_after is None
-                else retry_after
-            )
-            job.available_at = max(job.available_at, now + timedelta(seconds=delay))
-            job.updated_at = now
-            return True
+        delay = (
+            min(300, max(1, self.settings.metadata_timeout_seconds)) if retry_after is None else retry_after
+        )
+        return await self.operations.defer(tenant, owner, run_id, execution, self.worker_id, delay)
 
     async def dispatch(self, admission: SourceIntakeAdmission, execution: SourceRunLease):
         """Never turn an enqueue or native commit into a canonical acknowledgement."""
@@ -406,118 +195,66 @@ class SourceSyncWorker:
             execution.connection_revision,
         ):
             raise lost()
-        async with self._unit(execution.tenant_id, execution.owner, execution.run_id) as values:
-            session, _, _, _, records = values
-            _, run, job = await records.fenced(execution)
-            pin = admission.items[0]
-            work = await session.get(SourceSyncWork, pin.work_id)
-            origin = await session.get(SourceObject, pin.object_id)
-            if (
-                work is None
-                or origin is None
-                or (work.tenant_id, work.mapping_id, work.object_id, work.generation)
-                != (admission.tenant_id, admission.mapping_id, pin.object_id, pin.generation)
-            ):
-                raise lost()
-            attempt = await session.get(SourceImportAttempt, work.attempt_id) if work.attempt_id else None
-            if attempt is not None and attempt.intake_item_id is not None:
-                # The existing Bulk worker owns exact native inspection/ACK. Creating
-                # another intake or a synthetic Bulk lease would replay its command.
+        route = await self.operations.dispatch_route(admission, execution)
+        if route in {"acknowledged", "unresolved"}:
+            return route
+        if route == "adoption":
+            if self.adoption is None:
                 return "unresolved"
-            prior = await session.scalar(
-                select(SourceImportAttempt.id)
-                .where(
-                    SourceImportAttempt.tenant_id == execution.tenant_id,
-                    SourceImportAttempt.object_id == origin.id,
+            outcome = await self.adoption.verify_work(AdoptionWork.from_execution(admission, execution))
+            if outcome == "settled":
+                return (
+                    "acknowledged"
+                    if await self.operations.completed_adoption(admission, execution)
+                    else "unresolved"
                 )
-                .limit(1)
-            )
-            cancelled = execution.reconciliation_only or run.cancel_requested_at is not None
-            if cancelled and attempt is None:
+            if outcome == "replace":
+                route = "replacement"
+            elif outcome == "metadata":
+                route = "metadata"
+            else:
                 return "unresolved"
-            kind = origin.remote_kind
-        if attempt is not None or prior is not None:
+        if route == "metadata":
+            if self.metadata is None:
+                raise lost()
+            return await self.metadata.reconcile(admission, execution)
+        if route == "replacement":
             result = await self.replacements.execute(admission, execution)
             if result.outcome != "acknowledged":
                 return result.outcome
-            async with self._unit(execution.tenant_id, execution.owner, execution.run_id) as values:
-                session, _, _, _, records = values
-                await records.fenced(execution)
-                work = await session.get(SourceSyncWork, pin.work_id)
-                header = await session.get(SourcePublicationBaseline, result.attempt_id)
-                if (
-                    work.attempt_id != result.attempt_id
-                    or work.status != "imported"
-                    or header is None
-                    or not header.acknowledgement_json
-                ):
-                    raise lost()
+            if result.attempt_id is None:
+                raise lost()
+            await self.operations.require_acknowledgement(
+                execution, admission.items[0].work_id, result.attempt_id
+            )
             return "acknowledged"
-        if kind == "folder":
+        if route == "folder":
             await self.folders.publish(admission, execution)
             return "acknowledged"
-        await self.files.intake(admission, execution)
+        try:
+            await self.files.intake(admission, execution)
+        except RateLimitException as error:
+            if error.code in INTAKE_CAPACITY_CODES:
+                await self.operations.capacity_pressure(
+                    execution, error.code, error.context.get("used"), error.context.get("limit")
+                )
+                if error.code == "BULK_BATCH_LIMIT":
+                    return "waiting_for_capacity"
+            raise
         return "unresolved"
 
-    async def _finish(self, execution):
-        async with self._unit(execution.tenant_id, execution.owner, execution.run_id) as values:
-            session, mapping, _, policy, records = values
-            _, run, job = await records.fenced(execution)
-            cancelled = run.cancel_requested_at is not None or execution.reconciliation_only
-            complete, blocked = run.enumeration_complete, run.counters_json.get("error_code")
-            processing = await session.scalar(
-                select(
-                    exists().where(
-                        SourceSyncWork.tenant_id == execution.tenant_id,
-                        SourceRunRepository._observed_work(run.id),
-                        SourceSyncWork.status == "processing",
-                    )
-                )
-            )
-            if processing:
-                run.status = "reconciling"
-                # Fairness advances for a performed source slice, never for lease maintenance.
-                job.updated_at = datetime.now(UTC)
-                return run.status
-        capture = None
-        if complete and not cancelled and not blocked:
+    async def _finish(self, execution, *, waiting_for_capacity=False):
+        state = await self.operations.prepare_finish(execution, waiting_for_capacity=waiting_for_capacity)
+        if state is None:
+            return "reconciling"
+        if state.complete and not state.cancelled and not state.blocked:
             async with self._account_slice(execution) as permit:
                 async with self.accounts.remote(permit):
                     capture = await self.mappings.remote_capture(
-                        execution.owner, execution.tenant_id, mapping, policy
+                        execution.owner, execution.tenant_id, state.mapping, state.policy
                     )
-                return await self._finish_captured(execution, capture, blocked, cancelled, complete, permit)
-        return await self._finish_captured(execution, capture, blocked, cancelled, complete)
-
-    async def _finish_captured(self, execution, capture, blocked, cancelled, complete, permit=None):
-        async with self._unit(execution.tenant_id, execution.owner, execution.run_id) as values:
-            session, _, _, _, records = values
-            _, run, job = await records.fenced(execution)
-            if permit is not None:
-                await self.accounts.assert_current(permit, session)
-            if blocked and not cancelled:
-                unresolved = await session.scalar(
-                    select(
-                        exists().where(
-                            SourceSyncWork.tenant_id == execution.tenant_id,
-                            SourceRunRepository._observed_work(run.id),
-                            SourceSyncWork.status.in_(("admitted", "processing")),
-                        )
-                    )
-                )
-                if not unresolved:
-                    now = datetime.now(UTC)
-                    run.status, run.finished_at, run.updated_at = "failed", now, now
-                    job.status, job.error, job.worker_id, job.lease_until = "failed", blocked, None, None
-                else:
-                    run.status = "reconciling"
-            elif cancelled or complete:
-                await records.finish(execution, capture=capture)
-            if permit is not None:
-                await self.accounts.finish(permit, session)
-            if run.status in {"running", "reconciling"}:
-                job.updated_at = datetime.now(UTC)
-            return run.status
+                return await self.operations.finish(execution, capture, state, permit)
+        return await self.operations.finish(execution, None, state, None)
 
     async def run_once(self, tenant: str, owner: str, run_id: str):
         if not self.settings.synchronization_enabled:
@@ -548,9 +285,14 @@ class SourceSyncWorker:
                             await self.admit_scan(execution)
                             await self._page(execution)
                             pending = await self._pending(execution)
+                        waiting_for_capacity = False
                         for admission in pending:
-                            await self.dispatch(admission, execution)
-                        status = await self._finish(execution)
+                            if await self.dispatch(admission, execution) == "waiting_for_capacity":
+                                # The checkpoint already owns this page. Resume its remaining
+                                # observations once a native worker releases a batch slot.
+                                waiting_for_capacity = True
+                                break
+                        status = await self._finish(execution, waiting_for_capacity=waiting_for_capacity)
                     if status not in {"running", "reconciling"} or execution.reconciliation_only:
                         self._lease = None
                         self.heartbeat.release(execution)
@@ -583,36 +325,7 @@ class SourceSyncWorker:
         if not self.settings.synchronization_enabled or self._busy.locked():
             return
         try:
-            async with primary_authority(fresh=True):
-                session = self.mappings.controls._require_session()
-                now = datetime.now(UTC)
-                candidate = (
-                    await session.execute(
-                        select(SourceSyncRun.tenant_id, SourceMapping.owner, SourceSyncRun.id)
-                        .join(SourceMapping, SourceMapping.id == SourceSyncRun.mapping_id)
-                        .join(Job, Job.id == SourceSyncRun.job_id)
-                        .where(
-                            SourceMapping.tenant_id == SourceSyncRun.tenant_id,
-                            Job.tenant_id == SourceSyncRun.tenant_id,
-                            Job.resource_id == SourceSyncRun.mapping_id,
-                            Job.kind == "content.source.reconcile",
-                            SourceSyncRun.status.in_(("queued", "running", "reconciling")),
-                            Job.status.in_(("queued", "running")),
-                            Job.available_at <= now,
-                            (
-                                (Job.worker_id == self.worker_id)
-                                & (Job.status == "running")
-                                & (Job.lease_until > now)
-                            )
-                            | (
-                                (Job.attempts < Job.max_attempts)
-                                & (Job.lease_until.is_(None) | (Job.lease_until <= now))
-                            ),
-                        )
-                        .order_by(Job.updated_at, Job.available_at, SourceSyncRun.tenant_id, SourceSyncRun.id)
-                        .limit(1)
-                    )
-                ).first()
+            candidate = await self.operations.candidate(self.worker_id)
             if candidate is not None:
                 await self.run_once(*candidate)
         except Exception as error:

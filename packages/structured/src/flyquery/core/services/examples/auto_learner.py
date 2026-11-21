@@ -88,6 +88,9 @@ class AutoLearner:
             return
         if row_count is not None and row_count <= 0:
             return
+        from flyquery.core.services.query.provenance import require_authoring_inputs
+
+        require_authoring_inputs(tenant_id=tenant_id, workspace_id=workspace_id, dataset_id=dataset_id)
         await self._service.create(
             tenant_id,
             workspace_id,

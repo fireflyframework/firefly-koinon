@@ -39,6 +39,13 @@ class SourceReadOperation:
     _owner_task: object = field(default_factory=asyncio.current_task, repr=False)
     _entry_states: dict[tuple[str, ...], tuple] = field(default_factory=dict, repr=False)
 
+    _legacy_documents: dict = field(default_factory=dict, repr=False)
+
+    async def _confirm_legacy_documents(self):
+        for scope, expected in self._legacy_documents.items():
+            if await self.reader._legacy_document_state(self.actor, self.tenant, *scope) != expected:
+                raise SourceError("authority_changed")
+
     def _remember_entries(self, identifiers, state):
         previous = self._entry_states.setdefault(identifiers, state)
         if len({value for key in self._entry_states for value in key}) > 1000:
@@ -59,8 +66,7 @@ class SourceReadOperation:
             expected[key] for key in sorted(expected)
         ):
             raise SourceError("authority_changed")
-        for identifier in identifiers:
-            await self.reader.authority.catalog.get_identity(self.actor, self.tenant, identifier)
+        await self.reader.authority.catalog.authorize_identities(self.actor, self.tenant, identifiers)
 
     def validate_result(self, result):
         snapshots = {
@@ -95,6 +101,7 @@ class SourceReadOperation:
             self._comparisons.append(comparison)
 
     async def release(self):
+        await self._confirm_legacy_documents()
         if self._entry_states:
             async with primary_authority(fresh=True):
                 await self._confirm_entries()
@@ -104,6 +111,7 @@ class SourceReadOperation:
         for start in range(0, len(pins), 1000):
             await self.check(pins[start : start + 1000])
         await self.reader.selections.confirm(self.actor, self.tenant, self.selection)
+        await self._confirm_legacy_documents()
 
     @asynccontextmanager
     async def read_fence(self):
@@ -111,6 +119,7 @@ class SourceReadOperation:
         _no_remote_unit()
         if asyncio.current_task() is not self._owner_task:
             raise SourceError("authority_changed")
+        await self._confirm_legacy_documents()
         comparisons, self._comparisons = tuple(self._comparisons), []
         checked, self._checked = self._checked, set()
         if self.used and (not comparisons or not self.used <= checked):
@@ -130,7 +139,7 @@ class SourceReadOperation:
             yield
 
     @asynccontextmanager
-    async def local_fence(self):
+    async def local_fence(self, *, _publication_preparation=None):
         """Commit local writes under the same operation's fresh checks, consuming them once."""
         _no_remote_unit()
         if asyncio.current_task() is not self._owner_task:
@@ -140,6 +149,10 @@ class SourceReadOperation:
         if self.used and (not comparisons or not self.used <= checked):
             raise SourceError("authority_changed")
         async with primary_authority(read_only=False):
+            if _publication_preparation is not None:
+                from koinon.answers.release_proofs import _prepare_memory_publication
+
+                await _prepare_memory_publication(_publication_preparation)
             await self.reader.authority.catalog._lock_tenant(self.tenant)
             await self.reader.selections.lock_confirm(self.actor, self.tenant, self.selection)
             await self._confirm_entries()
@@ -201,6 +214,68 @@ class SourceReader:
     ):
         self.authority, self.selections, self.records = authority, selections, records
         self.native = native
+
+    async def _legacy_document_state(self, actor, tenant, workspace, native_workspace, identifier):
+        native = self.native.get() if self.native is not None else None
+        if native is None:
+            raise SourceError("unavailable")
+        lineage = await native.document_ownership(actor, tenant, native_workspace, identifier)
+        async with primary_authority(fresh=True):
+            owners = await self.records.document_owners(tenant, native_workspace, identifier, lineage)
+            ancestry = await self.records.entry_read_state(tenant, owners)
+            if any(entry.status == "archived" or entry.workspace_id != workspace for entry in ancestry):
+                raise SourceError("access_denied")
+            for owner in owners:
+                entry = await self.authority.catalog.get_identity(actor, tenant, owner)
+                if entry.workspace_id != workspace or entry.kind not in {"source", "document"}:
+                    raise SourceError("access_denied")
+        return lineage, owners
+
+    async def legacy_document(self, actor, tenant, workspace, native_workspace, identifier):
+        """Authorize the complete immutable owner set for a direct compatibility document read."""
+        scope = workspace, native_workspace, identifier
+        state = await self._legacy_document_state(actor, tenant, *scope)
+        operation = await self.entries(actor, tenant, state[1])
+        operation._legacy_documents[scope] = state
+        return operation
+
+    async def _proposal_admission(self, actor, tenant, run_id, identifiers, operation):
+        """Resolve the complete proposal union before authorizing each distinct pin once.
+
+        The collector has no fence or release operation and cannot authorize hydration.
+        Only the original operation receives the completed remote comparisons.
+        """
+        _no_remote_unit()
+        if (operation.actor, operation.tenant, operation.reader, operation._owner_task) != (
+            actor,
+            tenant,
+            self,
+            asyncio.current_task(),
+        ):
+            raise SourceError("authority_changed")
+
+        class Candidates:
+            def __init__(self):
+                self.actor, self.tenant, self.reader = actor, tenant, operation.reader
+                self._owner_task = asyncio.current_task()
+                self.pins = set()
+
+            def _remember_entries(self, identifiers, state):
+                operation._remember_entries(identifiers, state)
+
+            async def check(self, pins, *, remember=True):
+                if not remember or self._owner_task is not asyncio.current_task():
+                    raise SourceError("authority_changed")
+                self.pins.update(pins)
+                if len(self.pins) > 1000:
+                    raise SourceError("size_exceeded")
+
+        candidates = Candidates()
+        await self.runs(actor, tenant, (run_id,), operation=candidates)
+        await self.entries(actor, tenant, identifiers, operation=candidates)
+        if candidates.pins:
+            await operation.check(tuple(candidates.pins))
+        return operation
 
     @asynccontextmanager
     async def mutation(self, actor, tenant, identifiers, *, action, target):
@@ -389,7 +464,7 @@ class SourceReader:
                 yield
         await operation.release()
 
-    async def begin(self, actor, tenant, overrides=None):
+    async def begin(self, actor, tenant, overrides=None, *, browse=False):
         from koinon.integrations.content_sources.read_context import (
             current_reader_choices,
             current_reader_snapshot,
@@ -405,6 +480,10 @@ class SourceReader:
         selection = current_reader_snapshot(actor, tenant, choices)
         if selection is None:
             selection = await self.selections.resolve(actor, tenant, choices)
+        # Browsing validates each imported item's live connection at its own release boundary.
+        allow_disconnected = browse and choices is None and selection.revision is not None
+        if allow_disconnected != selection.browsing_saved_choices:
+            selection = replace(selection, browsing_saved_choices=allow_disconnected)
         await self.selections.confirm(actor, tenant, selection)
         return SourceReadOperation(actor, tenant, selection, self)
 

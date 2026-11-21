@@ -10,8 +10,7 @@ from datetime import UTC, datetime
 
 from pyfly.container import repository
 from pyfly.data.relational.sqlalchemy import Repository
-from pyfly.kernel import ConflictException
-from sqlalchemy import cast, or_, select, update
+from sqlalchemy import cast, func, or_, select, update
 from sqlalchemy.dialects.postgresql import JSONB
 
 from koinon.integrations.content_sources.entities import PersonalSourceConnection
@@ -20,6 +19,7 @@ from koinon.integrations.content_sources.mapping_entities import SourceMapping, 
 from koinon.integrations.content_sources.publication_baselines import SourcePublicationBaselines
 from koinon.integrations.content_sources.publication_entities import SourcePublicationBaseline
 from koinon.integrations.content_sources.read_authority import source_authority
+from koinon.integrations.content_sources.sync_admission import _denied, retained_admission
 from koinon.integrations.content_sources.sync_entities import (
     SourceFolderBinding,
     SourceImportedAsset,
@@ -33,84 +33,57 @@ from koinon.integrations.content_sources.sync_entities import (
 from koinon.knowledge.bulk.entities import BulkBatch, BulkItem
 from koinon.knowledge.bulk.ports import (
     NativeCommit,
+    SourceBatchSettlement,
     SourceIntakeAdmission,
     SourceIntakeGuard,
-    SourceIntakeItem,
     SourcePublicationFence,
 )
 from koinon.knowledge.bulk.queue import BulkLease
-
-
-def _denied():
-    return ConflictException("The source intake authority changed", code="SOURCE_PUBLICATION_DENIED")
-
-
-def retained_admission(value: object) -> SourceIntakeAdmission:
-    try:
-        if not isinstance(value, dict):
-            raise ValueError
-        data = dict(value)
-        data["items"] = tuple(SourceIntakeItem(**item) for item in data["items"])
-        data["destination"] = tuple(data["destination"])
-        admission = SourceIntakeAdmission(**data)
-        if (
-            not 1 <= len(admission.items) <= 100
-            or len(admission.destination) != 3
-            or len({item.object_id for item in admission.items}) != len(admission.items)
-            or any(
-                type(number) is not int or not 1 <= number <= 2147483647
-                for number in (
-                    admission.mapping_revision,
-                    admission.connection_revision,
-                    *(item.generation for item in admission.items),
-                    *(item.page_sequence for item in admission.items),
-                )
-            )
-            or any(
-                not isinstance(identifier, str) or not identifier or len(identifier) > 2048
-                for identifier in (
-                    admission.tenant_id,
-                    admission.owner,
-                    admission.mapping_id,
-                    admission.run_id,
-                    *admission.destination,
-                    *(part for item in admission.items for part in (item.object_id, item.remote_version)),
-                    *(part for item in admission.items for part in (item.observation_id, item.work_id)),
-                )
-            )
-            or any(
-                type(item.item_sequence) is not int or not 0 <= item.item_sequence < 100
-                for item in admission.items
-            )
-            or any(
-                len(item.event_sha256) != 64 or any(c not in "0123456789abcdef" for c in item.event_sha256)
-                for item in admission.items
-            )
-        ):
-            raise ValueError
-        return admission
-    except (TypeError, KeyError, ValueError):
-        raise _denied() from None
+from koinon.knowledge.bulk.repositories import BulkRepository
 
 
 @repository(name="content_sources.intake")
 class SourceSyncIntake(Repository[SourceImportAttempt, str], SourceIntakeGuard, SourcePublicationFence):
+    def capacity(self) -> SourceBatchSettlement:
+        return BulkRepository(session=self._require_session())
+
     async def _fence(self, admission: SourceIntakeAdmission, *, committed: bool = False):
         admission = retained_admission(asdict(admission))
         session = self._require_session()
-        connection = await session.scalar(
-            select(PersonalSourceConnection)
-            .join(SourceMapping, SourceMapping.connection_id == PersonalSourceConnection.id)
-            .where(
-                SourceMapping.id == admission.mapping_id,
-                SourceMapping.tenant_id == admission.tenant_id,
-                SourceMapping.owner == admission.owner,
-                PersonalSourceConnection.owner == admission.owner,
-                PersonalSourceConnection.tenant_id == admission.tenant_id,
-            )
-            .with_for_update(of=PersonalSourceConnection)
-            .execution_options(populate_existing=True)
+        source = PersonalSourceConnection
+        credential_present = (
+            func.public.koinon_source_credential_present(source.id, source.tenant_id, source.owner)
+            if session.get_bind().dialect.name == "postgresql"
+            else source.secret_ciphertext.is_not(None)
         )
+        connection = (
+            await session.execute(
+                select(
+                    source.id,
+                    source.status,
+                    source.revision,
+                    source.refresh_operation,
+                    source.tenant_id,
+                    source.owner,
+                    source.provider,
+                    source.external_subject,
+                    source.external_tenant,
+                    source.issuer,
+                    source.config_fingerprint,
+                    source.scopes,
+                    credential_present.label("credential_present"),
+                )
+                .join(SourceMapping, SourceMapping.connection_id == source.id)
+                .where(
+                    SourceMapping.id == admission.mapping_id,
+                    SourceMapping.tenant_id == admission.tenant_id,
+                    SourceMapping.owner == admission.owner,
+                    source.owner == admission.owner,
+                    source.tenant_id == admission.tenant_id,
+                )
+                .with_for_update(of=source)
+            )
+        ).one_or_none()
         mapping = await session.scalar(
             select(SourceMapping)
             .where(
@@ -163,7 +136,7 @@ class SourceSyncIntake(Repository[SourceImportAttempt, str], SourceIntakeGuard, 
                 mapping.status not in {"active", "paused"}
                 or mapping.revision != admission.mapping_revision
                 or connection.status != "connected"
-                or connection.secret_ciphertext is None
+                or not connection.credential_present
                 or connection.refresh_operation is not None
                 or connection.revision != admission.connection_revision
                 or current is None
@@ -275,7 +248,7 @@ class SourceSyncIntake(Repository[SourceImportAttempt, str], SourceIntakeGuard, 
             session.get_transaction(),
         )
 
-    async def bind(self, admission: SourceIntakeAdmission, ordinal: int, item: BulkItem) -> None:
+    async def bind(self, admission: SourceIntakeAdmission, ordinal: int, item_id: str) -> None:
         session = self._require_session()
         observed = session.info.get("source_intake_admissions", {}).get(id(admission))
         if (
@@ -285,8 +258,10 @@ class SourceSyncIntake(Repository[SourceImportAttempt, str], SourceIntakeGuard, 
             or observed[2] is not session.get_transaction()
             or observed[2] is None
             or not 0 <= ordinal < len(admission.items)
-            or item.ordinal != ordinal
         ):
+            raise _denied()
+        item = await session.get(BulkItem, item_id)
+        if item is None or item.ordinal != ordinal:
             raise _denied()
         pin = admission.items[ordinal]
         mapping = await session.get(SourceMapping, admission.mapping_id)
@@ -312,6 +287,7 @@ class SourceSyncIntake(Repository[SourceImportAttempt, str], SourceIntakeGuard, 
             mapping_revision=admission.mapping_revision,
             object_id=origin.id,
             generation=pin.generation,
+            processing_resolution_id=work.processing_resolution_id,
             intake_item_id=item.id,
             provider=mapping.provider,
             external_subject=mapping.external_subject,
@@ -444,7 +420,8 @@ class SourceSyncIntake(Repository[SourceImportAttempt, str], SourceIntakeGuard, 
             or not baseline.descriptor_sha256
             or receipt.source_attempt_id != attempt.id
             or receipt.source_publication_sha256 != baseline.descriptor_sha256
-            or baseline.acknowledged and not baseline.ack_same
+            or baseline.acknowledged
+            and not baseline.ack_same
             or receipt.sha256 != lease.sha256
             or receipt.size_bytes != lease.size_bytes
             or not version

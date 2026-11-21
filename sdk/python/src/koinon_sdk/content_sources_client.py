@@ -16,7 +16,9 @@ from koinon_sdk.content_sources import (
     SourceFolderPage,
     SourceLocationPage,
 )
+from koinon_sdk.folder_sources import FolderExistingPolicyReviewInput, FolderPolicyOperationOutput
 from koinon_sdk.folder_sources_client import FolderSourcesClientMixin
+from koinon_sdk.folder_upgrades import FolderUpgradeItemsOutput, FolderUpgradeOutput
 from koinon_sdk.reader_sources import ReaderSelectionInput, ReaderSelectionOutput
 from koinon_sdk.source_sync import (
     SourceControlInput,
@@ -47,6 +49,101 @@ from koinon_sdk.source_validation import (
 
 
 class ContentSourcesClientMixin(FolderSourcesClientMixin, ABC):
+    def _folder_upgrade_path(self, tenant_id: str, mapping_id: str, operation_id: str | None = None) -> str:
+        path = (
+            self._tenant(tenant_id)
+            + "/content-sources/mappings/"
+            + quote(mapping_id, safe="")
+            + "/upgrade-operations"
+        )
+        return path if operation_id is None else path + "/" + quote(operation_id, safe="")
+
+    async def start_folder_upgrade(
+        self, tenant_id: str, mapping_id: str, value: FolderExistingPolicyReviewInput
+    ) -> FolderUpgradeOutput:
+        return FolderUpgradeOutput.model_validate(
+            await self._request(
+                "POST",
+                self._folder_upgrade_path(tenant_id, mapping_id),
+                api_version=2,
+                json=value.model_dump(mode="json", by_alias=True, exclude_unset=True),
+            )
+        )
+
+    async def folder_upgrade_status(
+        self, tenant_id: str, mapping_id: str, operation_id: str
+    ) -> FolderUpgradeOutput:
+        return FolderUpgradeOutput.model_validate(
+            await self._request(
+                "GET", self._folder_upgrade_path(tenant_id, mapping_id, operation_id), api_version=2
+            )
+        )
+
+    async def folder_upgrade_items(
+        self,
+        tenant_id: str,
+        mapping_id: str,
+        operation_id: str,
+        *,
+        limit: int = 25,
+        cursor: str | None = None,
+    ) -> FolderUpgradeItemsOutput:
+        return FolderUpgradeItemsOutput.model_validate(
+            await self._request(
+                "GET",
+                self._folder_upgrade_path(tenant_id, mapping_id, operation_id) + "/items",
+                api_version=2,
+                params={"limit": limit, "cursor": cursor},
+            )
+        )
+
+    async def cancel_folder_upgrade(
+        self, tenant_id: str, mapping_id: str, operation_id: str
+    ) -> FolderUpgradeOutput:
+        return FolderUpgradeOutput.model_validate(
+            await self._request(
+                "POST",
+                self._folder_upgrade_path(tenant_id, mapping_id, operation_id) + "/cancel",
+                api_version=2,
+            )
+        )
+
+    async def renew_folder_upgrade(
+        self, tenant_id: str, mapping_id: str, operation_id: str, value: FolderExistingPolicyReviewInput
+    ) -> FolderUpgradeOutput:
+        return FolderUpgradeOutput.model_validate(
+            await self._request(
+                "POST",
+                self._folder_upgrade_path(tenant_id, mapping_id, operation_id) + "/renew",
+                api_version=2,
+                json=value.model_dump(mode="json", by_alias=True, exclude_unset=True),
+            )
+        )
+
+    async def review_folder_upgrade(
+        self, tenant_id: str, mapping_id: str, operation_id: str, value: FolderExistingPolicyReviewInput
+    ) -> FolderPolicyOperationOutput:
+        return FolderPolicyOperationOutput.model_validate(
+            await self._request(
+                "POST",
+                self._folder_upgrade_path(tenant_id, mapping_id, operation_id) + "/review",
+                api_version=2,
+                json=value.model_dump(mode="json", by_alias=True, exclude_unset=True),
+            )
+        )
+
+    async def apply_folder_upgrade(
+        self, tenant_id: str, mapping_id: str, operation_id: str, value: SourcePolicyApplyInput
+    ) -> FolderPolicyOperationOutput:
+        return FolderPolicyOperationOutput.model_validate(
+            await self._request(
+                "POST",
+                self._folder_upgrade_path(tenant_id, mapping_id, operation_id) + "/apply",
+                api_version=2,
+                json=value.model_dump(mode="json", by_alias=True, exclude_unset=True),
+            )
+        )
+
     async def source_review_excluded_items(
         self, tenant_id: str, review_id: str, *, limit: int = 25, cursor: str | None = None
     ) -> SourceExcludedItemPage:

@@ -13,7 +13,7 @@ from pyfly.container import service
 from pyfly.kernel import ConflictException, ServiceUnavailableException
 
 from flycanon.core.mappers.intake_mapper import _metadata_to_json
-from flycanon.core.services.embeddings.embedding_sets import bind_embedding_set
+from flycanon.core.services.embeddings.embedding_sets import bind_embedding_set, current_embedding_set
 from flycanon.core.services.ingestion.loaders import LoadedDocument, Section
 from flycanon.core.services.sources.intake_events import publish_success
 from flycanon.core.services.sources.intake_runtime import SourceIntakeComponents
@@ -30,6 +30,16 @@ from flycanon.core.services.sources.lineage.ports import (
     LineageRecord,
     PublicationGuard,
     StageAuthorization,
+)
+from flycanon.core.services.sources.lineage.projection_service import (
+    NativeExtraction,
+    ProjectionPublication,
+    restore_output,
+    retain_artifact,
+    retain_output,
+    retained_binding,
+    unavailable,
+    verify_retained,
 )
 from flycanon.core.services.sources.lineage.service import DocumentLineage, identity
 from flycanon.interfaces.dtos.ingestion import IngestionResult
@@ -67,18 +77,36 @@ class DocumentLineagePipeline:
         original_reference=None,
         prepared_document=None,
         source_publication: SourcePublicationBinding | None = None,
+        source_revision: str | None = None,
+        processor_revision: str | None = None,
     ) -> SourceRow:
         service = self.components
         if not service.settings.store_originals:
             raise ServiceUnavailableException(
                 "Durable originals must be enabled before processing", code="DOCUMENT_ORIGINAL_UNAVAILABLE"
             )
-        if service.settings.vector_store != "pgvector":
+        if service.settings.vector_store != "pgvector" or (
+            source_publication is not None and not service.indexer.supports_source_publication
+        ):
             raise ServiceUnavailableException(
                 "Immutable document promotion requires the native transactional index",
                 code="DOCUMENT_LINEAGE_INDEX_REQUIRED",
             )
         scope = DocumentScope(tenant_id, str(workspace_id), actor or "")
+        projection = None
+        if getattr(service.settings, "search_projection", None) is not None:
+            profile = service.indexer.search_projection
+            if profile is None or source_publication is None or not source_revision or not processor_revision:
+                raise unavailable()
+            projection = ProjectionPublication(
+                self.lineage.repository,
+                profile,
+                scope,
+                operation_id,
+                source_publication,
+                source_revision,
+                processor_revision,
+            )
         await self.lineage.require_schema()
         if validate_processing is not None:
             await validate_processing()
@@ -99,6 +127,7 @@ class DocumentLineagePipeline:
                 source_publication=source_publication,
             )
         completed = await self.lineage.committed(scope, admission.source_id, admission.version_id)
+        candidate = await projection.lookup(admission) if projection else None
         if completed is not None:
             head = await self.lineage.head(scope, admission.source_id)
             if head is None or head["extraction_id"] != completed["id"]:
@@ -106,10 +135,36 @@ class DocumentLineagePipeline:
                     "This completed document operation has been superseded",
                     code="DOCUMENT_OPERATION_SUPERSEDED",
                 )
+            if projection is not None:
+                if candidate is None or candidate.target.extraction_id != completed["id"]:
+                    raise unavailable()
+                await projection.current_source(candidate)
+                await verify_retained(self.lineage, scope, admission, candidate)
+                await projection.verify_current(candidate)
+                async with AsyncExitStack() as guards:
+                    if publication_guard is not None:
+                        await guards.enter_async_context(publication_guard())
+                    if authorize_commit is not None:
+                        await authorize_commit()
+                    if validate_publication is not None:
+                        await validate_publication()
+                    return await projection.current_source(candidate)
             return await service.source_repository.get(
                 admission.source_id, tenant_id=tenant_id, workspace_id=workspace_id
             )
         try:
+            if candidate is not None:
+                return await self._publish_candidate(
+                    projection,
+                    candidate,
+                    scope,
+                    admission,
+                    authorize_commit,
+                    correlation_id,
+                    publication_guard,
+                    validate_processing,
+                    validate_publication,
+                )
             return await self._transform(
                 scope,
                 admission,
@@ -123,6 +178,7 @@ class DocumentLineagePipeline:
                 validate_processing,
                 validate_publication,
                 prepared_document,
+                projection,
             )
         except Exception as error:
             await self.lineage.failed(scope, admission, type(error).__name__)
@@ -142,6 +198,7 @@ class DocumentLineagePipeline:
         validate_processing: StageAuthorization | None = None,
         validate_publication: StageAuthorization | None = None,
         prepared_document=None,
+        projection: ProjectionPublication | None = None,
     ) -> SourceRow:
         service = self.components
         if validate_processing is not None:
@@ -230,11 +287,17 @@ class DocumentLineagePipeline:
         else:
             normalizer_signature = signature(service.binary_normalizer)
         artifacts, edges = [], []
+
+        async def capture_output(content, role, media_type, ordinal=0):
+            if projection is not None:
+                return await retain_artifact(
+                    self.lineage, scope, admission, content, role, media_type, ordinal
+                )
+            return await artifact(self.lineage, scope, source.id, content, role, media_type)
+
         included = {index for index, _, used, _ in observations if used} if observations else {0}
         for index, output in enumerate(outputs):
-            record = await artifact(
-                self.lineage, scope, source.id, output.bytes, "normalizer_output", output.media_type
-            )
+            record = await capture_output(output.bytes, "normalizer_output", output.media_type, index)
             artifacts.append(record)
             edges.append(
                 (
@@ -253,18 +316,14 @@ class DocumentLineagePipeline:
                     },
                 )
             )
-        merged_artifact = await artifact(
-            self.lineage, scope, source.id, merged, "merged", "application/octet-stream"
-        )
+        merged_artifact = await capture_output(merged, "merged", "application/octet-stream")
         artifacts.append(merged_artifact)
         edges.extend(
             ("merge", record["id"], merged_artifact["id"], signature(merge_artifacts), {})
             for index, record in enumerate(artifacts[:-1])
             if index in included
         )
-        processed_artifact = await artifact(
-            self.lineage, scope, source.id, processed, "normalized", "application/octet-stream"
-        )
+        processed_artifact = await capture_output(processed, "normalized", "application/octet-stream")
         artifacts.append(processed_artifact)
         edges.append(
             (
@@ -303,6 +362,8 @@ class DocumentLineagePipeline:
                 correlation_id,
                 publication_guard,
                 validate_publication,
+                projection=projection,
+                validate_processing=validate_processing,
             )
 
     async def _promote(
@@ -319,6 +380,9 @@ class DocumentLineagePipeline:
         correlation_id: str | None,
         publication_guard: PublicationGuard | None = None,
         validate_publication: StageAuthorization | None = None,
+        *,
+        projection: ProjectionPublication | None = None,
+        validate_processing: StageAuthorization | None = None,
     ) -> SourceRow:
         service, source = self.components, result.source
         extraction_id = str(uuid4())
@@ -333,12 +397,105 @@ class DocumentLineagePipeline:
             "_persisted_original": {"sha256": admission.sha256, "bytes": admission.bytes},
             "_source_lineage": {"version_id": admission.version_id, "extraction_id": extraction_id},
         }
+        output = NativeExtraction(
+            result,
+            artifacts,
+            edges,
+            parts,
+            implementation,
+            extraction_id,
+            normalized["id"],
+            embeddings,
+            embedding_model,
+        )
+        if projection is not None:
+            binding = current_embedding_set()
+            if binding is None or binding.embedding_model != embedding_model:
+                raise unavailable()
+            candidate = await projection.prepare(admission, binding, extraction_id, retain_output(output))
+            return await self._publish_candidate(
+                projection,
+                candidate,
+                scope,
+                admission,
+                authorize_commit,
+                correlation_id,
+                publication_guard,
+                validate_processing,
+                validate_publication,
+            )
+        return await self._commit(
+            scope,
+            admission,
+            output,
+            authorize_commit,
+            correlation_id,
+            publication_guard,
+            validate_publication,
+        )
+
+    async def _publish_candidate(
+        self,
+        projection,
+        candidate,
+        scope,
+        admission,
+        authorize_commit,
+        correlation_id,
+        publication_guard,
+        validate_processing,
+        validate_publication,
+    ):
+        if validate_processing is not None:
+            await validate_processing()
+        await verify_retained(self.lineage, scope, admission, candidate)
+        output = restore_output(candidate)
+        if validate_processing is not None:
+            await validate_processing()
+        # Check the publisher immediately before sending retained content to the search backend.
+        # Release the guard's transaction before opening the remote connection.
+        async with AsyncExitStack() as guards:
+            if publication_guard is not None:
+                await guards.enter_async_context(publication_guard())
+            if authorize_commit is not None:
+                await authorize_commit()
+        token, receipt = await projection.stage(candidate)
+        with bind_embedding_set(retained_binding(candidate.target)):
+            return await self._commit(
+                scope,
+                admission,
+                output,
+                authorize_commit,
+                correlation_id,
+                publication_guard,
+                validate_publication,
+                staged=(candidate.target, token, receipt),
+            )
+
+    async def _commit(
+        self,
+        scope,
+        admission,
+        output: NativeExtraction,
+        authorize_commit,
+        correlation_id,
+        publication_guard,
+        validate_publication,
+        *,
+        staged=None,
+    ):
+        service, source = self.components, output.result.source
+        extraction_id = output.extraction_id
         async with AsyncExitStack() as guards:
             if publication_guard is not None:
                 await guards.enter_async_context(publication_guard())
             if authorize_commit is not None:
                 await authorize_commit()
             session = await guards.enter_async_context(self.lineage.repository.write())
+            await session.claim_source(scope, source.id)
+            if staged is not None:
+                target, token, receipt = staged
+                await session.projections.begin_promotion(target, token)
             head = await session.one(LineageQuery("head", scope, source_id=source.id, lock="update"))
             if (head["version_id"], head["extraction_id"]) != (
                 admission.expected_version_id,
@@ -357,8 +514,8 @@ class DocumentLineagePipeline:
                 )
             )
             base = identity(scope, source.id)
-            if artifacts:
-                await session.insert("artifact", artifacts)
+            if output.artifacts:
+                await session.insert("artifact", output.artifacts)
             await session.insert(
                 "extraction",
                 dict(
@@ -366,9 +523,9 @@ class DocumentLineagePipeline:
                     **base,
                     version_id=admission.version_id,
                     purpose="ingestion",
-                    normalized_artifact_id=normalized["id"],
+                    normalized_artifact_id=output.normalized_id,
                     predecessor_id=admission.expected_extraction_id,
-                    implementation=implementation,
+                    implementation=output.implementation,
                     coverage="file_section",
                     projection={
                         "kind": source.kind,
@@ -378,7 +535,7 @@ class DocumentLineagePipeline:
                     },
                 ),
             )
-            for ordinal, (stage, input_id, output_id, observed, parameters) in enumerate(edges):
+            for ordinal, (stage, input_id, output_id, observed, parameters) in enumerate(output.edges):
                 await session.insert(
                     "step",
                     dict(
@@ -393,15 +550,15 @@ class DocumentLineagePipeline:
                         parameters=parameters,
                     ),
                 )
-            if parts:
-                await session.insert("part", parts)
+            if output.parts:
+                await session.insert("part", output.parts)
             updated = await service.source_repository.update(source)
-            await service.chunk_repository.replace_for_source(source.id, result.chunks)
+            await service.chunk_repository.replace_for_source(source.id, output.result.chunks)
             await service.indexer.replace_for_source(
                 source=updated,
-                chunks=result.chunks,
-                embeddings=embeddings,
-                embedding_model=embedding_model,
+                chunks=output.result.chunks,
+                embeddings=output.embeddings,
+                embedding_model=output.embedding_model,
                 tenant_id=scope.tenant_id,
                 workspace_id=scope.workspace_id,
             )
@@ -419,6 +576,13 @@ class DocumentLineagePipeline:
                     status="committed",
                 ),
             )
+            if staged is not None:
+                await session.projections.activate(
+                    target,
+                    token,
+                    verified_digest=receipt.manifest_sha256,
+                    verified_count=receipt.record_count,
+                )
             await service.audit.record(
                 event_type="source.version_committed",
                 subject_kind="source",

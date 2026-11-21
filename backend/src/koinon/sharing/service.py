@@ -8,10 +8,12 @@ from uuid import uuid4
 from pyfly.container import Provider, service
 from pyfly.data.relational.sqlalchemy import LockMode, transactional
 from pyfly.kernel import ConflictException, GoneException, ServiceUnavailableException
+from sqlalchemy import text
 
 from koinon.assistants.memory.egress_dtos import stored_snapshot
 from koinon.catalog.errors import AccessDenied
 from koinon.evidence.dtos import SourceReference
+from koinon.evidence.recorded_identity import RecordedShareIdentity, recorded_unavailable
 from koinon.evidence.reviews import EvidenceReviews, digest
 from koinon.integrations.content_sources.errors import SourceError
 from koinon.integrations.content_sources.read_cursors import SourceBrowseCursors
@@ -27,6 +29,7 @@ from koinon.sharing.dtos import (
     ShareReviewInput,
 )
 from koinon.sharing.entities import ConversationShare
+from koinon.sharing.recorded_bindings import save_with_originals, selected_originals
 from koinon.sharing.repositories import ConversationShareRepository
 
 
@@ -54,6 +57,108 @@ class ConversationShares:
             expires_at=row.expires_at,
             revoked_at=row.revoked_at,
         )
+
+    @staticmethod
+    def _require_active(row):
+        if row.revoked_at:
+            raise GoneException("This share was revoked by its owner", code="SHARE_REVOKED")
+        if row.expires_at <= datetime.now(UTC):
+            raise GoneException("This share has expired", code="SHARE_EXPIRED")
+
+    async def recorded_context(
+        self,
+        tenant_id,
+        identifier,
+        message_ids,
+        source_id,
+        expected_revision,
+        *,
+        selected_generations: tuple[tuple[str, str | None], ...] | None = None,
+    ):
+        """Project only retained identity fields; no snapshot messages, names or quotes leave SQL."""
+        if not 1 <= len(message_ids) <= 200 or len(set(message_ids)) != len(message_ids):
+            raise recorded_unavailable()
+        async with primary_authority(fresh=True):
+            session = self.shares._require_session()
+            if session.get_bind().dialect.name != "postgresql":
+                raise recorded_unavailable()
+            row = (
+                await session.execute(
+                    text(
+                        "SELECT s.id,s.owner_subject,s.tenant_id,s.revoked_at,s.expires_at,"
+                        "e.revision,e.creator_token_id,e.snapshot_json->>'thread_id' AS thread_id,"
+                        "e.snapshot_json->'originating_token_ids' AS originating_token_ids,"
+                        "(SELECT jsonb_agg(jsonb_build_object('run_id',b->>'run_id',"
+                        "'generation_id',b->>'generation_id','manifest_sha256',b->>'manifest_sha256',"
+                        "'results',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',p->>'id',"
+                        "'sha256',p->>'sha256')),'[]') FROM jsonb_array_elements(b->'results') p))) "
+                        "FROM jsonb_array_elements(e.snapshot_json::jsonb->'memory_bindings') b) "
+                        "AS memory_bindings,"
+                        "e.snapshot_json->'memory_transfer_consented' AS memory_transfer_consented,"
+                        "encode(sha256(convert_to(jsonb_build_array(s.review_id,s.owner_subject,s.tenant_id,"
+                        "s.created_at,s.expires_at,s.revoked_at,e.revision,e.request_json::text,"
+                        "e.snapshot_json::text,e.manifest_json::text,e.creator_token_id,e.title,e.kind)::text,"
+                        "'UTF8')),'hex') AS fingerprint,"
+                        "(SELECT jsonb_agg(jsonb_build_object('id',m->>'id','role',m->>'role',"
+                        "'source_ids',m->'source_ids','result_ids',m->'result_ids',"
+                        "'text_sha256',encode(sha256(convert_to(m->>'text','UTF8')),'hex'),"
+                        "'private_derived',m->'private_derived') ORDER BY m->>'id') "
+                        "FROM jsonb_array_elements(e.snapshot_json::jsonb->'messages') m "
+                        "WHERE m->>'id'=ANY(:messages)) AS messages,"
+                        "(SELECT jsonb_agg(jsonb_build_object('source_reference_id',a->>'id',"
+                        "'kind',a->>'kind','asset_id',a->>'asset_id','source_id',a->'source_id',"
+                        "'source_version_id',a->'source_version_id','extraction_id',a->'extraction_id',"
+                        "'source_part_id',a->'source_part_id','source_part_sha256',a->'source_part_sha256',"
+                        "'used_revision',a->'used_revision','recorded_page',a->'recorded_page',"
+                        "'page_basis',a->'page_basis','knowledge_item_id',a->'knowledge_item_id',"
+                        "'knowledge_version_id',a->'knowledge_version_id','knowledge_version',a->'knowledge_version',"
+                        "'snapshot_id',a->'snapshot_id')) "
+                        "FROM jsonb_array_elements(e.manifest_json::jsonb) a "
+                        "WHERE a->>'id'=:source) AS sources "
+                        "FROM public.koinon_conversation_shares s JOIN public.koinon_evidence_reviews e "
+                        "ON e.id=s.review_id AND e.tenant_id=s.tenant_id AND e.owner_subject=s.owner_subject "
+                        "WHERE s.id=:share AND s.tenant_id=:tenant AND e.kind='share' "
+                        "AND e.snapshot_json->>'owner_subject'=s.owner_subject "
+                        "AND e.snapshot_json->>'tenant_id'=s.tenant_id "
+                        "AND octet_length(e.snapshot_json::text)<=5242880 "
+                        "AND octet_length(e.manifest_json::text)<=4194304"
+                    ),
+                    {
+                        "share": identifier,
+                        "tenant": tenant_id,
+                        "messages": list(message_ids),
+                        "source": source_id,
+                    },
+                )
+            ).first()
+            if (
+                row is None
+                or row.revision != expected_revision
+                or not row.thread_id
+                or len(row.sources or ()) != 1
+                or len(row.messages or ()) != len(message_ids)
+                or {item["id"] for item in row.messages} != set(message_ids)
+                or not any(source_id in (item.get("source_ids") or ()) for item in row.messages)
+            ):
+                raise recorded_unavailable()
+            self._require_active(row)
+            return RecordedShareIdentity(
+                row.id,
+                row.owner_subject,
+                tenant_id,
+                row.thread_id,
+                row.revision,
+                row.fingerprint,
+                row.creator_token_id,
+                tuple(row.originating_token_ids or ()),
+                json.dumps(row.sources[0], sort_keys=True),
+                json.dumps(row.messages, sort_keys=True),
+                json.dumps(row.memory_bindings or (), sort_keys=True),
+                row.memory_transfer_consented is True,
+                await selected_originals(session, row, message_ids, selected_generations)
+                if selected_generations is not None
+                else None,
+            )
 
     @staticmethod
     def _review_fingerprint(review):
@@ -96,10 +201,8 @@ class ConversationShares:
         review = await self._review(tenant_id, row)
         if self._review_fingerprint(review) != fingerprint:
             raise AccessDenied("This share is unavailable", code="SHARE_UNAVAILABLE")
-        if active and row.revoked_at:
-            raise GoneException("This share was revoked by its owner", code="SHARE_REVOKED")
-        if active and row.expires_at <= datetime.now(UTC):
-            raise GoneException("This share has expired", code="SHARE_EXPIRED")
+        if active:
+            self._require_active(row)
         return row, review
 
     async def _saved(
@@ -137,10 +240,7 @@ class ConversationShares:
             creator_permission="shares:write",
             release=("share", row.id),
         )
-        if row.revoked_at:
-            raise GoneException("This share was revoked by its owner", code="SHARE_REVOKED")
-        if row.expires_at <= datetime.now(UTC):
-            raise GoneException("This share has expired", code="SHARE_EXPIRED")
+        self._require_active(row)
         if operation is not None:
             await operation.release()
         row, review = await self._confirm(tenant_id, row.id, self._review_fingerprint(review))
@@ -227,7 +327,11 @@ class ConversationShares:
             expires_at=expires,
             revoked_at=None,
         )
-        await self.shares.save(row)
+        session = self.shares._require_session()
+        if snapshot.memory_bindings and session.get_bind().dialect.name == "postgresql":
+            await save_with_originals(session, row, review, snapshot)
+        else:
+            await self.shares.save(row)
         await self.reviews.catalog._audit(subject, tenant_id, "share.created", row.id)
         return row, review
 
@@ -304,7 +408,11 @@ class ConversationShares:
             raise ServiceUnavailableException(
                 "Source reader is unavailable", code="SOURCE_READER_UNAVAILABLE"
             )
-        operation = await reader.begin(subject, tenant_id, body.reader_source_connections) if reader else None
+        operation = (
+            await reader.begin(subject, tenant_id, body.reader_source_connections, browse=True)
+            if reader
+            else None
+        )
         cursors = self.cursors.get() if self.cursors is not None else None
         cursors = cursors or SourceBrowseCursors()
         binding = sha256(

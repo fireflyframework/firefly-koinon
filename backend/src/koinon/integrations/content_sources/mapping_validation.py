@@ -8,12 +8,14 @@ import hashlib
 import hmac
 import json
 import logging
+from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 from pyfly.container import service
+from pyfly.kernel import InvalidRequestException
 from sqlalchemy import select
 
 from koinon.integrations.content_sources.account_operation_dtos import (
@@ -37,11 +39,22 @@ from koinon.integrations.content_sources.mapping_preview import (
     source_name_key,
 )
 from koinon.integrations.content_sources.mapping_review import SourceMappingReviews
+from koinon.integrations.content_sources.mapping_v2_dtos import (
+    AcceptedFolderMappingPolicy,
+    FolderMappingReviewInput,
+    current_folder_processing,
+    normalize_mapping_policy,
+    parse_mapping_policy,
+    require_mapping_processing,
+)
 from koinon.integrations.content_sources.mapping_validation_dtos import (
     SourceMappingValidationInput,
     SourceMappingValidationItem,
     SourceMappingValidationItemPage,
     SourceMappingValidationOutput,
+    SourcePreparationLimits,
+    SourcePreparationPage,
+    SourcePreparationSummary,
 )
 from koinon.integrations.content_sources.mapping_validation_entities import (
     SourceMappingValidation as Validation,
@@ -52,6 +65,7 @@ from koinon.integrations.content_sources.mapping_validation_entities import (
 from koinon.integrations.content_sources.mapping_validation_repository import (
     SourceMappingValidationRepository,
 )
+from koinon.integrations.content_sources.processing_presentation import SourceProcessing
 from koinon.integrations.content_sources.read_authority import source_authority
 from koinon.integrations.content_sources.reader_access import _OperationToken
 from koinon.integrations.content_sources.sessions import SourceBrowserSessions
@@ -73,7 +87,12 @@ def digest(value):
     return hashlib.sha256(canonical(value).encode()).hexdigest()
 
 
-def effective_selection(creation: MappingReviewInput, root_kind: str | None) -> MappingReviewInput:
+def effective_selection(
+    creation: MappingReviewInput | FolderMappingReviewInput | AcceptedFolderMappingPolicy,
+    root_kind: str | None,
+) -> MappingReviewInput | FolderMappingReviewInput | AcceptedFolderMappingPolicy:
+    if getattr(creation, "schema_version", 1) == 2 and root_kind != "folder":
+        raise _conflict("SOURCE_INVALID_SELECTION")
     if root_kind not in {"file", "folder"}:
         raise _conflict("SOURCE_INVALID_SELECTION")
     if root_kind == "file":
@@ -118,8 +137,12 @@ async def _all_or_cancel(awaitables):
 
 
 class ValidationTokens:
-    def __init__(self, vault):
+    def __init__(self, vault, api_version=1):
         self.vault = vault
+        self.api_version = api_version
+
+    def _purpose(self, purpose):
+        return purpose if self.api_version == 1 else "v2:" + purpose
 
     def issue(self, row, purpose, *, position=None):
         value = {
@@ -130,7 +153,9 @@ class ValidationTokens:
             "position": position,
         }
         return base64.urlsafe_b64encode(
-            self.vault.encrypt(row.tenant_id, row.owner, str(row.id), "validation-" + purpose, value)
+            self.vault.encrypt(
+                row.tenant_id, row.owner, str(row.id), self._purpose("validation-" + purpose), value
+            )
         ).decode()
 
     def read(self, row, value, purpose, now):
@@ -141,7 +166,7 @@ class ValidationTokens:
                 row.tenant_id,
                 row.owner,
                 str(row.id),
-                "validation-" + purpose,
+                self._purpose("validation-" + purpose),
                 base64.b64decode(value, altchars=b"-_", validate=True),
             )
             if (
@@ -156,6 +181,43 @@ class ValidationTokens:
         except Exception:
             raise SourceError("invalid_cursor") from None
 
+    def page(self, tenant, actor, row, now):
+        return base64.urlsafe_b64encode(
+            self.vault.encrypt(
+                tenant,
+                actor,
+                "mapping-validations",
+                self._purpose("preparation-page"),
+                {
+                    "created_at": row.created_at.isoformat(),
+                    "id": str(row.id),
+                    "expires": (now + timedelta(minutes=15)).isoformat(),
+                },
+            )
+        ).decode()
+
+    def read_page(self, tenant, actor, token, now):
+        try:
+            if not isinstance(token, str) or not 1 <= len(token) <= 4096:
+                raise ValueError
+            value = self.vault.decrypt(
+                tenant,
+                actor,
+                "mapping-validations",
+                self._purpose("preparation-page"),
+                base64.b64decode(token, altchars=b"-_", validate=True),
+            )
+            created = datetime.fromisoformat(value["created_at"])
+            expires = datetime.fromisoformat(value["expires"])
+            if created.utcoffset() is None or expires.utcoffset() is None or expires <= now:
+                raise ValueError
+            return created, UUID(value["id"])
+        except Exception:
+            raise SourceError("invalid_cursor") from None
+
+
+type GuardedManifest = Callable[[], Awaitable[str | None]]
+
 
 @dataclass(frozen=True, slots=True)
 class SealedValidation:
@@ -165,10 +227,33 @@ class SealedValidation:
     selection_json: str
     root_proof_json: str
     expires_at: datetime
+    processing_revision: str
 
 
 @service(name="content_sources.mapping_validation_service")
 class SourceMappingValidations:
+    api_version = 1
+    item_type = SourceMappingValidationItem
+    item_page_type = SourceMappingValidationItemPage
+
+    def _choice(self, item, selected):
+        available = (
+            current_folder_processing(self.processing)
+            if getattr(selected, "schema_version", 1) == 2
+            else available_extensions(selected.mode)
+        )
+        return import_choice(item, selected, available)
+
+    @staticmethod
+    def _route_fields(choice, selected):
+        if getattr(selected, "schema_version", 1) == 1:
+            return {}
+        return {
+            "resolved_mode": getattr(choice, "mode", None),
+            "resolved_format": getattr(choice, "format", None),
+            "processing_revision": getattr(choice, "processor_revision", None),
+        }
+
     def __init__(
         self,
         records: SourceMappingValidationRepository,
@@ -178,12 +263,14 @@ class SourceMappingValidations:
         settings: ContentSourceSettings,
         admission: WorkAdmission,
         accounts: SourceAccountOperations,
+        processing: SourceProcessing,
     ):
         self.records, self.reviews, self.preview = records, reviews, preview
         self.sessions, self.settings, self.admission = sessions, settings, admission
         self.accounts = accounts
+        self.processing = processing
         self.vault = reviews.connections.vault
-        self.tokens = ValidationTokens(self.vault)
+        self.tokens = ValidationTokens(self.vault, self.api_version)
 
     @asynccontextmanager
     async def _account_slice(self, row):
@@ -247,6 +334,7 @@ class SourceMappingValidations:
             row is None
             or row.owner != actor
             or row.tenant_id != tenant
+            or getattr(row, "api_version", 1) != self.api_version
             or not hmac.compare_digest(row.session_hash, digest(session))
         ):
             raise SourceError("access_denied")
@@ -293,8 +381,28 @@ class SourceMappingValidations:
                 .with_for_update()
                 .execution_options(populate_existing=True)
             )
+            if (
+                mapping is not None
+                and self.api_version == 1
+                and getattr(mapping, "schema_version", 1) == 2
+            ):
+                raise _conflict("SOURCE_API_VERSION_REQUIRED")
             if mapping is None or mapping.revision != row.expected_revision:
                 raise SourceError("authority_changed")
+            stored_version = getattr(mapping, "schema_version", 1)
+            requested_version = getattr(selected, "schema_version", 1)
+            if stored_version != requested_version:
+                destination = selected.destination
+                if (
+                    (stored_version, requested_version, self.api_version) != (1, 2, 2)
+                    or mapping.status != "paused"
+                    or selected.source_kind != "folder"
+                    or (mapping.connection_id, mapping.drive_id, mapping.root_id)
+                    != (selected.connection_id, selected.drive_id, selected.root_id)
+                    or (mapping.workspace_id, mapping.project_id, mapping.parent_id)
+                    != (destination.workspace_id, destination.project_id, destination.parent_id)
+                ):
+                    raise _conflict("SOURCE_POLICY_UPGRADE_REQUIRED")
         if row.scan_max_items != self.settings.sync_max_scan_items:
             raise SourceError("authority_changed")
 
@@ -324,7 +432,7 @@ class SourceMappingValidations:
         if grant.revision != row.connection_revision:
             raise SourceError("authority_changed")
         scope = SourceScope(account, selected.drive_id)
-        async with self.reviews.browser._source(scope, _OperationToken(account, grant.token)) as adapter:
+        async with self.reviews.browser.source(scope, _OperationToken(account, grant.token)) as adapter:
             proof = await self._root_proof(adapter, scope, selected)
             if digest(proof) != row.root_proof_sha256:
                 raise SourceError("version_changed")
@@ -361,7 +469,11 @@ class SourceMappingValidations:
                 await self._session(actor, session),
                 self._now() + timedelta(seconds=VALIDATION_MAX_LIFETIME_SECONDS),
             )
-            selected, identifier = body.selection(), uuid4()
+            selected, identifier = normalize_mapping_policy(body.selection(), self.processing), uuid4()
+            processing_revision = require_mapping_processing(selected, self.processing)
+            request_digest = digest(
+                {"selection": selected.model_dump(mode="json"), "processing_revision": processing_revision}
+            )
             await self.reviews.authority.catalog._refresh_managed_memberships(actor)
             async with primary_authority(read_only=False):
                 await self.reviews.authority.destination(actor, tenant, selected.destination, write=True)
@@ -369,7 +481,7 @@ class SourceMappingValidations:
                 if previous is not None:
                     self._bound(previous, actor, tenant, session)
                     if (previous.request_sha256, previous.mapping_id, previous.expected_revision) != (
-                        digest(selected.model_dump(mode="json")),
+                        request_digest,
                         body.mapping_id,
                         body.expected_revision,
                     ):
@@ -388,7 +500,9 @@ class SourceMappingValidations:
                     owner=actor,
                     operation_id=body.operation_id,
                     session_hash=digest(session),
-                    request_sha256=digest(selected.model_dump(mode="json")),
+                    request_sha256=request_digest,
+                    processing_revision=processing_revision,
+                    api_version=self.api_version,
                     connection_id=selected.connection_id,
                     connection_revision=connection.revision,
                     authority_sha256=authority,
@@ -423,7 +537,7 @@ class SourceMappingValidations:
                 return self._output(await self.records.admit(row))
 
     def _selection(self, row):
-        creation = MappingReviewInput.model_validate(self._decrypt(row, "request", row.request_ciphertext))
+        creation = parse_mapping_policy(self._decrypt(row, "request", row.request_ciphertext))
         return effective_selection(creation, row.root_kind) if row.root_captured else creation
 
     async def _capture_root(self, row, creation, session):
@@ -439,7 +553,7 @@ class SourceMappingValidations:
         if grant.revision != row.connection_revision:
             raise SourceError("authority_changed")
         scope = SourceScope(account, creation.drive_id)
-        async with self.reviews.browser._source(scope, _OperationToken(account, grant.token)) as adapter:
+        async with self.reviews.browser.source(scope, _OperationToken(account, grant.token)) as adapter:
             checkpoint = await adapter.start_cursor()
             if checkpoint.scope != scope:
                 raise SourceError("scope_mismatch")
@@ -461,6 +575,95 @@ class SourceMappingValidations:
     async def validation_status(self, actor, tenant, session, identifier):
         row = await self._load(actor, tenant, session, identifier, live=False)
         return self._output(row)
+
+    @staticmethod
+    def _summary(row, session, now):
+        terminal = row.state in {"cleaning", "abandoned", "expired"}
+        expired = row.expires_at <= now or row.state == "expired"
+        state = row.state if terminal or not expired else "expired"
+        same_session = hmac.compare_digest(row.session_hash, digest(session))
+        reason = None
+        if state == "cleaning":
+            reason = "cleaning"
+        elif expired:
+            reason = "expired"
+        elif state == "blocked":
+            reason = "blocked"
+        elif state in {"stale", "abandoned"}:
+            reason = "unavailable"
+        elif not same_session:
+            reason = "different_session"
+        return SourcePreparationSummary(
+            validation_id=row.id,
+            revision=row.revision,
+            state=state,
+            created_at=row.created_at,
+            expires_at=row.expires_at,
+            can_resume=same_session
+            and not expired
+            and state in {"scanning", "verifying", "checking_changes"},
+            can_abandon=not terminal,
+            same_session=same_session,
+            recovery_reason=reason,
+        )
+
+    async def list_preparations(self, actor, tenant, session, *, limit=25, cursor=None):
+        if type(limit) is not int or not 1 <= limit <= 100:
+            raise InvalidRequestException(
+                "Use a page size from 1 through 100", code="SOURCE_INVALID_PARAMETER"
+            )
+        await self._session(actor, session)
+        await self.reviews.authority.catalog._refresh_managed_memberships(actor)
+        after = self.tokens.read_page(tenant, actor, cursor, self._now()) if cursor is not None else None
+        async with primary_authority(fresh=True):
+            await self.reviews.authority.read_bounds(actor, tenant)
+            rows = await self.records.owned_page(
+                tenant,
+                actor,
+                after=after,
+                limit=limit + 1,
+                **({"api_version": 2} if self.api_version == 2 else {}),
+            )
+            now = self._now()
+            result = SourcePreparationPage(
+                items=[self._summary(row, session, now) for row in rows[:limit]],
+                next_cursor=self.tokens.page(tenant, actor, rows[limit - 1], now)
+                if len(rows) > limit
+                else None,
+                limits=SourcePreparationLimits(
+                    max_active_per_owner=self.settings.sync_validation_max_active_per_owner,
+                    max_scan_items=self.settings.sync_max_scan_items,
+                    max_lifetime_seconds=VALIDATION_MAX_LIFETIME_SECONDS,
+                ),
+            )
+        await self._session(actor, session)
+        return result
+
+    async def discard_preparation(self, actor, tenant, session, identifier, expected_revision):
+        """Current owner may request cleanup; this never restores the original session."""
+        await self._session(actor, session)
+        await self.reviews.authority.catalog._refresh_managed_memberships(actor)
+        async with primary_authority(read_only=False):
+            await self.records.tenant_lock(tenant)
+            await self.reviews.authority.read_bounds(actor, tenant)
+            row = await self.records.owned(tenant, actor, identifier, lock=True)
+            if (
+                row is None
+                or row.owner != actor
+                or row.tenant_id != tenant
+                or getattr(row, "api_version", 1) != self.api_version
+            ):
+                raise SourceError("access_denied")
+            now = self._now()
+            if row.revision != expected_revision:
+                raise JobConflict(
+                    "Preparation changed; reload its recovery summary.",
+                    code="SOURCE_VALIDATION_CHANGED",
+                    context={"preparation": self._summary(row, session, now).model_dump(mode="json")},
+                )
+            self.records.start_cleanup(row, now, "expired" if row.expires_at <= now else "abandoned")
+            await self.records._require_session().flush()
+            return self._summary(row, session, now)
 
     async def creation_receipt(self, actor, tenant, session, operation):
         await self._session(actor, session)
@@ -501,13 +704,14 @@ class SourceMappingValidations:
         return row, selected
 
     def _candidate(self, row, item, parent, selected):
-        choice = import_choice(item, selected, available_extensions(selected.mode))
+        choice = self._choice(item, selected)
         return {
             "remote": asdict(item),
             "filename": choice.filename,
             "export_mime": choice.export_mime,
             "reason": choice.reason,
             "parent": parent,
+            **self._route_fields(choice, selected),
         }
 
     async def _path(self, row, candidate, selected, cache):
@@ -538,17 +742,18 @@ class SourceMappingValidations:
         fields = {key: value for key, value in remote.items() if key != "scope"}
         fields["parents"] = tuple(fields["parents"])
         scope = SourceScope(Account(**remote["scope"]["account"]), remote["scope"]["drive_id"])
-        choice = import_choice(
-            RemoteItem(scope=scope, **fields), selected, available_extensions(selected.mode)
-        )
+        choice = self._choice(RemoteItem(scope=scope, **fields), selected)
         if (choice.filename, choice.export_mime, choice.reason) != (
             candidate["filename"],
             candidate["export_mime"],
             candidate["reason"],
         ):
             raise _conflict("SOURCE_VALIDATION_CHANGED")
+        if any(candidate.get(key) != value for key, value in self._route_fields(choice, selected).items()):
+            raise _conflict("SOURCE_VALIDATION_CHANGED")
         path, ancestry = await self._path(row, candidate, selected, cache)
         return {
+            **self._route_fields(choice, selected),
             "item_id": entry.item_id,
             "name": remote["name"],
             "kind": remote["kind"],
@@ -752,6 +957,7 @@ class SourceMappingValidations:
 
     async def _complete_digest(self, row, selected, checkpoint):
         """Stream all candidates under canonical locks; no provider calls in this fence."""
+        require_mapping_processing(selected, self.processing, row.processing_revision)
         if await self.records.source_collision(row):
             raise _conflict("SOURCE_NAME_COLLISION")
         header = {
@@ -760,6 +966,7 @@ class SourceMappingValidations:
             "authority": row.authority_sha256,
             "checkpoint": checkpoint,
             "scan_max_items": row.scan_max_items,
+            "processing_revision": row.processing_revision,
         }
         hashed = hashlib.sha256(b'{"entries":[')
         separator = b""
@@ -813,6 +1020,7 @@ class SourceMappingValidations:
                 raise _conflict("SOURCE_VALIDATION_CHANGED")
             if row.state not in {"scanning", "verifying", "checking_changes"}:
                 raise _conflict("SOURCE_VALIDATION_CHANGED")
+            require_mapping_processing(self._selection(row), self.processing, row.processing_revision)
             async with self._account_slice(row) as permit:
                 selected = self._selection(row)
                 entries, updates, terminal = [], {}, False
@@ -947,7 +1155,7 @@ class SourceMappingValidations:
             row = await self._load(actor, tenant, session, identifier)
             selected = self._selection(row)
             if not row.root_captured:
-                return SourceMappingValidationItemPage(
+                return self.item_page_type(
                     validation_id=row.id, revision=row.revision, items=[], visible_count=0, next_cursor=None
                 )
             position = -1
@@ -1012,11 +1220,11 @@ class SourceMappingValidations:
                         if (entries and entries[-1].sequence + 1 < current.eligible_count)
                         else None
                     )
-                    return SourceMappingValidationItemPage(
+                    return self.item_page_type(
                         validation_id=current.id,
                         revision=current.revision,
                         items=[
-                            SourceMappingValidationItem.model_validate(
+                            self.item_type.model_validate(
                                 {key: value for key, value in item.items() if key != "ancestry"}
                             )
                             for item in values
@@ -1024,6 +1232,15 @@ class SourceMappingValidations:
                         visible_count=len(values),
                         next_cursor=next_cursor,
                     )
+
+    async def _current_manifest(self, row, selected, guarded_manifest: GuardedManifest | None):
+        if guarded_manifest is not None:
+            verified = await guarded_manifest()
+            if verified is not None:
+                return verified
+        return await self._complete_digest(
+            row, selected, self._decrypt(row, "checkpoint", row.checkpoint_ciphertext)
+        )
 
     async def seal_for_review(
         self,
@@ -1035,10 +1252,12 @@ class SourceMappingValidations:
         *,
         mapping_id=None,
         expected_revision=None,
+        guarded_manifest: GuardedManifest | None = None,
     ):
         """Fresh provider evidence outside the caller's final primary/source fence."""
         async with asyncio.timeout(120), self.admission.hold("bulk", api=True):
             row = await self._load(actor, tenant, session, identifier)
+            require_mapping_processing(selection, self.processing, row.processing_revision)
             if (
                 row.state != "complete"
                 or row.manifest_sha256 is None
@@ -1056,9 +1275,7 @@ class SourceMappingValidations:
                 async with primary_authority(read_only=False):
                     current, selected = await self._current(row, session, row.revision)
                     await self.accounts.assert_current(permit, self.records._require_session())
-                    manifest = await self._complete_digest(
-                        current, selected, self._decrypt(current, "checkpoint", current.checkpoint_ciphertext)
-                    )
+                    manifest = await self._current_manifest(current, selected, guarded_manifest)
                     if manifest != row.manifest_sha256:
                         raise _conflict("SOURCE_VALIDATION_CHANGED")
                     await self._finish_account(permit)
@@ -1069,9 +1286,13 @@ class SourceMappingValidations:
                         canonical(selected.model_dump(mode="json")),
                         canonical(self._decrypt(current, "root", current.root_proof_ciphertext)),
                         current.expires_at,
+                        current.processing_revision,
                     )
 
-    async def locked_assert_eligible(self, actor, tenant, session, sealed: SealedValidation):
+    async def locked_assert_eligible(
+        self, actor, tenant, session, sealed: SealedValidation, *,
+        guarded_manifest: GuardedManifest | None = None,
+    ):
         """Caller already refreshed session/provider and holds canonical authority; no network here."""
         row = await self.records.owned(tenant, actor, sealed.validation_id)
         self._bound(row, actor, tenant, session)
@@ -1079,9 +1300,10 @@ class SourceMappingValidations:
             row.state != "complete"
             or row.revision != sealed.revision
             or row.manifest_sha256 != sealed.manifest_sha256
+            or row.processing_revision != sealed.processing_revision
         ):
             raise _conflict("SOURCE_VALIDATION_CHANGED")
-        selected = MappingReviewInput.model_validate_json(sealed.selection_json)
+        selected = parse_mapping_policy(json.loads(sealed.selection_json))
         if digest(self._selection(row).model_dump(mode="json")) != digest(selected.model_dump(mode="json")):
             raise _conflict("SOURCE_VALIDATION_CHANGED")
         await self._local_authority(row, selected)
@@ -1090,11 +1312,10 @@ class SourceMappingValidations:
             row.state != "complete"
             or row.revision != sealed.revision
             or row.manifest_sha256 != sealed.manifest_sha256
+            or row.processing_revision != sealed.processing_revision
         ):
             raise _conflict("SOURCE_VALIDATION_CHANGED")
-        manifest = await self._complete_digest(
-            row, selected, self._decrypt(row, "checkpoint", row.checkpoint_ciphertext)
-        )
+        manifest = await self._current_manifest(row, selected, guarded_manifest)
         if manifest != sealed.manifest_sha256:
             raise _conflict("SOURCE_VALIDATION_CHANGED")
         return row

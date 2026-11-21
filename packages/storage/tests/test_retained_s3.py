@@ -128,3 +128,25 @@ async def test_failed_file_verification_removes_only_its_scratch_output(binding,
     with pytest.raises(FileExistsError):
         await store.read_file(binding, ref, target, max_bytes=len(DATA))
     assert target.read_bytes() == b"existing"
+
+
+@pytest.mark.parametrize(
+    "page",
+    [
+        {"IsTruncated": False, "Versions": [{"Key": "target", "VersionId": "held"}]},
+        {"IsTruncated": False, "DeleteMarkers": [{"Key": "target", "VersionId": "removed"}]},
+        {"IsTruncated": True},
+    ],
+)
+async def test_initial_probe_refuses_prior_version_or_incomplete_history(binding, page):
+    @asynccontextmanager
+    async def session():
+        async def call(method, **kwargs):
+            assert method == "list_object_versions"
+            return page
+
+        yield "https://s3.example.test", call, None
+
+    store = RetainedS3Originals(session, "test-bucket", "native")
+    with pytest.raises(RetentionUnavailable):
+        await store.require_empty(binding)

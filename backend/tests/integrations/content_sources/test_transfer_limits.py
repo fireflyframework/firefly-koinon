@@ -116,7 +116,7 @@ def test_download_hosts_are_literal_dns_names_not_wildcard_patterns(host):
 
 
 async def test_composition_passes_installation_deadlines_and_exact_graph_hosts():
-    from koinon.integrations.content_sources.browse import PersonalSourceBrowser
+    from koinon.integrations.content_sources.provider_factory import DelegatedSourceFactory
     from koinon.integrations.content_sources.settings import ContentSourceSettings
 
     settings = ContentSourceSettings(
@@ -126,13 +126,13 @@ async def test_composition_passes_installation_deadlines_and_exact_graph_hosts()
         transfer_timeout_seconds=600,
         microsoft_download_hosts=["tenant.sharepoint.com"],
     )
-    browser = PersonalSourceBrowser(None, None, settings)
+    browser = DelegatedSourceFactory(settings)
     account = Account("onedrive", "reader")
-    async with browser._discovery(account, Tokens()) as discovery:
+    async with browser.discovery(account, Tokens()) as discovery:
         assert discovery._http.timeout == 25 and discovery._http.connect_timeout == 8
-    async with browser._source(SourceScope(account, "drive"), Tokens()) as source:
+    async with browser.source(SourceScope(account, "drive"), Tokens()) as source:
         assert source._http.transfer_timeout == 600 and source._http.read_timeout == 45
         assert source._http.download_hosts == frozenset({"tenant.sharepoint.com"})
     settings.transfer_timeout_seconds = float("inf")
     with pytest.raises(ValueError):
-        browser._source(SourceScope(account, "drive"), Tokens())
+        browser.source(SourceScope(account, "drive"), Tokens())

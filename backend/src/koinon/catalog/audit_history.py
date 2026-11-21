@@ -11,7 +11,7 @@ from sqlalchemy import BigInteger, String, case, cast, func, literal, select, te
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.exc import DBAPIError
 
-from koinon.catalog.entities import AuditEvent, Membership
+from koinon.catalog.entities import AuditEvent, CatalogEntry, Membership
 from koinon.catalog.history_entities import CatalogHistoryEdge, CatalogHistoryIdentity
 from koinon.integrations.content_sources.entities import PersonalSourceConnection
 from koinon.integrations.content_sources.sync_entities import (
@@ -20,6 +20,7 @@ from koinon.integrations.content_sources.sync_entities import (
     SourceImportedAsset,
     SourcePolicyOperation,
 )
+from koinon.jobs.entities import Job
 
 CONTENT_ACTIONS = (
     "catalog.created",
@@ -121,9 +122,22 @@ def eligible_events(tenant_id):
             ),
         ).where(event.tenant_id == tenant_id)
 
+    local_history = history_eligibility(tenant_id)
     local = projection(details, event.resource_id).where(
         event.action.in_(CONTENT_ACTIONS),
-        event.resource_id.in_(history_eligibility(tenant_id)),
+        event.resource_id.in_(local_history),
+    )
+    # Cancellation is a closed operational record, never historical job content.
+    cancellations = (
+        projection(func.jsonb_build_object())
+        .join(Job, (Job.tenant_id == event.tenant_id) & (Job.id == event.resource_id))
+        .join(CatalogEntry, (CatalogEntry.tenant_id == Job.tenant_id) & (CatalogEntry.id == Job.resource_id))
+        .where(
+            event.action == "job.cancelled",
+            Job.status == "cancelled",
+            Job.kind.not_in(("content.source.reconcile", "knowledge.bulk.intake", "knowledge.bulk.query")),
+            Job.resource_id.in_(local_history),
+        )
     )
     policy = SourcePolicyOperation
     policy_events = (
@@ -236,4 +250,6 @@ def eligible_events(tenant_id):
             details["outcome"].astext == "success",
         )
     )
-    return union_all(local, policy_events, controls, memberships, accounts).cte("eligible_audit")
+    return union_all(local, cancellations, policy_events, controls, memberships, accounts).cte(
+        "eligible_audit"
+    )

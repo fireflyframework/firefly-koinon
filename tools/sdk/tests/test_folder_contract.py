@@ -146,3 +146,48 @@ def test_sdk_retains_actual_per_file_routes_and_unavailable_reason(monkeypatch):
     assert decoded.items[2].reason == "unsupported_format"
     assert decoded.next_cursor == "opaque-v2" and decoded.total is None
     assert decoded.model_dump(mode="json") == wire
+
+
+def test_upgrade_operations_keep_method_body_and_response_contract():
+    import json
+
+    root = Path(__file__).resolve().parents[3]
+    operations = json.loads((root / "sdk/contract/operations.json").read_text())[
+        "operations"
+    ]
+    prefix = "/api/v2/tenants/{tenant_id}/content-sources/mappings/{mapping_id}/upgrade-operations"
+    actual = {
+        (op["method"], op["path"].removeprefix(prefix)): (
+            op["request_schema"],
+            op["response_schema"],
+        )
+        for op in operations
+        if op["path"].startswith(prefix)
+    }
+    request = "FolderExistingPolicyReviewInput"
+    status = "FolderUpgradeOutput"
+    receipt = "FolderPolicyOperationOutput"
+    assert actual == {
+        ("POST", ""): (request, status),
+        ("GET", "/{operation_id}"): (None, status),
+        ("GET", "/{operation_id}/items"): (None, "FolderUpgradeItemsOutput"),
+        ("POST", "/{operation_id}/cancel"): (None, status),
+        ("POST", "/{operation_id}/renew"): (request, status),
+        ("POST", "/{operation_id}/review"): (request, receipt),
+        ("POST", "/{operation_id}/apply"): ("SourcePolicyApplyInput", receipt),
+    }
+
+
+def test_verification_fixtures_round_trip_through_the_server_and_sdk(monkeypatch):
+    import json
+    root = Path(__file__).resolve().parents[3]
+    monkeypatch.syspath_prepend(str(root / "sdk/python/src"))
+    monkeypatch.syspath_prepend(str(root / "backend/src"))
+    from koinon.integrations.content_sources import folder_upgrade_api as server
+    from koinon_sdk import folder_upgrades as sdk
+
+    fixtures = json.loads((root / "sdk/contract/fixtures.json").read_text())["fixtures"]
+    for model in ("FolderUpgradeOutput", "FolderUpgradeItemsOutput"):
+        wire = fixtures[model]
+        parsed = getattr(server, model).model_validate(wire).model_dump(mode="json")
+        assert getattr(sdk, model).model_validate(wire).model_dump(mode="json") == parsed

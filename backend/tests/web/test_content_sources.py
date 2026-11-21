@@ -8,10 +8,11 @@ from datetime import UTC, datetime, timedelta
 from urllib.parse import unquote
 
 import pytest
-from conftest import ISSUER, bearer
-from conftest import client as native_client
 from pyfly.security.context import SecurityContext
 from pyfly.session.ports.outbound import SessionStore
+
+from tests.web.http_fixtures import ISSUER, bearer
+from tests.web.http_fixtures import client as native_client
 
 
 @pytest.fixture

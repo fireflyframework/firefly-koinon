@@ -254,3 +254,27 @@ async def test_curated_read_snapshot_has_no_provider_io_and_revocation_blocks_re
             revoked = True
     assert observations[-1] == "remote"
     assert curated_identity("owner", "north", "item", 1) is None
+
+
+async def test_absent_manifest_requires_the_owned_generation_and_rejects_a_new_or_lost_manifest(remembered):
+    from sqlalchemy import delete, update
+
+    from koinon.assistants.memory.entities import ChatMemoryManifest
+
+    present = SimpleNamespace(run_id="two", generation_id="generation", manifest_sha256="c" * 64, results=())
+    absent = SimpleNamespace(**{**vars(present), "manifest_sha256": None})
+    async with remembered.begin() as session:
+        repo = SourceReadRepository(session=session)
+        with pytest.raises(SourceError, match="authority_changed"):
+            await repo.memory_references("north", (absent,), "owner")
+        await session.execute(update(ChatMemoryManifest).values(subject="other-owner"))
+        with pytest.raises(SourceError, match="authority_changed"):
+            await repo.memory_references("north", (absent,), "owner")
+        await session.execute(delete(ChatMemoryManifest))
+        assert await repo.memory_references("north", (absent,), "owner") == ()
+        with pytest.raises(SourceError, match="authority_changed"):
+            await repo.memory_references("north", (present,), "owner")
+        for key, value in (("run_id", "one"), ("generation_id", "missing"), ("generation_id", "result")):
+            mismatch = SimpleNamespace(**{**vars(absent), key: value})
+            with pytest.raises(SourceError, match="authority_changed"):
+                await repo.memory_references("north", (mismatch,), "owner")

@@ -187,6 +187,11 @@ class RlsPgVectorVectorStore(PgVectorVectorStore):
         # but it is also a round trip, and on a non-owner role it warns.
         self._indexed_sets: set[str] = set()
 
+    @property
+    def supports_source_publication(self) -> bool:
+        """The deployed publication triggers protect this specific vector relation."""
+        return self._table == "canon_chunk_vectors"
+
     # -- the embedding set in force ----------------------------------------
 
     def _binding(self) -> EmbeddingSetBinding:

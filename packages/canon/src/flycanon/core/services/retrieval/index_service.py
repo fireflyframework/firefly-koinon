@@ -27,7 +27,8 @@ from __future__ import annotations
 import logging
 from collections.abc import Sequence
 
-from flycanon.core.services.retrieval.corpus_factory import CorpusContext
+from flycanon.core.projection_manifest import canonical_vector_metadata
+from flycanon.core.services.retrieval.corpus_factory import BoundSearchProjection, CorpusContext
 from flycanon.models.entities.knowledge_chunk import KnowledgeChunkRow
 from flycanon.models.entities.source import SourceRow
 
@@ -48,6 +49,24 @@ class IndexService:
         # it can purge the dense vectors explicitly (external stores have no FK
         # cascade). When absent, the dense purge is skipped.
         self._chunk_repo = chunk_repository
+
+    @property
+    def search_projection(self) -> BoundSearchProjection | None:
+        return getattr(self._context, "search_projection", None)
+
+    @property
+    def supports_source_publication(self) -> bool:
+        """Whether this configured adapter participates in the native publication transaction."""
+        return getattr(self._context.dense_backend, "supports_source_publication", False) is True
+
+    async def check_source_publication(self) -> bool:
+        """Qualify the canonical writer and any configured remote collection."""
+        if not self.supports_source_publication:
+            return False
+        projection = self.search_projection
+        if projection is not None:
+            await projection.transport.check_collection()
+        return True
 
     async def initialise(self) -> None:
         await self._context.initialise()
@@ -97,12 +116,9 @@ class IndexService:
                 id=chunk.id,
                 text=chunk.content,
                 embedding=list(emb),
-                metadata={
-                    "source_id": source.id,
-                    "doc_id": source.id,
-                    "section_path": chunk.section_path or "",
-                    "page": str(chunk.page) if chunk.page is not None else "",
-                },
+                metadata=canonical_vector_metadata(
+                    source.id, chunk.section_path, chunk.page, tenant_id=tenant_id, workspace_id=workspace_id
+                ),
             )
             for chunk, emb in zip(chunks, embeddings, strict=True)
         ]

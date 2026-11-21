@@ -10,7 +10,7 @@ Type=simple
 User=koinon
 Group=koinon
 WorkingDirectory=/opt/koinon/backend
-EnvironmentFile=/etc/koinon/runtime.env
+EnvironmentFile=/etc/koinon/worker.env
 Environment=KOINON_PROCESS_ROLE=worker
 ExecStart=/opt/koinon/backend/.venv/bin/python -m koinon.worker
 Restart=on-failure

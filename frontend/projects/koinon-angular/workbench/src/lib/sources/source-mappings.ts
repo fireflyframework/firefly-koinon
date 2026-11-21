@@ -21,6 +21,8 @@ import {
 } from '@fireflyframework/koinon-angular/workbench/core';
 import type {
   ControlReceipt,
+  FolderUpgradeStatus,
+  FolderUpgradeItem,
   CursorPage,
   MappingPolicy,
   MappingSummary,
@@ -41,6 +43,15 @@ interface PendingOperation {
   authority: Authority;
   mappingId?: string;
 }
+interface UpgradeHandle {
+  mappingId: string;
+  clientKey: string;
+  operationId?: string;
+  validationId: string;
+  expectedRevision: number;
+  renewal: boolean;
+}
+const operationUuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 @Injectable()
 export class KoinonSourceMappings implements OnDestroy {
   private readonly f = inject(KoinonFacade);
@@ -70,6 +81,16 @@ export class KoinonSourceMappings implements OnDestroy {
   private readonly preview = signal<ReviewPage | null>(null);
   private readonly pendingOperation = signal<PendingOperation | null>(null);
   private readonly prepared = signal<SourceMappingValidationOutput | null>(null);
+  private readonly upgradeHandle = signal<UpgradeHandle | null>(null);
+  private readonly upgradeStatus = signal<FolderUpgradeStatus | null>(null);
+  readonly upgrade = computed(() =>
+    this.current() && this.upgradeHandle()?.mappingId === this.detail()?.id
+      ? this.upgradeHandle()
+      : null,
+  );
+  private readonly upgradeItems = signal<CursorPage<FolderUpgradeItem> | null>(null);
+  readonly verificationItems = computed(() => (this.verification() ? this.upgradeItems() : null));
+  readonly verification = computed(() => (this.upgrade() ? this.upgradeStatus() : null));
   private readonly candidates = signal<SourceMappingValidationItemPage | null>(null);
   private selection: MappingPolicy | null = null;
   private readonly selectionCurrent = signal(false);
@@ -200,6 +221,9 @@ export class KoinonSourceMappings implements OnDestroy {
   }
   private reset() {
     this.clearReplacement();
+    this.upgradeHandle.set(null);
+    this.upgradeStatus.set(null);
+    this.upgradeItems.set(null);
     ++this.generation;
     ++this.sequence;
     this.abort?.abort();
@@ -423,6 +447,12 @@ export class KoinonSourceMappings implements OnDestroy {
     if (status === 409) {
       this.clearReplacement();
       this.invalidateReview();
+      if (code === 'SOURCE_PUBLICATION_REVIEW_REQUIRED') {
+        this.failure.set(
+          'Some existing imports could not be verified. Keep this synchronization paused and ask your administrator to check the imported files.',
+        );
+        return;
+      }
       this.mapping.set(null);
       this.rows.set({ items: [], next_cursor: null });
       this.accessChanged.update((value) => value + 1);
@@ -464,6 +494,16 @@ export class KoinonSourceMappings implements OnDestroy {
     const authority = this.capture(),
       sequence = ++this.sequence;
     this.clearReplacement();
+    const previousUpgrade = this.upgradeHandle();
+    if (previousUpgrade && previousUpgrade.mappingId !== id) {
+      this.upgradeHandle.set(null);
+      this.upgradeStatus.set(null);
+      this.upgradeItems.set(null);
+      this.prepared.set(null);
+      this.preparationOperation = null;
+      this.selection = null;
+      this.selectionCurrent.set(false);
+    }
     this.mapping.set(null);
     this.invalidateReview();
     this.busy.set(true);
@@ -492,11 +532,26 @@ export class KoinonSourceMappings implements OnDestroy {
   async prepare(policy: MappingPolicy, validationId?: string) {
     if (this.loading() || this.uncertain()) return false;
     const detail = this.detail();
+    const upgrading = detail?.policy.schema_version === 1 && policy.schema_version === 2;
+    const handle = this.upgrade();
+    if (
+      upgrading &&
+      (!handle?.operationId ||
+        this.verification()?.state !== 'ready' ||
+        handle.renewal ||
+        !validationId ||
+        validationId !== handle.validationId)
+    )
+      return false;
     this.invalidateReview();
     return this.mutate({
       kind: 'review',
       mappingId: detail?.id,
-      path: detail ? '/mappings/' + encodeURIComponent(detail.id) + '/reviews' : '/mapping-reviews',
+      path: upgrading
+        ? this.upgradePath(handle!) + '/review'
+        : detail
+          ? '/mappings/' + encodeURIComponent(detail.id) + '/reviews'
+          : '/mapping-reviews',
       body: {
         ...structuredClone(policy),
         ...(validationId ? { validation_id: validationId } : {}),
@@ -514,7 +569,7 @@ export class KoinonSourceMappings implements OnDestroy {
     this.persistRecovery();
   }
   leaveSetup() {
-    if (this.loading() || this.uncertain()) return false;
+    if (this.loading() || this.uncertain() || this.upgrade()) return false;
     this.clearReplacement();
     // Forget local setup handles without abandoning server work or changing accepted rules.
     this.selection = null;
@@ -526,9 +581,11 @@ export class KoinonSourceMappings implements OnDestroy {
     this.persistRecovery();
     return true;
   }
-  async beginPreparation(policy: MappingPolicy) {
+  async beginPreparation(policy: MappingPolicy, renew = false) {
     if (this.loading() || this.uncertain()) return false;
+    if (this.upgrade() && !renew) return false;
     if (
+      !renew &&
       this.preparation() &&
       !['abandoned', 'cleaning', 'expired'].includes(this.preparation()!.state)
     ) {
@@ -585,7 +642,162 @@ export class KoinonSourceMappings implements OnDestroy {
       { expected_revision: value.revision },
     );
   }
+  private upgradePath(handle: UpgradeHandle) {
+    const path = '/mappings/' + encodeURIComponent(handle.mappingId) + '/upgrade-operations';
+    return handle.operationId ? path + '/' + encodeURIComponent(handle.operationId) : path;
+  }
+  async startVerification() {
+    const detail = this.detail();
+    if (
+      !this.preparationComplete() ||
+      this.selection?.schema_version !== 2 ||
+      detail?.policy.schema_version !== 1 ||
+      detail.status !== 'paused' ||
+      this.upgrade()
+    )
+      return false;
+    this.upgradeHandle.set({
+      mappingId: detail.id,
+      clientKey: crypto.randomUUID(),
+      validationId: this.preparation()!.validation_id,
+      expectedRevision: detail.latest_review_revision,
+      renewal: false,
+    });
+    return this.verificationRequest('start');
+  }
+  async finishVerification() {
+    const handle = this.upgrade(),
+      state = this.verification()?.state;
+    if (
+      !handle ||
+      this.loading() ||
+      this.uncertain() ||
+      !state ||
+      !['applied', 'canceled', 'expired', 'access_required', 'needs_review'].includes(state)
+    )
+      return false;
+    this.forgetVerification();
+    this.leaveSetup();
+    return !!(await this.open(handle.mappingId));
+  }
+  async prepareVerificationAgain() {
+    const handle = this.upgrade();
+    const selection = this.preparedPolicy();
+    if (!handle?.operationId || !selection || this.loading() || this.uncertain()) return false;
+    const state = this.verification()?.state;
+    if (state === 'applied') return false;
+    if (state && ['expired', 'canceled', 'access_required', 'needs_review'].includes(state)) {
+      this.forgetVerification();
+    } else {
+      this.upgradeHandle.set({ ...handle, renewal: true });
+    }
+    return this.beginPreparation(selection, true);
+  }
+  async loadVerificationItems(more = false) {
+    const handle = this.upgrade();
+    const cursor = more ? this.verificationItems()?.next_cursor : null;
+    if (
+      !handle?.operationId ||
+      !this.verification() ||
+      this.loading() ||
+      this.uncertain() ||
+      (more && !cursor)
+    )
+      return;
+    const authority = this.capture();
+    this.busy.set(true);
+    this.failure.set('');
+    this.upgradeItems.set(null);
+    try {
+      const page = await this.request<CursorPage<FolderUpgradeItem>>(
+        'GET',
+        this.upgradePath(handle) + '/items',
+        { query: { limit: 25, ...(cursor ? { cursor } : {}) } },
+      );
+      if (this.current(authority) && this.upgrade() === handle) this.upgradeItems.set(page);
+    } catch (error) {
+      if (this.current(authority)) this.fail(error);
+    } finally {
+      if (this.current(authority)) this.busy.set(false);
+    }
+  }
+  async verificationRequest(action: 'start' | 'status' | 'renew' | 'cancel') {
+    const handle = this.upgrade();
+    if (
+      !handle ||
+      this.loading() ||
+      this.uncertain() ||
+      !this.selection ||
+      (action === 'start' && !!handle.operationId) ||
+      (action !== 'start' && !handle.operationId) ||
+      (action === 'renew' && (!handle.renewal || !this.preparationComplete()))
+    )
+      return false;
+    const authority = this.capture();
+    const validationId =
+      action === 'renew' ? this.preparation()!.validation_id : handle.validationId;
+    this.upgradeItems.set(null);
+    const path =
+      this.upgradePath(handle) + (action === 'renew' || action === 'cancel' ? '/' + action : '');
+    const body =
+      action === 'start' || action === 'renew'
+        ? {
+            ...this.selection,
+            expected_revision: handle.expectedRevision,
+            operation_id: handle.clientKey,
+            validation_id: validationId,
+          }
+        : undefined;
+    this.busy.set(true);
+    this.failure.set('');
+    this.invalidateReview();
+    this.persistRecovery();
+    try {
+      const status = await this.request<FolderUpgradeStatus>(
+        action === 'status' ? 'GET' : 'POST',
+        path,
+        { body },
+      );
+      if (!this.current(authority) || this.upgrade() !== handle) return false;
+      if (
+        !operationUuid.test(status.operation_id) ||
+        (handle.operationId && handle.operationId !== status.operation_id)
+      )
+        throw Error('Verification identity changed');
+      this.upgradeHandle.set({
+        ...handle,
+        operationId: status.operation_id,
+        validationId,
+        renewal: action === 'renew' ? false : handle.renewal,
+      });
+      this.upgradeStatus.set(status);
+      this.persistRecovery();
+      return true;
+    } catch (error) {
+      if (!this.current(authority)) return false;
+      this.upgradeStatus.set(null);
+      this.upgradeItems.set(null);
+      const status = error instanceof Error && 'status' in error ? error.status : null;
+      if (status === 401) this.fail(error);
+      else if (status === 403 && handle.operationId)
+        this.failure.set(
+          'Access to this verification could not be confirmed. Check your access and prepare the folder again.',
+        );
+      else if (typeof status === 'number' && status >= 400 && status < 500) {
+        if (action === 'start') this.forgetVerification();
+        this.fail(error);
+      } else
+        this.failure.set('Verification could not be confirmed. Check again before continuing.');
+      this.persistRecovery();
+      return false;
+    } finally {
+      if (this.current(authority)) this.busy.set(false);
+    }
+  }
   async reviewPreparation() {
+    const handle = this.upgrade();
+    if (handle && !handle.renewal && this.verification()?.state === 'ready' && this.selection)
+      return this.prepare(this.selection, handle.validationId);
     if (!this.preparationComplete() || !this.selection) return false;
     return this.prepare(this.selection, this.preparation()!.validation_id);
   }
@@ -676,42 +888,60 @@ export class KoinonSourceMappings implements OnDestroy {
     // review payloads, tokens, cursors, provider content, or a continuation token.
     try {
       const pending = this.pendingOperation();
-      sessionStorage.setItem(
-        'koinon-source-recovery',
-        JSON.stringify({
-          apiVersion: pending?.apiVersion ?? 2,
-          key: this.recoveryKey(),
-          preparation: this.preparationOperation,
-          selection: this.selection,
-          mappingId: this.detail()?.id ?? pending?.mappingId,
-          pending: pending
-            ? {
-                path: pending.path,
-                kind: pending.kind,
-                mappingId: pending.mappingId,
-                operationId: pending.body['operation_id'],
-              }
-            : null,
-          runId: this.run()?.id,
-        }),
-      );
+      const handle = this.upgrade();
+      const record = JSON.stringify({
+        apiVersion: pending?.apiVersion ?? 2,
+        key: this.recoveryKey(),
+        preparation: this.preparationOperation,
+        upgrade: handle,
+        selection: this.selection,
+        mappingId: this.detail()?.id ?? pending?.mappingId,
+        pending: pending
+          ? {
+              path: pending.path,
+              kind: pending.kind,
+              mappingId: pending.mappingId,
+              operationId: pending.body['operation_id'],
+            }
+          : null,
+        runId: this.run()?.id,
+      });
+      sessionStorage.setItem('koinon-source-recovery', record);
+      if (handle) sessionStorage.setItem(this.upgradeStorageKey(handle.mappingId), record);
     } catch {
       /* Storage may be unavailable; in-memory recovery still works. */
     }
+  }
+  private upgradeStorageKey(mappingId: string) {
+    return 'koinon-folder-verification:' + JSON.stringify([this.recoveryKey(), mappingId]);
+  }
+  private forgetVerification() {
+    const handle = this.upgradeHandle();
+    if (handle) {
+      try {
+        sessionStorage.removeItem(this.upgradeStorageKey(handle.mappingId));
+      } catch {
+        /* Optional storage. */
+      }
+    }
+    this.upgradeHandle.set(null);
+    this.upgradeStatus.set(null);
+    this.upgradeItems.set(null);
   }
   preparedPolicy() {
     return this.current() && this.selectionCurrent() && this.selection
       ? structuredClone(this.selection)
       : null;
   }
-  async restoreRecovery(): Promise<SourceMapping | null> {
+  async restoreRecovery(mappingId?: string): Promise<SourceMapping | null> {
     if (this.f.authRequired() || !this.f.context()?.subject || this.loading()) return null;
     try {
-      const raw = sessionStorage.getItem('koinon-source-recovery');
+      const key = mappingId ? this.upgradeStorageKey(mappingId) : 'koinon-source-recovery';
+      const raw = sessionStorage.getItem(key);
       if (!raw || raw.length > 65536) return null;
       const saved = JSON.parse(raw);
-      if (saved.key !== this.recoveryKey()) {
-        sessionStorage.removeItem('koinon-source-recovery');
+      if (saved.key !== this.recoveryKey() || (mappingId && mappingId !== saved.mappingId)) {
+        sessionStorage.removeItem(key);
         return null;
       }
       const authority = this.capture();
@@ -768,8 +998,21 @@ export class KoinonSourceMappings implements OnDestroy {
         }
         return null;
       }
-      if (saved.mappingId) await this.open(saved.mappingId);
-      if (!this.current(authority)) return null;
+      if (saved.mappingId && !(mappingId && this.detail()?.id === mappingId))
+        await this.open(saved.mappingId);
+      if (!this.current(authority) || (saved.mappingId && saved.mappingId !== this.detail()?.id))
+        return null;
+      const handle: UpgradeHandle | undefined = saved.upgrade;
+      if (
+        handle &&
+        handle.mappingId === this.detail()?.id &&
+        operationUuid.test(handle.clientKey) &&
+        (!handle.operationId || operationUuid.test(handle.operationId)) &&
+        typeof handle.validationId === 'string' &&
+        Number.isSafeInteger(handle.expectedRevision)
+      ) {
+        this.upgradeHandle.set(handle);
+      }
       this.preparationOperation = saved.preparation;
       this.selection = saved.selection;
       this.selectionCurrent.set(!!saved.selection);
@@ -780,7 +1023,10 @@ export class KoinonSourceMappings implements OnDestroy {
           authority,
         });
         await this.checkOperation();
-      } else if (this.preparationOperation) await this.checkPreparation();
+      } else if (this.upgrade()?.operationId && !this.upgrade()?.renewal)
+        await this.verificationRequest('status');
+      else if (this.preparationOperation && (!this.upgrade() || this.upgrade()?.renewal))
+        await this.checkPreparation();
       if (saved.runId && this.current(authority)) await this.openRun(saved.runId);
       if (this.current(authority) && saved.mappingId === this.detail()?.id) return this.detail();
     } catch {
@@ -802,7 +1048,12 @@ export class KoinonSourceMappings implements OnDestroy {
         '/mappings/' + encodeURIComponent(mapping.id) + '/runs',
         { query: { limit: 25, ...(cursor ? { cursor } : {}) } },
       );
-      if (this.current(authority)) this.runRows.set(result);
+      if (this.current(authority)) {
+        this.runRows.set(result);
+        const selected = this.run();
+        const summary = result.items.find((row) => row.id === selected?.id);
+        if (selected && summary) this.selectedRun.set({ ...selected, counters: summary.counters });
+      }
     } catch (error) {
       if (this.current(authority)) this.fail(error);
     } finally {
@@ -828,10 +1079,9 @@ export class KoinonSourceMappings implements OnDestroy {
       );
       if (this.current(authority) && run.mapping_id === this.detail()?.id) {
         this.checkReplacementItems(items);
-        this.selectedRun.set(run);
         this.itemRows.set(items);
         this.runItemCursor = cursor;
-        this.acceptRefresh();
+        this.acceptRefresh(run);
         this.persistRecovery();
       }
     } catch (error) {
@@ -893,9 +1143,8 @@ export class KoinonSourceMappings implements OnDestroy {
         this.clearReplacement();
       this.checkReplacementItems(items);
       this.mapping.set(detail);
-      this.selectedRun.set(refreshed);
       this.itemRows.set(items);
-      this.acceptRefresh();
+      this.acceptRefresh(refreshed);
     } catch (error) {
       if (current()) {
         const status = error instanceof Error && 'status' in error ? error.status : null;
@@ -933,7 +1182,12 @@ export class KoinonSourceMappings implements OnDestroy {
     this.accessChanged.update((value) => value + 1);
     this.failure.set('Source access could not be checked. Try again.');
   }
-  private acceptRefresh() {
+  private acceptRefresh(run: SourceRunOutput) {
+    this.selectedRun.set(run);
+    this.runRows.update((page) => ({
+      ...page,
+      items: page.items.map((row) => (row.id === run.id ? run : row)),
+    }));
     this.resetRefresh();
     this.checkedAt.set(Date.now());
   }
@@ -999,13 +1253,21 @@ export class KoinonSourceMappings implements OnDestroy {
   async approve() {
     if (!this.canApprove()) return false;
     const receipt = this.reviewReceipt()!;
+    const upgrading =
+      this.detail()?.policy.schema_version === 1 &&
+      this.review()?.normalized_policy.schema_version === 2;
+    const handle = this.upgrade();
+    if ((upgrading || handle) && (!upgrading || !handle?.operationId || handle.renewal))
+      return false;
     const authority = this.capture();
     const accepted = await this.mutate({
       kind: 'apply',
       mappingId: receipt.mapping_id,
-      path: this.detail()
-        ? '/mappings/' + encodeURIComponent(receipt.mapping_id) + '/apply'
-        : '/mappings',
+      path: upgrading
+        ? this.upgradePath(handle!) + '/apply'
+        : this.detail()
+          ? '/mappings/' + encodeURIComponent(receipt.mapping_id) + '/apply'
+          : '/mappings',
       body: {
         expected_revision: receipt.result_policy_revision,
         review_id: receipt.policy_id,
@@ -1017,7 +1279,9 @@ export class KoinonSourceMappings implements OnDestroy {
     if (!accepted || !this.current(authority)) return false;
     const mapping = this.detail();
     if (
-      mapping?.id === receipt.mapping_id &&
+      !upgrading &&
+      mapping?.can_sync &&
+      mapping.id === receipt.mapping_id &&
       mapping.policy_revision === receipt.result_policy_revision &&
       Date.parse(receipt.review_expires_at) > Math.max(this.clock(), Date.now())
     )
@@ -1041,6 +1305,11 @@ export class KoinonSourceMappings implements OnDestroy {
       body: { expected_revision: detail.control_revision, operation_id: crypto.randomUUID() },
       authority: this.capture(),
     });
+  }
+  private approvalNotice(mapping: SourceMapping) {
+    return mapping.status === 'paused'
+      ? 'Processing updated. Resume the synchronization when you are ready.'
+      : 'Rules approved. Start a sync when you are ready.';
   }
   async checkOperation() {
     if (this.preparationUnknown()) return this.checkPreparation();
@@ -1092,6 +1361,7 @@ export class KoinonSourceMappings implements OnDestroy {
           return false;
       } else {
         if (pending.kind === 'apply') {
+          this.forgetVerification();
           this.preparationOperation = null;
           this.prepared.set(null);
           this.selection = null;
@@ -1106,7 +1376,7 @@ export class KoinonSourceMappings implements OnDestroy {
           return false;
         this.message.set(
           pending.kind === 'apply'
-            ? 'Rules approved. Start a sync when you are ready.'
+            ? this.approvalNotice(refreshed)
             : 'Synchronization request accepted.',
         );
         if (result.kind === 'control' && result.receipt.run_id)
@@ -1165,6 +1435,7 @@ export class KoinonSourceMappings implements OnDestroy {
       }
       if (operation.kind === 'apply') {
         const receipt = result as PolicyReceipt;
+        this.forgetVerification();
         this.invalidateReview();
         const refreshed = await this.open(receipt.mapping_id);
         if (
@@ -1174,7 +1445,7 @@ export class KoinonSourceMappings implements OnDestroy {
           this.detail()?.id !== receipt.mapping_id
         )
           return false;
-        this.message.set('Rules approved. Start a sync when you are ready.');
+        this.message.set(this.approvalNotice(refreshed));
         this.preparationOperation = null;
         this.prepared.set(null);
         this.selection = null;

@@ -24,14 +24,31 @@ class AttachmentPromotionRepository(Repository[ChatAttachmentPromotion, str]):
 
 @repository(name="knowledge.attachments.records")
 class AttachmentRepository(Repository[ChatAttachment, str]):
-    async def selected(self, tenant_id, subject, thread_id, ids, *, lock=False):
+    async def selected(self, tenant_id, subject, thread_id, ids, *, lock=False, identities_only=False):
+        from koinon.knowledge.attachments.ports import AttachmentPolicyRef
+
+        columns = (ChatAttachment,)
+        if identities_only:
+            columns = (
+                *(
+                    getattr(ChatAttachment, key)
+                    for key in AttachmentPolicyRef.__dataclass_fields__
+                    if key != "filename_native_sha256"
+                ),
+                func.public.koinon_release_native_hash(
+                    "original-attachment-name-v1", func.to_jsonb(ChatAttachment.filename)
+                ).label("filename_native_sha256"),
+                ChatAttachment.status,
+            )
         statement = (
-            select(ChatAttachment)
+            select(*columns)
             .where(*owner(ChatAttachment, tenant_id, subject, thread_id), ChatAttachment.id.in_(ids))
             .execution_options(populate_existing=True)
         )
         if lock:
             statement = statement.with_for_update(read=True)
+        if identities_only:
+            return list((await self._require_session().execute(statement)).all())
         return list(await self._require_session().scalars(statement))
 
     async def page(self, tenant_id, subject, thread_id, *, page, page_size, q="", status=None, kind=None):

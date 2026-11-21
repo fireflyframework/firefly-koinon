@@ -27,6 +27,8 @@ async def replace_document(
     expected_extraction_id=None,
     _publication_guard=None,
     _source_publication=None,
+    source_revision: str | None = None,
+    processor_revision: str | None = None,
 ):
     from flycanon.core.services.sources.intake_service import IntakeService
     from flycanon.core.services.sources.lineage.dtos import DocumentScope
@@ -128,6 +130,11 @@ async def replace_document(
                 expected_extraction_id=expected_extraction_id,
                 authorize_commit=authorize_commit,
                 **({"publication_guard": _publication_guard} if _publication_guard is not None else {}),
+                **(
+                    {"source_revision": source_revision, "processor_revision": processor_revision}
+                    if source_revision is not None
+                    else {}
+                ),
                 **({"source_publication": _source_publication} if _source_publication is not None else {}),
             )
         receipt = (updated.metadata_json or {}).get("_source_lineage") or {}

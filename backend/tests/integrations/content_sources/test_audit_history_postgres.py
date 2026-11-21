@@ -27,6 +27,145 @@ def audit(connection, identifier, resource, *, action="catalog.updated", details
     )
 
 
+def cancelled_job(connection, identifier, resource, *, tenant="retained", kind="ingest", status="cancelled"):
+    connection.execute(
+        "INSERT INTO lattice_jobs(id,tenant_id,resource_id,kind,idempotency_key,payload_hash,payload,"
+        "status,attempts,max_attempts,progress,available_at,created_at,updated_at) "
+        "VALUES(%s,%s,%s,%s,%s,%s,'{}',%s,0,3,0,now(),now(),now())",
+        (identifier, tenant, resource, kind, identifier, "a" * 64, status),
+    )
+
+
+async def test_job_cancellation_audit_requires_typed_local_target_and_projects_no_content(folder_application):
+    from test_catalog_audit_provenance_postgres import catalog
+
+    context, remote, uri = folder_application
+    with psycopg.connect(uri) as connection:
+        folder(connection, "ordinary")
+        connection.execute("UPDATE lattice_catalog SET name='Private target title' WHERE id='ordinary'")
+        connection.execute("INSERT INTO lattice_tenants VALUES('other','Other',now())")
+        catalog(connection, "foreign-target", tenant="other")
+        cases = (
+            ("local-job", "ordinary", "retained", "ingest", "cancelled"),
+            ("protected-job", "child", "retained", "ingest", "cancelled"),
+            ("absent-target-job", "absent-target", "retained", "ingest", "cancelled"),
+            ("foreign-target-job", "foreign-target", "retained", "ingest", "cancelled"),
+            ("foreign-job", "ordinary", "other", "ingest", "cancelled"),
+            ("queued-job", "ordinary", "retained", "ingest", "queued"),
+            ("source-job", "ordinary", "retained", "content.source.reconcile", "cancelled"),
+            ("bulk-intake-job", "ordinary", "retained", "knowledge.bulk.intake", "cancelled"),
+            ("bulk-query-job", "ordinary", "retained", "knowledge.bulk.query", "cancelled"),
+        )
+        for identifier, target, tenant, kind, status in cases:
+            cancelled_job(connection, identifier, target, tenant=tenant, kind=kind, status=status)
+            audit(
+                connection,
+                identifier + "-event",
+                identifier,
+                action="job.cancelled",
+                details={"secret": "stored provider content", "resource_id": "ordinary"},
+            )
+        audit(connection, "missing-job-event", "missing-job", action="job.cancelled")
+        audit(connection, "catalog-as-job", "ordinary", action="job.cancelled")
+        audit(connection, "unregistered-job-event", "local-job", action="job.completed")
+        audit(connection, "foreign-event", "local-job", action="job.cancelled", tenant="other")
+    service = context.get_bean(CatalogService)
+    page = await service.audit_page("reader", "retained", action="job.cancelled")
+    assert page["total"] == 1 and [row.id for row in page["items"]] == ["local-job-event"]
+    assert page["items"][0].resource_id == "local-job" and page["items"][0].details == {}
+    rows = await service.audit("reader", "retained")
+    assert [(row.id, row.details) for row in rows] == [("local-job-event", {})]
+    for query in ("Private target title", "stored provider content", "protected-job"):
+        hidden = await service.audit_page("reader", "retained", q=query)
+        assert hidden["total"] == 0 and hidden["items"] == []
+    assert not remote.calls
+
+
+@pytest.mark.parametrize("transition", ["move", "delete", "move_delete", "local_delete"])
+async def test_job_cancellation_audit_keeps_retained_protection_and_requires_current_target(
+    folder_application, transition
+):
+    context, remote, uri = folder_application
+    with psycopg.connect(uri) as connection:
+        folder(connection, "ordinary")
+        cancelled_job(connection, "local-job", "ordinary")
+        audit(connection, "local-job-event", "local-job", action="job.cancelled")
+        target = "child"
+        if transition == "local_delete":
+            folder(connection, "deleted-local")
+            target = "deleted-local"
+        cancelled_job(connection, "hidden-job", target)
+        audit(connection, "hidden-job-event", "hidden-job", action="job.cancelled")
+        if transition in {"move", "move_delete"}:
+            connection.execute("UPDATE lattice_catalog SET parent_id='folder' WHERE id='child'")
+        if transition in {"delete", "move_delete", "local_delete"}:
+            connection.execute("DELETE FROM lattice_catalog WHERE id=%s", (target,))
+    service = context.get_bean(CatalogService)
+    page = await service.audit_page("reader", "retained", action="job.cancelled")
+    assert page["total"] == 1 and [row.id for row in page["items"]] == ["local-job-event"]
+    assert [row.id for row in await service.audit("reader", "retained")] == ["local-job-event"]
+    assert not remote.calls
+
+
+async def test_job_cancellation_audit_withholds_unknown_history(history_database):
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import create_async_engine
+    from test_catalog_audit_provenance_postgres import catalog
+
+    from koinon.catalog.audit_history import eligible_events
+
+    uri, _, _ = history_database
+    with psycopg.connect(uri) as connection:
+        catalog(connection, "new-local")
+        for identifier, target in (("local-job", "new-local"), ("unknown-job", "old-child")):
+            cancelled_job(connection, identifier, target)
+            audit(connection, identifier + "-event", identifier, action="job.cancelled")
+    engine = create_async_engine(uri.replace("postgresql://", "postgresql+asyncpg://"))
+    try:
+        async with engine.connect() as connection:
+            rows = (await connection.execute(select(eligible_events("retained")))).mappings().all()
+        assert [(row["id"], row["details"]) for row in rows] == [("local-job-event", {})]
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.parametrize("retained_folder", [{"publish": False}], indirect=True)
+@pytest.mark.parametrize("change", ["publication", "deletion", "unchanged"])
+async def test_job_cancellation_audit_rechecks_target_before_egress(folder_application, monkeypatch, change):
+    from pyfly.kernel import ServiceUnavailableException
+
+    from koinon.api.controllers.audit import AuditController
+
+    context, remote, uri = folder_application
+    with psycopg.connect(uri) as connection:
+        cancelled_job(connection, "local-job", "child")
+        audit(connection, "local-job-event", "local-job", action="job.cancelled")
+
+    class Profiles:
+        async def author_summaries(self, *args, **kwargs):
+            with psycopg.connect(uri) as connection:
+                if change == "publication":
+                    folder(connection, "new-managed")
+                    connection.execute("UPDATE lattice_catalog SET parent_id='new-managed' WHERE id='child'")
+                    publication(connection, folder_id="new-managed")
+                elif change == "deletion":
+                    connection.execute("DELETE FROM lattice_catalog WHERE id='child'")
+            return {"reader": {"display_name": "Reader"}}
+
+    monkeypatch.setattr(
+        "koinon.api.controllers.audit.identity_from_request", lambda _: SimpleNamespace(subject="reader")
+    )
+    controller = AuditController(context.get_bean(CatalogService), Profiles())
+    if change == "unchanged":
+        page = await controller.audit("retained", object(), action="job.cancelled")
+        assert page["total"] == 1 and page["items"][0]["id"] == "local-job-event"
+        assert page["items"][0]["details"] == {}
+    else:
+        with pytest.raises(ServiceUnavailableException):
+            await controller.audit("retained", object(), action="job.cancelled")
+    assert not remote.calls
+
+
 @pytest.mark.parametrize("retained_folder", [{"publish": False}], indirect=True)
 @pytest.mark.parametrize("change", ["publication", "revocation", "unchanged"])
 async def test_audit_controller_revalidates_after_actor_resolution(folder_application, monkeypatch, change):

@@ -16,6 +16,13 @@ Use the linked wire models for field constraints. Operation metadata does not en
 - [Sites (ContentConnectionsController)](#contentconnectionscontroller-sites) (GET)
 - [Drives (ContentConnectionsController)](#contentconnectionscontroller-drives) (GET)
 - [Children (ContentConnectionsController)](#contentconnectionscontroller-children) (GET)
+- [Start (FolderUpgradeController)](#folderupgradecontroller-start) (POST)
+- [Status (FolderUpgradeController)](#folderupgradecontroller-status) (GET)
+- [Items (FolderUpgradeController)](#folderupgradecontroller-items) (GET)
+- [Cancel (FolderUpgradeController)](#folderupgradecontroller-cancel) (POST)
+- [Renew (FolderUpgradeController)](#folderupgradecontroller-renew) (POST)
+- [Review (FolderUpgradeController)](#folderupgradecontroller-review) (POST)
+- [Apply (FolderUpgradeController)](#folderupgradecontroller-apply) (POST)
 - [Review excluded items (SourceMappingController)](#sourcemappingcontroller-review-excluded-items) (GET)
 - [Excluded items (SourceMappingController)](#sourcemappingcontroller-excluded-items) (GET)
 - [Replacement preview (SourceMappingController)](#sourcemappingcontroller-replacement-preview) (POST)
@@ -426,6 +433,319 @@ These are the declared path, query, and body arguments. Multipart and binary inp
 | --- | --- |
 | Request schema | No request schema declared |
 | Response schema | [`SourceFolderPage`](../models/sourcefolderpage.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: FolderUpgradeController.start -->
+<a id="folderupgradecontroller-start"></a>
+
+## Start (FolderUpgradeController)
+
+```http
+POST /api/v2/tenants/{tenant_id}/content-sources/mappings/{mapping_id}/upgrade-operations
+```
+
+Contract operation: `FolderUpgradeController.start`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `start_folder_upgrade` |
+| TypeScript | `contentSources.startFolderUpgrade` |
+| Java | `client.contentSources.startFolderUpgrade` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `mapping_id` | path | `PathVar[str]` | Yes | Not specified |
+| `body` | body | `Valid[Body[FolderExistingPolicyReviewInput]]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | [`FolderExistingPolicyReviewInput`](../models/folderexistingpolicyreviewinput.md) |
+| Response schema | [`FolderUpgradeOutput`](../models/folderupgradeoutput.md) |
+| Success status | `202` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: FolderUpgradeController.status -->
+<a id="folderupgradecontroller-status"></a>
+
+## Status (FolderUpgradeController)
+
+```http
+GET /api/v2/tenants/{tenant_id}/content-sources/mappings/{mapping_id}/upgrade-operations/{operation_id}
+```
+
+Contract operation: `FolderUpgradeController.status`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `folder_upgrade_status` |
+| TypeScript | `contentSources.folderUpgradeStatus` |
+| Java | `client.contentSources.folderUpgradeStatus` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `mapping_id` | path | `PathVar[str]` | Yes | Not specified |
+| `operation_id` | path | `PathVar[UUID]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | No request schema declared |
+| Response schema | [`FolderUpgradeOutput`](../models/folderupgradeoutput.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: FolderUpgradeController.items -->
+<a id="folderupgradecontroller-items"></a>
+
+## Items (FolderUpgradeController)
+
+```http
+GET /api/v2/tenants/{tenant_id}/content-sources/mappings/{mapping_id}/upgrade-operations/{operation_id}/items
+```
+
+Contract operation: `FolderUpgradeController.items`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `folder_upgrade_items` |
+| TypeScript | `contentSources.folderUpgradeItems` |
+| Java | `client.contentSources.folderUpgradeItems` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `mapping_id` | path | `PathVar[str]` | Yes | Not specified |
+| `operation_id` | path | `PathVar[UUID]` | Yes | Not specified |
+| `limit` | query | `QueryParam[int]` | No | `25` |
+| `cursor` | query | `QueryParam[str` &#124; `None]` | No | `null` |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | No request schema declared |
+| Response schema | [`FolderUpgradeItemsOutput`](../models/folderupgradeitemsoutput.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: FolderUpgradeController.cancel -->
+<a id="folderupgradecontroller-cancel"></a>
+
+## Cancel (FolderUpgradeController)
+
+```http
+POST /api/v2/tenants/{tenant_id}/content-sources/mappings/{mapping_id}/upgrade-operations/{operation_id}/cancel
+```
+
+Contract operation: `FolderUpgradeController.cancel`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `cancel_folder_upgrade` |
+| TypeScript | `contentSources.cancelFolderUpgrade` |
+| Java | `client.contentSources.cancelFolderUpgrade` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `mapping_id` | path | `PathVar[str]` | Yes | Not specified |
+| `operation_id` | path | `PathVar[UUID]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | No request schema declared |
+| Response schema | [`FolderUpgradeOutput`](../models/folderupgradeoutput.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: FolderUpgradeController.renew -->
+<a id="folderupgradecontroller-renew"></a>
+
+## Renew (FolderUpgradeController)
+
+```http
+POST /api/v2/tenants/{tenant_id}/content-sources/mappings/{mapping_id}/upgrade-operations/{operation_id}/renew
+```
+
+Contract operation: `FolderUpgradeController.renew`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `renew_folder_upgrade` |
+| TypeScript | `contentSources.renewFolderUpgrade` |
+| Java | `client.contentSources.renewFolderUpgrade` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `mapping_id` | path | `PathVar[str]` | Yes | Not specified |
+| `operation_id` | path | `PathVar[UUID]` | Yes | Not specified |
+| `body` | body | `Valid[Body[FolderExistingPolicyReviewInput]]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | [`FolderExistingPolicyReviewInput`](../models/folderexistingpolicyreviewinput.md) |
+| Response schema | [`FolderUpgradeOutput`](../models/folderupgradeoutput.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: FolderUpgradeController.review -->
+<a id="folderupgradecontroller-review"></a>
+
+## Review (FolderUpgradeController)
+
+```http
+POST /api/v2/tenants/{tenant_id}/content-sources/mappings/{mapping_id}/upgrade-operations/{operation_id}/review
+```
+
+Contract operation: `FolderUpgradeController.review`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `review_folder_upgrade` |
+| TypeScript | `contentSources.reviewFolderUpgrade` |
+| Java | `client.contentSources.reviewFolderUpgrade` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `mapping_id` | path | `PathVar[str]` | Yes | Not specified |
+| `operation_id` | path | `PathVar[UUID]` | Yes | Not specified |
+| `body` | body | `Valid[Body[FolderExistingPolicyReviewInput]]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | [`FolderExistingPolicyReviewInput`](../models/folderexistingpolicyreviewinput.md) |
+| Response schema | [`FolderPolicyOperationOutput`](../models/folderpolicyoperationoutput.md) |
+| Success status | `201` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: FolderUpgradeController.apply -->
+<a id="folderupgradecontroller-apply"></a>
+
+## Apply (FolderUpgradeController)
+
+```http
+POST /api/v2/tenants/{tenant_id}/content-sources/mappings/{mapping_id}/upgrade-operations/{operation_id}/apply
+```
+
+Contract operation: `FolderUpgradeController.apply`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `apply_folder_upgrade` |
+| TypeScript | `contentSources.applyFolderUpgrade` |
+| Java | `client.contentSources.applyFolderUpgrade` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `mapping_id` | path | `PathVar[str]` | Yes | Not specified |
+| `operation_id` | path | `PathVar[UUID]` | Yes | Not specified |
+| `body` | body | `Valid[Body[SourcePolicyApplyInput]]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | [`SourcePolicyApplyInput`](../models/sourcepolicyapplyinput.md) |
+| Response schema | [`FolderPolicyOperationOutput`](../models/folderpolicyoperationoutput.md) |
 | Success status | `200` |
 | Declared encoding | `application/json` |
 

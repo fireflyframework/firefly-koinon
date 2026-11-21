@@ -6,7 +6,7 @@ import psycopg
 import pytest
 from test_source_concurrency_postgres import source_sessions as source_sessions
 from test_source_migration_postgres import source_database as source_database
-from test_sync_schema_postgres import job_and_run, policy, state
+from test_sync_schema_postgres import job_and_run, policy, seed_operational_mapping, state
 
 pytestmark = pytest.mark.integration
 
@@ -232,37 +232,6 @@ async def test_cancellation_requires_exact_receipt_and_is_one_time(source_sessio
         ).fetchone() == ("retire",)
 
 
-def retry_run(connection, identifier, predecessor, *, kind="retry"):
-    from psycopg.types.json import Json
-
-    connection.execute(
-        (
-            "INSERT INTO lattice_jobs(id,tenant_id,resource_id,kind,idempotency_key,payload_h"
-            "ash,payload,status,attempts,max_attempts,progress,available_at,created_at,update"
-            "d_at) "
-            "VALUES(%s,'retained','mapping','content.source.reconcile',%s,%s,'{}','queued',0,"
-            "3,0,now(),now(),now())"
-        ),
-        ("job-" + identifier, identifier, "a" * 64),
-    )
-    connection.execute(
-        "INSERT INTO koinon_content_sync_runs SELECT (jsonb_populate_record(NULL::koinon_content_sync_runs,"
-        "to_jsonb(r)||%s::jsonb)).* FROM koinon_content_sync_runs r WHERE id='previous'",
-        (
-            Json(
-                {
-                    "id": identifier,
-                    "job_id": "job-" + identifier,
-                    "operation_id": identifier,
-                    "trigger_kind": kind,
-                    "status": "queued",
-                    "retry_of_run_id": predecessor,
-                }
-            ),
-        ),
-    )
-
-
 @pytest.mark.parametrize("status", ["failed", "partial", "reconnect_required", "cancelled"])
 async def test_retry_preserves_eligible_predecessor_and_rejects_rebinding(source_sessions, status):
     _, uri = source_sessions
@@ -271,7 +240,7 @@ async def test_retry_preserves_eligible_predecessor_and_rejects_rebinding(source
         state(connection)
         job_and_run(connection, "previous")
         connection.execute("UPDATE koinon_content_sync_runs SET status=%s WHERE id='previous'", (status,))
-        retry_run(connection, "retry", "previous")
+        job_and_run(connection, "retry", trigger_kind="retry", retry_of_run_id="previous")
         assert connection.execute(
             "SELECT retry_of_run_id,status FROM koinon_content_sync_runs WHERE id='retry'"
         ).fetchone() == ("previous", "queued")
@@ -298,14 +267,10 @@ async def test_retry_rejects_ineligible_or_invented_history(source_sessions, sta
         job_and_run(connection, "previous")
         connection.execute("UPDATE koinon_content_sync_runs SET status=%s WHERE id='previous'", (status,))
         with pytest.raises(psycopg.errors.CheckViolation), connection.transaction():
-            retry_run(connection, "retry", predecessor, kind=kind)
+            job_and_run(connection, "retry", trigger_kind=kind, retry_of_run_id=predecessor)
 
 
 async def test_control_cas_serializes_and_rollback_leaves_no_receipt(source_sessions):
-    import asyncio
-
-    from test_source_concurrency_postgres import wait_for_blocked_connection
-
     _, uri = source_sessions
     with psycopg.connect(uri) as connection:
         policy(connection)
@@ -318,22 +283,19 @@ async def test_control_cas_serializes_and_rollback_leaves_no_receipt(source_sess
         assert connection.execute("SELECT revision FROM koinon_content_sync_states").fetchone() == (1,)
     first = await psycopg.AsyncConnection.connect(uri)
     second = await psycopg.AsyncConnection.connect(uri, application_name="control-cas")
-    task = None
     try:
         query = (
             "UPDATE koinon_content_sync_states SET revision=2 WHERE mapping_id='mapping' AND "
             "revision=1 RETURNING revision"
         )
         assert await (await first.execute(query)).fetchone() == (2,)
-        task = asyncio.create_task(second.execute(query))
-        await wait_for_blocked_connection(uri, "control-cas")
+        with pytest.raises(psycopg.errors.LockNotAvailable):
+            await second.execute(query)
+        await second.rollback()
         await first.commit()
-        assert await (await task).fetchone() is None
+        assert await (await second.execute(query)).fetchone() is None
         await second.commit()
     finally:
-        if task is not None and not task.done():
-            task.cancel()
-            await asyncio.gather(task, return_exceptions=True)
         await first.close()
         await second.close()
     with psycopg.connect(uri) as connection:
@@ -342,35 +304,14 @@ async def test_control_cas_serializes_and_rollback_leaves_no_receipt(source_sess
         ).fetchone() == (1,)
 
 
-@pytest.fixture
-async def legacy_sessions(source_database, monkeypatch):
-    import test_source_concurrency_postgres as concurrency
-    from alembic import command
-    from test_source_migration_postgres import ROOT, load
-
-    def upgrade_to_46(engine):
-        with engine.connect() as connection:
-            config = load("deploy/migrate.py").history_config(
-                "native", ROOT / "deploy/migrations/native_versions", connection
-            )
-            command.upgrade(config, "koinon_0046_source_sync")
-            connection.commit()
-
-    monkeypatch.setattr(concurrency, "upgrade_sources", upgrade_to_46)
-    async for sessions in source_sessions.__wrapped__(source_database):
-        yield sessions
-
-
-async def test_upgrade_from_46_retains_history_without_invented_retry_lineage(
-    legacy_sessions, source_database
-):
+def test_upgrade_from_46_retains_history_without_invented_retry_lineage(source_database):
     from test_source_migration_postgres import upgrade_sources
 
-    _, uri = legacy_sessions
-    _, _, engine = source_database
+    target, _, engine = source_database
+    uri = target.render_as_string(hide_password=False)
+    upgrade_sources(engine, "koinon_0046_source_sync")
     with psycopg.connect(uri) as connection:
-        policy(connection)
-        state(connection)
+        seed_operational_mapping(connection)
         job_and_run(connection, "previous")
         connection.execute("UPDATE koinon_content_sync_runs SET status='failed' WHERE id='previous'")
         job_and_run(connection, "legacy")
@@ -391,7 +332,7 @@ async def test_upgrade_from_46_retains_history_without_invented_retry_lineage(
         before = connection.execute(
             "SELECT id,to_jsonb(r) FROM koinon_content_sync_runs r ORDER BY id"
         ).fetchall()
-    upgrade_sources(engine)
+    upgrade_sources(engine, "koinon_0047_source_controls")
     with psycopg.connect(uri) as connection:
         after = connection.execute(
             "SELECT id,to_jsonb(r)-ARRAY['cancel_requested_at','cancel_operation_id','retry_o"
@@ -403,7 +344,7 @@ async def test_upgrade_from_46_retains_history_without_invented_retry_lineage(
             "koinon_content_sync_runs WHERE id='old-retry'"
         ).fetchone() == (None, None, None)
         with pytest.raises(psycopg.errors.CheckViolation), connection.transaction():
-            retry_run(connection, "new-retry", None)
+            job_and_run(connection, "new-retry", trigger_kind="retry")
         assert connection.execute("SELECT version_num FROM koinon_native_version").fetchone() == (
             "koinon_0047_source_controls",
         )
@@ -432,7 +373,6 @@ async def test_receipt_lookup_and_retry_lineage_have_indexed_plans(source_sessio
         policy(connection)
         state(connection)
         job_and_run(connection, "previous")
-        connection.execute("UPDATE koinon_content_sync_runs SET status='failed' WHERE id='previous'")
         connection.execute("""
             INSERT INTO lattice_jobs
             SELECT (jsonb_populate_record(NULL::lattice_jobs, to_jsonb(j)||jsonb_build_object(
@@ -442,10 +382,11 @@ async def test_receipt_lookup_and_retry_lineage_have_indexed_plans(source_sessio
         connection.execute("""
             INSERT INTO koinon_content_sync_runs
             SELECT (jsonb_populate_record(NULL::koinon_content_sync_runs, to_jsonb(r)||jsonb_build_object(
-              'id','history-'||n,'job_id','job-history-'||n,'operation_id','history-'||n))).*
+              'id','history-'||n,'job_id','job-history-'||n,'operation_id','history-'||n,'status','failed'))).*
             FROM koinon_content_sync_runs r CROSS JOIN generate_series(1,5000) n WHERE r.id='previous'
         """)
-        retry_run(connection, "retry", "previous")
+        connection.execute("UPDATE koinon_content_sync_runs SET status='failed' WHERE id='previous'")
+        job_and_run(connection, "retry", trigger_kind="retry", retry_of_run_id="previous")
         connection.execute("ANALYZE koinon_content_sync_runs")
         retry_plan = connection.execute(
             "EXPLAIN (FORMAT JSON, ANALYZE) SELECT id FROM koinon_content_sync_runs "
@@ -517,18 +458,16 @@ async def test_control_behavior_detects_missing_database_guards(
     record_property("detected_control_mutation", mutation)
 
 
-async def test_resuming_expansion_retains_receipts_and_completed_cancellation(
-    source_sessions, source_database
-):
+def test_resuming_expansion_retains_receipts_and_completed_cancellation(source_database):
     from alembic.migration import MigrationContext
     from alembic.operations import Operations
-    from test_source_migration_postgres import load
+    from test_source_migration_postgres import load, upgrade_sources
 
-    _, uri = source_sessions
-    _, _, engine = source_database
+    target, _, engine = source_database
+    uri = target.render_as_string(hide_password=False)
+    upgrade_sources(engine, "koinon_0047_source_controls")
     with psycopg.connect(uri) as connection:
-        policy(connection)
-        state(connection)
+        seed_operational_mapping(connection)
         job_and_run(connection, "run")
         receipt(connection, "cancel", action="cancel", target="run")
         connection.execute(

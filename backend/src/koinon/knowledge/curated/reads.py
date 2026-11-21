@@ -97,7 +97,12 @@ class CuratedKnowledgeReads:
                 )
             ):
                 raise unavailable()
-            if admitted is not None and (state.native_workspace_id, state.native_item_id, state.workspace_id, entry.workspace_id) != (
+            if admitted is not None and (
+                state.native_workspace_id,
+                state.native_item_id,
+                state.workspace_id,
+                entry.workspace_id,
+            ) != (
                 admitted.native_workspace_id,
                 admitted.native_item_id,
                 admitted.canonical_workspace_id,

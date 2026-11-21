@@ -52,7 +52,8 @@ class SourceAccountOperationRepository(Repository[Header, str]):
     """Never commits, performs remote work or replaces source authorization."""
 
     async def _now(self) -> datetime:
-        return (await self._require_session().scalar(select(func.clock_timestamp()))).astimezone(UTC)
+        result = await self._require_session().execute(select(func.clock_timestamp()))
+        return result.scalar_one().astimezone(UTC)
 
     async def _tenant(self, tenant_id: str) -> None:
         if (
@@ -180,9 +181,10 @@ class SourceAccountOperationRepository(Repository[Header, str]):
         statement = select(entity.tenant_id).where(entity.tenant_id == tenant_id)
         if account_key is not None:
             statement = statement.where(entity.account_key == account_key)
-        return await self._require_session().scalar(
+        result = await self._require_session().execute(
             select(func.count()).select_from(statement.limit(limit).subquery())
         )
+        return result.scalar_one()
 
     @staticmethod
     def _busy(header, now):
@@ -257,11 +259,17 @@ class SourceAccountOperationRepository(Repository[Header, str]):
             or oldest != waiter.ticket
         ):
             return self._busy(header, now)
-        header.token, header.fence, header.ticket = (
-            uuid4(),
-            await session.scalar(select(FENCE_SEQUENCE.next_value())),
-            waiter.ticket,
+        fence = (await session.execute(select(FENCE_SEQUENCE.next_value()))).scalar_one()
+        lease = AccountOperationLease(
+            identity=identity,
+            operation=operation,
+            token=uuid4(),
+            fence=fence,
+            ticket=waiter.ticket,
+            started_at=now,
+            expires_at=now + timedelta(seconds=150),
         )
+        header.token, header.fence, header.ticket = lease.token, lease.fence, lease.ticket
         header.operation_kind, header.operation_id = operation.kind, operation.operation_id
         header.continuation_revision, header.generation = operation.revision, operation.generation
         header.connection_id, header.connection_revision = (
@@ -270,20 +278,12 @@ class SourceAccountOperationRepository(Repository[Header, str]):
         )
         header.owner, header.process_instance_id = operation.owner, operation.process_instance_id
         header.started_at, header.expires_at, header.quarantine_until = (
-            now,
-            now + timedelta(seconds=150),
+            lease.started_at,
+            lease.expires_at,
             None,
         )
         await session.flush()
-        return AccountOperationLease(
-            identity=identity,
-            operation=operation,
-            token=header.token,
-            fence=header.fence,
-            ticket=header.ticket,
-            started_at=header.started_at,
-            expires_at=header.expires_at,
-        )
+        return lease
 
     @classmethod
     def _matches(cls, header, lease, now):
@@ -329,10 +329,10 @@ class SourceAccountOperationRepository(Repository[Header, str]):
             raise ValueError("unknown account completion outcome")
         header = await self._header(lease.identity)
         now = await self._now()
-        if not self._matches(header, lease, now):
+        if header is None or not self._matches(header, lease, now):
             return False
         if outcome == "uncertain":
-            header.quarantine_until = header.expires_at + timedelta(seconds=30)
+            header.quarantine_until = lease.expires_at + timedelta(seconds=30)
         else:
             header.quarantine_until = None
         await self._require_session().execute(

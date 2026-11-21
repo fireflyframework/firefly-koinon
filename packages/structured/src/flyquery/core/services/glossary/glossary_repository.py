@@ -27,7 +27,12 @@ import sqlalchemy as sa
 from pyfly.container import repository
 from pyfly.data.transaction import infrastructure_unit
 
-from flyquery.core.services.glossary.errors import GlossaryRevisionConflict, GlossaryTermExists
+from flyquery.core.services.glossary.authored import GlossaryWriteScope, authored_term, issue_receipt
+from flyquery.core.services.glossary.errors import (
+    GlossaryPayloadInvalid,
+    GlossaryRevisionConflict,
+    GlossaryTermExists,
+)
 from flyquery.data import StructuredSessions, unwrap_sessions
 
 _JSON_COLS = ("synonyms_json", "tags_json", "related_columns_json", "related_metrics_json")
@@ -51,8 +56,15 @@ class GlossaryRepository:
     def __init__(self, session: StructuredSessions) -> None:
         self._factory = unwrap_sessions(session)
 
-    async def create(self, **fields: Any) -> dict[str, Any]:
+    async def create(self, *, authoring: GlossaryWriteScope | None = None, **fields: Any) -> dict[str, Any]:
         """Insert a new glossary term and return the full record."""
+        if authoring is not None and (
+            authoring.receipt is not None
+            or (authoring.tenant, authoring.workspace) != (fields["tenant_id"], str(fields["workspace_id"]))
+            or fields.get("related_columns_json")
+            or fields.get("related_metrics_json")
+        ):
+            raise GlossaryPayloadInvalid("Workspace authorship requires a scoped, source-free term")
         fields = _dumps_json_cols(fields)
         async with infrastructure_unit(self._factory) as s:
             result = await s.execute(
@@ -76,6 +88,12 @@ class GlossaryRepository:
             row = result.mappings().one_or_none()
             if row is None:
                 raise GlossaryTermExists()
+            if authoring is not None:
+                receipt = await issue_receipt(s, row["id"], authoring, {})
+                await s.execute(
+                    sa.text("UPDATE flyquery_glossary_terms SET source_provenance_id=:receipt WHERE id=:id"),
+                    {"id": row["id"], "receipt": receipt},
+                )
             return dict(row)
 
     async def list(
@@ -122,9 +140,46 @@ class GlossaryRepository:
             return dict(row) if row else None
 
     async def update(
-        self, term_id: uuid.UUID, *, expected_updated_at: datetime | None = None, **fields: Any
+        self,
+        term_id: uuid.UUID,
+        *,
+        expected_updated_at: datetime | None = None,
+        authoring: GlossaryWriteScope | None = None,
+        **fields: Any,
     ) -> dict[str, Any]:
         """Sparse-update a glossary term and return the updated record."""
+        if authoring is not None:
+            if fields.get("related_columns_json") or fields.get("related_metrics_json"):
+                raise GlossaryPayloadInvalid("Workspace authorship requires a source-free term")
+            async with infrastructure_unit(self._factory) as session:
+                term = await self._current_authored(session, term_id, authoring, expected_updated_at)
+                if not fields:
+                    return await self._update(term_id, expected_updated_at, {})
+                receipt = await issue_receipt(session, term_id, authoring, fields, root=term["origin"])
+                return await self._update(
+                    term_id, expected_updated_at, {**fields, "source_provenance_id": receipt}
+                )
+        return await self._update(term_id, expected_updated_at, fields)
+
+    async def _current_authored(self, session, term_id, scope, expected_updated_at):
+        # Lock the scoped row before inspecting the immutable receipt and executing the mutation.
+        await session.execute(
+            sa.text(
+                "SELECT id FROM flyquery_glossary_terms WHERE id=:id AND tenant_id=:tenant "
+                "AND workspace_id=:workspace FOR UPDATE"
+            ),
+            {"id": term_id, "tenant": scope.tenant, "workspace": uuid.UUID(scope.workspace)},
+        )
+        row = await authored_term(session, scope.tenant, uuid.UUID(scope.workspace), term_id)
+        if (
+            row is None
+            or row["source_provenance_id"] != scope.receipt
+            or row["updated_at"] != expected_updated_at
+        ):
+            raise GlossaryRevisionConflict()
+        return row
+
+    async def _update(self, term_id, expected_updated_at, fields):
         if not fields:
             row = await self.get(term_id)
             if row is None or expected_updated_at is not None and row["updated_at"] != expected_updated_at:
@@ -167,9 +222,17 @@ class GlossaryRepository:
                 raise GlossaryRevisionConflict()
             return dict(row)
 
-    async def delete(self, term_id: uuid.UUID, *, expected_updated_at: datetime | None = None) -> None:
+    async def delete(
+        self,
+        term_id: uuid.UUID,
+        *,
+        expected_updated_at: datetime | None = None,
+        authoring: GlossaryWriteScope | None = None,
+    ) -> None:
         """Hard-delete a glossary term."""
         async with infrastructure_unit(self._factory) as s:
+            if authoring is not None:
+                await self._current_authored(s, term_id, authoring, expected_updated_at)
             condition = " AND updated_at = :expected_updated_at" if expected_updated_at is not None else ""
             result = await s.execute(
                 sa.text("DELETE FROM flyquery_glossary_terms WHERE id = :id" + condition + " RETURNING id"),

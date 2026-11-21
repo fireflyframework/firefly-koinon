@@ -34,6 +34,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from flyquery.core.eda.ingest_publisher import IngestPublisher, SchemaUpdatedEvent
 from flyquery.core.services.ingestion import lineage
+from flyquery.native_writers import claim_dataset_writes
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +55,7 @@ async def run_publish(
     """Execute Stage 10: atomic READY swap + EDA publish."""
     # --- Atomic transaction: flip snapshot + table ---
     async with infrastructure_unit(session_factory) as s:
+        await claim_dataset_writes(s, tenant_id, workspace_id, [dataset_id])
         await lineage.emit(
             "publish",
             session=s,
