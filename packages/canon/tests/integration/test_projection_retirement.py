@@ -100,8 +100,7 @@ async def test_retirement_requires_explicit_release_and_resumes_an_interrupted_d
     current, current_rows = await stage_and_promote(db, role, embedding_set, source, config)
     assert not await retirement.collect(maintenance, address, remote)
     assert not retirement.release(maintenance, replace(address, incarnation="stale"), release_time)
-    assert retirement.release(maintenance, address, release_time + timedelta(days=1))
-    assert not await retirement.collect(maintenance, address, remote)
+    assert retirement.release(maintenance, address, release_time)
     assert retirement.hold(maintenance, address)
     assert not await retirement.collect(maintenance, address, remote)
     assert retirement.release(maintenance, address, release_time)
@@ -109,6 +108,9 @@ async def test_retirement_requires_explicit_release_and_resumes_an_interrupted_d
     with psycopg.connect(db) as conn:
         runtime(conn, role)
         assert journal(conn, "release", *SCOPE, pin["lease_id"])
+    assert retirement.release(maintenance, address, release_time + timedelta(days=1))
+    assert not await retirement.collect(maintenance, address, remote)
+    assert retirement.release(maintenance, address, release_time)
     assert not await retirement.collect(maintenance, replace(address, incarnation="stale"), remote)
     assert not await retirement.collect(maintenance, replace(address, collection=uuid4()), remote)
 
