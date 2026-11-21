@@ -13,6 +13,7 @@ from pathlib import Path
 from pydantic import BaseModel, TypeAdapter
 from pydantic.json_schema import models_json_schema
 from compatibility import qualified_glossary
+from folder_contract import folder_rows, routed_methods
 
 root = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(root / "sdk/python/src"))
@@ -24,9 +25,10 @@ from koinon_sdk import organization_knowledge, mode_transitions
 from koinon_sdk import organization_branding, mcp, external_reviews, external_file_reviews
 from koinon_sdk import mcp_applications, document_history, history_browse
 from koinon_sdk import organization_people, corporate_profiles, memory, bulk, bulk_queries
-from koinon_sdk import source_validation
+from koinon_sdk import source_validation, recorded_evidence
 from koinon_sdk import source_mapping, source_sync, source_sync_pages
 from koinon_sdk import content_sources, reader_sources, catalog_browse, document_reads, provenance_reads
+from koinon_sdk import folder_sources
 
 rows = """
 SourceMappingValidationController.begin|begin_source_mapping_validation|contentSources.beginValidation|SourceMappingValidationInput|SourceMappingValidationOutput
@@ -35,6 +37,8 @@ SourceMappingValidationController.status|source_mapping_validation|contentSource
 SourceMappingValidationController.advance|advance_source_mapping_validation|contentSources.advanceValidation|SourceMappingValidationContinueInput|SourceMappingValidationOutput
 SourceMappingValidationController.items|source_mapping_validation_items|contentSources.validationItems|-|SourceMappingValidationItemPage
 SourceMappingValidationController.abandon|abandon_source_mapping_validation|contentSources.abandonValidation|SourceMappingValidationAbandonInput|SourceMappingValidationOutput
+SourceMappingValidationController.owned|source_preparations|contentSources.preparations|-|SourcePreparationPage
+SourceMappingValidationController.discard|discard_source_preparation|contentSources.discardPreparation|SourceMappingValidationAbandonInput|SourcePreparationSummary
 
 SourceCapabilitiesController.get|source_capabilities|contentSources.capabilities|-|SourceCapabilitiesOutput
 SourceMappingController.mappings_page|source_mappings|contentSources.mappings|-|SourceMappingPage
@@ -48,6 +52,8 @@ SourceMappingController.cancel|cancel_source_run|contentSources.cancelRun|Source
 SourceMappingController.retry|retry_source_run|contentSources.retryRun|SourceControlInput|SourceControlOutput
 SourceMappingController.review|review_source_mapping|contentSources.reviewMapping|SourcePolicyReviewInput|SourcePolicyOperationOutput
 SourceMappingController.items|source_review_items|contentSources.reviewItems|-|SourceReviewPage
+SourceMappingController.review_excluded_items|source_review_excluded_items|contentSources.reviewExcludedItems|-|SourceExcludedItemPage
+SourceMappingController.excluded_items|source_mapping_excluded_items|contentSources.mappingExcludedItems|-|SourceExcludedItemPage
 SourceMappingController.create|create_source_mapping|contentSources.createMapping|SourcePolicyApplyInput|SourcePolicyOperationOutput
 SourceMappingController.revise|revise_source_mapping|contentSources.reviseMapping|SourceExistingPolicyReviewInput|SourcePolicyOperationOutput
 SourceMappingController.apply|apply_source_mapping|contentSources.applyMapping|SourcePolicyApplyInput|SourcePolicyOperationOutput
@@ -55,6 +61,7 @@ SourceMappingController.sync|sync_source_mapping|contentSources.syncMapping|Sour
 SourceMappingController.pause|pause_source_mapping|contentSources.pauseMapping|SourceControlInput|SourceControlOutput
 SourceMappingController.resume|resume_source_mapping|contentSources.resumeMapping|SourceControlInput|SourceControlOutput
 SourceMappingController.retire|retire_source_mapping|contentSources.retireMapping|SourceControlInput|SourceControlOutput
+SourceMappingController.replacement_preview|source_replacement_preview|contentSources.replacementPreview|SourceReplacementPreviewInput|SourceReplacementPreview
 
 CatalogReadController.catalog_get_read|read_catalog_entry|catalog.read|ReaderReadInput|CatalogEntry
 KnowledgeReadController.schema_read|read_dataset_schema|dataset.readSchema|ReaderReadInput|DatasetSchema
@@ -246,6 +253,7 @@ ShareController.list|shares|shares.list|-|SharePage
 ShareController.get|share|shares.get|-|SharedConversation
 ShareController.revoke|revoke_share|shares.revoke|-|void
 EvidenceController.conversation|conversation_evidence|evidence.conversation|MessageSelection|EvidenceManifest
+EvidenceController.recorded_document|read_recorded_document|evidence.readRecordedDocument|RecordedDocumentReadInput|DocumentPartContent
 
 AssistantController.activities|run_activities|chat.activities|-|Page[ToolActivity]
 ChatAttachmentsController.knowledge|promote_attachment|chat.attachments.promote|AttachmentPromotionInput|AttachmentPromotionView
@@ -361,6 +369,7 @@ PersonalTokenController.create|create_token|tokens.create|TokenInput|TokenCreate
 PersonalTokenController.revoke|revoke_token|tokens.revoke|-|void
 CapabilitiesController.capabilities|capabilities|capabilities|-|Capabilities
 """
+rows += "\n" + folder_rows(rows)
 mapping = {row.split("|")[0]: row.split("|")[1:] for row in rows.strip().splitlines() if row.strip()}
 operations = []
 errors = []
@@ -383,12 +392,18 @@ def literal(value):
         return ast.unparse(value)
 
 
+classes_by_name = {}
+source_trees = {}
 for path in sorted((root / "backend/src/koinon").rglob("*.py")):
     try:
         tree = ast.parse(path.read_text())
     except SyntaxError:
         errors.append(str(path.relative_to(root)))
         continue
+    source_trees[path] = tree
+    for cls in [v for v in tree.body if isinstance(v, ast.ClassDef)]:
+        classes_by_name[cls.name] = (cls, path)
+for path, tree in source_trees.items():
     for cls in [v for v in tree.body if isinstance(v, ast.ClassDef)]:
         decorators = [
             d.func if isinstance(d, ast.Call) else d for d in cls.decorator_list
@@ -399,7 +414,7 @@ for path in sorted((root / "backend/src/koinon").rglob("*.py")):
         for d in cls.decorator_list:
             if isinstance(d, ast.Call) and name(d.func) == "request_mapping" and d.args:
                 prefix = literal(d.args[0])
-        for method in cls.body:
+        for method, declaring_path, declaring_class in routed_methods(cls, path, classes_by_name).values():
             if not isinstance(method, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
             for decorator in method.decorator_list:
@@ -417,7 +432,7 @@ for path in sorted((root / "backend/src/koinon").rglob("*.py")):
                     "gated_compatibility"
                     if full.startswith(("/api/v1/canon", "/api/v1/structured"))
                     else "canonical"
-                    if full.startswith("/api/v1")
+                    if full.startswith(("/api/v1", "/api/v2"))
                     else "browser_auth"
                     if full.startswith("/auth")
                     else "public"
@@ -430,6 +445,8 @@ for path in sorted((root / "backend/src/koinon").rglob("*.py")):
                         "operation": cls.name + "." + method.name,
                         "source": str(path.relative_to(root)),
                         "line": method.lineno,
+                        "declaring_source": str(declaring_path.relative_to(root)),
+                        "declaring_class": declaring_class,
                         "parameters": [
                             {
                                 "name": a.arg,
@@ -464,11 +481,11 @@ for op in inventory["operations"]:
     py, ts, request, response = mapping.pop(op["operation"])
     assert callable(getattr(KoinonClient, py)), py
     path = root / op["source"]
-    tree = ast.parse(path.read_text())
+    tree = ast.parse((root / op["declaring_source"]).read_text())
     cls = next(
         node
         for node in tree.body
-        if isinstance(node, ast.ClassDef) and node.name == op["operation"].split(".")[0]
+        if isinstance(node, ast.ClassDef) and node.name == op["declaring_class"]
     )
     method = next(
         node
@@ -499,6 +516,7 @@ for op in inventory["operations"]:
         response_schema=response,
         success_status=status,
         source_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
+        declaring_source_sha256=hashlib.sha256((root / op["declaring_source"]).read_bytes()).hexdigest(),
     )
     if ts.startswith("platformHealth."):
         op["sdk_typescript_factory"] = "createPlatformHealthApi"
@@ -567,7 +585,7 @@ assert not mapping, mapping
 assert not unmapped, "Canonical API operations awaiting typed SDK mapping: " + ", ".join(unmapped)
 
 classes = {}
-for module in (source_validation, source_mapping, source_sync, source_sync_pages, document_reads, provenance_reads, history_browse, content_sources, reader_sources, catalog_browse, platform_health, availability, communications, communications_recovery, activity, models, contracts, indexes, identity, attachments, evidence, exports, sharing, proposals, glossary, answer_audit, provenance, coordinates, curated, dataset_files, authorized_applications, organization_chat, organization_knowledge, mode_transitions, organization_branding, mcp, external_reviews, external_file_reviews, mcp_applications, document_history, organization_people, corporate_profiles, memory, bulk, bulk_queries):
+for module in (folder_sources, recorded_evidence, source_validation, source_mapping, source_sync, source_sync_pages, document_reads, provenance_reads, history_browse, content_sources, reader_sources, catalog_browse, platform_health, availability, communications, communications_recovery, activity, models, contracts, indexes, identity, attachments, evidence, exports, sharing, proposals, glossary, answer_audit, provenance, coordinates, curated, dataset_files, authorized_applications, organization_chat, organization_knowledge, mode_transitions, organization_branding, mcp, external_reviews, external_file_reviews, mcp_applications, document_history, organization_people, corporate_profiles, memory, bulk, bulk_queries):
     classes.update(
         {
             name: value
@@ -592,6 +610,10 @@ references, schemas = models_json_schema(
 source_union = TypeAdapter(source_sync.SourceOperationReceipt).json_schema(ref_template="#/$defs/{model}")
 schemas["$defs"].update(source_union.pop("$defs", {}))
 schemas["$defs"]["SourceOperationReceipt"] = source_union
+for name in ("FolderOperationReceipt", "VersionedMappingOutput"):
+    union = TypeAdapter(getattr(folder_sources, name)).json_schema(ref_template="#/$defs/{model}")
+    schemas["$defs"].update(union.pop("$defs", {}))
+    schemas["$defs"][name] = union
 schemas["models"] = {
     name: references[(value, "validation")] for name, value in classes.items()
 }

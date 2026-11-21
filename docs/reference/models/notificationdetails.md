@@ -29,51 +29,48 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - anyOf branch 1 (`string`): Format: `"date-time"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "label": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Label"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "label": {
+      "anyOf": [
+        {
+          "type": "string"
         },
-        "scopes": {
-          "items": {
-            "type": "string"
-          },
-          "title": "Scopes",
-          "type": "array"
-        },
-        "expires_at": {
-          "anyOf": [
-            {
-              "format": "date-time",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Expires At"
+        {
+          "type": "null"
         }
+      ],
+      "default": null,
+      "title": "Label"
+    },
+    "scopes": {
+      "items": {
+        "type": "string"
       },
-      "title": "NotificationDetails",
-      "type": "object"
+      "title": "Scopes",
+      "type": "array"
+    },
+    "expires_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Expires At"
     }
-    ```
+  },
+  "title": "NotificationDetails",
+  "type": "object"
+}
+```

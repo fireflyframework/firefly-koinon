@@ -43,52 +43,49 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - anyOf branch 1 (`string`): Format: `"password"`
 - anyOf branch 1 (`string`): Write only: `true`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "kind": {
-          "const": "keycloak",
-          "title": "Kind",
-          "type": "string"
-        },
-        "secret": {
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "kind": {
+      "const": "keycloak",
+      "title": "Kind",
+      "type": "string"
+    },
+    "secret": {
+      "format": "password",
+      "maxLength": 8192,
+      "minLength": 1,
+      "title": "Secret",
+      "type": "string",
+      "writeOnly": true
+    },
+    "directory_secret": {
+      "anyOf": [
+        {
           "format": "password",
           "maxLength": 8192,
           "minLength": 1,
-          "title": "Secret",
           "type": "string",
           "writeOnly": true
         },
-        "directory_secret": {
-          "anyOf": [
-            {
-              "format": "password",
-              "maxLength": 8192,
-              "minLength": 1,
-              "type": "string",
-              "writeOnly": true
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Directory Secret"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "kind",
-        "secret"
       ],
-      "title": "KeycloakCredential",
-      "type": "object"
+      "default": null,
+      "title": "Directory Secret"
     }
-    ```
+  },
+  "required": [
+    "kind",
+    "secret"
+  ],
+  "title": "KeycloakCredential",
+  "type": "object"
+}
+```

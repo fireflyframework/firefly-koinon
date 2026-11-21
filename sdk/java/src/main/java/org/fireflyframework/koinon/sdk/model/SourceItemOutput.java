@@ -10,7 +10,7 @@ import java.util.List;
 public record SourceItemOutput(
     @JsonProperty("item_id") String itemId,
     @JsonProperty("name") String name,
-    @JsonProperty("kind") SourceItemOutputKind kind,
+    @JsonProperty("kind") SourceExcludedItemKind kind,
     @JsonProperty("version") String version,
     @JsonProperty("size_bytes") Long sizeBytes,
     @JsonProperty("mime_type") String mimeType,

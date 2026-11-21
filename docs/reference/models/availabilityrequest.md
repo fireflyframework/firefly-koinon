@@ -41,63 +41,60 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - anyOf branch 1 (`string`): Minimum length: `1`
 - anyOf branch 1 (`string`): Maximum length: `64`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "reader_source_connections": {
-          "anyOf": [
-            {
-              "items": {
-                "$ref": "#/$defs/ReaderSourceSelection"
-              },
-              "maxItems": 100,
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Reader Source Connections"
-        },
-        "asset_ids": {
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "reader_source_connections": {
+      "anyOf": [
+        {
           "items": {
-            "maxLength": 64,
-            "minLength": 1,
-            "type": "string"
+            "$ref": "#/$defs/ReaderSourceSelection"
           },
           "maxItems": 100,
-          "minItems": 1,
-          "title": "Asset Ids",
           "type": "array"
         },
-        "workspace_id": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Workspace Id"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "asset_ids"
       ],
-      "title": "AvailabilityRequest",
-      "type": "object"
+      "default": null,
+      "title": "Reader Source Connections"
+    },
+    "asset_ids": {
+      "items": {
+        "maxLength": 64,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 100,
+      "minItems": 1,
+      "title": "Asset Ids",
+      "type": "array"
+    },
+    "workspace_id": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Workspace Id"
     }
-    ```
+  },
+  "required": [
+    "asset_ids"
+  ],
+  "title": "AvailabilityRequest",
+  "type": "object"
+}
+```

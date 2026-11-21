@@ -29,40 +29,37 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"site"`, `"drive"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "title": "Id",
-          "type": "string"
-        },
-        "name": {
-          "title": "Name",
-          "type": "string"
-        },
-        "kind": {
-          "enum": [
-            "site",
-            "drive"
-          ],
-          "title": "Kind",
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "name",
-        "kind"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "site",
+        "drive"
       ],
-      "title": "SourceLocationOutput",
-      "type": "object"
+      "title": "Kind",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "name",
+    "kind"
+  ],
+  "title": "SourceLocationOutput",
+  "type": "object"
+}
+```

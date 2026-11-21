@@ -37,42 +37,39 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Maximum items: `100`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "expected_revision": {
-          "minimum": 0,
-          "title": "Expected Revision",
-          "type": "integer"
-        },
-        "operation_id": {
-          "format": "uuid",
-          "title": "Operation Id",
-          "type": "string"
-        },
-        "connections": {
-          "items": {
-            "$ref": "#/$defs/ReaderSourceSelection"
-          },
-          "maxItems": 100,
-          "title": "Connections",
-          "type": "array"
-        }
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "expected_revision": {
+      "minimum": 0,
+      "title": "Expected Revision",
+      "type": "integer"
+    },
+    "operation_id": {
+      "format": "uuid",
+      "title": "Operation Id",
+      "type": "string"
+    },
+    "connections": {
+      "items": {
+        "$ref": "#/$defs/ReaderSourceSelection"
       },
-      "required": [
-        "expected_revision",
-        "operation_id",
-        "connections"
-      ],
-      "title": "ReaderSelectionInput",
-      "type": "object"
+      "maxItems": 100,
+      "title": "Connections",
+      "type": "array"
     }
-    ```
+  },
+  "required": [
+    "expected_revision",
+    "operation_id",
+    "connections"
+  ],
+  "title": "ReaderSelectionInput",
+  "type": "object"
+}
+```

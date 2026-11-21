@@ -46,49 +46,46 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Minimum: `1`
 - Maximum: `9007199254740991`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "output_start": {
-          "maximum": 9007199254740991,
-          "minimum": 0,
-          "title": "Output Start",
-          "type": "integer"
-        },
-        "count": {
-          "maximum": 9007199254740991,
-          "minimum": 1,
-          "title": "Count",
-          "type": "integer"
-        },
-        "source_start": {
-          "maximum": 9007199254740991,
-          "minimum": 0,
-          "title": "Source Start",
-          "type": "integer"
-        },
-        "source_stride": {
-          "maximum": 9007199254740991,
-          "minimum": 1,
-          "title": "Source Stride",
-          "type": "integer"
-        }
-      },
-      "required": [
-        "output_start",
-        "count",
-        "source_start",
-        "source_stride"
-      ],
-      "title": "CoordinateRowRange",
-      "type": "object"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "output_start": {
+      "maximum": 9007199254740991,
+      "minimum": 0,
+      "title": "Output Start",
+      "type": "integer"
+    },
+    "count": {
+      "maximum": 9007199254740991,
+      "minimum": 1,
+      "title": "Count",
+      "type": "integer"
+    },
+    "source_start": {
+      "maximum": 9007199254740991,
+      "minimum": 0,
+      "title": "Source Start",
+      "type": "integer"
+    },
+    "source_stride": {
+      "maximum": 9007199254740991,
+      "minimum": 1,
+      "title": "Source Stride",
+      "type": "integer"
     }
-    ```
+  },
+  "required": [
+    "output_start",
+    "count",
+    "source_start",
+    "source_stride"
+  ],
+  "title": "CoordinateRowRange",
+  "type": "object"
+}
+```

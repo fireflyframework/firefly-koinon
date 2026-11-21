@@ -39,51 +39,48 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Format: `"date-time"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Id",
-          "type": "string"
-        },
-        "review": {
-          "$ref": "#/$defs/KnowledgeIntent"
-        },
-        "status": {
-          "enum": [
-            "preview",
-            "committing",
-            "committed",
-            "cancelled",
-            "stale",
-            "unresolved"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "expires_at": {
-          "format": "date-time",
-          "title": "Expires At",
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "review",
-        "status",
-        "expires_at"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Id",
+      "type": "string"
+    },
+    "review": {
+      "$ref": "#/$defs/KnowledgeIntent"
+    },
+    "status": {
+      "enum": [
+        "preview",
+        "committing",
+        "committed",
+        "cancelled",
+        "stale",
+        "unresolved"
       ],
-      "title": "ExternalReviewView",
-      "type": "object"
+      "title": "Status",
+      "type": "string"
+    },
+    "expires_at": {
+      "format": "date-time",
+      "title": "Expires At",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "review",
+    "status",
+    "expires_at"
+  ],
+  "title": "ExternalReviewView",
+  "type": "object"
+}
+```

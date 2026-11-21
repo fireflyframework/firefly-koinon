@@ -47,87 +47,84 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Format: `"date-time"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "title": "Id",
-          "type": "string"
-        },
-        "title": {
-          "title": "Title",
-          "type": "string"
-        },
-        "title_source": {
-          "enum": [
-            "default",
-            "manual",
-            "ai"
-          ],
-          "title": "Title Source",
-          "type": "string"
-        },
-        "revision": {
-          "title": "Revision",
-          "type": "integer"
-        },
-        "folder_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Folder Id"
-        },
-        "archived_at": {
-          "anyOf": [
-            {
-              "format": "date-time",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Archived At"
-        },
-        "scope": {
-          "$ref": "#/$defs/KnowledgeScope"
-        },
-        "created_at": {
-          "format": "date-time",
-          "title": "Created At",
-          "type": "string"
-        },
-        "updated_at": {
-          "format": "date-time",
-          "title": "Updated At",
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "title",
-        "title_source",
-        "revision",
-        "folder_id",
-        "archived_at",
-        "scope",
-        "created_at",
-        "updated_at"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "title": {
+      "title": "Title",
+      "type": "string"
+    },
+    "title_source": {
+      "enum": [
+        "default",
+        "manual",
+        "ai"
       ],
-      "title": "HistoryThreadOutput",
-      "type": "object"
+      "title": "Title Source",
+      "type": "string"
+    },
+    "revision": {
+      "title": "Revision",
+      "type": "integer"
+    },
+    "folder_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Folder Id"
+    },
+    "archived_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Archived At"
+    },
+    "scope": {
+      "$ref": "#/$defs/KnowledgeScope"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "title",
+    "title_source",
+    "revision",
+    "folder_id",
+    "archived_at",
+    "scope",
+    "created_at",
+    "updated_at"
+  ],
+  "title": "HistoryThreadOutput",
+  "type": "object"
+}
+```

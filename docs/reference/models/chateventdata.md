@@ -41,200 +41,197 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - anyOf branch 1 (`string`): Allowed values: `"queued"`, `"running"`, `"completed"`, `"failed"`, `"cancelled"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "chunk_index": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Chunk Index"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "chunk_index": {
+      "anyOf": [
+        {
+          "type": "integer"
         },
-        "chunk_count": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Chunk Count"
-        },
-        "text_offset": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Text Offset"
-        },
-        "proposal_update": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/ProposalUpdate"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "tool_activity": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/ToolActivity"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "answer_policy": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/AnswerPolicy"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "presentation": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Presentation"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "text": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Text"
-        },
-        "stage": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Stage"
-        },
-        "message": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Message"
-        },
-        "status": {
-          "anyOf": [
-            {
-              "enum": [
-                "queued",
-                "running",
-                "completed",
-                "failed",
-                "cancelled"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Status"
-        },
-        "code": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Code"
-        },
-        "message_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Message Id"
-        },
-        "artifact": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/OpenUIArtifact"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "citation": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Citation"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
+        {
+          "type": "null"
         }
-      },
-      "title": "ChatEventData",
-      "type": "object"
+      ],
+      "default": null,
+      "title": "Chunk Index"
+    },
+    "chunk_count": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Chunk Count"
+    },
+    "text_offset": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Text Offset"
+    },
+    "proposal_update": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ProposalUpdate"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "tool_activity": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ToolActivity"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "answer_policy": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AnswerPolicy"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "presentation": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Presentation"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "text": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Text"
+    },
+    "stage": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Stage"
+    },
+    "message": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Message"
+    },
+    "status": {
+      "anyOf": [
+        {
+          "enum": [
+            "queued",
+            "running",
+            "completed",
+            "failed",
+            "cancelled"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Status"
+    },
+    "code": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Code"
+    },
+    "message_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Message Id"
+    },
+    "artifact": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/OpenUIArtifact"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "citation": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Citation"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     }
-    ```
+  },
+  "title": "ChatEventData",
+  "type": "object"
+}
+```

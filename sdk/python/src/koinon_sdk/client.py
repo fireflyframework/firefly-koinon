@@ -246,6 +246,7 @@ from koinon_sdk.proposals import CatalogProposal, ProposalConfirmation, Proposal
 from koinon_sdk.provenance import TableProvenance, TableSnapshotPage
 from koinon_sdk.query_batch_client import QueryBatchClientMixin
 from koinon_sdk.reader_reads_client import ReaderReadsMixin
+from koinon_sdk.recorded_evidence import RecordedDocumentReadInput
 from koinon_sdk.sharing import (
     Share,
     ShareBrowseInput,
@@ -349,6 +350,12 @@ class KoinonClient(
         )
 
     async def _request(self, method: str, path: str, **kwargs: Any) -> Any:
+        if kwargs.pop("api_version", None) == 2:
+            base = self._http.base_url
+            base_path = base.path.rstrip("/")
+            if not base_path.endswith(("/api/v1", "/api/v2")):
+                raise ValueError("Folder methods require a base URL ending in /api/v1 or /api/v2")
+            path = str(base.copy_with(path=base_path[:-1] + "2/" + path.lstrip("/")))
         headers = dict(kwargs.pop("headers", {}))
         headers.update(await self._headers())
         response = await self._http.request(method, path, headers=headers, **kwargs)
@@ -2462,6 +2469,15 @@ class KoinonClient(
         return EvidenceManifest.model_validate(
             await self._request(
                 "POST", self._tenant(tenant_id) + "/evidence/conversations", json=self._input(value)
+            )
+        )
+
+    async def read_recorded_document(
+        self, tenant_id: str, value: RecordedDocumentReadInput
+    ) -> DocumentPartContent:
+        return DocumentPartContent.model_validate(
+            await self._request(
+                "POST", self._tenant(tenant_id) + "/evidence/recorded-document/read", json=self._input(value)
             )
         )
 

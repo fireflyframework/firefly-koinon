@@ -9,6 +9,6 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 public record SourceControlReceipt(
     @JsonProperty("kind") SourceControlReceiptKind kind,
     @JsonProperty("receipt") SourceControlOutput receipt
-) implements SourceOperationReceipt {
+) implements FolderOperationReceipt,SourceOperationReceipt {
 
 }

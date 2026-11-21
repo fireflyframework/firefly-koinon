@@ -1,4 +1,4 @@
-import type {SnapshotHistoryReadInput,TableSnapshotReadPage,ReaderReadInput,ReaderPageInput,DocumentChunksReadInput,DocumentPartsReadInput,LineageReadInput,SnapshotReadInput,SnapshotPageReadInput} from './generated.js';
+import type {RecordedDocumentReadInput,SnapshotHistoryReadInput,TableSnapshotReadPage,ReaderReadInput,ReaderPageInput,DocumentChunksReadInput,DocumentPartsReadInput,LineageReadInput,SnapshotReadInput,SnapshotPageReadInput} from './generated.js';
 // Copyright 2026 Firefly Software Foundation
 // SPDX-License-Identifier: Apache-2.0
 import {createLazyExternalReviewsApi} from './external-review-loader.js';
@@ -172,6 +172,7 @@ export class KoinonClient {
    revoke:(tenantId:string,shareId:string,options:RequestOptions={})=>transport.request<void>('DELETE',`${tenant(tenantId)}/shares/${id(shareId)}`,options),
   };
   this.evidence={
+   readRecordedDocument:(tenantId:string,input:RecordedDocumentReadInput,options:RequestOptions={})=>transport.request<DocumentPartContent>('POST',`${tenant(tenantId)}/evidence/recorded-document/read`,{...options,body:input}),
    conversation:(tenantId:string,input:MessageSelection,options:RequestOptions={})=>transport.request<EvidenceManifest>('POST',`${tenant(tenantId)}/evidence/conversations`,{...options,body:input}),
   };
   this.knowledgeIndexes={

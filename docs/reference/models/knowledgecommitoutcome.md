@@ -9,7 +9,6 @@ Model aliases: `KnowledgeCommitOutcome`.
 
 Type: [`CommittedKnowledge`](committedknowledge.md) or [`PendingKnowledgeCommit`](pendingknowledgecommit.md).
 
-
 ## Model constraints
 
 - Discriminator field: `status`
@@ -20,24 +19,22 @@ Type: [`CommittedKnowledge`](committedknowledge.md) or [`PendingKnowledgeCommit`
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
+```json
+{
+  "discriminator": {
+    "mapping": {
+      "committed": "#/$defs/CommittedKnowledge",
+      "pending": "#/$defs/PendingKnowledgeCommit"
+    },
+    "propertyName": "status"
+  },
+  "oneOf": [
     {
-      "discriminator": {
-        "mapping": {
-          "committed": "#/$defs/CommittedKnowledge",
-          "pending": "#/$defs/PendingKnowledgeCommit"
-        },
-        "propertyName": "status"
-      },
-      "oneOf": [
-        {
-          "$ref": "#/$defs/CommittedKnowledge"
-        },
-        {
-          "$ref": "#/$defs/PendingKnowledgeCommit"
-        }
-      ]
+      "$ref": "#/$defs/CommittedKnowledge"
+    },
+    {
+      "$ref": "#/$defs/PendingKnowledgeCommit"
     }
-    ```
+  ]
+}
+```

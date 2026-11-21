@@ -49,60 +49,57 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"spreadsheet_safe"`, `"exact"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "kind": {
-          "const": "query_result",
-          "title": "Kind",
-          "type": "string"
-        },
-        "dataset_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Dataset Id",
-          "type": "string"
-        },
-        "query_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Query Id",
-          "type": "string"
-        },
-        "format": {
-          "enum": [
-            "parquet",
-            "csv",
-            "jsonl"
-          ],
-          "title": "Format",
-          "type": "string"
-        },
-        "csv_mode": {
-          "default": "spreadsheet_safe",
-          "enum": [
-            "spreadsheet_safe",
-            "exact"
-          ],
-          "title": "Csv Mode",
-          "type": "string"
-        }
-      },
-      "required": [
-        "kind",
-        "dataset_id",
-        "query_id",
-        "format"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "kind": {
+      "const": "query_result",
+      "title": "Kind",
+      "type": "string"
+    },
+    "dataset_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Dataset Id",
+      "type": "string"
+    },
+    "query_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Query Id",
+      "type": "string"
+    },
+    "format": {
+      "enum": [
+        "parquet",
+        "csv",
+        "jsonl"
       ],
-      "title": "QueryResultExportInput",
-      "type": "object"
+      "title": "Format",
+      "type": "string"
+    },
+    "csv_mode": {
+      "default": "spreadsheet_safe",
+      "enum": [
+        "spreadsheet_safe",
+        "exact"
+      ],
+      "title": "Csv Mode",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "kind",
+    "dataset_id",
+    "query_id",
+    "format"
+  ],
+  "title": "QueryResultExportInput",
+  "type": "object"
+}
+```

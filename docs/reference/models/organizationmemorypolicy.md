@@ -41,45 +41,42 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Minimum: `0`
 - Maximum: `40`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "allow_project_memory": {
-          "default": true,
-          "title": "Allow Project Memory",
-          "type": "boolean"
-        },
-        "max_history_messages": {
-          "default": 40,
-          "maximum": 40,
-          "minimum": 0,
-          "title": "Max History Messages",
-          "type": "integer"
-        },
-        "max_history_tokens": {
-          "default": 8192,
-          "maximum": 65536,
-          "minimum": 0,
-          "title": "Max History Tokens",
-          "type": "integer"
-        },
-        "max_project_memory_messages": {
-          "default": 20,
-          "maximum": 40,
-          "minimum": 0,
-          "title": "Max Project Memory Messages",
-          "type": "integer"
-        }
-      },
-      "title": "OrganizationMemoryPolicy",
-      "type": "object"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "allow_project_memory": {
+      "default": true,
+      "title": "Allow Project Memory",
+      "type": "boolean"
+    },
+    "max_history_messages": {
+      "default": 40,
+      "maximum": 40,
+      "minimum": 0,
+      "title": "Max History Messages",
+      "type": "integer"
+    },
+    "max_history_tokens": {
+      "default": 8192,
+      "maximum": 65536,
+      "minimum": 0,
+      "title": "Max History Tokens",
+      "type": "integer"
+    },
+    "max_project_memory_messages": {
+      "default": 20,
+      "maximum": 40,
+      "minimum": 0,
+      "title": "Max Project Memory Messages",
+      "type": "integer"
     }
-    ```
+  },
+  "title": "OrganizationMemoryPolicy",
+  "type": "object"
+}
+```

@@ -427,6 +427,14 @@
     "brokered",
     "direct"
   ],
+  "EvidenceKind": [
+    "search",
+    "query",
+    "schema",
+    "lineage",
+    "attachment",
+    "proposal"
+  ],
   "ExportKind": [
     "conversation",
     "query_result"
@@ -1069,6 +1077,12 @@
     "onedrive",
     "google_drive"
   ],
+  "RecordedRunContextKind": [
+    "run"
+  ],
+  "RecordedShareContextKind": [
+    "share"
+  ],
   "ReplaceDocumentAction": [
     "replace_document"
   ],
@@ -1106,6 +1120,18 @@
     "revoked",
     "expired"
   ],
+  "SourceCapabilitiesOutputProcessingUnavailableReason": [
+    "not_configured",
+    "unavailable"
+  ],
+  "SourceCheckFactKind": [
+    "full",
+    "changes"
+  ],
+  "SourceCompletionFactOutcome": [
+    "changes_applied",
+    "no_changes"
+  ],
   "SourceConnectionOutputStatus": [
     "pending",
     "connected",
@@ -1131,7 +1157,7 @@
   "SourceControlReceiptKind": [
     "control"
   ],
-  "SourceItemOutputKind": [
+  "SourceExcludedItemKind": [
     "file",
     "folder",
     "shortcut"
@@ -1140,6 +1166,20 @@
     "site",
     "drive"
   ],
+  "SourceMappingOperationalScheduleState": [
+    "manual",
+    "scheduled",
+    "paused",
+    "retired",
+    "reconnect_required",
+    "unstarted"
+  ],
+  "SourceMappingOperationalStatusReason": [
+    "requires_attention",
+    "reconnect_required",
+    "dispatch_delayed",
+    "unknown_outcome"
+  ],
   "SourceMappingOutputStatus": [
     "reviewed",
     "active",
@@ -1147,7 +1187,7 @@
     "reconnect_required",
     "retired"
   ],
-  "SourceMappingPresentationUnavailableReason": [
+  "SourceMappingOutputOperationalUnavailableReason": [
     "access_denied",
     "reconnect_required",
     "unavailable"
@@ -1201,6 +1241,16 @@
   "SourcePolicyReceiptKind": [
     "policy"
   ],
+  "SourcePreparationSummaryRecoveryReason": [
+    "different_session",
+    "expired",
+    "cleaning",
+    "blocked",
+    "unavailable"
+  ],
+  "SourceProcessingPresentationAuthority": [
+    "installation"
+  ],
   "SourceProviderCapabilityUnavailableReason": [
     "disabled",
     "not_configured"
@@ -1237,6 +1287,9 @@
     "failed",
     "indeterminate"
   ],
+  "SourceRunOutcomesScope": [
+    "authorized_run"
+  ],
   "SourceRunOutputStatus": [
     "queued",
     "running",
@@ -1246,6 +1299,13 @@
     "partial",
     "failed",
     "cancelled"
+  ],
+  "SourceRunOutputTriggerKind": [
+    "manual",
+    "interval",
+    "calendar",
+    "retry",
+    "unknown"
   ],
   "SourceScheduleCapabilityCalendarTimezones": [
     "iana"
@@ -1363,12 +1423,21 @@
   "WelcomeRecoveryInputReason": [
     "recipient_reported_not_received"
   ],
-  "EvidenceKind": [
-    "search",
-    "query",
-    "schema",
-    "lineage",
-    "attachment",
-    "proposal"
+  "DocumentReplacementAcknowledgeChunkInvalidation": [
+    "true",
+    "false"
+  ],
+  "AcceptedFolderMappingPolicySourceKind": [
+    "folder"
+  ],
+  "AcceptedFolderProcessingPolicyKind": [
+    "by_file_type"
+  ],
+  "FolderPolicyOperationOutputSchema": [
+    "koinon.source-policy-operation.v2"
+  ],
+  "LegacyMappingOutputCompatibility": [
+    "legacy_file",
+    "legacy_single_mode"
   ]
 }

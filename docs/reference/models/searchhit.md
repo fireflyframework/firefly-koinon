@@ -32,78 +32,76 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "title": "Id",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "title": {
+      "title": "Title",
+      "type": "string"
+    },
+    "text": {
+      "title": "Text",
+      "type": "string"
+    },
+    "asset_id": {
+      "title": "Asset Id",
+      "type": "string"
+    },
+    "source_id": {
+      "anyOf": [
+        {
           "type": "string"
         },
-        "title": {
-          "title": "Title",
-          "type": "string"
-        },
-        "text": {
-          "title": "Text",
-          "type": "string"
-        },
-        "asset_id": {
-          "title": "Asset Id",
-          "type": "string"
-        },
-        "source_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Source Id"
-        },
-        "score": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Score"
-        },
-        "source_reference": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/SourceReference"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "citations": {
-          "items": {
-            "$ref": "#/$defs/Citation"
-          },
-          "title": "Citations",
-          "type": "array"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "id",
-        "title",
-        "text",
-        "asset_id"
       ],
-      "title": "SearchHit",
-      "type": "object"
+      "default": null,
+      "title": "Source Id"
+    },
+    "score": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Score"
+    },
+    "source_reference": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SourceReference"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "citations": {
+      "items": {
+        "$ref": "#/$defs/Citation"
+      },
+      "title": "Citations",
+      "type": "array"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "title",
+    "text",
+    "asset_id"
+  ],
+  "title": "SearchHit",
+  "type": "object"
+}
+```

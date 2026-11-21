@@ -54,105 +54,102 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Format: `"date-time"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "title": "Id",
-          "type": "string"
-        },
-        "tenant_id": {
-          "title": "Tenant Id",
-          "type": "string"
-        },
-        "destination": {
-          "$ref": "#/$defs/BulkDestination"
-        },
-        "status": {
-          "enum": [
-            "expired",
-            "staging",
-            "queued",
-            "running",
-            "succeeded",
-            "partial",
-            "failed",
-            "cancelled",
-            "reconciling"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "revision": {
-          "maximum": 2147483647,
-          "minimum": 1,
-          "title": "Revision",
-          "type": "integer"
-        },
-        "total_items": {
-          "title": "Total Items",
-          "type": "integer"
-        },
-        "total_bytes": {
-          "title": "Total Bytes",
-          "type": "integer"
-        },
-        "counts": {
-          "additionalProperties": {
-            "type": "integer"
-          },
-          "propertyNames": {
-            "enum": [
-              "awaiting_upload",
-              "staged",
-              "queued",
-              "running",
-              "succeeded",
-              "failed",
-              "cancelled",
-              "reconciling"
-            ]
-          },
-          "title": "Counts",
-          "type": "object"
-        },
-        "cancellation_requested": {
-          "title": "Cancellation Requested",
-          "type": "boolean"
-        },
-        "created_at": {
-          "format": "date-time",
-          "title": "Created At",
-          "type": "string"
-        },
-        "expires_at": {
-          "format": "date-time",
-          "title": "Expires At",
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "tenant_id",
-        "destination",
-        "status",
-        "revision",
-        "total_items",
-        "total_bytes",
-        "counts",
-        "cancellation_requested",
-        "created_at",
-        "expires_at"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "tenant_id": {
+      "title": "Tenant Id",
+      "type": "string"
+    },
+    "destination": {
+      "$ref": "#/$defs/BulkDestination"
+    },
+    "status": {
+      "enum": [
+        "expired",
+        "staging",
+        "queued",
+        "running",
+        "succeeded",
+        "partial",
+        "failed",
+        "cancelled",
+        "reconciling"
       ],
-      "title": "FileBatchView",
+      "title": "Status",
+      "type": "string"
+    },
+    "revision": {
+      "maximum": 2147483647,
+      "minimum": 1,
+      "title": "Revision",
+      "type": "integer"
+    },
+    "total_items": {
+      "title": "Total Items",
+      "type": "integer"
+    },
+    "total_bytes": {
+      "title": "Total Bytes",
+      "type": "integer"
+    },
+    "counts": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "propertyNames": {
+        "enum": [
+          "awaiting_upload",
+          "staged",
+          "queued",
+          "running",
+          "succeeded",
+          "failed",
+          "cancelled",
+          "reconciling"
+        ]
+      },
+      "title": "Counts",
       "type": "object"
+    },
+    "cancellation_requested": {
+      "title": "Cancellation Requested",
+      "type": "boolean"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "expires_at": {
+      "format": "date-time",
+      "title": "Expires At",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "tenant_id",
+    "destination",
+    "status",
+    "revision",
+    "total_items",
+    "total_bytes",
+    "counts",
+    "cancellation_requested",
+    "created_at",
+    "expires_at"
+  ],
+  "title": "FileBatchView",
+  "type": "object"
+}
+```

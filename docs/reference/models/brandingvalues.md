@@ -60,97 +60,94 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"Manrope"`, `"Inter"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "product_name": {
-          "default": "koinon",
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Product Name",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "product_name": {
+      "default": "koinon",
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Product Name",
+      "type": "string"
+    },
+    "assistant_name": {
+      "default": "koinon",
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Assistant Name",
+      "type": "string"
+    },
+    "logo_light": {
+      "anyOf": [
+        {
+          "maxLength": 349550,
           "type": "string"
         },
-        "assistant_name": {
-          "default": "koinon",
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Assistant Name",
-          "type": "string"
-        },
-        "logo_light": {
-          "anyOf": [
-            {
-              "maxLength": 349550,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Logo Light"
-        },
-        "logo_dark": {
-          "anyOf": [
-            {
-              "maxLength": 349550,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Logo Dark"
-        },
-        "symbol": {
-          "anyOf": [
-            {
-              "maxLength": 349550,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Symbol"
-        },
-        "favicon": {
-          "anyOf": [
-            {
-              "maxLength": 349550,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Favicon"
-        },
-        "palette": {
-          "$ref": "#/$defs/BrandingPalettes"
-        },
-        "font_family": {
-          "default": "Manrope",
-          "enum": [
-            "Manrope",
-            "Inter"
-          ],
-          "title": "Font Family",
-          "type": "string"
+        {
+          "type": "null"
         }
-      },
-      "title": "BrandingValues",
-      "type": "object"
+      ],
+      "default": null,
+      "title": "Logo Light"
+    },
+    "logo_dark": {
+      "anyOf": [
+        {
+          "maxLength": 349550,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Logo Dark"
+    },
+    "symbol": {
+      "anyOf": [
+        {
+          "maxLength": 349550,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Symbol"
+    },
+    "favicon": {
+      "anyOf": [
+        {
+          "maxLength": 349550,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Favicon"
+    },
+    "palette": {
+      "$ref": "#/$defs/BrandingPalettes"
+    },
+    "font_family": {
+      "default": "Manrope",
+      "enum": [
+        "Manrope",
+        "Inter"
+      ],
+      "title": "Font Family",
+      "type": "string"
     }
-    ```
+  },
+  "title": "BrandingValues",
+  "type": "object"
+}
+```

@@ -1,9 +1,11 @@
 import type {SourceMappingValidationInput,SourceMappingValidationContinueInput,SourceMappingValidationAbandonInput,SourceMappingValidationOutput,SourceMappingValidationItemPage} from "./generated.js";
+import type {SourceExcludedItemPage,SourcePreparationPage,SourcePreparationSummary,SourceReplacementPreviewInput,SourceReplacementPreview} from "./generated.js";
 import type {SourceCapabilitiesOutput,SourceControlInput,SourceControlOutput,SourceControlReceipt,SourceExistingPolicyReviewInput,SourceMappingOutput,SourceMappingPage,SourcePolicyApplyInput,SourcePolicyOperationOutput,SourcePolicyReceipt,SourcePolicyReviewInput,SourceReviewPage,SourceRunItemPage,SourceRunOutput,SourceRunPage} from "./generated.js";
 export type SourceOperationReceipt = SourcePolicyReceipt | SourceControlReceipt;
 // Copyright 2026 Firefly Software Foundation
 // SPDX-License-Identifier: Apache-2.0
 import type {KoinonTransport,RequestOptions} from './transport.js';
+import {createFolderSourcesApi} from './folder-sources.js';
 import type {ReaderSourceSelection,ReaderSelectionInput,ReaderSelectionOutput,SourceConnectionOutput,SourceConnectionPage,SourceConnectionRevision,SourceFolderPage,SourceLocationPage} from './generated.js';
 export type {ReaderSourceSelection,ReaderSelectionInput,ReaderSelectionOutput,SourceConnectionOutput,SourceConnectionPage,SourceConnectionRevision,SourceFolderPage,SourceLocationPage} from './generated.js';
 
@@ -13,6 +15,10 @@ const connection=(tenant:string,value:string)=>`${root(tenant)}/${id(value)}`;
 /** Requires the verified owner's identity. Personal tokens cannot manage sources; consent is browser-only. */
 export function createContentSourcesApi(transport:KoinonTransport){
  return {
+  ...createFolderSourcesApi(transport),
+  preparations:(tenant:string,filter:{limit?:number;cursor?:string}={},options:RequestOptions={})=>transport.request<SourcePreparationPage>('GET',`/tenants/${id(tenant)}/content-sources/mapping-validations`,{...options,query:{limit:filter.limit,cursor:filter.cursor}}),
+  discardPreparation:(tenant:string,validation_id:string,input:SourceMappingValidationAbandonInput,options:RequestOptions={})=>transport.request<SourcePreparationSummary>('POST',`/tenants/${id(tenant)}/content-sources/mapping-validations/${id(validation_id)}/discard`,{...options,body:{expected_revision:input.expected_revision}}),
+  replacementPreview:(tenant:string,mapping_id:string,object_id:string,input:SourceReplacementPreviewInput,options:RequestOptions={})=>transport.request<SourceReplacementPreview>('POST',`/tenants/${id(tenant)}/content-sources/mappings/${id(mapping_id)}/objects/${id(object_id)}/replacement-preview`,{...options,body:{expected_revision:input.expected_revision,remote_version:input.remote_version}}),
   beginValidation:(tenant:string,input:SourceMappingValidationInput,options:RequestOptions={})=>transport.request<SourceMappingValidationOutput>('POST',`/tenants/${id(tenant)}/content-sources/mapping-validations`,{...options,body:input}),
   validationReceipt:(tenant:string,operation_id:string,options:RequestOptions={})=>transport.request<SourceMappingValidationOutput>('GET',`/tenants/${id(tenant)}/content-sources/mapping-validations/operations/${id(operation_id)}`,{...options}),
   validation:(tenant:string,validation_id:string,options:RequestOptions={})=>transport.request<SourceMappingValidationOutput>('GET',`/tenants/${id(tenant)}/content-sources/mapping-validations/${id(validation_id)}`,{...options}),
@@ -30,7 +36,9 @@ export function createContentSourcesApi(transport:KoinonTransport){
   cancelRun:(tenant:string,run_id:string,input:SourceControlInput,options:RequestOptions={})=>transport.request<SourceControlOutput>('POST',`/tenants/${id(tenant)}/content-sources/runs/${id(run_id)}/cancel`,{...options,body:input}),
   retryRun:(tenant:string,run_id:string,input:SourceControlInput,options:RequestOptions={})=>transport.request<SourceControlOutput>('POST',`/tenants/${id(tenant)}/content-sources/runs/${id(run_id)}/retry`,{...options,body:input}),
   reviewMapping:(tenant:string,input:SourcePolicyReviewInput,options:RequestOptions={})=>transport.request<SourcePolicyOperationOutput>('POST',`/tenants/${id(tenant)}/content-sources/mapping-reviews`,{...options,body:input}),
-  reviewItems:(tenant:string,review_id:string,filter:{limit?:number;cursor?:string}={},options:RequestOptions={})=>transport.request<SourceReviewPage>('GET',`/tenants/${id(tenant)}/content-sources/mapping-reviews/${id(review_id)}/items`,{...options,query:{...filter}}),
+  reviewItems:(tenant:string,review_id:string,filter:{limit?:number;cursor?:string}={},options:RequestOptions={})=>transport.request<SourceReviewPage>('GET',`/tenants/${id(tenant)}/content-sources/mapping-reviews/${id(review_id)}/items`,{...options,query:{limit:filter.limit,cursor:filter.cursor}}),
+  reviewExcludedItems:(tenant:string,review_id:string,filter:{limit?:number;cursor?:string}={},options:RequestOptions={})=>transport.request<SourceExcludedItemPage>('GET',`/tenants/${id(tenant)}/content-sources/mapping-reviews/${id(review_id)}/excluded-items`,{...options,query:{limit:filter.limit,cursor:filter.cursor}}),
+  mappingExcludedItems:(tenant:string,mapping_id:string,filter:{limit?:number;cursor?:string}={},options:RequestOptions={})=>transport.request<SourceExcludedItemPage>('GET',`/tenants/${id(tenant)}/content-sources/mappings/${id(mapping_id)}/excluded-items`,{...options,query:{limit:filter.limit,cursor:filter.cursor}}),
   createMapping:(tenant:string,input:SourcePolicyApplyInput,options:RequestOptions={})=>transport.request<SourcePolicyOperationOutput>('POST',`/tenants/${id(tenant)}/content-sources/mappings`,{...options,body:input}),
   reviseMapping:(tenant:string,mapping_id:string,input:SourceExistingPolicyReviewInput,options:RequestOptions={})=>transport.request<SourcePolicyOperationOutput>('POST',`/tenants/${id(tenant)}/content-sources/mappings/${id(mapping_id)}/reviews`,{...options,body:input}),
   applyMapping:(tenant:string,mapping_id:string,input:SourcePolicyApplyInput,options:RequestOptions={})=>transport.request<SourcePolicyOperationOutput>('POST',`/tenants/${id(tenant)}/content-sources/mappings/${id(mapping_id)}/apply`,{...options,body:input}),

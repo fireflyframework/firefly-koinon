@@ -29,40 +29,37 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Minimum length: `1`
 - Maximum length: `2048`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "new_locator": {
-          "maxLength": 2048,
-          "minLength": 1,
-          "title": "New Locator",
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "new_locator": {
+      "maxLength": 2048,
+      "minLength": 1,
+      "title": "New Locator",
+      "type": "string"
+    },
+    "previous_table_id": {
+      "anyOf": [
+        {
           "type": "string"
         },
-        "previous_table_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Previous Table Id"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "new_locator",
-        "previous_table_id"
       ],
-      "title": "ReplacementMemberInput",
-      "type": "object"
+      "title": "Previous Table Id"
     }
-    ```
+  },
+  "required": [
+    "new_locator",
+    "previous_table_id"
+  ],
+  "title": "ReplacementMemberInput",
+  "type": "object"
+}
+```

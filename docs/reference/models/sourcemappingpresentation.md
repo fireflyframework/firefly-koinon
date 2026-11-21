@@ -29,58 +29,55 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - anyOf branch 1 (`string`): Allowed values: `"access_denied"`, `"reconnect_required"`, `"unavailable"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "source_root": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/SourceRootPresentation"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "source_root": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SourceRootPresentation"
         },
-        "destination": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/SourceDestinationPresentation"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "unavailable_reason": {
-          "anyOf": [
-            {
-              "enum": [
-                "access_denied",
-                "reconnect_required",
-                "unavailable"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Unavailable Reason"
+        {
+          "type": "null"
         }
-      },
-      "title": "SourceMappingPresentation",
-      "type": "object"
+      ],
+      "default": null
+    },
+    "destination": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SourceDestinationPresentation"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "unavailable_reason": {
+      "anyOf": [
+        {
+          "enum": [
+            "access_denied",
+            "reconnect_required",
+            "unavailable"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Unavailable Reason"
     }
-    ```
+  },
+  "title": "SourceMappingPresentation",
+  "type": "object"
+}
+```

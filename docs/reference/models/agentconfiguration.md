@@ -68,190 +68,187 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"ready"`, `"needs_setup"`, `"unverified"`, `"disabled"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "model_settings": {
-          "additionalProperties": {
-            "$ref": "#/$defs/JsonValue"
-          },
-          "title": "Model Settings",
-          "type": "object"
-        },
-        "input_modalities": {
-          "items": {
-            "enum": [
-              "text",
-              "image",
-              "audio"
-            ],
-            "type": "string"
-          },
-          "title": "Input Modalities",
-          "type": "array"
-        },
-        "input_modality_policy": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Input Modality Policy"
-        },
-        "model_options_supported": {
-          "items": {
-            "type": "string"
-          },
-          "title": "Model Options Supported",
-          "type": "array"
-        },
-        "api": {
-          "anyOf": [
-            {
-              "enum": [
-                "chat",
-                "responses",
-                "messages"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Api"
-        },
-        "model_class": {
-          "anyOf": [
-            {
-              "enum": [
-                "OpenAIChatModel",
-                "OpenAIResponsesModel",
-                "AnthropicModel"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Model Class"
-        },
-        "model_options": {
-          "$ref": "#/$defs/ModelParameters"
-        },
-        "configured": {
-          "default": false,
-          "title": "Configured",
-          "type": "boolean"
-        },
-        "can_run": {
-          "default": false,
-          "title": "Can Run",
-          "type": "boolean"
-        },
-        "dependencies": {
-          "items": {
-            "$ref": "#/$defs/ModelConnection"
-          },
-          "title": "Dependencies",
-          "type": "array"
-        },
-        "id": {
-          "title": "Id",
-          "type": "string"
-        },
-        "name": {
-          "title": "Name",
-          "type": "string"
-        },
-        "description": {
-          "title": "Description",
-          "type": "string"
-        },
-        "provider_id": {
-          "title": "Provider Id",
-          "type": "string"
-        },
-        "model_id": {
-          "title": "Model Id",
-          "type": "string"
-        },
-        "tools": {
-          "items": {
-            "enum": [
-              "search_knowledge",
-              "inspect_schema",
-              "query_dataset",
-              "propose_catalog_update"
-            ],
-            "type": "string"
-          },
-          "title": "Tools",
-          "type": "array"
-        },
-        "scope": {
-          "$ref": "#/$defs/KnowledgeScope"
-        },
-        "instructions": {
-          "title": "Instructions",
-          "type": "string"
-        },
-        "enabled": {
-          "title": "Enabled",
-          "type": "boolean"
-        },
-        "revision": {
-          "title": "Revision",
-          "type": "integer"
-        },
-        "status": {
-          "enum": [
-            "ready",
-            "needs_setup",
-            "unverified",
-            "disabled"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "checks": {
-          "items": {
-            "$ref": "#/$defs/SetupCheck"
-          },
-          "title": "Checks",
-          "type": "array"
-        }
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "model_settings": {
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
       },
-      "required": [
-        "id",
-        "name",
-        "description",
-        "provider_id",
-        "model_id",
-        "tools",
-        "scope",
-        "instructions",
-        "enabled",
-        "revision",
-        "status",
-        "checks"
-      ],
-      "title": "AgentConfiguration",
+      "title": "Model Settings",
       "type": "object"
+    },
+    "input_modalities": {
+      "items": {
+        "enum": [
+          "text",
+          "image",
+          "audio"
+        ],
+        "type": "string"
+      },
+      "title": "Input Modalities",
+      "type": "array"
+    },
+    "input_modality_policy": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Input Modality Policy"
+    },
+    "model_options_supported": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Model Options Supported",
+      "type": "array"
+    },
+    "api": {
+      "anyOf": [
+        {
+          "enum": [
+            "chat",
+            "responses",
+            "messages"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Api"
+    },
+    "model_class": {
+      "anyOf": [
+        {
+          "enum": [
+            "OpenAIChatModel",
+            "OpenAIResponsesModel",
+            "AnthropicModel"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Model Class"
+    },
+    "model_options": {
+      "$ref": "#/$defs/ModelParameters"
+    },
+    "configured": {
+      "default": false,
+      "title": "Configured",
+      "type": "boolean"
+    },
+    "can_run": {
+      "default": false,
+      "title": "Can Run",
+      "type": "boolean"
+    },
+    "dependencies": {
+      "items": {
+        "$ref": "#/$defs/ModelConnection"
+      },
+      "title": "Dependencies",
+      "type": "array"
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "description": {
+      "title": "Description",
+      "type": "string"
+    },
+    "provider_id": {
+      "title": "Provider Id",
+      "type": "string"
+    },
+    "model_id": {
+      "title": "Model Id",
+      "type": "string"
+    },
+    "tools": {
+      "items": {
+        "enum": [
+          "search_knowledge",
+          "inspect_schema",
+          "query_dataset",
+          "propose_catalog_update"
+        ],
+        "type": "string"
+      },
+      "title": "Tools",
+      "type": "array"
+    },
+    "scope": {
+      "$ref": "#/$defs/KnowledgeScope"
+    },
+    "instructions": {
+      "title": "Instructions",
+      "type": "string"
+    },
+    "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+    },
+    "revision": {
+      "title": "Revision",
+      "type": "integer"
+    },
+    "status": {
+      "enum": [
+        "ready",
+        "needs_setup",
+        "unverified",
+        "disabled"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "checks": {
+      "items": {
+        "$ref": "#/$defs/SetupCheck"
+      },
+      "title": "Checks",
+      "type": "array"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "name",
+    "description",
+    "provider_id",
+    "model_id",
+    "tools",
+    "scope",
+    "instructions",
+    "enabled",
+    "revision",
+    "status",
+    "checks"
+  ],
+  "title": "AgentConfiguration",
+  "type": "object"
+}
+```

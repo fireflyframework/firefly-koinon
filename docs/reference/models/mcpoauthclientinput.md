@@ -46,67 +46,64 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"public"`, `"confidential"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "name": {
-          "maxLength": 120,
-          "minLength": 1,
-          "title": "Name",
-          "type": "string"
-        },
-        "redirect_uris": {
-          "items": {
-            "type": "string"
-          },
-          "maxItems": 8,
-          "minItems": 1,
-          "title": "Redirect Uris",
-          "type": "array"
-        },
-        "scopes": {
-          "items": {
-            "enum": [
-              "catalog:read",
-              "catalog:write",
-              "ingest:write",
-              "knowledge:search",
-              "query:execute",
-              "chat:use",
-              "evidence:read",
-              "activity:read"
-            ],
-            "type": "string"
-          },
-          "maxItems": 8,
-          "minItems": 1,
-          "title": "Scopes",
-          "type": "array"
-        },
-        "client_type": {
-          "enum": [
-            "public",
-            "confidential"
-          ],
-          "title": "Client Type",
-          "type": "string"
-        }
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    },
+    "redirect_uris": {
+      "items": {
+        "type": "string"
       },
-      "required": [
-        "name",
-        "redirect_uris",
-        "scopes",
-        "client_type"
+      "maxItems": 8,
+      "minItems": 1,
+      "title": "Redirect Uris",
+      "type": "array"
+    },
+    "scopes": {
+      "items": {
+        "enum": [
+          "catalog:read",
+          "catalog:write",
+          "ingest:write",
+          "knowledge:search",
+          "query:execute",
+          "chat:use",
+          "evidence:read",
+          "activity:read"
+        ],
+        "type": "string"
+      },
+      "maxItems": 8,
+      "minItems": 1,
+      "title": "Scopes",
+      "type": "array"
+    },
+    "client_type": {
+      "enum": [
+        "public",
+        "confidential"
       ],
-      "title": "McpOAuthClientInput",
-      "type": "object"
+      "title": "Client Type",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "name",
+    "redirect_uris",
+    "scopes",
+    "client_type"
+  ],
+  "title": "McpOAuthClientInput",
+  "type": "object"
+}
+```

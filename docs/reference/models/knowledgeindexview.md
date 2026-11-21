@@ -56,259 +56,256 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"documents"`, `"structured"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "title": "Id",
-          "type": "string"
-        },
-        "tenant_id": {
-          "title": "Tenant Id",
-          "type": "string"
-        },
-        "workspace_id": {
-          "title": "Workspace Id",
-          "type": "string"
-        },
-        "domain": {
-          "enum": [
-            "documents",
-            "structured"
-          ],
-          "title": "Domain",
-          "type": "string"
-        },
-        "native_id": {
-          "title": "Native Id",
-          "type": "string"
-        },
-        "space_id": {
-          "title": "Space Id",
-          "type": "string"
-        },
-        "provider_kind": {
-          "title": "Provider Kind",
-          "type": "string"
-        },
-        "model_id": {
-          "title": "Model Id",
-          "type": "string"
-        },
-        "dimensions": {
-          "title": "Dimensions",
-          "type": "integer"
-        },
-        "storage_dimensions": {
-          "title": "Storage Dimensions",
-          "type": "integer"
-        },
-        "status": {
-          "title": "Status",
-          "type": "string"
-        },
-        "active": {
-          "title": "Active",
-          "type": "boolean"
-        },
-        "revision": {
-          "title": "Revision",
-          "type": "integer"
-        },
-        "job_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Job Id"
-        },
-        "chunk_count": {
-          "title": "Chunk Count",
-          "type": "integer"
-        },
-        "vector_count": {
-          "title": "Vector Count",
-          "type": "integer"
-        },
-        "indexed": {
-          "title": "Indexed",
-          "type": "boolean"
-        },
-        "qualification": {
-          "title": "Qualification",
-          "type": "string"
-        },
-        "recovery_required": {
-          "default": false,
-          "title": "Recovery Required",
-          "type": "boolean"
-        },
-        "native_status": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Native Status"
-        },
-        "provider_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Provider Id"
-        },
-        "created_by": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Created By"
-        },
-        "updated_by": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Updated By"
-        },
-        "previous_space_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Previous Space Id"
-        },
-        "created_at": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Created At"
-        },
-        "ready_at": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Ready At"
-        },
-        "activated_at": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Activated At"
-        },
-        "retired_at": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Retired At"
-        },
-        "error_code": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Error Code"
-        },
-        "error": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Error"
-        }
-      },
-      "required": [
-        "id",
-        "tenant_id",
-        "workspace_id",
-        "domain",
-        "native_id",
-        "space_id",
-        "provider_kind",
-        "model_id",
-        "dimensions",
-        "storage_dimensions",
-        "status",
-        "active",
-        "revision",
-        "chunk_count",
-        "vector_count",
-        "indexed",
-        "qualification"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "tenant_id": {
+      "title": "Tenant Id",
+      "type": "string"
+    },
+    "workspace_id": {
+      "title": "Workspace Id",
+      "type": "string"
+    },
+    "domain": {
+      "enum": [
+        "documents",
+        "structured"
       ],
-      "title": "KnowledgeIndexView",
-      "type": "object"
+      "title": "Domain",
+      "type": "string"
+    },
+    "native_id": {
+      "title": "Native Id",
+      "type": "string"
+    },
+    "space_id": {
+      "title": "Space Id",
+      "type": "string"
+    },
+    "provider_kind": {
+      "title": "Provider Kind",
+      "type": "string"
+    },
+    "model_id": {
+      "title": "Model Id",
+      "type": "string"
+    },
+    "dimensions": {
+      "title": "Dimensions",
+      "type": "integer"
+    },
+    "storage_dimensions": {
+      "title": "Storage Dimensions",
+      "type": "integer"
+    },
+    "status": {
+      "title": "Status",
+      "type": "string"
+    },
+    "active": {
+      "title": "Active",
+      "type": "boolean"
+    },
+    "revision": {
+      "title": "Revision",
+      "type": "integer"
+    },
+    "job_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Job Id"
+    },
+    "chunk_count": {
+      "title": "Chunk Count",
+      "type": "integer"
+    },
+    "vector_count": {
+      "title": "Vector Count",
+      "type": "integer"
+    },
+    "indexed": {
+      "title": "Indexed",
+      "type": "boolean"
+    },
+    "qualification": {
+      "title": "Qualification",
+      "type": "string"
+    },
+    "recovery_required": {
+      "default": false,
+      "title": "Recovery Required",
+      "type": "boolean"
+    },
+    "native_status": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Native Status"
+    },
+    "provider_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Provider Id"
+    },
+    "created_by": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Created By"
+    },
+    "updated_by": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Updated By"
+    },
+    "previous_space_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Previous Space Id"
+    },
+    "created_at": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Created At"
+    },
+    "ready_at": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Ready At"
+    },
+    "activated_at": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Activated At"
+    },
+    "retired_at": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Retired At"
+    },
+    "error_code": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Error Code"
+    },
+    "error": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Error"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "tenant_id",
+    "workspace_id",
+    "domain",
+    "native_id",
+    "space_id",
+    "provider_kind",
+    "model_id",
+    "dimensions",
+    "storage_dimensions",
+    "status",
+    "active",
+    "revision",
+    "chunk_count",
+    "vector_count",
+    "indexed",
+    "qualification"
+  ],
+  "title": "KnowledgeIndexView",
+  "type": "object"
+}
+```

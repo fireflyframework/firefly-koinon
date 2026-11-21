@@ -74,106 +74,103 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Maximum items: `18`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "tenant_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Tenant Id",
-          "type": "string"
-        },
-        "checked_at": {
-          "format": "date-time",
-          "title": "Checked At",
-          "type": "string"
-        },
-        "product": {
-          "const": "koinon",
-          "default": "koinon",
-          "title": "Product",
-          "type": "string"
-        },
-        "components": {
-          "items": {
-            "$ref": "#/$defs/SystemComponentVersion"
-          },
-          "maxItems": 6,
-          "title": "Components",
-          "type": "array"
-        },
-        "serving_role": {
-          "enum": [
-            "api",
-            "worker",
-            "unknown"
-          ],
-          "title": "Serving Role",
-          "type": "string"
-        },
-        "capabilities": {
-          "$ref": "#/$defs/SystemCapabilities"
-        },
-        "limits": {
-          "items": {
-            "$ref": "#/$defs/SystemLimit"
-          },
-          "maxItems": 10,
-          "title": "Limits",
-          "type": "array"
-        },
-        "build_revision": {
-          "anyOf": [
-            {
-              "pattern": "^[a-f0-9]{40}$",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Build Revision"
-        },
-        "license_expression": {
-          "const": "Apache-2.0",
-          "default": "Apache-2.0",
-          "title": "License Expression",
-          "type": "string"
-        },
-        "copyright": {
-          "const": "Copyright 2026 Firefly Software Foundation",
-          "default": "Copyright 2026 Firefly Software Foundation",
-          "title": "Copyright",
-          "type": "string"
-        },
-        "artifacts": {
-          "items": {
-            "$ref": "#/$defs/SystemArtifact"
-          },
-          "maxItems": 18,
-          "title": "Artifacts",
-          "type": "array"
-        }
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "tenant_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Tenant Id",
+      "type": "string"
+    },
+    "checked_at": {
+      "format": "date-time",
+      "title": "Checked At",
+      "type": "string"
+    },
+    "product": {
+      "const": "koinon",
+      "default": "koinon",
+      "title": "Product",
+      "type": "string"
+    },
+    "components": {
+      "items": {
+        "$ref": "#/$defs/SystemComponentVersion"
       },
-      "required": [
-        "tenant_id",
-        "checked_at",
-        "components",
-        "serving_role",
-        "capabilities",
-        "limits",
-        "artifacts"
+      "maxItems": 6,
+      "title": "Components",
+      "type": "array"
+    },
+    "serving_role": {
+      "enum": [
+        "api",
+        "worker",
+        "unknown"
       ],
-      "title": "SystemInformation",
-      "type": "object"
+      "title": "Serving Role",
+      "type": "string"
+    },
+    "capabilities": {
+      "$ref": "#/$defs/SystemCapabilities"
+    },
+    "limits": {
+      "items": {
+        "$ref": "#/$defs/SystemLimit"
+      },
+      "maxItems": 10,
+      "title": "Limits",
+      "type": "array"
+    },
+    "build_revision": {
+      "anyOf": [
+        {
+          "pattern": "^[a-f0-9]{40}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Build Revision"
+    },
+    "license_expression": {
+      "const": "Apache-2.0",
+      "default": "Apache-2.0",
+      "title": "License Expression",
+      "type": "string"
+    },
+    "copyright": {
+      "const": "Copyright 2026 Firefly Software Foundation",
+      "default": "Copyright 2026 Firefly Software Foundation",
+      "title": "Copyright",
+      "type": "string"
+    },
+    "artifacts": {
+      "items": {
+        "$ref": "#/$defs/SystemArtifact"
+      },
+      "maxItems": 18,
+      "title": "Artifacts",
+      "type": "array"
     }
-    ```
+  },
+  "required": [
+    "tenant_id",
+    "checked_at",
+    "components",
+    "serving_role",
+    "capabilities",
+    "limits",
+    "artifacts"
+  ],
+  "title": "SystemInformation",
+  "type": "object"
+}
+```

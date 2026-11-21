@@ -27,31 +27,28 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"sharepoint"`, `"onedrive"`, `"google_drive"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "provider": {
-          "enum": [
-            "sharepoint",
-            "onedrive",
-            "google_drive"
-          ],
-          "title": "Provider",
-          "type": "string"
-        }
-      },
-      "required": [
-        "provider"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "provider": {
+      "enum": [
+        "sharepoint",
+        "onedrive",
+        "google_drive"
       ],
-      "title": "SourceAuthorizationInput",
-      "type": "object"
+      "title": "Provider",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "provider"
+  ],
+  "title": "SourceAuthorizationInput",
+  "type": "object"
+}
+```

@@ -34,53 +34,50 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Exact value: `true`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "original_delivery_id": {
-          "title": "Original Delivery Id",
-          "type": "string"
-        },
-        "delivery_id": {
-          "title": "Delivery Id",
-          "type": "string"
-        },
-        "status": {
-          "enum": [
-            "queued",
-            "sending",
-            "sent",
-            "delivered",
-            "deferred",
-            "failed",
-            "suppressed",
-            "cancelled",
-            "unknown"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "possible_original_late_arrival": {
-          "const": true,
-          "default": true,
-          "title": "Possible Original Late Arrival",
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "original_delivery_id",
-        "delivery_id",
-        "status"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "original_delivery_id": {
+      "title": "Original Delivery Id",
+      "type": "string"
+    },
+    "delivery_id": {
+      "title": "Delivery Id",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "queued",
+        "sending",
+        "sent",
+        "delivered",
+        "deferred",
+        "failed",
+        "suppressed",
+        "cancelled",
+        "unknown"
       ],
-      "title": "WelcomeRecoveryAcknowledgement",
-      "type": "object"
+      "title": "Status",
+      "type": "string"
+    },
+    "possible_original_late_arrival": {
+      "const": true,
+      "default": true,
+      "title": "Possible Original Late Arrival",
+      "type": "boolean"
     }
-    ```
+  },
+  "required": [
+    "original_delivery_id",
+    "delivery_id",
+    "status"
+  ],
+  "title": "WelcomeRecoveryAcknowledgement",
+  "type": "object"
+}
+```

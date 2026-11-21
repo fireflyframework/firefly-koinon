@@ -63,79 +63,76 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - anyOf branch 1 (`integer`): Minimum: `1`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Id",
-          "type": "string"
-        },
-        "tenant_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Tenant Id",
-          "type": "string"
-        },
-        "workspace_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Workspace Id",
-          "type": "string"
-        },
-        "project_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Project Id",
-          "type": "string"
-        },
-        "destination_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Destination Id",
-          "type": "string"
-        },
-        "head_version": {
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Id",
+      "type": "string"
+    },
+    "tenant_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Tenant Id",
+      "type": "string"
+    },
+    "workspace_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Workspace Id",
+      "type": "string"
+    },
+    "project_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Project Id",
+      "type": "string"
+    },
+    "destination_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Destination Id",
+      "type": "string"
+    },
+    "head_version": {
+      "minimum": 1,
+      "title": "Head Version",
+      "type": "integer"
+    },
+    "serving_version": {
+      "anyOf": [
+        {
           "minimum": 1,
-          "title": "Head Version",
           "type": "integer"
         },
-        "serving_version": {
-          "anyOf": [
-            {
-              "minimum": 1,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Serving Version"
-        },
-        "selected_version": {
-          "$ref": "#/$defs/KnowledgeVersionView"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "id",
-        "tenant_id",
-        "workspace_id",
-        "project_id",
-        "destination_id",
-        "head_version",
-        "selected_version"
       ],
-      "title": "KnowledgeItemView",
-      "type": "object"
+      "default": null,
+      "title": "Serving Version"
+    },
+    "selected_version": {
+      "$ref": "#/$defs/KnowledgeVersionView"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "tenant_id",
+    "workspace_id",
+    "project_id",
+    "destination_id",
+    "head_version",
+    "selected_version"
+  ],
+  "title": "KnowledgeItemView",
+  "type": "object"
+}
+```

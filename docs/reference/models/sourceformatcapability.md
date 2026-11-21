@@ -28,35 +28,32 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"document"`, `"dataset"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "extension": {
-          "title": "Extension",
-          "type": "string"
-        },
-        "mode": {
-          "enum": [
-            "document",
-            "dataset"
-          ],
-          "title": "Mode",
-          "type": "string"
-        }
-      },
-      "required": [
-        "extension",
-        "mode"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "extension": {
+      "title": "Extension",
+      "type": "string"
+    },
+    "mode": {
+      "enum": [
+        "document",
+        "dataset"
       ],
-      "title": "SourceFormatCapability",
-      "type": "object"
+      "title": "Mode",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "extension",
+    "mode"
+  ],
+  "title": "SourceFormatCapability",
+  "type": "object"
+}
+```

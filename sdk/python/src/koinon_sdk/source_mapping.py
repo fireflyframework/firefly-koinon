@@ -3,7 +3,7 @@
 """Generated wire fields.
 
 Source: backend/src/koinon/integrations/content_sources/mapping_dtos.py
-SHA256: 1306ba3c335a3e0f67c4b56e5b8c8fd2cb6889d3c9a1bbb8eb1a8cfe3344ac86
+SHA256: e7c865a7601a7151452c573e80ce178c559e5229ac3d27392d6763e02cc50c90
 
 Server authorization and semantic validation remain authoritative.
 """
@@ -16,6 +16,8 @@ from pydantic import Field
 from koinon_sdk._base import InputModel, ResponseModel
 from koinon_sdk.bulk import BulkDestination, Digest
 from koinon_sdk.evidence import Identifier
+
+VALIDATION_MAX_LIFETIME_SECONDS = 8 * 60 * 60
 
 
 class ReplacementMemberInput(InputModel):

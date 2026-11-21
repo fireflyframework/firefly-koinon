@@ -31,47 +31,44 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Exact value: `"openui"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "title": "Id",
-          "type": "string"
-        },
-        "kind": {
-          "const": "openui",
-          "title": "Kind",
-          "type": "string"
-        },
-        "language": {
-          "title": "Language",
-          "type": "string"
-        },
-        "complete": {
-          "title": "Complete",
-          "type": "boolean"
-        },
-        "run_id": {
-          "title": "Run Id",
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "kind",
-        "language",
-        "complete",
-        "run_id"
-      ],
-      "title": "OpenUIArtifact",
-      "type": "object"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "kind": {
+      "const": "openui",
+      "title": "Kind",
+      "type": "string"
+    },
+    "language": {
+      "title": "Language",
+      "type": "string"
+    },
+    "complete": {
+      "title": "Complete",
+      "type": "boolean"
+    },
+    "run_id": {
+      "title": "Run Id",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "kind",
+    "language",
+    "complete",
+    "run_id"
+  ],
+  "title": "OpenUIArtifact",
+  "type": "object"
+}
+```

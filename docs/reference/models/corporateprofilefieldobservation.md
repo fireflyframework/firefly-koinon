@@ -47,83 +47,80 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - anyOf branch 1 (`string`): Maximum length: `64`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "field": {
-          "enum": [
-            "display_name",
-            "avatar",
-            "job_title",
-            "department",
-            "manager"
-          ],
-          "title": "Field",
-          "type": "string"
-        },
-        "source": {
-          "enum": [
-            "directory",
-            "verified_claims",
-            "local",
-            "personal"
-          ],
-          "title": "Source",
-          "type": "string"
-        },
-        "status": {
-          "enum": [
-            "not_observed",
-            "current",
-            "empty",
-            "unavailable",
-            "unsupported",
-            "stale"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "observed_at": {
-          "anyOf": [
-            {
-              "format": "date-time",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Observed At"
-        },
-        "code": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Code"
-        }
-      },
-      "required": [
-        "field",
-        "source",
-        "status"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "field": {
+      "enum": [
+        "display_name",
+        "avatar",
+        "job_title",
+        "department",
+        "manager"
       ],
-      "title": "CorporateProfileFieldObservation",
-      "type": "object"
+      "title": "Field",
+      "type": "string"
+    },
+    "source": {
+      "enum": [
+        "directory",
+        "verified_claims",
+        "local",
+        "personal"
+      ],
+      "title": "Source",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "not_observed",
+        "current",
+        "empty",
+        "unavailable",
+        "unsupported",
+        "stale"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "observed_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Observed At"
+    },
+    "code": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Code"
     }
-    ```
+  },
+  "required": [
+    "field",
+    "source",
+    "status"
+  ],
+  "title": "CorporateProfileFieldObservation",
+  "type": "object"
+}
+```

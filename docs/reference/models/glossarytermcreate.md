@@ -58,71 +58,68 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Maximum items: `64`
 - Each item: Maximum length: `512`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "term": {
-          "maxLength": 512,
-          "minLength": 1,
-          "title": "Term",
-          "type": "string"
-        },
-        "definition": {
-          "maxLength": 16000,
-          "minLength": 1,
-          "title": "Definition",
-          "type": "string"
-        },
-        "synonyms": {
-          "items": {
-            "maxLength": 512,
-            "type": "string"
-          },
-          "maxItems": 64,
-          "title": "Synonyms",
-          "type": "array"
-        },
-        "tags": {
-          "items": {
-            "maxLength": 512,
-            "type": "string"
-          },
-          "maxItems": 64,
-          "title": "Tags",
-          "type": "array"
-        },
-        "related_columns": {
-          "items": {
-            "maxLength": 512,
-            "type": "string"
-          },
-          "maxItems": 64,
-          "title": "Related Columns",
-          "type": "array"
-        },
-        "related_metrics": {
-          "items": {
-            "maxLength": 512,
-            "type": "string"
-          },
-          "maxItems": 64,
-          "title": "Related Metrics",
-          "type": "array"
-        }
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "term": {
+      "maxLength": 512,
+      "minLength": 1,
+      "title": "Term",
+      "type": "string"
+    },
+    "definition": {
+      "maxLength": 16000,
+      "minLength": 1,
+      "title": "Definition",
+      "type": "string"
+    },
+    "synonyms": {
+      "items": {
+        "maxLength": 512,
+        "type": "string"
       },
-      "required": [
-        "term",
-        "definition"
-      ],
-      "title": "GlossaryTermCreate",
-      "type": "object"
+      "maxItems": 64,
+      "title": "Synonyms",
+      "type": "array"
+    },
+    "tags": {
+      "items": {
+        "maxLength": 512,
+        "type": "string"
+      },
+      "maxItems": 64,
+      "title": "Tags",
+      "type": "array"
+    },
+    "related_columns": {
+      "items": {
+        "maxLength": 512,
+        "type": "string"
+      },
+      "maxItems": 64,
+      "title": "Related Columns",
+      "type": "array"
+    },
+    "related_metrics": {
+      "items": {
+        "maxLength": 512,
+        "type": "string"
+      },
+      "maxItems": 64,
+      "title": "Related Metrics",
+      "type": "array"
     }
-    ```
+  },
+  "required": [
+    "term",
+    "definition"
+  ],
+  "title": "GlossaryTermCreate",
+  "type": "object"
+}
+```

@@ -55,66 +55,63 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"available"`, `"expired"`, `"deleted"`, `"changed"`, `"unavailable"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Id",
-          "type": "string"
-        },
-        "filename": {
-          "maxLength": 512,
-          "minLength": 1,
-          "title": "Filename",
-          "type": "string"
-        },
-        "media_type": {
-          "maxLength": 255,
-          "minLength": 1,
-          "title": "Media Type",
-          "type": "string"
-        },
-        "sha256": {
-          "pattern": "^[a-f0-9]{64}$",
-          "title": "Sha256",
-          "type": "string"
-        },
-        "used_revision": {
-          "minimum": 1,
-          "title": "Used Revision",
-          "type": "integer"
-        },
-        "availability": {
-          "enum": [
-            "available",
-            "expired",
-            "deleted",
-            "changed",
-            "unavailable"
-          ],
-          "title": "Availability",
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "filename",
-        "media_type",
-        "sha256",
-        "used_revision",
-        "availability"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Id",
+      "type": "string"
+    },
+    "filename": {
+      "maxLength": 512,
+      "minLength": 1,
+      "title": "Filename",
+      "type": "string"
+    },
+    "media_type": {
+      "maxLength": 255,
+      "minLength": 1,
+      "title": "Media Type",
+      "type": "string"
+    },
+    "sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Sha256",
+      "type": "string"
+    },
+    "used_revision": {
+      "minimum": 1,
+      "title": "Used Revision",
+      "type": "integer"
+    },
+    "availability": {
+      "enum": [
+        "available",
+        "expired",
+        "deleted",
+        "changed",
+        "unavailable"
       ],
-      "title": "PrivateFileReceipt",
-      "type": "object"
+      "title": "Availability",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "filename",
+    "media_type",
+    "sha256",
+    "used_revision",
+    "availability"
+  ],
+  "title": "PrivateFileReceipt",
+  "type": "object"
+}
+```

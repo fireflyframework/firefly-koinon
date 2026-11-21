@@ -28,42 +28,39 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Maximum items: `100`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "items": {
-          "items": {
-            "$ref": "#/$defs/SourceMappingSummary"
-          },
-          "maxItems": 100,
-          "title": "Items",
-          "type": "array"
-        },
-        "next_cursor": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Next Cursor"
-        }
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "items": {
+      "items": {
+        "$ref": "#/$defs/SourceMappingSummary"
       },
-      "required": [
-        "items",
-        "next_cursor"
+      "maxItems": 100,
+      "title": "Items",
+      "type": "array"
+    },
+    "next_cursor": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
       ],
-      "title": "SourceMappingPage",
-      "type": "object"
+      "title": "Next Cursor"
     }
-    ```
+  },
+  "required": [
+    "items",
+    "next_cursor"
+  ],
+  "title": "SourceMappingPage",
+  "type": "object"
+}
+```

@@ -56,189 +56,186 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Additional properties: `string`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "knowledge_settings_snapshot": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/OrganizationKnowledgeSnapshot"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "knowledge_settings_snapshot": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/OrganizationKnowledgeSnapshot"
         },
-        "query_id": {
-          "title": "Query Id",
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "query_id": {
+      "title": "Query Id",
+      "type": "string"
+    },
+    "sql": {
+      "anyOf": [
+        {
           "type": "string"
         },
-        "sql": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Sql"
-        },
-        "execution_status": {
-          "anyOf": [
-            {
-              "enum": [
-                "OK",
-                "REFINED_OK",
-                "FAILED",
-                "REJECTED_BY_FIREWALL"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Execution Status"
-        },
-        "preview": {
-          "anyOf": [
-            {
-              "items": {
-                "additionalProperties": {
-                  "$ref": "#/$defs/JsonValue"
-                },
-                "type": "object"
-              },
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Preview"
-        },
-        "row_count": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Row Count"
-        },
-        "elapsed_ms": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Elapsed Ms"
-        },
-        "truncated": {
-          "default": false,
-          "title": "Truncated",
-          "type": "boolean"
-        },
-        "chart_hint": {
-          "anyOf": [
-            {
-              "enum": [
-                "line",
-                "bar",
-                "table",
-                "pie",
-                "none"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Chart Hint"
-        },
-        "explanation": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Explanation"
-        },
-        "clarification": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/ClarificationFrame"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "grounded_summary": {
-          "anyOf": [
-            {
-              "additionalProperties": {
-                "$ref": "#/$defs/JsonValue"
-              },
-              "type": "object"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Grounded Summary"
-        },
-        "usage": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/UsageSummary"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "snapshot_pins": {
-          "additionalProperties": {
-            "type": "string"
-          },
-          "title": "Snapshot Pins",
-          "type": "object"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "query_id",
-        "execution_status"
       ],
-      "title": "QueryResponse",
+      "default": null,
+      "title": "Sql"
+    },
+    "execution_status": {
+      "anyOf": [
+        {
+          "enum": [
+            "OK",
+            "REFINED_OK",
+            "FAILED",
+            "REJECTED_BY_FIREWALL"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Execution Status"
+    },
+    "preview": {
+      "anyOf": [
+        {
+          "items": {
+            "additionalProperties": {
+              "$ref": "#/$defs/JsonValue"
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Preview"
+    },
+    "row_count": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Row Count"
+    },
+    "elapsed_ms": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Elapsed Ms"
+    },
+    "truncated": {
+      "default": false,
+      "title": "Truncated",
+      "type": "boolean"
+    },
+    "chart_hint": {
+      "anyOf": [
+        {
+          "enum": [
+            "line",
+            "bar",
+            "table",
+            "pie",
+            "none"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Chart Hint"
+    },
+    "explanation": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Explanation"
+    },
+    "clarification": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ClarificationFrame"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "grounded_summary": {
+      "anyOf": [
+        {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Grounded Summary"
+    },
+    "usage": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/UsageSummary"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "snapshot_pins": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Snapshot Pins",
       "type": "object"
     }
-    ```
+  },
+  "required": [
+    "query_id",
+    "execution_status"
+  ],
+  "title": "QueryResponse",
+  "type": "object"
+}
+```

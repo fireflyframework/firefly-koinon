@@ -53,176 +53,173 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Additional properties: [`JsonValue`](jsonvalue.md)
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "title": "Id",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "tenant_id": {
+      "title": "Tenant Id",
+      "type": "string"
+    },
+    "workspace_id": {
+      "anyOf": [
+        {
           "type": "string"
         },
-        "tenant_id": {
-          "title": "Tenant Id",
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Workspace Id"
+    },
+    "domain": {
+      "enum": [
+        "documents",
+        "structured"
+      ],
+      "title": "Domain",
+      "type": "string"
+    },
+    "role": {
+      "title": "Role",
+      "type": "string"
+    },
+    "mode": {
+      "enum": [
+        "provider",
+        "current_agent"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "provider_id": {
+      "anyOf": [
+        {
           "type": "string"
         },
-        "workspace_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Workspace Id"
-        },
-        "domain": {
-          "enum": [
-            "documents",
-            "structured"
-          ],
-          "title": "Domain",
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Provider Id"
+    },
+    "model_id": {
+      "anyOf": [
+        {
           "type": "string"
         },
-        "role": {
-          "title": "Role",
-          "type": "string"
-        },
-        "mode": {
-          "enum": [
-            "provider",
-            "current_agent"
-          ],
-          "title": "Mode",
-          "type": "string"
-        },
-        "provider_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Provider Id"
-        },
-        "model_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Model Id"
-        },
-        "model_options": {
-          "additionalProperties": {
-            "$ref": "#/$defs/JsonValue"
-          },
-          "title": "Model Options",
-          "type": "object"
-        },
-        "dimensions": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Dimensions"
-        },
-        "storage_dimensions": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Storage Dimensions"
-        },
-        "space_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Space Id"
-        },
-        "embedding_fingerprint": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Embedding Fingerprint"
-        },
-        "enabled": {
-          "title": "Enabled",
-          "type": "boolean"
-        },
-        "revision": {
-          "title": "Revision",
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Model Id"
+    },
+    "model_options": {
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      },
+      "title": "Model Options",
+      "type": "object"
+    },
+    "dimensions": {
+      "anyOf": [
+        {
           "type": "integer"
         },
-        "created_by": {
-          "title": "Created By",
-          "type": "string"
-        },
-        "updated_by": {
-          "title": "Updated By",
-          "type": "string"
-        },
-        "created_at": {
-          "title": "Created At",
-          "type": "string"
-        },
-        "updated_at": {
-          "title": "Updated At",
-          "type": "string"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "id",
-        "tenant_id",
-        "domain",
-        "role",
-        "mode",
-        "model_options",
-        "enabled",
-        "revision",
-        "created_by",
-        "updated_by",
-        "created_at",
-        "updated_at"
       ],
-      "title": "KnowledgeConnection",
-      "type": "object"
+      "default": null,
+      "title": "Dimensions"
+    },
+    "storage_dimensions": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Storage Dimensions"
+    },
+    "space_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Space Id"
+    },
+    "embedding_fingerprint": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Embedding Fingerprint"
+    },
+    "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+    },
+    "revision": {
+      "title": "Revision",
+      "type": "integer"
+    },
+    "created_by": {
+      "title": "Created By",
+      "type": "string"
+    },
+    "updated_by": {
+      "title": "Updated By",
+      "type": "string"
+    },
+    "created_at": {
+      "title": "Created At",
+      "type": "string"
+    },
+    "updated_at": {
+      "title": "Updated At",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "tenant_id",
+    "domain",
+    "role",
+    "mode",
+    "model_options",
+    "enabled",
+    "revision",
+    "created_by",
+    "updated_by",
+    "created_at",
+    "updated_at"
+  ],
+  "title": "KnowledgeConnection",
+  "type": "object"
+}
+```

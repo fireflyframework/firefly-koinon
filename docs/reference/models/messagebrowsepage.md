@@ -34,55 +34,52 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Exact value: `false`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "items": {
-          "items": {
-            "additionalProperties": {
-              "$ref": "#/$defs/JsonValue"
-            },
-            "type": "object"
-          },
-          "title": "Items",
-          "type": "array"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "items": {
+      "items": {
+        "additionalProperties": {
+          "$ref": "#/$defs/JsonValue"
         },
-        "next_cursor": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Next Cursor"
-        },
-        "total": {
-          "default": null,
-          "title": "Total",
-          "type": "null"
-        },
-        "total_is_exact": {
-          "const": false,
-          "default": false,
-          "title": "Total Is Exact",
-          "type": "boolean"
-        }
+        "type": "object"
       },
-      "required": [
-        "items"
+      "title": "Items",
+      "type": "array"
+    },
+    "next_cursor": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
       ],
-      "title": "MessageBrowsePage",
-      "type": "object"
+      "default": null,
+      "title": "Next Cursor"
+    },
+    "total": {
+      "default": null,
+      "title": "Total",
+      "type": "null"
+    },
+    "total_is_exact": {
+      "const": false,
+      "default": false,
+      "title": "Total Is Exact",
+      "type": "boolean"
     }
-    ```
+  },
+  "required": [
+    "items"
+  ],
+  "title": "MessageBrowsePage",
+  "type": "object"
+}
+```

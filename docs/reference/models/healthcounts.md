@@ -52,56 +52,53 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Minimum: `0`
 - Maximum: `1000`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "observed_total": {
-          "maximum": 1000,
-          "minimum": 0,
-          "title": "Observed Total",
-          "type": "integer"
-        },
-        "observed_ready": {
-          "default": 0,
-          "maximum": 1000,
-          "minimum": 0,
-          "title": "Observed Ready",
-          "type": "integer"
-        },
-        "observed_pending": {
-          "default": 0,
-          "maximum": 1000,
-          "minimum": 0,
-          "title": "Observed Pending",
-          "type": "integer"
-        },
-        "observed_running": {
-          "default": 0,
-          "maximum": 1000,
-          "minimum": 0,
-          "title": "Observed Running",
-          "type": "integer"
-        },
-        "observed_failed": {
-          "default": 0,
-          "maximum": 1000,
-          "minimum": 0,
-          "title": "Observed Failed",
-          "type": "integer"
-        }
-      },
-      "required": [
-        "observed_total"
-      ],
-      "title": "HealthCounts",
-      "type": "object"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "observed_total": {
+      "maximum": 1000,
+      "minimum": 0,
+      "title": "Observed Total",
+      "type": "integer"
+    },
+    "observed_ready": {
+      "default": 0,
+      "maximum": 1000,
+      "minimum": 0,
+      "title": "Observed Ready",
+      "type": "integer"
+    },
+    "observed_pending": {
+      "default": 0,
+      "maximum": 1000,
+      "minimum": 0,
+      "title": "Observed Pending",
+      "type": "integer"
+    },
+    "observed_running": {
+      "default": 0,
+      "maximum": 1000,
+      "minimum": 0,
+      "title": "Observed Running",
+      "type": "integer"
+    },
+    "observed_failed": {
+      "default": 0,
+      "maximum": 1000,
+      "minimum": 0,
+      "title": "Observed Failed",
+      "type": "integer"
     }
-    ```
+  },
+  "required": [
+    "observed_total"
+  ],
+  "title": "HealthCounts",
+  "type": "object"
+}
+```

@@ -58,144 +58,141 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Exact value: `"Powered by koinon"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "workspace_name": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Workspace Name"
-        },
-        "actor_name": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Actor Name"
-        },
-        "details": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/NotificationDetails"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "id": {
-          "title": "Id",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "workspace_name": {
+      "anyOf": [
+        {
           "type": "string"
         },
-        "kind": {
-          "enum": [
-            "invitation",
-            "access_granted",
-            "role_changed",
-            "access_removed",
-            "security",
-            "welcome",
-            "digest"
-          ],
-          "title": "Kind",
-          "type": "string"
-        },
-        "title": {
-          "title": "Title",
-          "type": "string"
-        },
-        "body": {
-          "title": "Body",
-          "type": "string"
-        },
-        "created_at": {
-          "format": "date-time",
-          "title": "Created At",
-          "type": "string"
-        },
-        "read_at": {
-          "anyOf": [
-            {
-              "format": "date-time",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Read At"
-        },
-        "tenant_id": {
-          "title": "Tenant Id",
-          "type": "string"
-        },
-        "organization_name": {
-          "title": "Organization Name",
-          "type": "string"
-        },
-        "target": {
-          "$ref": "#/$defs/NotificationTarget"
-        },
-        "effective_locale": {
-          "default": "en-US",
-          "title": "Effective Locale",
-          "type": "string"
-        },
-        "locale_origin": {
-          "default": "default",
-          "enum": [
-            "user",
-            "organization",
-            "installation",
-            "default"
-          ],
-          "title": "Locale Origin",
-          "type": "string"
-        },
-        "powered_by": {
-          "const": "Powered by koinon",
-          "default": "Powered by koinon",
-          "title": "Powered By",
-          "type": "string"
-        },
-        "copyright": {
-          "title": "Copyright",
-          "type": "string"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "id",
-        "kind",
-        "title",
-        "body",
-        "created_at",
-        "read_at",
-        "tenant_id",
-        "organization_name",
-        "target"
       ],
-      "title": "OwnNotification",
-      "type": "object"
+      "default": null,
+      "title": "Workspace Name"
+    },
+    "actor_name": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Actor Name"
+    },
+    "details": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/NotificationDetails"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "invitation",
+        "access_granted",
+        "role_changed",
+        "access_removed",
+        "security",
+        "welcome",
+        "digest"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "title": {
+      "title": "Title",
+      "type": "string"
+    },
+    "body": {
+      "title": "Body",
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "read_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Read At"
+    },
+    "tenant_id": {
+      "title": "Tenant Id",
+      "type": "string"
+    },
+    "organization_name": {
+      "title": "Organization Name",
+      "type": "string"
+    },
+    "target": {
+      "$ref": "#/$defs/NotificationTarget"
+    },
+    "effective_locale": {
+      "default": "en-US",
+      "title": "Effective Locale",
+      "type": "string"
+    },
+    "locale_origin": {
+      "default": "default",
+      "enum": [
+        "user",
+        "organization",
+        "installation",
+        "default"
+      ],
+      "title": "Locale Origin",
+      "type": "string"
+    },
+    "powered_by": {
+      "const": "Powered by koinon",
+      "default": "Powered by koinon",
+      "title": "Powered By",
+      "type": "string"
+    },
+    "copyright": {
+      "title": "Copyright",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "kind",
+    "title",
+    "body",
+    "created_at",
+    "read_at",
+    "tenant_id",
+    "organization_name",
+    "target"
+  ],
+  "title": "OwnNotification",
+  "type": "object"
+}
+```

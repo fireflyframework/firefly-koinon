@@ -9,7 +9,6 @@ Supporting wire definition. It is not a separate public model alias in the canon
 
 Type: `string`.
 
-
 ## Model constraints
 
 - Content encoding: `"binary"`
@@ -19,12 +18,10 @@ Type: `string`.
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "description": "Authenticated HTTP binary response. SDK metadata wrapper includes bytes/blob, Content-Type, ETag, RFC5987 filename and not_modified. Only authorized avatar304 is accepted.",
-      "type": "string",
-      "contentEncoding": "binary"
-    }
-    ```
+```json
+{
+  "description": "Authenticated HTTP binary response. SDK metadata wrapper includes bytes/blob, Content-Type, ETag, RFC5987 filename and not_modified. Only authorized avatar304 is accepted.",
+  "type": "string",
+  "contentEncoding": "binary"
+}
+```

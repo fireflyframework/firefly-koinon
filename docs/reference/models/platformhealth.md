@@ -39,46 +39,43 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Maximum items: `16`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "tenant_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Tenant Id",
-          "type": "string"
-        },
-        "checked_at": {
-          "format": "date-time",
-          "title": "Checked At",
-          "type": "string"
-        },
-        "summary": {
-          "$ref": "#/$defs/HealthSummary"
-        },
-        "components": {
-          "items": {
-            "$ref": "#/$defs/HealthComponent"
-          },
-          "maxItems": 16,
-          "title": "Components",
-          "type": "array"
-        }
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "tenant_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Tenant Id",
+      "type": "string"
+    },
+    "checked_at": {
+      "format": "date-time",
+      "title": "Checked At",
+      "type": "string"
+    },
+    "summary": {
+      "$ref": "#/$defs/HealthSummary"
+    },
+    "components": {
+      "items": {
+        "$ref": "#/$defs/HealthComponent"
       },
-      "required": [
-        "tenant_id",
-        "checked_at",
-        "components"
-      ],
-      "title": "PlatformHealth",
-      "type": "object"
+      "maxItems": 16,
+      "title": "Components",
+      "type": "array"
     }
-    ```
+  },
+  "required": [
+    "tenant_id",
+    "checked_at",
+    "components"
+  ],
+  "title": "PlatformHealth",
+  "type": "object"
+}
+```

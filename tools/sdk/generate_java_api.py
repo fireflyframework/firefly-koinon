@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 import json
 import re
+from folder_contract import FAMILIES
 
 from java_codegen import ROOT, emit
 
@@ -54,6 +55,8 @@ add("SourceMappingController", "ContentSourcesApi", {"cancel": "cancelRun"})
 add("SourceMappingController", "ContentSourcesApi", {"retry": "retryRun"})
 add("SourceMappingController", "ContentSourcesApi", {"review": "reviewMapping"})
 add("SourceMappingController", "ContentSourcesApi", {"items": "reviewItems"})
+add("SourceMappingController", "ContentSourcesApi", {"review_excluded_items": "reviewExcludedItems"})
+add("SourceMappingController", "ContentSourcesApi", {"excluded_items": "mappingExcludedItems"})
 add("SourceMappingController", "ContentSourcesApi", {"create": "createMapping"})
 add("SourceMappingController", "ContentSourcesApi", {"revise": "reviseMapping"})
 add("SourceMappingController", "ContentSourcesApi", {"apply": "applyMapping"})
@@ -61,6 +64,7 @@ add("SourceMappingController", "ContentSourcesApi", {"sync": "syncMapping"})
 add("SourceMappingController", "ContentSourcesApi", {"pause": "pauseMapping"})
 add("SourceMappingController", "ContentSourcesApi", {"resume": "resumeMapping"})
 add("SourceMappingController", "ContentSourcesApi", {"retire": "retireMapping"})
+add("SourceMappingController", "ContentSourcesApi", {"replacement_preview": "replacementPreview"})
 
 add("SourceMappingValidationController", "ContentSourcesApi", {"begin": "beginValidation"})
 add("SourceMappingValidationController", "ContentSourcesApi", {"receipt": "validationReceipt"})
@@ -68,6 +72,8 @@ add("SourceMappingValidationController", "ContentSourcesApi", {"status": "valida
 add("SourceMappingValidationController", "ContentSourcesApi", {"advance": "advanceValidation"})
 add("SourceMappingValidationController", "ContentSourcesApi", {"items": "validationItems"})
 add("SourceMappingValidationController", "ContentSourcesApi", {"abandon": "abandonValidation"})
+add("SourceMappingValidationController", "ContentSourcesApi", {"owned": "preparations"})
+add("SourceMappingValidationController", "ContentSourcesApi", {"discard": "discardPreparation"})
 
 add("SourceReaderSelectionController", "ContentSourcesApi", {"get":"readerSelection", "replace":"replaceReaderSelection"})
 add("CatalogController", "CatalogApi", {"catalog_browse":"browse"})
@@ -258,6 +264,7 @@ add("CorporateIdentityController", "IdentityApi", {"list":"list", "create":"crea
 add("ExportController", "ExportsApi", {"review":"review", "create":"create", "list":"list", "get":"get", "download":"download", "cancel":"cancel"})
 add("ShareController", "SharesApi", {"browse":"browse", "review":"review", "create":"create", "list":"list", "get":"get", "revoke":"revoke"})
 add("EvidenceController", "EvidenceApi", {"conversation":"conversation"})
+add("EvidenceController", "EvidenceApi", {"recorded_document":"readRecordedDocument"})
 
 add("CatalogProposalController", "ChatProposalsApi", {"get":"get", "confirm":"confirm", "cancel":"cancel"})
 
@@ -270,6 +277,9 @@ def upper(s):
 
 
 filters = {
+"SourceMappingController.review_excluded_items": "SourceReviewExcludedItemsFilter",
+"SourceMappingController.excluded_items": "SourceMappingExcludedItemsFilter",
+"SourceMappingValidationController.owned": "SourcePreparationsFilter",
 "SourceMappingValidationController.items": "SourceValidationItemsFilter",
 "SourceMappingController.mappings_page": "SourceMappingsPageFilter",
 "SourceMappingController.runs": "SourceRunsFilter",
@@ -349,6 +359,14 @@ filters = {
     "KnowledgeController.lineage": "LineageFilter",
     "KnowledgeConnectionsController.delete": "ConnectionDeleteFilter",
 }
+for folder, legacy in FAMILIES.items():
+    for operation, (group, method) in list(mapping.items()):
+        if operation.startswith(legacy + "."):
+            mapping[folder + operation[len(legacy):]] = (group, "folder" + method[0].upper() + method[1:])
+    for operation, filter_name in list(filters.items()):
+        if operation.startswith(legacy + "."):
+            filters[folder + operation[len(legacy):]] = filter_name
+
 groups = {}
 manifest = {}
 filter_defs = {}
@@ -492,7 +510,7 @@ for group, operations in groups.items():
     )
     for op, method in operations:
         result = rtype(op)
-        path = op["path"].removeprefix("/api/v1")
+        path = op["path"].removeprefix("/api/v1").removeprefix("/api/v2")
         if scoped:
             path = path.replace("/tenants/{tenant_id}", "")
         params = []
@@ -606,7 +624,7 @@ for group, operations in groups.items():
                     + ")"
                 )
             return (
-                "transport.json"
+                ("transport.atApiVersion(2).json" if op["path"].startswith("/api/v2/") else "transport.json")
                 + suffix
                 + "("
                 + json.dumps(op["method"])

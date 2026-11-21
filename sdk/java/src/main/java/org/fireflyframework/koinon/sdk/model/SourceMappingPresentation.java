@@ -9,7 +9,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 public record SourceMappingPresentation(
     @JsonProperty("source_root") SourceRootPresentation sourceRoot,
     @JsonProperty("destination") SourceDestinationPresentation destination,
-    @JsonProperty("unavailable_reason") SourceMappingPresentationUnavailableReason unavailableReason
+    @JsonProperty("unavailable_reason") SourceMappingOutputOperationalUnavailableReason unavailableReason
 ) {
 
 }

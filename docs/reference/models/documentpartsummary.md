@@ -103,157 +103,154 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Format: `"date-time"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "document_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Document Id",
-          "type": "string"
-        },
-        "catalog_source_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Catalog Source Id",
-          "type": "string"
-        },
-        "native_source_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Native Source Id",
-          "type": "string"
-        },
-        "source_version_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Source Version Id",
-          "type": "string"
-        },
-        "extraction_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Extraction Id",
-          "type": "string"
-        },
-        "source_part_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Source Part Id",
-          "type": "string"
-        },
-        "kind": {
-          "enum": [
-            "artifact",
-            "section",
-            "chunk",
-            "page"
-          ],
-          "title": "Kind",
-          "type": "string"
-        },
-        "ordinal": {
-          "minimum": 0,
-          "title": "Ordinal",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "document_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Document Id",
+      "type": "string"
+    },
+    "catalog_source_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Catalog Source Id",
+      "type": "string"
+    },
+    "native_source_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Native Source Id",
+      "type": "string"
+    },
+    "source_version_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Source Version Id",
+      "type": "string"
+    },
+    "extraction_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Extraction Id",
+      "type": "string"
+    },
+    "source_part_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Source Part Id",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "artifact",
+        "section",
+        "chunk",
+        "page"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "ordinal": {
+      "minimum": 0,
+      "title": "Ordinal",
+      "type": "integer"
+    },
+    "sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Sha256",
+      "type": "string"
+    },
+    "recorded_page": {
+      "anyOf": [
+        {
+          "minimum": 1,
           "type": "integer"
         },
-        "sha256": {
-          "pattern": "^[a-f0-9]{64}$",
-          "title": "Sha256",
-          "type": "string"
-        },
-        "recorded_page": {
-          "anyOf": [
-            {
-              "minimum": 1,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Recorded Page"
-        },
-        "page_basis": {
-          "anyOf": [
-            {
-              "const": "recorded_loader",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Page Basis"
-        },
-        "char_start": {
-          "anyOf": [
-            {
-              "minimum": 0,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Char Start"
-        },
-        "char_end": {
-          "anyOf": [
-            {
-              "minimum": 0,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Char End"
-        },
-        "offset_basis": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Offset Basis"
-        },
-        "created_at": {
-          "format": "date-time",
-          "title": "Created At",
-          "type": "string"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "document_id",
-        "catalog_source_id",
-        "native_source_id",
-        "source_version_id",
-        "extraction_id",
-        "source_part_id",
-        "kind",
-        "ordinal",
-        "sha256",
-        "created_at"
       ],
-      "title": "DocumentPartSummary",
-      "type": "object"
+      "default": null,
+      "title": "Recorded Page"
+    },
+    "page_basis": {
+      "anyOf": [
+        {
+          "const": "recorded_loader",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Page Basis"
+    },
+    "char_start": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Char Start"
+    },
+    "char_end": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Char End"
+    },
+    "offset_basis": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Offset Basis"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "document_id",
+    "catalog_source_id",
+    "native_source_id",
+    "source_version_id",
+    "extraction_id",
+    "source_part_id",
+    "kind",
+    "ordinal",
+    "sha256",
+    "created_at"
+  ],
+  "title": "DocumentPartSummary",
+  "type": "object"
+}
+```

@@ -14,12 +14,16 @@ public record SourceCapabilitiesOutput(
     @JsonProperty("providers") List<SourceProviderCapability> providers,
     @JsonProperty("modes") List<AddKnowledgeMode> modes,
     @JsonProperty("formats") List<SourceFormatCapability> formats,
-    @JsonProperty("schedule") SourceScheduleCapability schedule
+    @JsonProperty("schedule") SourceScheduleCapability schedule,
+    @JsonProperty("validation_limits") SourceValidationLimits validationLimits,
+    @JsonProperty("processing") List<SourceProcessingPresentation> processing,
+    @JsonProperty("processing_unavailable_reason") SourceCapabilitiesOutputProcessingUnavailableReason processingUnavailableReason
 ) {
     public SourceCapabilitiesOutput {
         providers=providers==null?null:List.copyOf(providers);
         modes=modes==null?null:List.copyOf(modes);
         formats=formats==null?null:List.copyOf(formats);
+        processing=processing==null?null:List.copyOf(processing);
     }
 
 }

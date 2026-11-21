@@ -47,60 +47,57 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"markdown"`, `"json"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "thread_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Thread Id",
-          "type": "string"
-        },
-        "message_ids": {
-          "items": {
-            "maxLength": 64,
-            "minLength": 1,
-            "type": "string"
-          },
-          "maxItems": 200,
-          "minItems": 1,
-          "title": "Message Ids",
-          "type": "array"
-        },
-        "kind": {
-          "const": "conversation",
-          "title": "Kind",
-          "type": "string"
-        },
-        "format": {
-          "enum": [
-            "markdown",
-            "json"
-          ],
-          "title": "Format",
-          "type": "string"
-        },
-        "include_evidence": {
-          "default": true,
-          "title": "Include Evidence",
-          "type": "boolean"
-        }
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "thread_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Thread Id",
+      "type": "string"
+    },
+    "message_ids": {
+      "items": {
+        "maxLength": 64,
+        "minLength": 1,
+        "type": "string"
       },
-      "required": [
-        "thread_id",
-        "message_ids",
-        "kind",
-        "format"
+      "maxItems": 200,
+      "minItems": 1,
+      "title": "Message Ids",
+      "type": "array"
+    },
+    "kind": {
+      "const": "conversation",
+      "title": "Kind",
+      "type": "string"
+    },
+    "format": {
+      "enum": [
+        "markdown",
+        "json"
       ],
-      "title": "ConversationExportInput",
-      "type": "object"
+      "title": "Format",
+      "type": "string"
+    },
+    "include_evidence": {
+      "default": true,
+      "title": "Include Evidence",
+      "type": "boolean"
     }
-    ```
+  },
+  "required": [
+    "thread_id",
+    "message_ids",
+    "kind",
+    "format"
+  ],
+  "title": "ConversationExportInput",
+  "type": "object"
+}
+```

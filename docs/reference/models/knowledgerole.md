@@ -52,99 +52,96 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Exact value: `"not_run"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "title": "Id",
-          "type": "string"
-        },
-        "domain": {
-          "enum": [
-            "documents",
-            "structured"
-          ],
-          "title": "Domain",
-          "type": "string"
-        },
-        "label": {
-          "title": "Label",
-          "type": "string"
-        },
-        "kind": {
-          "enum": [
-            "embedding",
-            "generative"
-          ],
-          "title": "Kind",
-          "type": "string"
-        },
-        "purposes": {
-          "items": {
-            "type": "string"
-          },
-          "title": "Purposes",
-          "type": "array"
-        },
-        "supports_current_agent": {
-          "title": "Supports Current Agent",
-          "type": "boolean"
-        },
-        "compatible_index_required": {
-          "title": "Compatible Index Required",
-          "type": "boolean"
-        },
-        "assignment": {
-          "anyOf": [
-            {
-              "enum": [
-                "tenant",
-                "workspace"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Assignment"
-        },
-        "status": {
-          "enum": [
-            "needs_setup",
-            "assigned",
-            "disabled"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "runtime_qualification": {
-          "const": "not_run",
-          "title": "Runtime Qualification",
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "domain",
-        "label",
-        "kind",
-        "purposes",
-        "supports_current_agent",
-        "compatible_index_required",
-        "status",
-        "runtime_qualification"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "domain": {
+      "enum": [
+        "documents",
+        "structured"
       ],
-      "title": "KnowledgeRole",
-      "type": "object"
+      "title": "Domain",
+      "type": "string"
+    },
+    "label": {
+      "title": "Label",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "embedding",
+        "generative"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "purposes": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Purposes",
+      "type": "array"
+    },
+    "supports_current_agent": {
+      "title": "Supports Current Agent",
+      "type": "boolean"
+    },
+    "compatible_index_required": {
+      "title": "Compatible Index Required",
+      "type": "boolean"
+    },
+    "assignment": {
+      "anyOf": [
+        {
+          "enum": [
+            "tenant",
+            "workspace"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Assignment"
+    },
+    "status": {
+      "enum": [
+        "needs_setup",
+        "assigned",
+        "disabled"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "runtime_qualification": {
+      "const": "not_run",
+      "title": "Runtime Qualification",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "domain",
+    "label",
+    "kind",
+    "purposes",
+    "supports_current_agent",
+    "compatible_index_required",
+    "status",
+    "runtime_qualification"
+  ],
+  "title": "KnowledgeRole",
+  "type": "object"
+}
+```

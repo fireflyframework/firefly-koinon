@@ -507,6 +507,23 @@
         }
       },
       "next_cursor": "next_cursor-value",
+      "summaries": {
+        "example": {
+          "child_count": 1,
+          "document_count": 1,
+          "dataset_count": 1,
+          "table_count": 1,
+          "row_count": 1,
+          "column_count": 1,
+          "page_count": 1,
+          "size_bytes": 1,
+          "format": "format-value",
+          "language": "language-value",
+          "tags": [
+            "tags-value"
+          ]
+        }
+      },
       "total": null,
       "total_is_exact": false
     },
@@ -6375,6 +6392,41 @@
     "idempotency": false
   },
   {
+    "operation": "EvidenceController.recorded_document",
+    "group": "EvidenceApi",
+    "group_scoped": true,
+    "method": "readRecordedDocument",
+    "http": "POST",
+    "path": "/api/v1/tenants/tenant value/evidence/recorded-document/read",
+    "ids": {
+      "tenant_id": "tenant value"
+    },
+    "query": {},
+    "filter": null,
+    "request": "RecordedDocumentReadInput",
+    "response": "DocumentPartContent",
+    "body": {
+      "document_id": "document_id-value",
+      "catalog_source_id": "catalog_source_id-value",
+      "native_source_id": "native_source_id-value",
+      "source_version_id": "source_version_id-value",
+      "extraction_id": "extraction_id-value",
+      "source_part_id": "source_part_id-value",
+      "kind": "chunk",
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "text": "text-value",
+      "recorded_page": 1,
+      "page_basis": "recorded_loader",
+      "raw_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "normalized_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "input_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "status": 200,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
     "operation": "EvidenceController.conversation",
     "group": "EvidenceApi",
     "group_scoped": true,
@@ -6826,7 +6878,36 @@
         "max_interval_seconds": 1,
         "calendar_timezones": "iana",
         "max_calendar_weekdays": 7
-      }
+      },
+      "validation_limits": {
+        "max_scan_items": 1,
+        "max_active_per_owner": 1,
+        "max_active_per_tenant": 1,
+        "max_records_per_tenant": 1,
+        "max_retained_bytes_per_tenant": 1,
+        "max_lifetime_seconds": 1,
+        "lifetime_limited_by_session": true
+      },
+      "processing": [
+        {
+          "authority": "installation",
+          "revision": "revision-value",
+          "mode": "document",
+          "available": false,
+          "formats": [
+            "formats-value"
+          ],
+          "limits": {
+            "max_file_bytes": 1,
+            "max_batch_bytes": 1,
+            "max_expanded_bytes": 1,
+            "max_processing_seconds": 1,
+            "max_text_bytes": 1,
+            "max_chunks": 1
+          }
+        }
+      ],
+      "processing_unavailable_reason": "not_configured"
     },
     "status": 200,
     "encoding": "application/json",
@@ -7068,6 +7149,124 @@
     "idempotency": false
   },
   {
+    "operation": "SourceMappingController.review_excluded_items",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "reviewExcludedItems",
+    "http": "GET",
+    "path": "/api/v1/tenants/tenant value/content-sources/mapping-reviews/review_id value/excluded-items",
+    "ids": {
+      "tenant_id": "tenant value",
+      "review_id": "review_id value"
+    },
+    "query": {
+      "limit": 2,
+      "cursor": "cursor value"
+    },
+    "filter": "SourceReviewExcludedItemsFilter",
+    "request": null,
+    "response": "SourceExcludedItemPage",
+    "body": {
+      "items": [
+        {
+          "item_id": "item_id-value",
+          "name": "name-value",
+          "kind": "file",
+          "relative_path": [
+            "relative_path-value"
+          ]
+        }
+      ],
+      "next_cursor": "next_cursor-value"
+    },
+    "status": 200,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "SourceMappingController.excluded_items",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "mappingExcludedItems",
+    "http": "GET",
+    "path": "/api/v1/tenants/tenant value/content-sources/mappings/mapping_id value/excluded-items",
+    "ids": {
+      "tenant_id": "tenant value",
+      "mapping_id": "mapping_id value"
+    },
+    "query": {
+      "limit": 2,
+      "cursor": "cursor value"
+    },
+    "filter": "SourceMappingExcludedItemsFilter",
+    "request": null,
+    "response": "SourceExcludedItemPage",
+    "body": {
+      "items": [
+        {
+          "item_id": "item_id-value",
+          "name": "name-value",
+          "kind": "file",
+          "relative_path": [
+            "relative_path-value"
+          ]
+        }
+      ],
+      "next_cursor": "next_cursor-value"
+    },
+    "status": 200,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "SourceMappingController.replacement_preview",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "replacementPreview",
+    "http": "POST",
+    "path": "/api/v1/tenants/tenant value/content-sources/mappings/mapping_id value/objects/object_id value/replacement-preview",
+    "ids": {
+      "tenant_id": "tenant value",
+      "mapping_id": "mapping_id value",
+      "object_id": "object_id value"
+    },
+    "query": {},
+    "filter": null,
+    "request": "SourceReplacementPreviewInput",
+    "response": "SourceReplacementPreview",
+    "body": {
+      "object_id": "object_id-value",
+      "remote_version": "remote_version-value",
+      "mapping_revision": 1,
+      "processing_revision": "processing_revision-value",
+      "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "baseline_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "new_locator_set_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "parser_fingerprint": "parser_fingerprint-value",
+      "previous_members": [
+        {
+          "table_id": "table_id-value",
+          "catalog_table_id": "catalog_table_id-value",
+          "locator": "locator-value",
+          "name": "name-value"
+        }
+      ],
+      "new_members": [
+        {
+          "locator": "locator-value",
+          "name": "name-value",
+          "ambiguous": false
+        }
+      ]
+    },
+    "status": 200,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
     "operation": "SourceMappingController.mappings_page",
     "group": "ContentSourcesApi",
     "group_scoped": true,
@@ -7111,7 +7310,44 @@
               ]
             },
             "unavailable_reason": "access_denied"
-          }
+          },
+          "operational": {
+            "observed_at": "2026-10-27T12:34:56Z",
+            "policy_revision": 1,
+            "current_run": {
+              "id": "id-value",
+              "status": "queued",
+              "created_at": "2026-10-27T12:34:56Z",
+              "finished_at": "2026-10-27T12:34:56Z",
+              "policy_revision": 1,
+              "completion_outcome": "changes_applied"
+            },
+            "latest_run": {
+              "id": "id-value",
+              "status": "queued",
+              "created_at": "2026-10-27T12:34:56Z",
+              "finished_at": "2026-10-27T12:34:56Z",
+              "policy_revision": 1,
+              "completion_outcome": "changes_applied"
+            },
+            "last_complete_check": {
+              "run_id": "run_id-value",
+              "policy_revision": 1,
+              "checked_at": "2026-10-27T12:34:56Z",
+              "kind": "full"
+            },
+            "last_successful_sync": {
+              "run_id": "run_id-value",
+              "policy_revision": 1,
+              "finished_at": "2026-10-27T12:34:56Z",
+              "outcome": "changes_applied"
+            },
+            "next_check_at": "2026-10-27T12:34:56Z",
+            "schedule_state": "manual",
+            "dispatch_retry_not_before": "2026-10-27T12:34:56Z",
+            "status_reason": "requires_attention"
+          },
+          "operational_unavailable_reason": "access_denied"
         }
       ],
       "next_cursor": "next_cursor-value"
@@ -7208,7 +7444,44 @@
       "can_pause": false,
       "can_resume": false,
       "can_retire": false,
-      "can_sync": false
+      "can_sync": false,
+      "operational": {
+        "observed_at": "2026-10-27T12:34:56Z",
+        "policy_revision": 1,
+        "current_run": {
+          "id": "id-value",
+          "status": "queued",
+          "created_at": "2026-10-27T12:34:56Z",
+          "finished_at": "2026-10-27T12:34:56Z",
+          "policy_revision": 1,
+          "completion_outcome": "changes_applied"
+        },
+        "latest_run": {
+          "id": "id-value",
+          "status": "queued",
+          "created_at": "2026-10-27T12:34:56Z",
+          "finished_at": "2026-10-27T12:34:56Z",
+          "policy_revision": 1,
+          "completion_outcome": "changes_applied"
+        },
+        "last_complete_check": {
+          "run_id": "run_id-value",
+          "policy_revision": 1,
+          "checked_at": "2026-10-27T12:34:56Z",
+          "kind": "full"
+        },
+        "last_successful_sync": {
+          "run_id": "run_id-value",
+          "policy_revision": 1,
+          "finished_at": "2026-10-27T12:34:56Z",
+          "outcome": "changes_applied"
+        },
+        "next_check_at": "2026-10-27T12:34:56Z",
+        "schedule_state": "manual",
+        "dispatch_retry_not_before": "2026-10-27T12:34:56Z",
+        "status_reason": "requires_attention"
+      },
+      "operational_unavailable_reason": "access_denied"
     },
     "status": 200,
     "encoding": "application/json",
@@ -7250,7 +7523,27 @@
           "created_at": "2026-10-27T12:34:56Z",
           "finished_at": "2026-10-27T12:34:56Z",
           "can_cancel": false,
-          "can_retry": false
+          "can_retry": false,
+          "trigger_kind": "manual",
+          "updated_at": "2026-10-27T12:34:56Z",
+          "completion_outcome": "changes_applied",
+          "source_checked_at": "2026-10-27T12:34:56Z",
+          "retry_not_before": "2026-10-27T12:34:56Z",
+          "outcomes": {
+            "scope": "authorized_run",
+            "observed_at": "2026-10-27T12:34:56Z",
+            "complete": false,
+            "total": 1,
+            "waiting": 1,
+            "processing": 1,
+            "searchable_files": 1,
+            "synchronized_folders": 1,
+            "skipped": 1,
+            "retired": 1,
+            "conflicted": 1,
+            "failed": 1,
+            "indeterminate": 1
+          }
         }
       ],
       "next_cursor": "next_cursor-value"
@@ -7367,7 +7660,27 @@
       "created_at": "2026-10-27T12:34:56Z",
       "finished_at": "2026-10-27T12:34:56Z",
       "can_cancel": false,
-      "can_retry": false
+      "can_retry": false,
+      "trigger_kind": "manual",
+      "updated_at": "2026-10-27T12:34:56Z",
+      "completion_outcome": "changes_applied",
+      "source_checked_at": "2026-10-27T12:34:56Z",
+      "retry_not_before": "2026-10-27T12:34:56Z",
+      "outcomes": {
+        "scope": "authorized_run",
+        "observed_at": "2026-10-27T12:34:56Z",
+        "complete": false,
+        "total": 1,
+        "waiting": 1,
+        "processing": 1,
+        "searchable_files": 1,
+        "synchronized_folders": 1,
+        "skipped": 1,
+        "retired": 1,
+        "conflicted": 1,
+        "failed": 1,
+        "indeterminate": 1
+      }
     },
     "status": 200,
     "encoding": "application/json",
@@ -7527,6 +7840,51 @@
     "response": "SourceReviewPage",
     "body": {
       "review_id": "review_id-value",
+      "normalized_policy": {
+        "connection_id": "connection_id-value",
+        "drive_id": "drive_id-value",
+        "root_id": "root_id-value",
+        "destination": {
+          "workspace_id": "workspace_id-value",
+          "project_id": "project_id-value",
+          "parent_id": "parent_id-value"
+        },
+        "recursive": false,
+        "removal_policy": "retire",
+        "schema_version": 1,
+        "mode": "document",
+        "hierarchy": "preserve",
+        "excluded_ids": [
+          "excluded_ids-value"
+        ],
+        "formats": [
+          "formats-value"
+        ],
+        "schedule": {
+          "kind": "manual"
+        },
+        "replacement_resolutions": [
+          {
+            "object_id": "object_id-value",
+            "remote_version": "remote_version-value",
+            "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "baseline_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "new_locator_set_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "replacements": [
+              {
+                "new_locator": "new_locator-value",
+                "previous_table_id": "previous_table_id-value"
+              }
+            ],
+            "removed_table_ids": [
+              "removed_table_ids-value"
+            ]
+          }
+        ]
+      },
+      "next_occurrence_at": "2026-10-27T12:34:56Z",
+      "validation_id": "validation_id-value",
+      "root_kind": "file",
       "policy_revision": 1,
       "review_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "expires_at": "2026-10-27T12:34:56Z",
@@ -7568,6 +7926,32 @@
             "name": "name-value"
           }
         ]
+      },
+      "processing": {
+        "authority": "installation",
+        "revision": "revision-value",
+        "mode": "document",
+        "available": false,
+        "formats": [
+          "formats-value"
+        ],
+        "limits": {
+          "max_file_bytes": 1,
+          "max_batch_bytes": 1,
+          "max_expanded_bytes": 1,
+          "max_processing_seconds": 1,
+          "max_text_bytes": 1,
+          "max_chunks": 1
+        }
+      },
+      "processing_unavailable_reason": "not_configured",
+      "source_root": {
+        "name": "name-value",
+        "relative_path": [
+          "relative_path-value"
+        ],
+        "item_id": "item_id-value",
+        "kind": "file"
       }
     },
     "status": 200,
@@ -7779,6 +8163,1639 @@
       "control_revision": 1,
       "run_id": "run_id-value",
       "disposition": "queued"
+    },
+    "status": 200,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "FolderMappingController.review_excluded_items",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "folderReviewExcludedItems",
+    "http": "GET",
+    "path": "/api/v2/tenants/tenant value/content-sources/mapping-reviews/review_id value/excluded-items",
+    "ids": {
+      "tenant_id": "tenant value",
+      "review_id": "review_id value"
+    },
+    "query": {
+      "limit": 2,
+      "cursor": "cursor value"
+    },
+    "filter": "SourceReviewExcludedItemsFilter",
+    "request": null,
+    "response": "SourceExcludedItemPage",
+    "body": {
+      "items": [
+        {
+          "item_id": "item_id-value",
+          "name": "name-value",
+          "kind": "file",
+          "relative_path": [
+            "relative_path-value"
+          ]
+        }
+      ],
+      "next_cursor": "next_cursor-value"
+    },
+    "status": 200,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "FolderMappingController.excluded_items",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "folderMappingExcludedItems",
+    "http": "GET",
+    "path": "/api/v2/tenants/tenant value/content-sources/mappings/mapping_id value/excluded-items",
+    "ids": {
+      "tenant_id": "tenant value",
+      "mapping_id": "mapping_id value"
+    },
+    "query": {
+      "limit": 2,
+      "cursor": "cursor value"
+    },
+    "filter": "SourceMappingExcludedItemsFilter",
+    "request": null,
+    "response": "SourceExcludedItemPage",
+    "body": {
+      "items": [
+        {
+          "item_id": "item_id-value",
+          "name": "name-value",
+          "kind": "file",
+          "relative_path": [
+            "relative_path-value"
+          ]
+        }
+      ],
+      "next_cursor": "next_cursor-value"
+    },
+    "status": 200,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "FolderMappingController.replacement_preview",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "folderReplacementPreview",
+    "http": "POST",
+    "path": "/api/v2/tenants/tenant value/content-sources/mappings/mapping_id value/objects/object_id value/replacement-preview",
+    "ids": {
+      "tenant_id": "tenant value",
+      "mapping_id": "mapping_id value",
+      "object_id": "object_id value"
+    },
+    "query": {},
+    "filter": null,
+    "request": "SourceReplacementPreviewInput",
+    "response": "SourceReplacementPreview",
+    "body": {
+      "object_id": "object_id-value",
+      "remote_version": "remote_version-value",
+      "mapping_revision": 1,
+      "processing_revision": "processing_revision-value",
+      "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "baseline_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "new_locator_set_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "parser_fingerprint": "parser_fingerprint-value",
+      "previous_members": [
+        {
+          "table_id": "table_id-value",
+          "catalog_table_id": "catalog_table_id-value",
+          "locator": "locator-value",
+          "name": "name-value"
+        }
+      ],
+      "new_members": [
+        {
+          "locator": "locator-value",
+          "name": "name-value",
+          "ambiguous": false
+        }
+      ]
+    },
+    "status": 200,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "FolderMappingController.mappings_page",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "folderMappings",
+    "http": "GET",
+    "path": "/api/v2/tenants/tenant value/content-sources/mappings",
+    "ids": {
+      "tenant_id": "tenant value"
+    },
+    "query": {
+      "limit": 2,
+      "cursor": "cursor value"
+    },
+    "filter": "SourceMappingsPageFilter",
+    "request": null,
+    "response": "FolderMappingPage",
+    "body": {
+      "items": [
+        {
+          "id": "id-value",
+          "status": "reviewed",
+          "connection_id": "connection_id-value",
+          "policy_revision": 1,
+          "latest_review_revision": 1,
+          "control_revision": 1,
+          "next_run_at": "2026-10-27T12:34:56Z",
+          "presentation": {
+            "source_root": {
+              "name": "name-value",
+              "relative_path": [
+                "relative_path-value"
+              ]
+            },
+            "destination": {
+              "segments": [
+                {
+                  "id": "id-value",
+                  "kind": "kind-value",
+                  "name": "name-value"
+                }
+              ]
+            },
+            "unavailable_reason": "access_denied"
+          },
+          "operational": {
+            "observed_at": "2026-10-27T12:34:56Z",
+            "policy_revision": 1,
+            "current_run": {
+              "id": "id-value",
+              "status": "queued",
+              "created_at": "2026-10-27T12:34:56Z",
+              "finished_at": "2026-10-27T12:34:56Z",
+              "policy_revision": 1,
+              "completion_outcome": "changes_applied"
+            },
+            "latest_run": {
+              "id": "id-value",
+              "status": "queued",
+              "created_at": "2026-10-27T12:34:56Z",
+              "finished_at": "2026-10-27T12:34:56Z",
+              "policy_revision": 1,
+              "completion_outcome": "changes_applied"
+            },
+            "last_complete_check": {
+              "run_id": "run_id-value",
+              "policy_revision": 1,
+              "checked_at": "2026-10-27T12:34:56Z",
+              "kind": "full"
+            },
+            "last_successful_sync": {
+              "run_id": "run_id-value",
+              "policy_revision": 1,
+              "finished_at": "2026-10-27T12:34:56Z",
+              "outcome": "changes_applied"
+            },
+            "next_check_at": "2026-10-27T12:34:56Z",
+            "schedule_state": "manual",
+            "dispatch_retry_not_before": "2026-10-27T12:34:56Z",
+            "status_reason": "requires_attention"
+          },
+          "operational_unavailable_reason": "access_denied",
+          "schema_version": 2,
+          "policy": {
+            "schema_version": 2,
+            "source_kind": "folder",
+            "connection_id": "connection_id-value",
+            "drive_id": "drive_id-value",
+            "root_id": "root_id-value",
+            "destination": {
+              "workspace_id": "workspace_id-value",
+              "project_id": "project_id-value",
+              "parent_id": "parent_id-value"
+            },
+            "recursive": false,
+            "removal_policy": "retire",
+            "hierarchy": "preserve",
+            "excluded_ids": [
+              "excluded_ids-value"
+            ],
+            "schedule": {
+              "kind": "manual"
+            },
+            "replacement_resolutions": [
+              {
+                "object_id": "object_id-value",
+                "remote_version": "remote_version-value",
+                "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "baseline_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "new_locator_set_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "replacements": [
+                  {
+                    "new_locator": "new_locator-value",
+                    "previous_table_id": "previous_table_id-value"
+                  }
+                ],
+                "removed_table_ids": [
+                  "removed_table_ids-value"
+                ]
+              }
+            ],
+            "processing_policy": {
+              "kind": "by_file_type",
+              "routing_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "included_formats": [
+                "included_formats-value"
+              ],
+              "available_formats": [
+                "available_formats-value"
+              ],
+              "routes": [
+                {
+                  "format": "format-value",
+                  "mode": "document",
+                  "processor_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "exports": [
+                {
+                  "source_mime": "source_mime-value",
+                  "export_mime": "export_mime-value",
+                  "format": "format-value",
+                  "mode": "document"
+                }
+              ],
+              "processor_revisions": {
+                "example": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              },
+              "processing_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          }
+        }
+      ],
+      "next_cursor": "next_cursor-value"
+    },
+    "status": 200,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "FolderMappingController.get",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "folderMapping",
+    "http": "GET",
+    "path": "/api/v2/tenants/tenant value/content-sources/mappings/mapping_id value",
+    "ids": {
+      "tenant_id": "tenant value",
+      "mapping_id": "mapping_id value"
+    },
+    "query": {},
+    "filter": null,
+    "request": null,
+    "response": "VersionedMappingOutput",
+    "body": {
+      "schema_version": 2,
+      "id": "id-value",
+      "revision": 1,
+      "policy_revision": 1,
+      "latest_review_revision": 1,
+      "control_revision": 1,
+      "connection_id": "connection_id-value",
+      "policy": {
+        "schema_version": 2,
+        "source_kind": "folder",
+        "connection_id": "connection_id-value",
+        "drive_id": "drive_id-value",
+        "root_id": "root_id-value",
+        "destination": {
+          "workspace_id": "workspace_id-value",
+          "project_id": "project_id-value",
+          "parent_id": "parent_id-value"
+        },
+        "recursive": false,
+        "removal_policy": "retire",
+        "hierarchy": "preserve",
+        "excluded_ids": [
+          "excluded_ids-value"
+        ],
+        "schedule": {
+          "kind": "manual"
+        },
+        "replacement_resolutions": [
+          {
+            "object_id": "object_id-value",
+            "remote_version": "remote_version-value",
+            "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "baseline_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "new_locator_set_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "replacements": [
+              {
+                "new_locator": "new_locator-value",
+                "previous_table_id": "previous_table_id-value"
+              }
+            ],
+            "removed_table_ids": [
+              "removed_table_ids-value"
+            ]
+          }
+        ],
+        "processing_policy": {
+          "kind": "by_file_type",
+          "routing_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "included_formats": [
+            "included_formats-value"
+          ],
+          "available_formats": [
+            "available_formats-value"
+          ],
+          "routes": [
+            {
+              "format": "format-value",
+              "mode": "document",
+              "processor_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ],
+          "exports": [
+            {
+              "source_mime": "source_mime-value",
+              "export_mime": "export_mime-value",
+              "format": "format-value",
+              "mode": "document"
+            }
+          ],
+          "processor_revisions": {
+            "example": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "processing_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      },
+      "presentation": {
+        "source_root": {
+          "name": "name-value",
+          "relative_path": [
+            "relative_path-value"
+          ]
+        },
+        "destination": {
+          "segments": [
+            {
+              "id": "id-value",
+              "kind": "kind-value",
+              "name": "name-value"
+            }
+          ]
+        },
+        "unavailable_reason": "access_denied"
+      },
+      "status": "reviewed",
+      "next_run_at": "2026-10-27T12:34:56Z",
+      "can_pause": false,
+      "can_resume": false,
+      "can_retire": false,
+      "can_sync": false,
+      "operational": {
+        "observed_at": "2026-10-27T12:34:56Z",
+        "policy_revision": 1,
+        "current_run": {
+          "id": "id-value",
+          "status": "queued",
+          "created_at": "2026-10-27T12:34:56Z",
+          "finished_at": "2026-10-27T12:34:56Z",
+          "policy_revision": 1,
+          "completion_outcome": "changes_applied"
+        },
+        "latest_run": {
+          "id": "id-value",
+          "status": "queued",
+          "created_at": "2026-10-27T12:34:56Z",
+          "finished_at": "2026-10-27T12:34:56Z",
+          "policy_revision": 1,
+          "completion_outcome": "changes_applied"
+        },
+        "last_complete_check": {
+          "run_id": "run_id-value",
+          "policy_revision": 1,
+          "checked_at": "2026-10-27T12:34:56Z",
+          "kind": "full"
+        },
+        "last_successful_sync": {
+          "run_id": "run_id-value",
+          "policy_revision": 1,
+          "finished_at": "2026-10-27T12:34:56Z",
+          "outcome": "changes_applied"
+        },
+        "next_check_at": "2026-10-27T12:34:56Z",
+        "schedule_state": "manual",
+        "dispatch_retry_not_before": "2026-10-27T12:34:56Z",
+        "status_reason": "requires_attention"
+      },
+      "operational_unavailable_reason": "access_denied"
+    },
+    "status": 200,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "FolderMappingController.runs",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "folderRuns",
+    "http": "GET",
+    "path": "/api/v2/tenants/tenant value/content-sources/mappings/mapping_id value/runs",
+    "ids": {
+      "tenant_id": "tenant value",
+      "mapping_id": "mapping_id value"
+    },
+    "query": {
+      "limit": 2,
+      "cursor": "cursor value"
+    },
+    "filter": "SourceRunsFilter",
+    "request": null,
+    "response": "SourceRunPage",
+    "body": {
+      "items": [
+        {
+          "id": "id-value",
+          "mapping_id": "mapping_id-value",
+          "policy_revision": 1,
+          "control_revision": 1,
+          "status": "queued",
+          "stopping": false,
+          "retry_of_run_id": "retry_of_run_id-value",
+          "counters": {
+            "example": 1
+          },
+          "enumeration_complete": false,
+          "created_at": "2026-10-27T12:34:56Z",
+          "finished_at": "2026-10-27T12:34:56Z",
+          "can_cancel": false,
+          "can_retry": false,
+          "trigger_kind": "manual",
+          "updated_at": "2026-10-27T12:34:56Z",
+          "completion_outcome": "changes_applied",
+          "source_checked_at": "2026-10-27T12:34:56Z",
+          "retry_not_before": "2026-10-27T12:34:56Z",
+          "outcomes": {
+            "scope": "authorized_run",
+            "observed_at": "2026-10-27T12:34:56Z",
+            "complete": false,
+            "total": 1,
+            "waiting": 1,
+            "processing": 1,
+            "searchable_files": 1,
+            "synchronized_folders": 1,
+            "skipped": 1,
+            "retired": 1,
+            "conflicted": 1,
+            "failed": 1,
+            "indeterminate": 1
+          }
+        }
+      ],
+      "next_cursor": "next_cursor-value"
+    },
+    "status": 200,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "FolderMappingController.initial_operation",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "folderInitialOperation",
+    "http": "GET",
+    "path": "/api/v2/tenants/tenant value/content-sources/operations/operation_id value",
+    "ids": {
+      "tenant_id": "tenant value",
+      "operation_id": "operation_id value"
+    },
+    "query": {
+      "action": "action value"
+    },
+    "filter": "SourceInitialOperationFilter",
+    "request": null,
+    "response": "FolderOperationReceipt",
+    "body": {
+      "kind": "policy",
+      "receipt": {
+        "schema": "koinon.source-policy-operation.v2",
+        "receipt_id": "receipt_id-value",
+        "operation_id": "operation_id-value",
+        "action": "review",
+        "mapping_id": "mapping_id-value",
+        "policy_id": "policy_id-value",
+        "expected_policy_revision": 1,
+        "result_policy_revision": 1,
+        "review_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "review_expires_at": "2026-10-27T12:34:56Z",
+        "disposition": "reviewed"
+      }
+    },
+    "status": 200,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "FolderMappingController.operation",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "folderOperation",
+    "http": "GET",
+    "path": "/api/v2/tenants/tenant value/content-sources/mappings/mapping_id value/operations/operation_id value",
+    "ids": {
+      "tenant_id": "tenant value",
+      "mapping_id": "mapping_id value",
+      "operation_id": "operation_id value"
+    },
+    "query": {
+      "action": "action value"
+    },
+    "filter": "SourceOperationFilter",
+    "request": null,
+    "response": "FolderOperationReceipt",
+    "body": {
+      "kind": "policy",
+      "receipt": {
+        "schema": "koinon.source-policy-operation.v2",
+        "receipt_id": "receipt_id-value",
+        "operation_id": "operation_id-value",
+        "action": "review",
+        "mapping_id": "mapping_id-value",
+        "policy_id": "policy_id-value",
+        "expected_policy_revision": 1,
+        "result_policy_revision": 1,
+        "review_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "review_expires_at": "2026-10-27T12:34:56Z",
+        "disposition": "reviewed"
+      }
+    },
+    "status": 200,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "FolderMappingController.run",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "folderRun",
+    "http": "GET",
+    "path": "/api/v2/tenants/tenant value/content-sources/runs/run_id value",
+    "ids": {
+      "tenant_id": "tenant value",
+      "run_id": "run_id value"
+    },
+    "query": {},
+    "filter": null,
+    "request": null,
+    "response": "SourceRunOutput",
+    "body": {
+      "id": "id-value",
+      "mapping_id": "mapping_id-value",
+      "policy_revision": 1,
+      "control_revision": 1,
+      "status": "queued",
+      "stopping": false,
+      "retry_of_run_id": "retry_of_run_id-value",
+      "counters": {
+        "example": 1
+      },
+      "enumeration_complete": false,
+      "created_at": "2026-10-27T12:34:56Z",
+      "finished_at": "2026-10-27T12:34:56Z",
+      "can_cancel": false,
+      "can_retry": false,
+      "trigger_kind": "manual",
+      "updated_at": "2026-10-27T12:34:56Z",
+      "completion_outcome": "changes_applied",
+      "source_checked_at": "2026-10-27T12:34:56Z",
+      "retry_not_before": "2026-10-27T12:34:56Z",
+      "outcomes": {
+        "scope": "authorized_run",
+        "observed_at": "2026-10-27T12:34:56Z",
+        "complete": false,
+        "total": 1,
+        "waiting": 1,
+        "processing": 1,
+        "searchable_files": 1,
+        "synchronized_folders": 1,
+        "skipped": 1,
+        "retired": 1,
+        "conflicted": 1,
+        "failed": 1,
+        "indeterminate": 1
+      }
+    },
+    "status": 200,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "FolderMappingController.run_items",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "folderRunItems",
+    "http": "GET",
+    "path": "/api/v2/tenants/tenant value/content-sources/runs/run_id value/items",
+    "ids": {
+      "tenant_id": "tenant value",
+      "run_id": "run_id value"
+    },
+    "query": {
+      "limit": 2,
+      "cursor": "cursor value"
+    },
+    "filter": "SourceRunItemsFilter",
+    "request": null,
+    "response": "FolderRunItemPage",
+    "body": {
+      "items": [
+        {
+          "id": "id-value",
+          "object_id": "object_id-value",
+          "generation": 1,
+          "remote_version": "remote_version-value",
+          "kind": "file",
+          "name": "name-value",
+          "relative_path": [
+            "relative_path-value"
+          ],
+          "status": "observed",
+          "error_code": "error_code-value",
+          "source_id": "source_id-value",
+          "asset_id": "asset_id-value",
+          "attempt_id": "attempt_id-value",
+          "updated_at": "2026-10-27T12:34:56Z",
+          "last_publication": {
+            "remote_version": "remote_version-value",
+            "published_at": "2026-10-27T12:34:56Z",
+            "searchable": false
+          },
+          "resolved_mode": "document",
+          "resolved_format": "resolved_format-value",
+          "processing_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "export_mime": "export_mime-value"
+        }
+      ],
+      "next_cursor": "next_cursor-value"
+    },
+    "status": 200,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "FolderMappingController.cancel",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "folderCancelRun",
+    "http": "POST",
+    "path": "/api/v2/tenants/tenant value/content-sources/runs/run_id value/cancel",
+    "ids": {
+      "tenant_id": "tenant value",
+      "run_id": "run_id value"
+    },
+    "query": {},
+    "filter": null,
+    "request": "SourceControlInput",
+    "response": "SourceControlOutput",
+    "body": {
+      "operation_id": "operation_id-value",
+      "receipt_id": "receipt_id-value",
+      "action": "sync",
+      "control_revision": 1,
+      "run_id": "run_id-value",
+      "disposition": "queued"
+    },
+    "status": 200,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "FolderMappingController.retry",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "folderRetryRun",
+    "http": "POST",
+    "path": "/api/v2/tenants/tenant value/content-sources/runs/run_id value/retry",
+    "ids": {
+      "tenant_id": "tenant value",
+      "run_id": "run_id value"
+    },
+    "query": {},
+    "filter": null,
+    "request": "SourceControlInput",
+    "response": "SourceControlOutput",
+    "body": {
+      "operation_id": "operation_id-value",
+      "receipt_id": "receipt_id-value",
+      "action": "sync",
+      "control_revision": 1,
+      "run_id": "run_id-value",
+      "disposition": "queued"
+    },
+    "status": 200,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "FolderMappingController.review",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "folderReviewMapping",
+    "http": "POST",
+    "path": "/api/v2/tenants/tenant value/content-sources/mapping-reviews",
+    "ids": {
+      "tenant_id": "tenant value"
+    },
+    "query": {},
+    "filter": null,
+    "request": "FolderPolicyReviewInput",
+    "response": "FolderPolicyOperationOutput",
+    "body": {
+      "schema": "koinon.source-policy-operation.v2",
+      "receipt_id": "receipt_id-value",
+      "operation_id": "operation_id-value",
+      "action": "review",
+      "mapping_id": "mapping_id-value",
+      "policy_id": "policy_id-value",
+      "expected_policy_revision": 1,
+      "result_policy_revision": 1,
+      "review_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "review_expires_at": "2026-10-27T12:34:56Z",
+      "disposition": "reviewed"
+    },
+    "status": 201,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "FolderMappingController.items",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "folderReviewItems",
+    "http": "GET",
+    "path": "/api/v2/tenants/tenant value/content-sources/mapping-reviews/review_id value/items",
+    "ids": {
+      "tenant_id": "tenant value",
+      "review_id": "review_id value"
+    },
+    "query": {
+      "limit": 2,
+      "cursor": "cursor value"
+    },
+    "filter": "SourceItemsFilter",
+    "request": null,
+    "response": "FolderReviewPage",
+    "body": {
+      "review_id": "review_id-value",
+      "normalized_policy": {
+        "schema_version": 2,
+        "source_kind": "folder",
+        "connection_id": "connection_id-value",
+        "drive_id": "drive_id-value",
+        "root_id": "root_id-value",
+        "destination": {
+          "workspace_id": "workspace_id-value",
+          "project_id": "project_id-value",
+          "parent_id": "parent_id-value"
+        },
+        "recursive": false,
+        "removal_policy": "retire",
+        "hierarchy": "preserve",
+        "excluded_ids": [
+          "excluded_ids-value"
+        ],
+        "schedule": {
+          "kind": "manual"
+        },
+        "replacement_resolutions": [
+          {
+            "object_id": "object_id-value",
+            "remote_version": "remote_version-value",
+            "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "baseline_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "new_locator_set_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "replacements": [
+              {
+                "new_locator": "new_locator-value",
+                "previous_table_id": "previous_table_id-value"
+              }
+            ],
+            "removed_table_ids": [
+              "removed_table_ids-value"
+            ]
+          }
+        ],
+        "processing_policy": {
+          "kind": "by_file_type",
+          "routing_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "included_formats": [
+            "included_formats-value"
+          ],
+          "available_formats": [
+            "available_formats-value"
+          ],
+          "routes": [
+            {
+              "format": "format-value",
+              "mode": "document",
+              "processor_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ],
+          "exports": [
+            {
+              "source_mime": "source_mime-value",
+              "export_mime": "export_mime-value",
+              "format": "format-value",
+              "mode": "document"
+            }
+          ],
+          "processor_revisions": {
+            "example": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "processing_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      },
+      "next_occurrence_at": "2026-10-27T12:34:56Z",
+      "validation_id": "validation_id-value",
+      "root_kind": "file",
+      "policy_revision": 1,
+      "review_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expires_at": "2026-10-27T12:34:56Z",
+      "items": [
+        {
+          "item_id": "item_id-value",
+          "name": "name-value",
+          "kind": "kind-value",
+          "version": "version-value",
+          "filename": "filename-value",
+          "export_mime": "export_mime-value",
+          "reason": "reason-value",
+          "ancestry": [
+            "ancestry-value"
+          ],
+          "relative_path": [
+            "relative_path-value"
+          ],
+          "destination_relative_path": [
+            "destination_relative_path-value"
+          ],
+          "collision": "none",
+          "size_bytes": 1,
+          "action": "create",
+          "resolved_mode": "document",
+          "resolved_format": "resolved_format-value",
+          "processing_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ],
+      "next_cursor": "next_cursor-value",
+      "enumeration_complete": false,
+      "total": 1,
+      "observed_count": 1,
+      "known_bytes": 1,
+      "unknown_size_count": 1,
+      "can_apply": false,
+      "destination": {
+        "segments": [
+          {
+            "id": "id-value",
+            "kind": "kind-value",
+            "name": "name-value"
+          }
+        ]
+      },
+      "processing": [
+        {
+          "authority": "installation",
+          "revision": "revision-value",
+          "mode": "document",
+          "available": false,
+          "formats": [
+            "formats-value"
+          ],
+          "limits": {
+            "max_file_bytes": 1,
+            "max_batch_bytes": 1,
+            "max_expanded_bytes": 1,
+            "max_processing_seconds": 1,
+            "max_text_bytes": 1,
+            "max_chunks": 1
+          }
+        }
+      ],
+      "processing_unavailable_reason": "not_configured",
+      "source_root": {
+        "name": "name-value",
+        "relative_path": [
+          "relative_path-value"
+        ],
+        "item_id": "item_id-value",
+        "kind": "file"
+      }
+    },
+    "status": 200,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "FolderMappingController.create",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "folderCreateMapping",
+    "http": "POST",
+    "path": "/api/v2/tenants/tenant value/content-sources/mappings",
+    "ids": {
+      "tenant_id": "tenant value"
+    },
+    "query": {},
+    "filter": null,
+    "request": "SourcePolicyApplyInput",
+    "response": "FolderPolicyOperationOutput",
+    "body": {
+      "schema": "koinon.source-policy-operation.v2",
+      "receipt_id": "receipt_id-value",
+      "operation_id": "operation_id-value",
+      "action": "review",
+      "mapping_id": "mapping_id-value",
+      "policy_id": "policy_id-value",
+      "expected_policy_revision": 1,
+      "result_policy_revision": 1,
+      "review_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "review_expires_at": "2026-10-27T12:34:56Z",
+      "disposition": "reviewed"
+    },
+    "status": 201,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "FolderMappingController.revise",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "folderReviseMapping",
+    "http": "POST",
+    "path": "/api/v2/tenants/tenant value/content-sources/mappings/mapping_id value/reviews",
+    "ids": {
+      "tenant_id": "tenant value",
+      "mapping_id": "mapping_id value"
+    },
+    "query": {},
+    "filter": null,
+    "request": "VersionedExistingPolicyReviewInput",
+    "response": "FolderPolicyOperationOutput",
+    "body": {
+      "schema": "koinon.source-policy-operation.v2",
+      "receipt_id": "receipt_id-value",
+      "operation_id": "operation_id-value",
+      "action": "review",
+      "mapping_id": "mapping_id-value",
+      "policy_id": "policy_id-value",
+      "expected_policy_revision": 1,
+      "result_policy_revision": 1,
+      "review_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "review_expires_at": "2026-10-27T12:34:56Z",
+      "disposition": "reviewed"
+    },
+    "status": 201,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "FolderMappingController.apply",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "folderApplyMapping",
+    "http": "POST",
+    "path": "/api/v2/tenants/tenant value/content-sources/mappings/mapping_id value/apply",
+    "ids": {
+      "tenant_id": "tenant value",
+      "mapping_id": "mapping_id value"
+    },
+    "query": {},
+    "filter": null,
+    "request": "SourcePolicyApplyInput",
+    "response": "FolderPolicyOperationOutput",
+    "body": {
+      "schema": "koinon.source-policy-operation.v2",
+      "receipt_id": "receipt_id-value",
+      "operation_id": "operation_id-value",
+      "action": "review",
+      "mapping_id": "mapping_id-value",
+      "policy_id": "policy_id-value",
+      "expected_policy_revision": 1,
+      "result_policy_revision": 1,
+      "review_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "review_expires_at": "2026-10-27T12:34:56Z",
+      "disposition": "reviewed"
+    },
+    "status": 200,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "FolderMappingController.sync",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "folderSyncMapping",
+    "http": "POST",
+    "path": "/api/v2/tenants/tenant value/content-sources/mappings/mapping_id value/sync",
+    "ids": {
+      "tenant_id": "tenant value",
+      "mapping_id": "mapping_id value"
+    },
+    "query": {},
+    "filter": null,
+    "request": "SourceControlInput",
+    "response": "SourceControlOutput",
+    "body": {
+      "operation_id": "operation_id-value",
+      "receipt_id": "receipt_id-value",
+      "action": "sync",
+      "control_revision": 1,
+      "run_id": "run_id-value",
+      "disposition": "queued"
+    },
+    "status": 200,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "FolderMappingController.pause",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "folderPauseMapping",
+    "http": "POST",
+    "path": "/api/v2/tenants/tenant value/content-sources/mappings/mapping_id value/pause",
+    "ids": {
+      "tenant_id": "tenant value",
+      "mapping_id": "mapping_id value"
+    },
+    "query": {},
+    "filter": null,
+    "request": "SourceControlInput",
+    "response": "SourceControlOutput",
+    "body": {
+      "operation_id": "operation_id-value",
+      "receipt_id": "receipt_id-value",
+      "action": "sync",
+      "control_revision": 1,
+      "run_id": "run_id-value",
+      "disposition": "queued"
+    },
+    "status": 200,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "FolderMappingController.resume",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "folderResumeMapping",
+    "http": "POST",
+    "path": "/api/v2/tenants/tenant value/content-sources/mappings/mapping_id value/resume",
+    "ids": {
+      "tenant_id": "tenant value",
+      "mapping_id": "mapping_id value"
+    },
+    "query": {},
+    "filter": null,
+    "request": "SourceControlInput",
+    "response": "SourceControlOutput",
+    "body": {
+      "operation_id": "operation_id-value",
+      "receipt_id": "receipt_id-value",
+      "action": "sync",
+      "control_revision": 1,
+      "run_id": "run_id-value",
+      "disposition": "queued"
+    },
+    "status": 200,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "FolderMappingController.retire",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "folderRetireMapping",
+    "http": "POST",
+    "path": "/api/v2/tenants/tenant value/content-sources/mappings/mapping_id value/retire",
+    "ids": {
+      "tenant_id": "tenant value",
+      "mapping_id": "mapping_id value"
+    },
+    "query": {},
+    "filter": null,
+    "request": "SourceControlInput",
+    "response": "SourceControlOutput",
+    "body": {
+      "operation_id": "operation_id-value",
+      "receipt_id": "receipt_id-value",
+      "action": "sync",
+      "control_revision": 1,
+      "run_id": "run_id-value",
+      "disposition": "queued"
+    },
+    "status": 200,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "FolderMappingValidationController.owned",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "folderPreparations",
+    "http": "GET",
+    "path": "/api/v2/tenants/tenant value/content-sources/mapping-validations",
+    "ids": {
+      "tenant_id": "tenant value"
+    },
+    "query": {
+      "cursor": "cursor value",
+      "limit": 2
+    },
+    "filter": "SourcePreparationsFilter",
+    "request": null,
+    "response": "SourcePreparationPage",
+    "body": {
+      "items": [
+        {
+          "validation_id": "validation_id-value",
+          "revision": 1,
+          "state": "scanning",
+          "created_at": "2026-10-27T12:34:56Z",
+          "expires_at": "2026-10-27T12:34:56Z",
+          "can_resume": false,
+          "can_abandon": false,
+          "same_session": false,
+          "recovery_reason": "different_session"
+        }
+      ],
+      "next_cursor": "next_cursor-value",
+      "limits": {
+        "max_active_per_owner": 1,
+        "max_scan_items": 1,
+        "max_lifetime_seconds": 1,
+        "lifetime_limited_by_session": true
+      }
+    },
+    "status": 200,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "FolderMappingValidationController.discard",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "folderDiscardPreparation",
+    "http": "POST",
+    "path": "/api/v2/tenants/tenant value/content-sources/mapping-validations/validation_id value/discard",
+    "ids": {
+      "tenant_id": "tenant value",
+      "validation_id": "validation_id value"
+    },
+    "query": {},
+    "filter": null,
+    "request": "SourceMappingValidationAbandonInput",
+    "response": "SourcePreparationSummary",
+    "body": {
+      "validation_id": "validation_id-value",
+      "revision": 1,
+      "state": "scanning",
+      "created_at": "2026-10-27T12:34:56Z",
+      "expires_at": "2026-10-27T12:34:56Z",
+      "can_resume": false,
+      "can_abandon": false,
+      "same_session": false,
+      "recovery_reason": "different_session"
+    },
+    "status": 200,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "FolderMappingValidationController.begin",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "folderBeginValidation",
+    "http": "POST",
+    "path": "/api/v2/tenants/tenant value/content-sources/mapping-validations",
+    "ids": {
+      "tenant_id": "tenant value"
+    },
+    "query": {},
+    "filter": null,
+    "request": "VersionedMappingValidationInput",
+    "response": "SourceMappingValidationOutput",
+    "body": {
+      "validation_id": "validation_id-value",
+      "revision": 1,
+      "state": "scanning",
+      "expires_at": "2026-10-27T12:34:56Z",
+      "continuation_token": "continuation_token-value",
+      "enumeration_complete": false,
+      "observed_count": 1,
+      "total": 1,
+      "manifest_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "reason_code": "SOURCE_NAME_COLLISION"
+    },
+    "status": 201,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "FolderMappingValidationController.receipt",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "folderValidationReceipt",
+    "http": "GET",
+    "path": "/api/v2/tenants/tenant value/content-sources/mapping-validations/operations/operation_id value",
+    "ids": {
+      "tenant_id": "tenant value",
+      "operation_id": "operation_id value"
+    },
+    "query": {},
+    "filter": null,
+    "request": null,
+    "response": "SourceMappingValidationOutput",
+    "body": {
+      "validation_id": "validation_id-value",
+      "revision": 1,
+      "state": "scanning",
+      "expires_at": "2026-10-27T12:34:56Z",
+      "continuation_token": "continuation_token-value",
+      "enumeration_complete": false,
+      "observed_count": 1,
+      "total": 1,
+      "manifest_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "reason_code": "SOURCE_NAME_COLLISION"
+    },
+    "status": 200,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "FolderMappingValidationController.status",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "folderValidation",
+    "http": "GET",
+    "path": "/api/v2/tenants/tenant value/content-sources/mapping-validations/validation_id value",
+    "ids": {
+      "tenant_id": "tenant value",
+      "validation_id": "validation_id value"
+    },
+    "query": {},
+    "filter": null,
+    "request": null,
+    "response": "SourceMappingValidationOutput",
+    "body": {
+      "validation_id": "validation_id-value",
+      "revision": 1,
+      "state": "scanning",
+      "expires_at": "2026-10-27T12:34:56Z",
+      "continuation_token": "continuation_token-value",
+      "enumeration_complete": false,
+      "observed_count": 1,
+      "total": 1,
+      "manifest_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "reason_code": "SOURCE_NAME_COLLISION"
+    },
+    "status": 200,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "FolderMappingValidationController.advance",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "folderAdvanceValidation",
+    "http": "POST",
+    "path": "/api/v2/tenants/tenant value/content-sources/mapping-validations/validation_id value/continue",
+    "ids": {
+      "tenant_id": "tenant value",
+      "validation_id": "validation_id value"
+    },
+    "query": {},
+    "filter": null,
+    "request": "SourceMappingValidationContinueInput",
+    "response": "SourceMappingValidationOutput",
+    "body": {
+      "validation_id": "validation_id-value",
+      "revision": 1,
+      "state": "scanning",
+      "expires_at": "2026-10-27T12:34:56Z",
+      "continuation_token": "continuation_token-value",
+      "enumeration_complete": false,
+      "observed_count": 1,
+      "total": 1,
+      "manifest_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "reason_code": "SOURCE_NAME_COLLISION"
+    },
+    "status": 200,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "FolderMappingValidationController.items",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "folderValidationItems",
+    "http": "GET",
+    "path": "/api/v2/tenants/tenant value/content-sources/mapping-validations/validation_id value/items",
+    "ids": {
+      "tenant_id": "tenant value",
+      "validation_id": "validation_id value"
+    },
+    "query": {
+      "cursor": "cursor value",
+      "limit": 2
+    },
+    "filter": "SourceValidationItemsFilter",
+    "request": null,
+    "response": "FolderValidationItemPage",
+    "body": {
+      "validation_id": "validation_id-value",
+      "revision": 1,
+      "items": [
+        {
+          "item_id": "item_id-value",
+          "name": "name-value",
+          "kind": "file",
+          "version": "version-value",
+          "filename": "filename-value",
+          "export_mime": "export_mime-value",
+          "reason": "reason-value",
+          "relative_path": [
+            "relative_path-value"
+          ],
+          "destination_relative_path": [
+            "destination_relative_path-value"
+          ],
+          "size_bytes": 1,
+          "collision": "none",
+          "action": "create",
+          "resolved_mode": "document",
+          "resolved_format": "resolved_format-value",
+          "processing_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ],
+      "visible_count": 1,
+      "next_cursor": "next_cursor-value",
+      "total": 1
+    },
+    "status": 200,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "FolderMappingValidationController.abandon",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "folderAbandonValidation",
+    "http": "POST",
+    "path": "/api/v2/tenants/tenant value/content-sources/mapping-validations/validation_id value/abandon",
+    "ids": {
+      "tenant_id": "tenant value",
+      "validation_id": "validation_id value"
+    },
+    "query": {},
+    "filter": null,
+    "request": "SourceMappingValidationAbandonInput",
+    "response": "SourceMappingValidationOutput",
+    "body": {
+      "validation_id": "validation_id-value",
+      "revision": 1,
+      "state": "scanning",
+      "expires_at": "2026-10-27T12:34:56Z",
+      "continuation_token": "continuation_token-value",
+      "enumeration_complete": false,
+      "observed_count": 1,
+      "total": 1,
+      "manifest_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "reason_code": "SOURCE_NAME_COLLISION"
+    },
+    "status": 200,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "FolderCapabilitiesController.get",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "folderCapabilities",
+    "http": "GET",
+    "path": "/api/v2/tenants/tenant value/content-sources/capabilities",
+    "ids": {
+      "tenant_id": "tenant value"
+    },
+    "query": {},
+    "filter": null,
+    "request": null,
+    "response": "FolderCapabilitiesOutput",
+    "body": {
+      "accounts_available": false,
+      "inbound_only": true,
+      "synchronization_available": false,
+      "providers": [
+        {
+          "provider": "sharepoint",
+          "display_name": "display_name-value",
+          "consent_available": false,
+          "unavailable_reason": "disabled"
+        }
+      ],
+      "modes": [
+        "document"
+      ],
+      "formats": [
+        {
+          "extension": "extension-value",
+          "mode": "document"
+        }
+      ],
+      "schedule": {
+        "min_interval_seconds": 1,
+        "max_interval_seconds": 1,
+        "calendar_timezones": "iana",
+        "max_calendar_weekdays": 7
+      },
+      "validation_limits": {
+        "max_scan_items": 1,
+        "max_active_per_owner": 1,
+        "max_active_per_tenant": 1,
+        "max_records_per_tenant": 1,
+        "max_retained_bytes_per_tenant": 1,
+        "max_lifetime_seconds": 1,
+        "lifetime_limited_by_session": true
+      },
+      "processing": [
+        {
+          "authority": "installation",
+          "revision": "revision-value",
+          "mode": "document",
+          "available": false,
+          "formats": [
+            "formats-value"
+          ],
+          "limits": {
+            "max_file_bytes": 1,
+            "max_batch_bytes": 1,
+            "max_expanded_bytes": 1,
+            "max_processing_seconds": 1,
+            "max_text_bytes": 1,
+            "max_chunks": 1
+          }
+        }
+      ],
+      "processing_unavailable_reason": "not_configured",
+      "folder_processing": {
+        "routing_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "routes": [
+          {
+            "format": "format-value",
+            "mode": "document",
+            "processor_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ],
+        "processing": [
+          {
+            "authority": "installation",
+            "revision": "revision-value",
+            "mode": "document",
+            "available": false,
+            "formats": [
+              "formats-value"
+            ],
+            "limits": {
+              "max_file_bytes": 1,
+              "max_batch_bytes": 1,
+              "max_expanded_bytes": 1,
+              "max_processing_seconds": 1,
+              "max_text_bytes": 1,
+              "max_chunks": 1
+            }
+          }
+        ],
+        "exports": [
+          {
+            "source_mime": "source_mime-value",
+            "export_mime": "export_mime-value",
+            "format": "format-value",
+            "mode": "document"
+          }
+        ]
+      },
+      "folder_creation_available": false
+    },
+    "status": 200,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "SourceMappingValidationController.owned",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "preparations",
+    "http": "GET",
+    "path": "/api/v1/tenants/tenant value/content-sources/mapping-validations",
+    "ids": {
+      "tenant_id": "tenant value"
+    },
+    "query": {
+      "cursor": "cursor value",
+      "limit": 2
+    },
+    "filter": "SourcePreparationsFilter",
+    "request": null,
+    "response": "SourcePreparationPage",
+    "body": {
+      "items": [
+        {
+          "validation_id": "validation_id-value",
+          "revision": 1,
+          "state": "scanning",
+          "created_at": "2026-10-27T12:34:56Z",
+          "expires_at": "2026-10-27T12:34:56Z",
+          "can_resume": false,
+          "can_abandon": false,
+          "same_session": false,
+          "recovery_reason": "different_session"
+        }
+      ],
+      "next_cursor": "next_cursor-value",
+      "limits": {
+        "max_active_per_owner": 1,
+        "max_scan_items": 1,
+        "max_lifetime_seconds": 1,
+        "lifetime_limited_by_session": true
+      }
+    },
+    "status": 200,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "SourceMappingValidationController.discard",
+    "group": "ContentSourcesApi",
+    "group_scoped": true,
+    "method": "discardPreparation",
+    "http": "POST",
+    "path": "/api/v1/tenants/tenant value/content-sources/mapping-validations/validation_id value/discard",
+    "ids": {
+      "tenant_id": "tenant value",
+      "validation_id": "validation_id value"
+    },
+    "query": {},
+    "filter": null,
+    "request": "SourceMappingValidationAbandonInput",
+    "response": "SourcePreparationSummary",
+    "body": {
+      "validation_id": "validation_id-value",
+      "revision": 1,
+      "state": "scanning",
+      "created_at": "2026-10-27T12:34:56Z",
+      "expires_at": "2026-10-27T12:34:56Z",
+      "can_resume": false,
+      "can_abandon": false,
+      "same_session": false,
+      "recovery_reason": "different_session"
     },
     "status": 200,
     "encoding": "application/json",

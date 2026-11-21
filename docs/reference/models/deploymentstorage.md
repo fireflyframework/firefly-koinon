@@ -48,117 +48,114 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"documents"`, `"structured"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "configured": {
-          "title": "Configured",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "configured": {
+      "title": "Configured",
+      "type": "boolean"
+    },
+    "available": {
+      "anyOf": [
+        {
           "type": "boolean"
         },
-        "available": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Available"
-        },
-        "status": {
-          "enum": [
-            "passed",
-            "failed",
-            "unknown"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "observed_at": {
-          "title": "Observed At",
-          "type": "string"
-        },
-        "reason": {
-          "title": "Reason",
-          "type": "string"
-        },
-        "ownership": {
-          "anyOf": [
-            {
-              "const": "deployment",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Ownership"
-        },
-        "read_only": {
-          "anyOf": [
-            {
-              "const": true,
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Read Only"
-        },
-        "id": {
-          "enum": [
-            "documents",
-            "structured"
-          ],
-          "title": "Id",
-          "type": "string"
-        },
-        "backend": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Backend"
-        },
-        "store_originals": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Store Originals"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "configured",
-        "available",
-        "status",
-        "observed_at",
-        "reason",
-        "id"
       ],
-      "title": "DeploymentStorage",
-      "type": "object"
+      "title": "Available"
+    },
+    "status": {
+      "enum": [
+        "passed",
+        "failed",
+        "unknown"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "observed_at": {
+      "title": "Observed At",
+      "type": "string"
+    },
+    "reason": {
+      "title": "Reason",
+      "type": "string"
+    },
+    "ownership": {
+      "anyOf": [
+        {
+          "const": "deployment",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Ownership"
+    },
+    "read_only": {
+      "anyOf": [
+        {
+          "const": true,
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Read Only"
+    },
+    "id": {
+      "enum": [
+        "documents",
+        "structured"
+      ],
+      "title": "Id",
+      "type": "string"
+    },
+    "backend": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Backend"
+    },
+    "store_originals": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Store Originals"
     }
-    ```
+  },
+  "required": [
+    "configured",
+    "available",
+    "status",
+    "observed_at",
+    "reason",
+    "id"
+  ],
+  "title": "DeploymentStorage",
+  "type": "object"
+}
+```

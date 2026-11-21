@@ -26,26 +26,24 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "value": {
-          "title": "Value",
-          "type": "string"
-        },
-        "label": {
-          "title": "Label",
-          "type": "string"
-        }
-      },
-      "required": [
-        "value",
-        "label"
-      ],
-      "title": "FieldOption",
-      "type": "object"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "value": {
+      "title": "Value",
+      "type": "string"
+    },
+    "label": {
+      "title": "Label",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "value",
+    "label"
+  ],
+  "title": "FieldOption",
+  "type": "object"
+}
+```

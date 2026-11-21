@@ -9,13 +9,10 @@ Supporting wire definition. It is not a separate public model alias in the canon
 
 Type: Any JSON value.
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {}
-    ```
+```json
+{}
+```

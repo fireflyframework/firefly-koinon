@@ -9,7 +9,6 @@ Model aliases: `ExportReviewRequest`.
 
 Type: [`ConversationExportInput`](conversationexportinput.md) or [`QueryResultExportInput`](queryresultexportinput.md).
 
-
 ## Model constraints
 
 - Discriminator field: `kind`
@@ -20,25 +19,23 @@ Type: [`ConversationExportInput`](conversationexportinput.md) or [`QueryResultEx
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
+```json
+{
+  "discriminator": {
+    "mapping": {
+      "conversation": "#/$defs/ConversationExportInput",
+      "query_result": "#/$defs/QueryResultExportInput"
+    },
+    "propertyName": "kind"
+  },
+  "oneOf": [
     {
-      "discriminator": {
-        "mapping": {
-          "conversation": "#/$defs/ConversationExportInput",
-          "query_result": "#/$defs/QueryResultExportInput"
-        },
-        "propertyName": "kind"
-      },
-      "oneOf": [
-        {
-          "$ref": "#/$defs/ConversationExportInput"
-        },
-        {
-          "$ref": "#/$defs/QueryResultExportInput"
-        }
-      ],
-      "title": "ExportReviewRequest"
+      "$ref": "#/$defs/ConversationExportInput"
+    },
+    {
+      "$ref": "#/$defs/QueryResultExportInput"
     }
-    ```
+  ],
+  "title": "ExportReviewRequest"
+}
+```

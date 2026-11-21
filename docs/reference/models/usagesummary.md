@@ -30,46 +30,44 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "total_input_tokens": {
-          "default": 0,
-          "title": "Total Input Tokens",
-          "type": "integer"
-        },
-        "total_output_tokens": {
-          "default": 0,
-          "title": "Total Output Tokens",
-          "type": "integer"
-        },
-        "total_tokens": {
-          "default": 0,
-          "title": "Total Tokens",
-          "type": "integer"
-        },
-        "total_cost_usd": {
-          "default": 0,
-          "title": "Total Cost Usd",
-          "type": "number"
-        },
-        "total_latency_ms": {
-          "default": 0,
-          "title": "Total Latency Ms",
-          "type": "number"
-        },
-        "by_agent": {
-          "items": {
-            "$ref": "#/$defs/AgentUsage"
-          },
-          "title": "By Agent",
-          "type": "array"
-        }
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "total_input_tokens": {
+      "default": 0,
+      "title": "Total Input Tokens",
+      "type": "integer"
+    },
+    "total_output_tokens": {
+      "default": 0,
+      "title": "Total Output Tokens",
+      "type": "integer"
+    },
+    "total_tokens": {
+      "default": 0,
+      "title": "Total Tokens",
+      "type": "integer"
+    },
+    "total_cost_usd": {
+      "default": 0,
+      "title": "Total Cost Usd",
+      "type": "number"
+    },
+    "total_latency_ms": {
+      "default": 0,
+      "title": "Total Latency Ms",
+      "type": "number"
+    },
+    "by_agent": {
+      "items": {
+        "$ref": "#/$defs/AgentUsage"
       },
-      "title": "UsageSummary",
-      "type": "object"
+      "title": "By Agent",
+      "type": "array"
     }
-    ```
+  },
+  "title": "UsageSummary",
+  "type": "object"
+}
+```

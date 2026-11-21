@@ -38,47 +38,44 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Minimum: `0`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "status": {
-          "enum": [
-            "storing",
-            "queued",
-            "running",
-            "succeeded",
-            "failed",
-            "cancelled"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "percent": {
-          "maximum": 100,
-          "minimum": 0,
-          "title": "Percent",
-          "type": "integer"
-        },
-        "attempts": {
-          "minimum": 0,
-          "title": "Attempts",
-          "type": "integer"
-        }
-      },
-      "required": [
-        "status",
-        "percent",
-        "attempts"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "status": {
+      "enum": [
+        "storing",
+        "queued",
+        "running",
+        "succeeded",
+        "failed",
+        "cancelled"
       ],
-      "title": "AttachmentProgress",
-      "type": "object"
+      "title": "Status",
+      "type": "string"
+    },
+    "percent": {
+      "maximum": 100,
+      "minimum": 0,
+      "title": "Percent",
+      "type": "integer"
+    },
+    "attempts": {
+      "minimum": 0,
+      "title": "Attempts",
+      "type": "integer"
     }
-    ```
+  },
+  "required": [
+    "status",
+    "percent",
+    "attempts"
+  ],
+  "title": "AttachmentProgress",
+  "type": "object"
+}
+```

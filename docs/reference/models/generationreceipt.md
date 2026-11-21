@@ -102,152 +102,149 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"started"`, `"completed"`, `"failed"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Id",
-          "type": "string"
-        },
-        "start_sequence": {
-          "minimum": 0,
-          "title": "Start Sequence",
-          "type": "integer"
-        },
-        "agent_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Agent Id",
-          "type": "string"
-        },
-        "agent_revision": {
-          "minimum": 1,
-          "title": "Agent Revision",
-          "type": "integer"
-        },
-        "provider_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Provider Id",
-          "type": "string"
-        },
-        "provider_revision": {
-          "minimum": 1,
-          "title": "Provider Revision",
-          "type": "integer"
-        },
-        "provider_kind": {
-          "enum": [
-            "ollama",
-            "openai",
-            "anthropic"
-          ],
-          "title": "Provider Kind",
-          "type": "string"
-        },
-        "model_id": {
-          "maxLength": 255,
-          "minLength": 1,
-          "title": "Model Id",
-          "type": "string"
-        },
-        "model_class": {
-          "maxLength": 128,
-          "minLength": 1,
-          "title": "Model Class",
-          "type": "string"
-        },
-        "api": {
-          "enum": [
-            "chat",
-            "responses",
-            "messages"
-          ],
-          "title": "Api",
-          "type": "string"
-        },
-        "binding_output_mode": {
-          "anyOf": [
-            {
-              "enum": [
-                "default",
-                "native"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Binding Output Mode"
-        },
-        "model_options_sha256": {
-          "anyOf": [
-            {
-              "pattern": "^[a-f0-9]{64}$",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Model Options Sha256"
-        },
-        "started_at": {
-          "format": "date-time",
-          "title": "Started At",
-          "type": "string"
-        },
-        "finished_at": {
-          "anyOf": [
-            {
-              "format": "date-time",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Finished At"
-        },
-        "status": {
-          "default": "started",
-          "enum": [
-            "started",
-            "completed",
-            "failed"
-          ],
-          "title": "Status",
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "start_sequence",
-        "agent_id",
-        "agent_revision",
-        "provider_id",
-        "provider_revision",
-        "provider_kind",
-        "model_id",
-        "model_class",
-        "api",
-        "started_at"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Id",
+      "type": "string"
+    },
+    "start_sequence": {
+      "minimum": 0,
+      "title": "Start Sequence",
+      "type": "integer"
+    },
+    "agent_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Agent Id",
+      "type": "string"
+    },
+    "agent_revision": {
+      "minimum": 1,
+      "title": "Agent Revision",
+      "type": "integer"
+    },
+    "provider_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Provider Id",
+      "type": "string"
+    },
+    "provider_revision": {
+      "minimum": 1,
+      "title": "Provider Revision",
+      "type": "integer"
+    },
+    "provider_kind": {
+      "enum": [
+        "ollama",
+        "openai",
+        "anthropic"
       ],
-      "title": "GenerationReceipt",
-      "type": "object"
+      "title": "Provider Kind",
+      "type": "string"
+    },
+    "model_id": {
+      "maxLength": 255,
+      "minLength": 1,
+      "title": "Model Id",
+      "type": "string"
+    },
+    "model_class": {
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Model Class",
+      "type": "string"
+    },
+    "api": {
+      "enum": [
+        "chat",
+        "responses",
+        "messages"
+      ],
+      "title": "Api",
+      "type": "string"
+    },
+    "binding_output_mode": {
+      "anyOf": [
+        {
+          "enum": [
+            "default",
+            "native"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Binding Output Mode"
+    },
+    "model_options_sha256": {
+      "anyOf": [
+        {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Model Options Sha256"
+    },
+    "started_at": {
+      "format": "date-time",
+      "title": "Started At",
+      "type": "string"
+    },
+    "finished_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Finished At"
+    },
+    "status": {
+      "default": "started",
+      "enum": [
+        "started",
+        "completed",
+        "failed"
+      ],
+      "title": "Status",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "start_sequence",
+    "agent_id",
+    "agent_revision",
+    "provider_id",
+    "provider_revision",
+    "provider_kind",
+    "model_id",
+    "model_class",
+    "api",
+    "started_at"
+  ],
+  "title": "GenerationReceipt",
+  "type": "object"
+}
+```

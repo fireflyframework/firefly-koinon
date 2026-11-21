@@ -33,38 +33,35 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Maximum length: `255`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "locator": {
-          "maxLength": 2048,
-          "title": "Locator",
-          "type": "string"
-        },
-        "name": {
-          "maxLength": 255,
-          "title": "Name",
-          "type": "string"
-        },
-        "ambiguous": {
-          "title": "Ambiguous",
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "locator",
-        "name",
-        "ambiguous"
-      ],
-      "title": "SourceDiscoveredMember",
-      "type": "object"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "locator": {
+      "maxLength": 2048,
+      "title": "Locator",
+      "type": "string"
+    },
+    "name": {
+      "maxLength": 255,
+      "title": "Name",
+      "type": "string"
+    },
+    "ambiguous": {
+      "title": "Ambiguous",
+      "type": "boolean"
     }
-    ```
+  },
+  "required": [
+    "locator",
+    "name",
+    "ambiguous"
+  ],
+  "title": "SourceDiscoveredMember",
+  "type": "object"
+}
+```

@@ -39,52 +39,49 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Minimum length: `1`
 - Maximum length: `64`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "provider": {
-          "enum": [
-            "sharepoint",
-            "onedrive",
-            "google_drive"
-          ],
-          "title": "Provider",
-          "type": "string"
-        },
-        "external_tenant": {
-          "anyOf": [
-            {
-              "maxLength": 1024,
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "External Tenant"
-        },
-        "connection_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Connection Id",
-          "type": "string"
-        }
-      },
-      "required": [
-        "provider",
-        "connection_id"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "provider": {
+      "enum": [
+        "sharepoint",
+        "onedrive",
+        "google_drive"
       ],
-      "title": "ReaderSourceSelection",
-      "type": "object"
+      "title": "Provider",
+      "type": "string"
+    },
+    "external_tenant": {
+      "anyOf": [
+        {
+          "maxLength": 1024,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "External Tenant"
+    },
+    "connection_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Connection Id",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "provider",
+    "connection_id"
+  ],
+  "title": "ReaderSourceSelection",
+  "type": "object"
+}
+```

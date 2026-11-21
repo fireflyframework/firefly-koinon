@@ -29,44 +29,42 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "items": {
-          "items": {
-            "$ref": "#/$defs/McpOAuthClient"
-          },
-          "title": "Items",
-          "type": "array"
-        },
-        "total": {
-          "title": "Total",
-          "type": "integer"
-        },
-        "page": {
-          "title": "Page",
-          "type": "integer"
-        },
-        "page_size": {
-          "title": "Page Size",
-          "type": "integer"
-        },
-        "pages": {
-          "title": "Pages",
-          "type": "integer"
-        }
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "items": {
+      "items": {
+        "$ref": "#/$defs/McpOAuthClient"
       },
-      "required": [
-        "items",
-        "total",
-        "page",
-        "page_size",
-        "pages"
-      ],
-      "title": "McpOAuthClientPage",
-      "type": "object"
+      "title": "Items",
+      "type": "array"
+    },
+    "total": {
+      "title": "Total",
+      "type": "integer"
+    },
+    "page": {
+      "title": "Page",
+      "type": "integer"
+    },
+    "page_size": {
+      "title": "Page Size",
+      "type": "integer"
+    },
+    "pages": {
+      "title": "Pages",
+      "type": "integer"
     }
-    ```
+  },
+  "required": [
+    "items",
+    "total",
+    "page",
+    "page_size",
+    "pages"
+  ],
+  "title": "McpOAuthClientPage",
+  "type": "object"
+}
+```

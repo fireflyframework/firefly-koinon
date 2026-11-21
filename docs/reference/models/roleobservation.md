@@ -33,82 +33,79 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"passed"`, `"failed"`, `"unknown"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "configured": {
-          "title": "Configured",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "configured": {
+      "title": "Configured",
+      "type": "boolean"
+    },
+    "available": {
+      "anyOf": [
+        {
           "type": "boolean"
         },
-        "available": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Available"
-        },
-        "status": {
-          "enum": [
-            "passed",
-            "failed",
-            "unknown"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "observed_at": {
-          "title": "Observed At",
-          "type": "string"
-        },
-        "reason": {
-          "title": "Reason",
-          "type": "string"
-        },
-        "superuser": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Superuser"
-        },
-        "bypass_rls": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Bypass Rls"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "configured",
-        "available",
-        "status",
-        "observed_at",
-        "reason"
       ],
-      "title": "RoleObservation",
-      "type": "object"
+      "title": "Available"
+    },
+    "status": {
+      "enum": [
+        "passed",
+        "failed",
+        "unknown"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "observed_at": {
+      "title": "Observed At",
+      "type": "string"
+    },
+    "reason": {
+      "title": "Reason",
+      "type": "string"
+    },
+    "superuser": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Superuser"
+    },
+    "bypass_rls": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Bypass Rls"
     }
-    ```
+  },
+  "required": [
+    "configured",
+    "available",
+    "status",
+    "observed_at",
+    "reason"
+  ],
+  "title": "RoleObservation",
+  "type": "object"
+}
+```

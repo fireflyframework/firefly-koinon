@@ -44,46 +44,43 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Format: `"password"`
 - Write only: `true`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "challenge_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Challenge Id",
-          "type": "string"
-        },
-        "state": {
-          "format": "password",
-          "maxLength": 4096,
-          "minLength": 1,
-          "title": "State",
-          "type": "string",
-          "writeOnly": true
-        },
-        "code": {
-          "format": "password",
-          "maxLength": 16384,
-          "minLength": 1,
-          "title": "Code",
-          "type": "string",
-          "writeOnly": true
-        }
-      },
-      "required": [
-        "challenge_id",
-        "state",
-        "code"
-      ],
-      "title": "SourceAuthorizationCompletion",
-      "type": "object"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "challenge_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Challenge Id",
+      "type": "string"
+    },
+    "state": {
+      "format": "password",
+      "maxLength": 4096,
+      "minLength": 1,
+      "title": "State",
+      "type": "string",
+      "writeOnly": true
+    },
+    "code": {
+      "format": "password",
+      "maxLength": 16384,
+      "minLength": 1,
+      "title": "Code",
+      "type": "string",
+      "writeOnly": true
     }
-    ```
+  },
+  "required": [
+    "challenge_id",
+    "state",
+    "code"
+  ],
+  "title": "SourceAuthorizationCompletion",
+  "type": "object"
+}
+```

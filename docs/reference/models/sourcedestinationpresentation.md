@@ -27,30 +27,27 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Maximum items: `256`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "segments": {
-          "items": {
-            "$ref": "#/$defs/SourceDestinationSegment"
-          },
-          "maxItems": 256,
-          "title": "Segments",
-          "type": "array"
-        }
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "segments": {
+      "items": {
+        "$ref": "#/$defs/SourceDestinationSegment"
       },
-      "required": [
-        "segments"
-      ],
-      "title": "SourceDestinationPresentation",
-      "type": "object"
+      "maxItems": 256,
+      "title": "Segments",
+      "type": "array"
     }
-    ```
+  },
+  "required": [
+    "segments"
+  ],
+  "title": "SourceDestinationPresentation",
+  "type": "object"
+}
+```

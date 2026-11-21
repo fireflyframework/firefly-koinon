@@ -29,58 +29,56 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "sheet_or_json_path": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Sheet Or Json Path"
-        },
-        "id": {
-          "title": "Id",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "sheet_or_json_path": {
+      "anyOf": [
+        {
           "type": "string"
         },
-        "name": {
-          "title": "Name",
-          "type": "string"
-        },
-        "snapshot_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Snapshot Id"
-        },
-        "columns": {
-          "items": {
-            "$ref": "#/$defs/Column"
-          },
-          "title": "Columns",
-          "type": "array"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "id",
-        "name",
-        "columns"
       ],
-      "title": "SchemaTable",
-      "type": "object"
+      "default": null,
+      "title": "Sheet Or Json Path"
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "snapshot_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Snapshot Id"
+    },
+    "columns": {
+      "items": {
+        "$ref": "#/$defs/Column"
+      },
+      "title": "Columns",
+      "type": "array"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "name",
+    "columns"
+  ],
+  "title": "SchemaTable",
+  "type": "object"
+}
+```

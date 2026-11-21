@@ -21,7 +21,13 @@ public record SourceRunOutput(
     @JsonProperty("created_at") Instant createdAt,
     @JsonProperty("finished_at") Instant finishedAt,
     @JsonProperty("can_cancel") Boolean canCancel,
-    @JsonProperty("can_retry") Boolean canRetry
+    @JsonProperty("can_retry") Boolean canRetry,
+    @JsonProperty("trigger_kind") SourceRunOutputTriggerKind triggerKind,
+    @JsonProperty("updated_at") Instant updatedAt,
+    @JsonProperty("completion_outcome") SourceCompletionFactOutcome completionOutcome,
+    @JsonProperty("source_checked_at") Instant sourceCheckedAt,
+    @JsonProperty("retry_not_before") Instant retryNotBefore,
+    @JsonProperty("outcomes") SourceRunOutcomes outcomes
 ) {
     public SourceRunOutput {
         counters=counters==null?null:Map.copyOf(counters);

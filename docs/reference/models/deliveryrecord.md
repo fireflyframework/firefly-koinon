@@ -61,162 +61,159 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - anyOf branch 1 (`string`): Format: `"date-time"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "title": "Id",
-          "type": "string"
-        },
-        "kind": {
-          "enum": [
-            "invitation",
-            "access_granted",
-            "role_changed",
-            "access_removed",
-            "security",
-            "welcome",
-            "digest"
-          ],
-          "title": "Kind",
-          "type": "string"
-        },
-        "channel": {
-          "const": "email",
-          "default": "email",
-          "title": "Channel",
-          "type": "string"
-        },
-        "invitation_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Invitation Id"
-        },
-        "membership_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Membership Id"
-        },
-        "recipient_display": {
-          "title": "Recipient Display",
-          "type": "string"
-        },
-        "scope_name": {
-          "title": "Scope Name",
-          "type": "string"
-        },
-        "status": {
-          "enum": [
-            "queued",
-            "sending",
-            "sent",
-            "delivered",
-            "deferred",
-            "failed",
-            "suppressed",
-            "cancelled",
-            "unknown"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "created_at": {
-          "format": "date-time",
-          "title": "Created At",
-          "type": "string"
-        },
-        "last_attempt_at": {
-          "anyOf": [
-            {
-              "format": "date-time",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Last Attempt At"
-        },
-        "next_attempt_at": {
-          "anyOf": [
-            {
-              "format": "date-time",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Next Attempt At"
-        },
-        "attempt_count": {
-          "title": "Attempt Count",
-          "type": "integer"
-        },
-        "failure_code": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Failure Code"
-        },
-        "safe_explanation": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Safe Explanation"
-        },
-        "can_retry": {
-          "title": "Can Retry",
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "id",
-        "kind",
-        "invitation_id",
-        "membership_id",
-        "recipient_display",
-        "scope_name",
-        "status",
-        "created_at",
-        "last_attempt_at",
-        "next_attempt_at",
-        "attempt_count",
-        "failure_code",
-        "safe_explanation",
-        "can_retry"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "invitation",
+        "access_granted",
+        "role_changed",
+        "access_removed",
+        "security",
+        "welcome",
+        "digest"
       ],
-      "title": "DeliveryRecord",
-      "type": "object"
+      "title": "Kind",
+      "type": "string"
+    },
+    "channel": {
+      "const": "email",
+      "default": "email",
+      "title": "Channel",
+      "type": "string"
+    },
+    "invitation_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Invitation Id"
+    },
+    "membership_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Membership Id"
+    },
+    "recipient_display": {
+      "title": "Recipient Display",
+      "type": "string"
+    },
+    "scope_name": {
+      "title": "Scope Name",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "queued",
+        "sending",
+        "sent",
+        "delivered",
+        "deferred",
+        "failed",
+        "suppressed",
+        "cancelled",
+        "unknown"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "last_attempt_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Last Attempt At"
+    },
+    "next_attempt_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Next Attempt At"
+    },
+    "attempt_count": {
+      "title": "Attempt Count",
+      "type": "integer"
+    },
+    "failure_code": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Failure Code"
+    },
+    "safe_explanation": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Safe Explanation"
+    },
+    "can_retry": {
+      "title": "Can Retry",
+      "type": "boolean"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "kind",
+    "invitation_id",
+    "membership_id",
+    "recipient_display",
+    "scope_name",
+    "status",
+    "created_at",
+    "last_attempt_at",
+    "next_attempt_at",
+    "attempt_count",
+    "failure_code",
+    "safe_explanation",
+    "can_retry"
+  ],
+  "title": "DeliveryRecord",
+  "type": "object"
+}
+```

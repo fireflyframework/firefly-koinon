@@ -33,78 +33,75 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Additional properties: [`JsonValue`](jsonvalue.md)
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "framework_providers": {
-          "items": {
-            "$ref": "#/$defs/ProviderSupport"
-          },
-          "title": "Framework Providers",
-          "type": "array"
-        },
-        "model_options_schema": {
-          "additionalProperties": {
-            "$ref": "#/$defs/JsonValue"
-          },
-          "title": "Model Options Schema",
-          "type": "object"
-        },
-        "deployment": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/DeploymentConfiguration"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "providers": {
-          "items": {
-            "$ref": "#/$defs/ModelProvider"
-          },
-          "title": "Providers",
-          "type": "array"
-        },
-        "provider_types": {
-          "items": {
-            "$ref": "#/$defs/ProviderType"
-          },
-          "title": "Provider Types",
-          "type": "array"
-        },
-        "connections": {
-          "items": {
-            "$ref": "#/$defs/ModelConnection"
-          },
-          "title": "Connections",
-          "type": "array"
-        },
-        "checks": {
-          "items": {
-            "$ref": "#/$defs/SetupCheck"
-          },
-          "title": "Checks",
-          "type": "array"
-        }
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "framework_providers": {
+      "items": {
+        "$ref": "#/$defs/ProviderSupport"
       },
-      "required": [
-        "providers",
-        "provider_types",
-        "connections",
-        "checks"
-      ],
-      "title": "Configuration",
+      "title": "Framework Providers",
+      "type": "array"
+    },
+    "model_options_schema": {
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      },
+      "title": "Model Options Schema",
       "type": "object"
+    },
+    "deployment": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DeploymentConfiguration"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "providers": {
+      "items": {
+        "$ref": "#/$defs/ModelProvider"
+      },
+      "title": "Providers",
+      "type": "array"
+    },
+    "provider_types": {
+      "items": {
+        "$ref": "#/$defs/ProviderType"
+      },
+      "title": "Provider Types",
+      "type": "array"
+    },
+    "connections": {
+      "items": {
+        "$ref": "#/$defs/ModelConnection"
+      },
+      "title": "Connections",
+      "type": "array"
+    },
+    "checks": {
+      "items": {
+        "$ref": "#/$defs/SetupCheck"
+      },
+      "title": "Checks",
+      "type": "array"
     }
-    ```
+  },
+  "required": [
+    "providers",
+    "provider_types",
+    "connections",
+    "checks"
+  ],
+  "title": "Configuration",
+  "type": "object"
+}
+```

@@ -85,202 +85,199 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Maximum items: `5`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "name_source": {
-          "default": "personal",
-          "enum": [
-            "organization",
-            "personal"
-          ],
-          "title": "Name Source",
-          "type": "string"
-        },
-        "avatar_source": {
-          "default": "personal",
-          "enum": [
-            "organization",
-            "personal"
-          ],
-          "title": "Avatar Source",
-          "type": "string"
-        },
-        "provider_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Provider Id"
-        },
-        "provider_name": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Provider Name"
-        },
-        "status": {
-          "default": "not_configured",
-          "enum": [
-            "not_configured",
-            "not_bound",
-            "queued",
-            "running",
-            "current",
-            "stale",
-            "unavailable",
-            "conflict"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "last_synced_at": {
-          "anyOf": [
-            {
-              "format": "date-time",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Last Synced At"
-        },
-        "corporate_department": {
-          "anyOf": [
-            {
-              "maxLength": 160,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Corporate Department"
-        },
-        "tenant_id": {
-          "title": "Tenant Id",
-          "type": "string"
-        },
-        "profile_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Profile Id"
-        },
-        "revision": {
-          "default": 0,
-          "maximum": 2147483647,
-          "minimum": 0,
-          "title": "Revision",
-          "type": "integer"
-        },
-        "name_mode": {
-          "default": "organization",
-          "enum": [
-            "organization",
-            "personal"
-          ],
-          "title": "Name Mode",
-          "type": "string"
-        },
-        "avatar_mode": {
-          "default": "organization",
-          "enum": [
-            "organization",
-            "personal"
-          ],
-          "title": "Avatar Mode",
-          "type": "string"
-        },
-        "allow_personal_overrides": {
-          "default": true,
-          "title": "Allow Personal Overrides",
-          "type": "boolean"
-        },
-        "display_name": {
-          "default": "",
-          "maxLength": 256,
-          "title": "Display Name",
-          "type": "string"
-        },
-        "avatar_url": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Avatar Url"
-        },
-        "avatar_version": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Avatar Version"
-        },
-        "last_attempt_at": {
-          "anyOf": [
-            {
-              "format": "date-time",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Last Attempt At"
-        },
-        "fields": {
-          "items": {
-            "$ref": "#/$defs/CorporateProfileFieldObservation"
-          },
-          "maxItems": 5,
-          "title": "Fields",
-          "type": "array"
-        }
-      },
-      "required": [
-        "tenant_id"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "name_source": {
+      "default": "personal",
+      "enum": [
+        "organization",
+        "personal"
       ],
-      "title": "OrganizationPresentation",
-      "type": "object"
+      "title": "Name Source",
+      "type": "string"
+    },
+    "avatar_source": {
+      "default": "personal",
+      "enum": [
+        "organization",
+        "personal"
+      ],
+      "title": "Avatar Source",
+      "type": "string"
+    },
+    "provider_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Provider Id"
+    },
+    "provider_name": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Provider Name"
+    },
+    "status": {
+      "default": "not_configured",
+      "enum": [
+        "not_configured",
+        "not_bound",
+        "queued",
+        "running",
+        "current",
+        "stale",
+        "unavailable",
+        "conflict"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "last_synced_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Last Synced At"
+    },
+    "corporate_department": {
+      "anyOf": [
+        {
+          "maxLength": 160,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Corporate Department"
+    },
+    "tenant_id": {
+      "title": "Tenant Id",
+      "type": "string"
+    },
+    "profile_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Profile Id"
+    },
+    "revision": {
+      "default": 0,
+      "maximum": 2147483647,
+      "minimum": 0,
+      "title": "Revision",
+      "type": "integer"
+    },
+    "name_mode": {
+      "default": "organization",
+      "enum": [
+        "organization",
+        "personal"
+      ],
+      "title": "Name Mode",
+      "type": "string"
+    },
+    "avatar_mode": {
+      "default": "organization",
+      "enum": [
+        "organization",
+        "personal"
+      ],
+      "title": "Avatar Mode",
+      "type": "string"
+    },
+    "allow_personal_overrides": {
+      "default": true,
+      "title": "Allow Personal Overrides",
+      "type": "boolean"
+    },
+    "display_name": {
+      "default": "",
+      "maxLength": 256,
+      "title": "Display Name",
+      "type": "string"
+    },
+    "avatar_url": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Avatar Url"
+    },
+    "avatar_version": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Avatar Version"
+    },
+    "last_attempt_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Last Attempt At"
+    },
+    "fields": {
+      "items": {
+        "$ref": "#/$defs/CorporateProfileFieldObservation"
+      },
+      "maxItems": 5,
+      "title": "Fields",
+      "type": "array"
     }
-    ```
+  },
+  "required": [
+    "tenant_id"
+  ],
+  "title": "OrganizationPresentation",
+  "type": "object"
+}
+```

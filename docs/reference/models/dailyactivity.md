@@ -29,35 +29,32 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Pattern: `"^\\d{4}-\\d{2}-\\d{2}$"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "local_date": {
-          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-          "title": "Local Date",
-          "type": "string"
-        },
-        "knowledge": {
-          "$ref": "#/$defs/KnowledgeActivityCounts"
-        },
-        "mcp_tool_calls": {
-          "$ref": "#/$defs/ObservedCount"
-        }
-      },
-      "required": [
-        "local_date",
-        "knowledge",
-        "mcp_tool_calls"
-      ],
-      "title": "DailyActivity",
-      "type": "object"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "local_date": {
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "title": "Local Date",
+      "type": "string"
+    },
+    "knowledge": {
+      "$ref": "#/$defs/KnowledgeActivityCounts"
+    },
+    "mcp_tool_calls": {
+      "$ref": "#/$defs/ObservedCount"
     }
-    ```
+  },
+  "required": [
+    "local_date",
+    "knowledge",
+    "mcp_tool_calls"
+  ],
+  "title": "DailyActivity",
+  "type": "object"
+}
+```

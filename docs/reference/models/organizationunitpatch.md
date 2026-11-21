@@ -45,73 +45,70 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - anyOf branch 1 (`string`): Minimum length: `1`
 - anyOf branch 1 (`string`): Maximum length: `64`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "expected_revision": {
-          "maximum": 2147483646,
-          "minimum": 1,
-          "title": "Expected Revision",
-          "type": "integer"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "expected_revision": {
+      "maximum": 2147483646,
+      "minimum": 1,
+      "title": "Expected Revision",
+      "type": "integer"
+    },
+    "name": {
+      "anyOf": [
+        {
+          "maxLength": 160,
+          "minLength": 1,
+          "type": "string"
         },
-        "name": {
-          "anyOf": [
-            {
-              "maxLength": 160,
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Name"
-        },
-        "kind": {
-          "anyOf": [
-            {
-              "enum": [
-                "division",
-                "department",
-                "team"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Kind"
-        },
-        "parent_id": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Parent Id"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "expected_revision"
       ],
-      "title": "OrganizationUnitPatch",
-      "type": "object"
+      "default": null,
+      "title": "Name"
+    },
+    "kind": {
+      "anyOf": [
+        {
+          "enum": [
+            "division",
+            "department",
+            "team"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Kind"
+    },
+    "parent_id": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Parent Id"
     }
-    ```
+  },
+  "required": [
+    "expected_revision"
+  ],
+  "title": "OrganizationUnitPatch",
+  "type": "object"
+}
+```

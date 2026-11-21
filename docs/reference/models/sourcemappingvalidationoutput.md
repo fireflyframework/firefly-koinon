@@ -52,132 +52,129 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - anyOf branch 1 (`string`): Allowed values: `"SOURCE_NAME_COLLISION"`, `"SOURCE_DESTINATION_COLLISION"`, `"SOURCE_LOCAL_EDIT"`, `"SOURCE_CHANGED"`, `"SOURCE_AUTHORITY_CHANGED"`, `"SOURCE_SCAN_LIMIT_EXCEEDED"`, `"SOURCE_VALIDATION_CAPACITY"`, `"SOURCE_UNAVAILABLE"`, `"SOURCE_VALIDATION_REFRESH_REQUIRED"`, `"SOURCE_INVALID_SELECTION"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "validation_id": {
-          "format": "uuid",
-          "title": "Validation Id",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "validation_id": {
+      "format": "uuid",
+      "title": "Validation Id",
+      "type": "string"
+    },
+    "revision": {
+      "title": "Revision",
+      "type": "integer"
+    },
+    "state": {
+      "enum": [
+        "scanning",
+        "verifying",
+        "checking_changes",
+        "complete",
+        "blocked",
+        "stale",
+        "cleaning",
+        "abandoned",
+        "expired"
+      ],
+      "title": "State",
+      "type": "string"
+    },
+    "expires_at": {
+      "format": "date-time",
+      "title": "Expires At",
+      "type": "string"
+    },
+    "continuation_token": {
+      "anyOf": [
+        {
           "type": "string"
         },
-        "revision": {
-          "title": "Revision",
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Continuation Token"
+    },
+    "enumeration_complete": {
+      "title": "Enumeration Complete",
+      "type": "boolean"
+    },
+    "observed_count": {
+      "anyOf": [
+        {
           "type": "integer"
         },
-        "state": {
-          "enum": [
-            "scanning",
-            "verifying",
-            "checking_changes",
-            "complete",
-            "blocked",
-            "stale",
-            "cleaning",
-            "abandoned",
-            "expired"
-          ],
-          "title": "State",
-          "type": "string"
-        },
-        "expires_at": {
-          "format": "date-time",
-          "title": "Expires At",
-          "type": "string"
-        },
-        "continuation_token": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Continuation Token"
-        },
-        "enumeration_complete": {
-          "title": "Enumeration Complete",
-          "type": "boolean"
-        },
-        "observed_count": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Observed Count"
-        },
-        "total": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Total"
-        },
-        "manifest_sha256": {
-          "anyOf": [
-            {
-              "pattern": "^[a-f0-9]{64}$",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Manifest Sha256"
-        },
-        "reason_code": {
-          "anyOf": [
-            {
-              "enum": [
-                "SOURCE_NAME_COLLISION",
-                "SOURCE_DESTINATION_COLLISION",
-                "SOURCE_LOCAL_EDIT",
-                "SOURCE_CHANGED",
-                "SOURCE_AUTHORITY_CHANGED",
-                "SOURCE_SCAN_LIMIT_EXCEEDED",
-                "SOURCE_VALIDATION_CAPACITY",
-                "SOURCE_UNAVAILABLE",
-                "SOURCE_VALIDATION_REFRESH_REQUIRED",
-                "SOURCE_INVALID_SELECTION"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Reason Code"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "validation_id",
-        "revision",
-        "state",
-        "expires_at",
-        "enumeration_complete"
       ],
-      "title": "SourceMappingValidationOutput",
-      "type": "object"
+      "default": null,
+      "title": "Observed Count"
+    },
+    "total": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Total"
+    },
+    "manifest_sha256": {
+      "anyOf": [
+        {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Manifest Sha256"
+    },
+    "reason_code": {
+      "anyOf": [
+        {
+          "enum": [
+            "SOURCE_NAME_COLLISION",
+            "SOURCE_DESTINATION_COLLISION",
+            "SOURCE_LOCAL_EDIT",
+            "SOURCE_CHANGED",
+            "SOURCE_AUTHORITY_CHANGED",
+            "SOURCE_SCAN_LIMIT_EXCEEDED",
+            "SOURCE_VALIDATION_CAPACITY",
+            "SOURCE_UNAVAILABLE",
+            "SOURCE_VALIDATION_REFRESH_REQUIRED",
+            "SOURCE_INVALID_SELECTION"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reason Code"
     }
-    ```
+  },
+  "required": [
+    "validation_id",
+    "revision",
+    "state",
+    "expires_at",
+    "enumeration_complete"
+  ],
+  "title": "SourceMappingValidationOutput",
+  "type": "object"
+}
+```

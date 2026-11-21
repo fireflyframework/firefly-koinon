@@ -55,70 +55,67 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Pattern: `"^[a-f0-9]{64}$"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "filename": {
-          "maxLength": 255,
-          "minLength": 1,
-          "title": "Filename",
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "filename": {
+      "maxLength": 255,
+      "minLength": 1,
+      "title": "Filename",
+      "type": "string"
+    },
+    "content_type": {
+      "anyOf": [
+        {
+          "maxLength": 128,
           "type": "string"
         },
-        "content_type": {
-          "anyOf": [
-            {
-              "maxLength": 128,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Content Type"
-        },
-        "mode": {
-          "enum": [
-            "document",
-            "dataset"
-          ],
-          "title": "Mode",
-          "type": "string"
-        },
-        "destination_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Destination Id",
-          "type": "string"
-        },
-        "size_bytes": {
-          "maximum": 134217728,
-          "minimum": 1,
-          "title": "Size Bytes",
-          "type": "integer"
-        },
-        "sha256": {
-          "pattern": "^[a-f0-9]{64}$",
-          "title": "Sha256",
-          "type": "string"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "filename",
-        "mode",
-        "destination_id",
-        "size_bytes",
-        "sha256"
       ],
-      "title": "ExternalFileReviewInput",
-      "type": "object"
+      "default": null,
+      "title": "Content Type"
+    },
+    "mode": {
+      "enum": [
+        "document",
+        "dataset"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "destination_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Destination Id",
+      "type": "string"
+    },
+    "size_bytes": {
+      "maximum": 134217728,
+      "minimum": 1,
+      "title": "Size Bytes",
+      "type": "integer"
+    },
+    "sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Sha256",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "filename",
+    "mode",
+    "destination_id",
+    "size_bytes",
+    "sha256"
+  ],
+  "title": "ExternalFileReviewInput",
+  "type": "object"
+}
+```

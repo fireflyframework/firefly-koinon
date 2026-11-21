@@ -43,71 +43,68 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Maximum items: `5`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "tenant_id": {
-          "title": "Tenant Id",
-          "type": "string"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "tenant_id": {
+      "title": "Tenant Id",
+      "type": "string"
+    },
+    "provider_id": {
+      "title": "Provider Id",
+      "type": "string"
+    },
+    "revision": {
+      "default": 0,
+      "maximum": 2147483647,
+      "minimum": 0,
+      "title": "Revision",
+      "type": "integer"
+    },
+    "enabled": {
+      "default": false,
+      "title": "Enabled",
+      "type": "boolean"
+    },
+    "fields": {
+      "$ref": "#/$defs/OrganizationProfileFields"
+    },
+    "source": {
+      "const": "verified_claims",
+      "default": "verified_claims",
+      "title": "Source",
+      "type": "string"
+    },
+    "profile_sync": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CorporateProfileSyncPolicy"
         },
-        "provider_id": {
-          "title": "Provider Id",
-          "type": "string"
-        },
-        "revision": {
-          "default": 0,
-          "maximum": 2147483647,
-          "minimum": 0,
-          "title": "Revision",
-          "type": "integer"
-        },
-        "enabled": {
-          "default": false,
-          "title": "Enabled",
-          "type": "boolean"
-        },
-        "fields": {
-          "$ref": "#/$defs/OrganizationProfileFields"
-        },
-        "source": {
-          "const": "verified_claims",
-          "default": "verified_claims",
-          "title": "Source",
-          "type": "string"
-        },
-        "profile_sync": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/CorporateProfileSyncPolicy"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "profile_capabilities": {
-          "items": {
-            "$ref": "#/$defs/CorporateProfileFieldCapability"
-          },
-          "maxItems": 5,
-          "title": "Profile Capabilities",
-          "type": "array"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "tenant_id",
-        "provider_id"
       ],
-      "title": "OrganizationProfileMapping",
-      "type": "object"
+      "default": null
+    },
+    "profile_capabilities": {
+      "items": {
+        "$ref": "#/$defs/CorporateProfileFieldCapability"
+      },
+      "maxItems": 5,
+      "title": "Profile Capabilities",
+      "type": "array"
     }
-    ```
+  },
+  "required": [
+    "tenant_id",
+    "provider_id"
+  ],
+  "title": "OrganizationProfileMapping",
+  "type": "object"
+}
+```

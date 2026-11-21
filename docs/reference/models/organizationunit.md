@@ -44,95 +44,92 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Minimum: `1`
 - Maximum: `2147483647`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "title": "Id",
-          "type": "string"
-        },
-        "name": {
-          "title": "Name",
-          "type": "string"
-        },
-        "kind": {
-          "enum": [
-            "division",
-            "department",
-            "team"
-          ],
-          "title": "Kind",
-          "type": "string"
-        },
-        "updated_at": {
-          "anyOf": [
-            {
-              "format": "date-time",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Updated At"
-        },
-        "tenant_id": {
-          "title": "Tenant Id",
-          "type": "string"
-        },
-        "parent_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Parent Id"
-        },
-        "revision": {
-          "maximum": 2147483647,
-          "minimum": 1,
-          "title": "Revision",
-          "type": "integer"
-        },
-        "provider_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Provider Id"
-        },
-        "has_children": {
-          "default": false,
-          "title": "Has Children",
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "id",
-        "name",
-        "kind",
-        "tenant_id",
-        "revision"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "division",
+        "department",
+        "team"
       ],
-      "title": "OrganizationUnit",
-      "type": "object"
+      "title": "Kind",
+      "type": "string"
+    },
+    "updated_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Updated At"
+    },
+    "tenant_id": {
+      "title": "Tenant Id",
+      "type": "string"
+    },
+    "parent_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Parent Id"
+    },
+    "revision": {
+      "maximum": 2147483647,
+      "minimum": 1,
+      "title": "Revision",
+      "type": "integer"
+    },
+    "provider_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Provider Id"
+    },
+    "has_children": {
+      "default": false,
+      "title": "Has Children",
+      "type": "boolean"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "name",
+    "kind",
+    "tenant_id",
+    "revision"
+  ],
+  "title": "OrganizationUnit",
+  "type": "object"
+}
+```

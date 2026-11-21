@@ -38,40 +38,37 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Minimum length: `43`
 - Maximum length: `43`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "expected_revision": {
-          "minimum": 1,
-          "title": "Expected Revision",
-          "type": "integer"
-        },
-        "authorization_digest": {
-          "pattern": "^[a-f0-9]{64}$",
-          "title": "Authorization Digest",
-          "type": "string"
-        },
-        "nonce": {
-          "maxLength": 43,
-          "minLength": 43,
-          "title": "Nonce",
-          "type": "string"
-        }
-      },
-      "required": [
-        "expected_revision",
-        "authorization_digest",
-        "nonce"
-      ],
-      "title": "ExternalReviewDecision",
-      "type": "object"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "expected_revision": {
+      "minimum": 1,
+      "title": "Expected Revision",
+      "type": "integer"
+    },
+    "authorization_digest": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Authorization Digest",
+      "type": "string"
+    },
+    "nonce": {
+      "maxLength": 43,
+      "minLength": 43,
+      "title": "Nonce",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "expected_revision",
+    "authorization_digest",
+    "nonce"
+  ],
+  "title": "ExternalReviewDecision",
+  "type": "object"
+}
+```

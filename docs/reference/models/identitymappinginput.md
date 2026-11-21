@@ -44,71 +44,68 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - anyOf branch 1 (`integer`): Minimum: `1`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "group_id": {
-          "maxLength": 256,
-          "minLength": 1,
-          "title": "Group Id",
-          "type": "string"
-        },
-        "role": {
-          "enum": [
-            "viewer",
-            "analyst",
-            "editor",
-            "operator",
-            "admin"
-          ],
-          "title": "Role",
-          "type": "string"
-        },
-        "workspace_id": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Workspace Id"
-        },
-        "enabled": {
-          "default": true,
-          "title": "Enabled",
-          "type": "boolean"
-        },
-        "expected_revision": {
-          "anyOf": [
-            {
-              "minimum": 1,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Expected Revision"
-        }
-      },
-      "required": [
-        "group_id",
-        "role"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "group_id": {
+      "maxLength": 256,
+      "minLength": 1,
+      "title": "Group Id",
+      "type": "string"
+    },
+    "role": {
+      "enum": [
+        "viewer",
+        "analyst",
+        "editor",
+        "operator",
+        "admin"
       ],
-      "title": "IdentityMappingInput",
-      "type": "object"
+      "title": "Role",
+      "type": "string"
+    },
+    "workspace_id": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Workspace Id"
+    },
+    "enabled": {
+      "default": true,
+      "title": "Enabled",
+      "type": "boolean"
+    },
+    "expected_revision": {
+      "anyOf": [
+        {
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Expected Revision"
     }
-    ```
+  },
+  "required": [
+    "group_id",
+    "role"
+  ],
+  "title": "IdentityMappingInput",
+  "type": "object"
+}
+```

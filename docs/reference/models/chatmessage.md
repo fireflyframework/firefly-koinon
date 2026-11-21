@@ -45,157 +45,154 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"queued"`, `"running"`, `"completed"`, `"failed"`, `"cancelled"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "tool_activities": {
-          "anyOf": [
-            {
-              "items": {
-                "$ref": "#/$defs/ToolActivity"
-              },
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Tool Activities"
-        },
-        "tool_activity_count": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Tool Activity Count"
-        },
-        "tool_activity_has_more": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Tool Activity Has More"
-        },
-        "attachments": {
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "tool_activities": {
+      "anyOf": [
+        {
           "items": {
-            "$ref": "#/$defs/AttachmentHistorySummary"
+            "$ref": "#/$defs/ToolActivity"
           },
-          "title": "Attachments",
           "type": "array"
         },
-        "answer_policy": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/AnswerPolicy"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "presentation": {
-          "$ref": "#/$defs/Presentation"
-        },
-        "event_cursor": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Event Cursor"
-        },
-        "id": {
-          "title": "Id",
-          "type": "string"
-        },
-        "run_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Run Id"
-        },
-        "role": {
-          "enum": [
-            "user",
-            "assistant"
-          ],
-          "title": "Role",
-          "type": "string"
-        },
-        "text": {
-          "title": "Text",
-          "type": "string"
-        },
-        "status": {
-          "enum": [
-            "queued",
-            "running",
-            "completed",
-            "failed",
-            "cancelled"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "citations": {
-          "items": {
-            "$ref": "#/$defs/Citation"
-          },
-          "title": "Citations",
-          "type": "array"
-        },
-        "artifacts": {
-          "items": {
-            "$ref": "#/$defs/OpenUIArtifact"
-          },
-          "title": "Artifacts",
-          "type": "array"
-        },
-        "created_at": {
-          "title": "Created At",
-          "type": "string"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "id",
-        "role",
-        "text",
-        "status",
-        "citations",
-        "artifacts",
-        "created_at"
       ],
-      "title": "ChatMessage",
-      "type": "object"
+      "default": null,
+      "title": "Tool Activities"
+    },
+    "tool_activity_count": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Tool Activity Count"
+    },
+    "tool_activity_has_more": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Tool Activity Has More"
+    },
+    "attachments": {
+      "items": {
+        "$ref": "#/$defs/AttachmentHistorySummary"
+      },
+      "title": "Attachments",
+      "type": "array"
+    },
+    "answer_policy": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AnswerPolicy"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "presentation": {
+      "$ref": "#/$defs/Presentation"
+    },
+    "event_cursor": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Event Cursor"
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "run_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Run Id"
+    },
+    "role": {
+      "enum": [
+        "user",
+        "assistant"
+      ],
+      "title": "Role",
+      "type": "string"
+    },
+    "text": {
+      "title": "Text",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "queued",
+        "running",
+        "completed",
+        "failed",
+        "cancelled"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "citations": {
+      "items": {
+        "$ref": "#/$defs/Citation"
+      },
+      "title": "Citations",
+      "type": "array"
+    },
+    "artifacts": {
+      "items": {
+        "$ref": "#/$defs/OpenUIArtifact"
+      },
+      "title": "Artifacts",
+      "type": "array"
+    },
+    "created_at": {
+      "title": "Created At",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "role",
+    "text",
+    "status",
+    "citations",
+    "artifacts",
+    "created_at"
+  ],
+  "title": "ChatMessage",
+  "type": "object"
+}
+```

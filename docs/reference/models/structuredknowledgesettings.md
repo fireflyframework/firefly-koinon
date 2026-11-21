@@ -64,70 +64,67 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Minimum: `0`
 - Maximum: `1`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "top_k_schema": {
-          "maximum": 100,
-          "minimum": 1,
-          "title": "Top K Schema",
-          "type": "integer"
-        },
-        "top_k_examples": {
-          "maximum": 50,
-          "minimum": 0,
-          "title": "Top K Examples",
-          "type": "integer"
-        },
-        "top_k_metrics": {
-          "maximum": 50,
-          "minimum": 0,
-          "title": "Top K Metrics",
-          "type": "integer"
-        },
-        "rrf_k": {
-          "maximum": 1000,
-          "minimum": 1,
-          "title": "Rrf K",
-          "type": "integer"
-        },
-        "generation_candidates": {
-          "maximum": 8,
-          "minimum": 1,
-          "title": "Generation Candidates",
-          "type": "integer"
-        },
-        "max_refine_retries": {
-          "maximum": 8,
-          "minimum": 0,
-          "title": "Max Refine Retries",
-          "type": "integer"
-        },
-        "grounding_min_confidence": {
-          "maximum": 1,
-          "minimum": 0,
-          "title": "Grounding Min Confidence",
-          "type": "number"
-        }
-      },
-      "required": [
-        "top_k_schema",
-        "top_k_examples",
-        "top_k_metrics",
-        "rrf_k",
-        "generation_candidates",
-        "max_refine_retries",
-        "grounding_min_confidence"
-      ],
-      "title": "StructuredKnowledgeSettings",
-      "type": "object"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "top_k_schema": {
+      "maximum": 100,
+      "minimum": 1,
+      "title": "Top K Schema",
+      "type": "integer"
+    },
+    "top_k_examples": {
+      "maximum": 50,
+      "minimum": 0,
+      "title": "Top K Examples",
+      "type": "integer"
+    },
+    "top_k_metrics": {
+      "maximum": 50,
+      "minimum": 0,
+      "title": "Top K Metrics",
+      "type": "integer"
+    },
+    "rrf_k": {
+      "maximum": 1000,
+      "minimum": 1,
+      "title": "Rrf K",
+      "type": "integer"
+    },
+    "generation_candidates": {
+      "maximum": 8,
+      "minimum": 1,
+      "title": "Generation Candidates",
+      "type": "integer"
+    },
+    "max_refine_retries": {
+      "maximum": 8,
+      "minimum": 0,
+      "title": "Max Refine Retries",
+      "type": "integer"
+    },
+    "grounding_min_confidence": {
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Grounding Min Confidence",
+      "type": "number"
     }
-    ```
+  },
+  "required": [
+    "top_k_schema",
+    "top_k_examples",
+    "top_k_metrics",
+    "rrf_k",
+    "generation_candidates",
+    "max_refine_retries",
+    "grounding_min_confidence"
+  ],
+  "title": "StructuredKnowledgeSettings",
+  "type": "object"
+}
+```

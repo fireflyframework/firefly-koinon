@@ -48,73 +48,70 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Maximum items: `367`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "tenant_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Tenant Id",
-          "type": "string"
-        },
-        "audience": {
-          "enum": [
-            "personal",
-            "organization_administrators"
-          ],
-          "title": "Audience",
-          "type": "string"
-        },
-        "window": {
-          "$ref": "#/$defs/ActivityWindow"
-        },
-        "coverage": {
-          "$ref": "#/$defs/ActivityCoverage"
-        },
-        "knowledge": {
-          "$ref": "#/$defs/KnowledgeActivityCounts"
-        },
-        "top_projects": {
-          "items": {
-            "$ref": "#/$defs/ProjectActivity"
-          },
-          "maxItems": 10,
-          "title": "Top Projects",
-          "type": "array"
-        },
-        "daily_activity": {
-          "items": {
-            "$ref": "#/$defs/DailyActivity"
-          },
-          "maxItems": 367,
-          "title": "Daily Activity",
-          "type": "array"
-        },
-        "mcp": {
-          "$ref": "#/$defs/McpActivityCounts"
-        },
-        "models": {
-          "$ref": "#/$defs/ModelActivityCounts"
-        }
-      },
-      "required": [
-        "tenant_id",
-        "audience",
-        "window",
-        "coverage",
-        "knowledge",
-        "mcp",
-        "models"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "tenant_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Tenant Id",
+      "type": "string"
+    },
+    "audience": {
+      "enum": [
+        "personal",
+        "organization_administrators"
       ],
-      "title": "ActivitySummary",
-      "type": "object"
+      "title": "Audience",
+      "type": "string"
+    },
+    "window": {
+      "$ref": "#/$defs/ActivityWindow"
+    },
+    "coverage": {
+      "$ref": "#/$defs/ActivityCoverage"
+    },
+    "knowledge": {
+      "$ref": "#/$defs/KnowledgeActivityCounts"
+    },
+    "top_projects": {
+      "items": {
+        "$ref": "#/$defs/ProjectActivity"
+      },
+      "maxItems": 10,
+      "title": "Top Projects",
+      "type": "array"
+    },
+    "daily_activity": {
+      "items": {
+        "$ref": "#/$defs/DailyActivity"
+      },
+      "maxItems": 367,
+      "title": "Daily Activity",
+      "type": "array"
+    },
+    "mcp": {
+      "$ref": "#/$defs/McpActivityCounts"
+    },
+    "models": {
+      "$ref": "#/$defs/ModelActivityCounts"
     }
-    ```
+  },
+  "required": [
+    "tenant_id",
+    "audience",
+    "window",
+    "coverage",
+    "knowledge",
+    "mcp",
+    "models"
+  ],
+  "title": "ActivitySummary",
+  "type": "object"
+}
+```

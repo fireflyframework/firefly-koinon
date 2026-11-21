@@ -46,126 +46,123 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Exact value: `true`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "delivery_id": {
-          "title": "Delivery Id",
-          "type": "string"
-        },
-        "generation": {
-          "title": "Generation",
-          "type": "integer"
-        },
-        "submission_status": {
-          "enum": [
-            "queued",
-            "sending",
-            "sent",
-            "delivered",
-            "deferred",
-            "failed",
-            "suppressed",
-            "cancelled",
-            "unknown"
-          ],
-          "title": "Submission Status",
-          "type": "string"
-        },
-        "attempt_count": {
-          "title": "Attempt Count",
-          "type": "integer"
-        },
-        "can_inspect": {
-          "title": "Can Inspect",
-          "type": "boolean"
-        },
-        "inspection_reason": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Inspection Reason"
-        },
-        "provider_binding_state": {
-          "enum": [
-            "verified",
-            "operator_verification_required",
-            "unavailable"
-          ],
-          "title": "Provider Binding State",
-          "type": "string"
-        },
-        "can_recover_welcome": {
-          "title": "Can Recover Welcome",
-          "type": "boolean"
-        },
-        "recovery_reason": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Recovery Reason"
-        },
-        "contact_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Contact Id"
-        },
-        "contact_revision": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Contact Revision"
-        },
-        "possible_original_late_arrival": {
-          "const": true,
-          "default": true,
-          "title": "Possible Original Late Arrival",
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "delivery_id",
-        "generation",
-        "submission_status",
-        "attempt_count",
-        "can_inspect",
-        "provider_binding_state",
-        "can_recover_welcome"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "delivery_id": {
+      "title": "Delivery Id",
+      "type": "string"
+    },
+    "generation": {
+      "title": "Generation",
+      "type": "integer"
+    },
+    "submission_status": {
+      "enum": [
+        "queued",
+        "sending",
+        "sent",
+        "delivered",
+        "deferred",
+        "failed",
+        "suppressed",
+        "cancelled",
+        "unknown"
       ],
-      "title": "DeliveryRecoveryOptions",
-      "type": "object"
+      "title": "Submission Status",
+      "type": "string"
+    },
+    "attempt_count": {
+      "title": "Attempt Count",
+      "type": "integer"
+    },
+    "can_inspect": {
+      "title": "Can Inspect",
+      "type": "boolean"
+    },
+    "inspection_reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Inspection Reason"
+    },
+    "provider_binding_state": {
+      "enum": [
+        "verified",
+        "operator_verification_required",
+        "unavailable"
+      ],
+      "title": "Provider Binding State",
+      "type": "string"
+    },
+    "can_recover_welcome": {
+      "title": "Can Recover Welcome",
+      "type": "boolean"
+    },
+    "recovery_reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Recovery Reason"
+    },
+    "contact_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Contact Id"
+    },
+    "contact_revision": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Contact Revision"
+    },
+    "possible_original_late_arrival": {
+      "const": true,
+      "default": true,
+      "title": "Possible Original Late Arrival",
+      "type": "boolean"
     }
-    ```
+  },
+  "required": [
+    "delivery_id",
+    "generation",
+    "submission_status",
+    "attempt_count",
+    "can_inspect",
+    "provider_binding_state",
+    "can_recover_welcome"
+  ],
+  "title": "DeliveryRecoveryOptions",
+  "type": "object"
+}
+```

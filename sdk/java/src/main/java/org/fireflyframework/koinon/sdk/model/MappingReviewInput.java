@@ -21,7 +21,7 @@ public record MappingReviewInput(
     @JsonProperty("formats") List<String> formats,
     @JsonProperty("schedule") SourceSchedule schedule,
     @JsonProperty("replacement_resolutions") List<ReplacementResolutionInput> replacementResolutions
-) {
+) implements VersionedMappingPolicy {
     public MappingReviewInput {
         excludedIds=excludedIds==null?null:List.copyOf(excludedIds);
         formats=formats==null?null:List.copyOf(formats);

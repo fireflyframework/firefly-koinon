@@ -5,6 +5,7 @@
 import copy
 import importlib.util
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -47,13 +48,38 @@ class RenderingContracts(unittest.TestCase):
         self.contract = json.loads((ROOT / "sdk/contract/operations.json").read_text())
         self.schemas = json.loads((ROOT / "sdk/contract/schemas.json").read_text())
 
+    def test_operation_headings_are_separated_and_unambiguous(self):
+        outputs = docs.build_reference(self.contract, self.schemas)
+        for path, text in outputs.items():
+            if not path.startswith("api/"):
+                continue
+            with self.subTest(page=path):
+                headings = re.findall(r"^## (.+)$", text, re.MULTILINE)
+                self.assertEqual(len(headings), len(set(headings)))
+                for match in re.finditer(r"^## .+$", text, re.MULTILINE):
+                    self.assertTrue(text[: match.start()].endswith("\n\n"))
+
+    def test_special_values_use_markdown_code_without_html(self):
+        from reference.schema import code
+
+        for value in ("QueryParam[str | None]", "`<item>`", "&copy;"):
+            with self.subTest(value=value):
+                self.assertNotIn("<code>", code(value))
+
+    def test_model_sections_have_single_blank_separators(self):
+        from reference import SchemaReference
+
+        for path, text in SchemaReference(self.schemas).render_all().items():
+            with self.subTest(page=path):
+                self.assertNotIn("\n\n\n", text)
+
     def test_operation_defaults_headers_and_multiple_success_statuses_are_exact(self):
         output = docs.build_reference(self.contract, self.schemas)
         audit = output["api/platform.md"]
         self.assertIn("| `page` | query | `QueryParam[int]` | No | `1` |", audit)
         self.assertIn('| `q` | query | `QueryParam[str]` | No | `""` |', audit)
         self.assertIn(
-            "| `subject` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |",
+            "| `subject` | query | `QueryParam[str` &#124; `None]` | No | `null` |",
             audit,
         )
         self.assertIn(
@@ -103,9 +129,7 @@ class RenderingContracts(unittest.TestCase):
         self.assertIn("| `off` | `boolean` | No | `false` |", page)
         self.assertIn("| `maybe` | `string` or `null` | No | `null` |", page)
         self.assertIn("Maximum length: `4`", page)
-        self.assertIn(
-            'Each item: Allowed values: <code>&#34;a&#124;b&#34;</code>, `"c"`', page
-        )
+        self.assertIn('Each item: Allowed values: `"a|b"`, `"c"`', page)
         self.assertIn("Additional properties: not permitted", page)
         self.assertIn('"maxItems": 2', page)
 
@@ -154,7 +178,14 @@ class RenderingContracts(unittest.TestCase):
 
     def test_compatibility_operations_remain_separate_and_keep_revision_guidance(self):
         outputs = docs.build_reference(self.contract, self.schemas)
-        self.assertEqual(len(self.contract["qualified_compatibility_operations"]), 10)
+        self.assertEqual(
+            {(op["method"], op["path"]) for op in self.contract["qualified_compatibility_operations"]},
+            {
+                (method, "/api/v1/structured" + prefix + suffix)
+                for prefix in ("/glossary", "/agent/glossary")
+                for method, suffix in (("POST", ""), ("PUT", "/{term_id}"), ("DELETE", "/{term_id}"))
+            },
+        )
         api = "\n".join(v for k, v in outputs.items() if k.startswith("api/"))
         for operation in self.contract["qualified_compatibility_operations"]:
             self.assertNotIn(f"<!-- operation: {operation['operation']} -->", api)
@@ -195,10 +226,12 @@ class RenderingContracts(unittest.TestCase):
         for name, schema in self.schemas["$defs"].items():
             with self.subTest(model=name):
                 text = outputs["models/" + renderer.filename(name)]
-                match = re.search(r"    ```json\n(.*?)\n    ```", text, re.DOTALL)
+                match = re.search(
+                    r"^```json\n(.*?)\n```", text, re.DOTALL | re.MULTILINE
+                )
                 self.assertIsNotNone(match)
                 assert match is not None
-                raw = "\n".join(line[4:] for line in match[1].splitlines())
+                raw = match[1]
                 self.assertEqual(json.loads(raw), schema)
                 for field in schema.get("properties", {}):
                     self.assertEqual(text.count(f"| `{field}` |"), 1)
@@ -220,11 +253,11 @@ class RenderingContracts(unittest.TestCase):
                 )
                 for parameter in operation["parameters"]:
                     default = (
-                        literal(parameter["default"])
+                        literal(parameter["default"], table=True)
                         if "default" in parameter
                         else "Not specified"
                     )
-                    row = f"| {code(parameter['name'])} | {parameter['location']} | {code(parameter['annotation'])} | {'Yes' if parameter['required'] else 'No'} | {default} |"
+                    row = f"| {code(parameter['name'], table=True)} | {parameter['location']} | {code(parameter['annotation'], table=True)} | {'Yes' if parameter['required'] else 'No'} | {default} |"
                     self.assertIn(row, section)
                 for header in operation["headers"]:
                     self.assertIn(code(header), section)
@@ -232,7 +265,7 @@ class RenderingContracts(unittest.TestCase):
                     "success_statuses", [operation["success_status"]]
                 ):
                     self.assertIn(code(status), section)
-                self.assertIn(code(operation["encoding"]), section)
+                self.assertIn(code(operation["encoding"], table=True), section)
 
     def test_literal_defaults_are_not_mistaken_for_schema_references(self):
         from reference import SchemaReference
@@ -266,9 +299,9 @@ class RenderingContracts(unittest.TestCase):
         self.assertIn("X-Workspace-ID", page)
         self.assertIn("If-Match (exact unparsed updated_at string)", page)
         self.assertIn("[`GlossaryTermUpdate`](../models/glossarytermupdate.md)", page)
-        self.assertEqual(page.count("<!-- compatibility-operation: "), 10)
-        self.assertIn("| `limit` | query | `QueryParam[int]` | No | `100` |", page)
-        self.assertIn("| `offset` | query | `QueryParam[int]` | No | `0` |", page)
+        self.assertEqual(page.count("<!-- compatibility-operation: "), 6)
+        self.assertNotIn("GlossaryController.list_terms", page)
+        self.assertNotIn("GlossaryController.get_term", page)
         self.assertIn(
             "| `term_id` | path | `PathVar[uuid.UUID]` | Yes | Not specified |", page
         )

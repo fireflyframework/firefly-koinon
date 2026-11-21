@@ -33,67 +33,65 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "title": "Id",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "parent_id": {
+      "anyOf": [
+        {
           "type": "string"
         },
-        "name": {
-          "title": "Name",
-          "type": "string"
-        },
-        "parent_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Parent Id"
-        },
-        "scope": {
-          "$ref": "#/$defs/KnowledgeScope"
-        },
-        "revision": {
-          "title": "Revision",
-          "type": "integer"
-        },
-        "memory_enabled": {
-          "default": false,
-          "title": "Memory Enabled",
-          "type": "boolean"
-        },
-        "conversation_count": {
-          "title": "Conversation Count",
-          "type": "integer"
-        },
-        "created_at": {
-          "title": "Created At",
-          "type": "string"
-        },
-        "updated_at": {
-          "title": "Updated At",
-          "type": "string"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "id",
-        "name",
-        "parent_id",
-        "scope",
-        "revision",
-        "conversation_count",
-        "created_at",
-        "updated_at"
       ],
-      "title": "ChatFolder",
-      "type": "object"
+      "title": "Parent Id"
+    },
+    "scope": {
+      "$ref": "#/$defs/KnowledgeScope"
+    },
+    "revision": {
+      "title": "Revision",
+      "type": "integer"
+    },
+    "memory_enabled": {
+      "default": false,
+      "title": "Memory Enabled",
+      "type": "boolean"
+    },
+    "conversation_count": {
+      "title": "Conversation Count",
+      "type": "integer"
+    },
+    "created_at": {
+      "title": "Created At",
+      "type": "string"
+    },
+    "updated_at": {
+      "title": "Updated At",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "name",
+    "parent_id",
+    "scope",
+    "revision",
+    "conversation_count",
+    "created_at",
+    "updated_at"
+  ],
+  "title": "ChatFolder",
+  "type": "object"
+}
+```

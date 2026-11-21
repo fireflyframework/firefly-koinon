@@ -47,84 +47,81 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - anyOf branch 1 (`string`): Pattern: `"^[A-Za-z][A-Za-z0-9_]{0,79}$"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "display_name": {
-          "anyOf": [
-            {
-              "pattern": "^[A-Za-z][A-Za-z0-9_]{0,79}$",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Display Name"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "display_name": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,79}$",
+          "type": "string"
         },
-        "job_title": {
-          "anyOf": [
-            {
-              "pattern": "^[A-Za-z][A-Za-z0-9_]{0,79}$",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Job Title"
-        },
-        "department": {
-          "anyOf": [
-            {
-              "pattern": "^[A-Za-z][A-Za-z0-9_]{0,79}$",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Department"
-        },
-        "manager": {
-          "anyOf": [
-            {
-              "pattern": "^[A-Za-z][A-Za-z0-9_]{0,79}$",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Manager"
-        },
-        "picture": {
-          "anyOf": [
-            {
-              "pattern": "^[A-Za-z][A-Za-z0-9_]{0,79}$",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Picture"
+        {
+          "type": "null"
         }
-      },
-      "title": "KeycloakProfileAttributes",
-      "type": "object"
+      ],
+      "default": null,
+      "title": "Display Name"
+    },
+    "job_title": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,79}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Job Title"
+    },
+    "department": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,79}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Department"
+    },
+    "manager": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,79}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Manager"
+    },
+    "picture": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,79}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Picture"
     }
-    ```
+  },
+  "title": "KeycloakProfileAttributes",
+  "type": "object"
+}
+```

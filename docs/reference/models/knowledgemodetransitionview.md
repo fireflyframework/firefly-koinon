@@ -85,171 +85,168 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - anyOf branch 1 (`string`): Exact value: `"knowledge_changed"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "title": "Id",
-          "type": "string"
-        },
-        "tenant_id": {
-          "title": "Tenant Id",
-          "type": "string"
-        },
-        "job_id": {
-          "title": "Job Id",
-          "type": "string"
-        },
-        "revision": {
-          "minimum": 1,
-          "title": "Revision",
-          "type": "integer"
-        },
-        "base_revision": {
-          "minimum": 0,
-          "title": "Base Revision",
-          "type": "integer"
-        },
-        "base_digest": {
-          "pattern": "^[a-f0-9]{64}$",
-          "title": "Base Digest",
-          "type": "string"
-        },
-        "active_mode": {
-          "enum": [
-            "rag",
-            "rlm"
-          ],
-          "title": "Active Mode",
-          "type": "string"
-        },
-        "requested_mode": {
-          "enum": [
-            "rag",
-            "rlm"
-          ],
-          "title": "Requested Mode",
-          "type": "string"
-        },
-        "requested_settings": {
-          "$ref": "#/$defs/OrganizationKnowledgeSettingsInput"
-        },
-        "status": {
-          "enum": [
-            "queued",
-            "running",
-            "failed",
-            "cancelled",
-            "superseded",
-            "succeeded"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "stage": {
-          "enum": [
-            "discovery",
-            "preflight",
-            "repair_views",
-            "prepare_indexes",
-            "verify",
-            "activate"
-          ],
-          "title": "Stage",
-          "type": "string"
-        },
-        "counters": {
-          "additionalProperties": {
-            "type": "integer"
-          },
-          "title": "Counters",
-          "type": "object"
-        },
-        "stage_milliseconds": {
-          "additionalProperties": {
-            "type": "integer"
-          },
-          "title": "Stage Milliseconds",
-          "type": "object"
-        },
-        "pending_index_recoveries": {
-          "default": 0,
-          "minimum": 0,
-          "title": "Pending Index Recoveries",
-          "type": "integer"
-        },
-        "progress_reason": {
-          "anyOf": [
-            {
-              "const": "knowledge_changed",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Progress Reason"
-        },
-        "error_code": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Error Code"
-        },
-        "error": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Error"
-        },
-        "created_at": {
-          "title": "Created At",
-          "type": "string"
-        },
-        "updated_at": {
-          "title": "Updated At",
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "tenant_id",
-        "job_id",
-        "revision",
-        "base_revision",
-        "base_digest",
-        "active_mode",
-        "requested_mode",
-        "requested_settings",
-        "status",
-        "stage",
-        "counters",
-        "stage_milliseconds",
-        "error_code",
-        "error",
-        "created_at",
-        "updated_at"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "tenant_id": {
+      "title": "Tenant Id",
+      "type": "string"
+    },
+    "job_id": {
+      "title": "Job Id",
+      "type": "string"
+    },
+    "revision": {
+      "minimum": 1,
+      "title": "Revision",
+      "type": "integer"
+    },
+    "base_revision": {
+      "minimum": 0,
+      "title": "Base Revision",
+      "type": "integer"
+    },
+    "base_digest": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Base Digest",
+      "type": "string"
+    },
+    "active_mode": {
+      "enum": [
+        "rag",
+        "rlm"
       ],
-      "title": "KnowledgeModeTransitionView",
+      "title": "Active Mode",
+      "type": "string"
+    },
+    "requested_mode": {
+      "enum": [
+        "rag",
+        "rlm"
+      ],
+      "title": "Requested Mode",
+      "type": "string"
+    },
+    "requested_settings": {
+      "$ref": "#/$defs/OrganizationKnowledgeSettingsInput"
+    },
+    "status": {
+      "enum": [
+        "queued",
+        "running",
+        "failed",
+        "cancelled",
+        "superseded",
+        "succeeded"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "stage": {
+      "enum": [
+        "discovery",
+        "preflight",
+        "repair_views",
+        "prepare_indexes",
+        "verify",
+        "activate"
+      ],
+      "title": "Stage",
+      "type": "string"
+    },
+    "counters": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "title": "Counters",
       "type": "object"
+    },
+    "stage_milliseconds": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "title": "Stage Milliseconds",
+      "type": "object"
+    },
+    "pending_index_recoveries": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Pending Index Recoveries",
+      "type": "integer"
+    },
+    "progress_reason": {
+      "anyOf": [
+        {
+          "const": "knowledge_changed",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Progress Reason"
+    },
+    "error_code": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Error Code"
+    },
+    "error": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Error"
+    },
+    "created_at": {
+      "title": "Created At",
+      "type": "string"
+    },
+    "updated_at": {
+      "title": "Updated At",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "tenant_id",
+    "job_id",
+    "revision",
+    "base_revision",
+    "base_digest",
+    "active_mode",
+    "requested_mode",
+    "requested_settings",
+    "status",
+    "stage",
+    "counters",
+    "stage_milliseconds",
+    "error_code",
+    "error",
+    "created_at",
+    "updated_at"
+  ],
+  "title": "KnowledgeModeTransitionView",
+  "type": "object"
+}
+```

@@ -32,53 +32,51 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "image_input": {
-          "$ref": "#/$defs/CapabilityState"
-        },
-        "audio_input": {
-          "$ref": "#/$defs/CapabilityState"
-        },
-        "option_fields": {
-          "items": {
-            "type": "string"
-          },
-          "title": "Option Fields",
-          "type": "array"
-        },
-        "model_id": {
-          "title": "Model Id",
-          "type": "string"
-        },
-        "chat": {
-          "$ref": "#/$defs/CapabilityState"
-        },
-        "streaming": {
-          "$ref": "#/$defs/CapabilityState"
-        },
-        "tools": {
-          "$ref": "#/$defs/CapabilityState"
-        },
-        "observed_tools": {
-          "items": {
-            "type": "string"
-          },
-          "title": "Observed Tools",
-          "type": "array"
-        }
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "image_input": {
+      "$ref": "#/$defs/CapabilityState"
+    },
+    "audio_input": {
+      "$ref": "#/$defs/CapabilityState"
+    },
+    "option_fields": {
+      "items": {
+        "type": "string"
       },
-      "required": [
-        "model_id",
-        "chat",
-        "streaming",
-        "tools"
-      ],
-      "title": "ModelCapability",
-      "type": "object"
+      "title": "Option Fields",
+      "type": "array"
+    },
+    "model_id": {
+      "title": "Model Id",
+      "type": "string"
+    },
+    "chat": {
+      "$ref": "#/$defs/CapabilityState"
+    },
+    "streaming": {
+      "$ref": "#/$defs/CapabilityState"
+    },
+    "tools": {
+      "$ref": "#/$defs/CapabilityState"
+    },
+    "observed_tools": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Observed Tools",
+      "type": "array"
     }
-    ```
+  },
+  "required": [
+    "model_id",
+    "chat",
+    "streaming",
+    "tools"
+  ],
+  "title": "ModelCapability",
+  "type": "object"
+}
+```

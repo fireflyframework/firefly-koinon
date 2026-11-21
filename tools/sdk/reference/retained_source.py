@@ -53,9 +53,18 @@ def _context_headers(root: Path) -> list[dict[str, Any]]:
 
 def _requires_revision(root: Path, guard: str) -> None:
     tree = ast.parse((root / guard).read_text())
+    # The header parser and the missing-revision guard must refer to the same value.
+    revision_variables = {
+        target.id
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Assign)
+        and ast.unparse(node.value) == "expected_glossary_revision(request)"
+        for target in node.targets
+        if isinstance(target, ast.Name)
+    }
     required = any(
         isinstance(node, ast.If)
-        and ast.unparse(node.test) == "expected is None"
+        and ast.unparse(node.test) in {f"{name} is None" for name in revision_variables}
         and any(
             isinstance(child, ast.Raise)
             and isinstance(child.exc, ast.Call)

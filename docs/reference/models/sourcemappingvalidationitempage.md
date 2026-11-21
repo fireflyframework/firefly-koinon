@@ -32,69 +32,66 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Format: `"uuid"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "validation_id": {
-          "format": "uuid",
-          "title": "Validation Id",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "validation_id": {
+      "format": "uuid",
+      "title": "Validation Id",
+      "type": "string"
+    },
+    "revision": {
+      "title": "Revision",
+      "type": "integer"
+    },
+    "items": {
+      "items": {
+        "$ref": "#/$defs/SourceMappingValidationItem"
+      },
+      "title": "Items",
+      "type": "array"
+    },
+    "visible_count": {
+      "title": "Visible Count",
+      "type": "integer"
+    },
+    "next_cursor": {
+      "anyOf": [
+        {
           "type": "string"
         },
-        "revision": {
-          "title": "Revision",
-          "type": "integer"
-        },
-        "items": {
-          "items": {
-            "$ref": "#/$defs/SourceMappingValidationItem"
-          },
-          "title": "Items",
-          "type": "array"
-        },
-        "visible_count": {
-          "title": "Visible Count",
-          "type": "integer"
-        },
-        "next_cursor": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Next Cursor"
-        },
-        "total": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Total"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "validation_id",
-        "revision",
-        "items",
-        "visible_count",
-        "next_cursor"
       ],
-      "title": "SourceMappingValidationItemPage",
-      "type": "object"
+      "title": "Next Cursor"
+    },
+    "total": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Total"
     }
-    ```
+  },
+  "required": [
+    "validation_id",
+    "revision",
+    "items",
+    "visible_count",
+    "next_cursor"
+  ],
+  "title": "SourceMappingValidationItemPage",
+  "type": "object"
+}
+```

@@ -63,114 +63,111 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Format: `"date-time"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "name": {
-          "maxLength": 120,
-          "minLength": 1,
-          "title": "Name",
-          "type": "string"
-        },
-        "redirect_uris": {
-          "items": {
-            "type": "string"
-          },
-          "maxItems": 8,
-          "minItems": 1,
-          "title": "Redirect Uris",
-          "type": "array"
-        },
-        "scopes": {
-          "items": {
-            "enum": [
-              "catalog:read",
-              "catalog:write",
-              "ingest:write",
-              "knowledge:search",
-              "query:execute",
-              "chat:use",
-              "evidence:read",
-              "activity:read"
-            ],
-            "type": "string"
-          },
-          "maxItems": 8,
-          "minItems": 1,
-          "title": "Scopes",
-          "type": "array"
-        },
-        "id": {
-          "title": "Id",
-          "type": "string"
-        },
-        "tenant_id": {
-          "title": "Tenant Id",
-          "type": "string"
-        },
-        "client_id": {
-          "title": "Client Id",
-          "type": "string"
-        },
-        "client_type": {
-          "enum": [
-            "public",
-            "confidential"
-          ],
-          "title": "Client Type",
-          "type": "string"
-        },
-        "enabled": {
-          "title": "Enabled",
-          "type": "boolean"
-        },
-        "revision": {
-          "title": "Revision",
-          "type": "integer"
-        },
-        "created_at": {
-          "format": "date-time",
-          "title": "Created At",
-          "type": "string"
-        },
-        "updated_at": {
-          "format": "date-time",
-          "title": "Updated At",
-          "type": "string"
-        },
-        "created_by": {
-          "title": "Created By",
-          "type": "string"
-        },
-        "updated_by": {
-          "title": "Updated By",
-          "type": "string"
-        }
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    },
+    "redirect_uris": {
+      "items": {
+        "type": "string"
       },
-      "required": [
-        "name",
-        "redirect_uris",
-        "scopes",
-        "id",
-        "tenant_id",
-        "client_id",
-        "client_type",
-        "enabled",
-        "revision",
-        "created_at",
-        "updated_at",
-        "created_by",
-        "updated_by"
+      "maxItems": 8,
+      "minItems": 1,
+      "title": "Redirect Uris",
+      "type": "array"
+    },
+    "scopes": {
+      "items": {
+        "enum": [
+          "catalog:read",
+          "catalog:write",
+          "ingest:write",
+          "knowledge:search",
+          "query:execute",
+          "chat:use",
+          "evidence:read",
+          "activity:read"
+        ],
+        "type": "string"
+      },
+      "maxItems": 8,
+      "minItems": 1,
+      "title": "Scopes",
+      "type": "array"
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "tenant_id": {
+      "title": "Tenant Id",
+      "type": "string"
+    },
+    "client_id": {
+      "title": "Client Id",
+      "type": "string"
+    },
+    "client_type": {
+      "enum": [
+        "public",
+        "confidential"
       ],
-      "title": "McpOAuthClient",
-      "type": "object"
+      "title": "Client Type",
+      "type": "string"
+    },
+    "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+    },
+    "revision": {
+      "title": "Revision",
+      "type": "integer"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+    },
+    "created_by": {
+      "title": "Created By",
+      "type": "string"
+    },
+    "updated_by": {
+      "title": "Updated By",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "name",
+    "redirect_uris",
+    "scopes",
+    "id",
+    "tenant_id",
+    "client_id",
+    "client_type",
+    "enabled",
+    "revision",
+    "created_at",
+    "updated_at",
+    "created_by",
+    "updated_by"
+  ],
+  "title": "McpOAuthClient",
+  "type": "object"
+}
+```

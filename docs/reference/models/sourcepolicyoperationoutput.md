@@ -68,100 +68,97 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"reviewed"`, `"accepted"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "schema": {
-          "const": "koinon.source-policy-operation.v1",
-          "default": "koinon.source-policy-operation.v1",
-          "title": "Schema",
-          "type": "string"
-        },
-        "receipt_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Receipt Id",
-          "type": "string"
-        },
-        "operation_id": {
-          "title": "Operation Id",
-          "type": "string"
-        },
-        "action": {
-          "enum": [
-            "review",
-            "apply"
-          ],
-          "title": "Action",
-          "type": "string"
-        },
-        "mapping_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Mapping Id",
-          "type": "string"
-        },
-        "policy_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Policy Id",
-          "type": "string"
-        },
-        "expected_policy_revision": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Expected Policy Revision"
-        },
-        "result_policy_revision": {
-          "title": "Result Policy Revision",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "schema": {
+      "const": "koinon.source-policy-operation.v1",
+      "default": "koinon.source-policy-operation.v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "receipt_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Receipt Id",
+      "type": "string"
+    },
+    "operation_id": {
+      "title": "Operation Id",
+      "type": "string"
+    },
+    "action": {
+      "enum": [
+        "review",
+        "apply"
+      ],
+      "title": "Action",
+      "type": "string"
+    },
+    "mapping_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Mapping Id",
+      "type": "string"
+    },
+    "policy_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Policy Id",
+      "type": "string"
+    },
+    "expected_policy_revision": {
+      "anyOf": [
+        {
           "type": "integer"
         },
-        "review_digest": {
-          "pattern": "^[a-f0-9]{64}$",
-          "title": "Review Digest",
-          "type": "string"
-        },
-        "review_expires_at": {
-          "format": "date-time",
-          "title": "Review Expires At",
-          "type": "string"
-        },
-        "disposition": {
-          "enum": [
-            "reviewed",
-            "accepted"
-          ],
-          "title": "Disposition",
-          "type": "string"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "receipt_id",
-        "operation_id",
-        "action",
-        "mapping_id",
-        "policy_id",
-        "expected_policy_revision",
-        "result_policy_revision",
-        "review_digest",
-        "review_expires_at",
-        "disposition"
       ],
-      "title": "SourcePolicyOperationOutput",
-      "type": "object"
+      "title": "Expected Policy Revision"
+    },
+    "result_policy_revision": {
+      "title": "Result Policy Revision",
+      "type": "integer"
+    },
+    "review_digest": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Review Digest",
+      "type": "string"
+    },
+    "review_expires_at": {
+      "format": "date-time",
+      "title": "Review Expires At",
+      "type": "string"
+    },
+    "disposition": {
+      "enum": [
+        "reviewed",
+        "accepted"
+      ],
+      "title": "Disposition",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "receipt_id",
+    "operation_id",
+    "action",
+    "mapping_id",
+    "policy_id",
+    "expected_policy_revision",
+    "result_policy_revision",
+    "review_digest",
+    "review_expires_at",
+    "disposition"
+  ],
+  "title": "SourcePolicyOperationOutput",
+  "type": "object"
+}
+```

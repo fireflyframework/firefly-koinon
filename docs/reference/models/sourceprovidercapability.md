@@ -34,57 +34,54 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - anyOf branch 1 (`string`): Allowed values: `"disabled"`, `"not_configured"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "provider": {
-          "enum": [
-            "sharepoint",
-            "onedrive",
-            "google_drive"
-          ],
-          "title": "Provider",
-          "type": "string"
-        },
-        "display_name": {
-          "title": "Display Name",
-          "type": "string"
-        },
-        "consent_available": {
-          "title": "Consent Available",
-          "type": "boolean"
-        },
-        "unavailable_reason": {
-          "anyOf": [
-            {
-              "enum": [
-                "disabled",
-                "not_configured"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Unavailable Reason"
-        }
-      },
-      "required": [
-        "provider",
-        "display_name",
-        "consent_available",
-        "unavailable_reason"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "provider": {
+      "enum": [
+        "sharepoint",
+        "onedrive",
+        "google_drive"
       ],
-      "title": "SourceProviderCapability",
-      "type": "object"
+      "title": "Provider",
+      "type": "string"
+    },
+    "display_name": {
+      "title": "Display Name",
+      "type": "string"
+    },
+    "consent_available": {
+      "title": "Consent Available",
+      "type": "boolean"
+    },
+    "unavailable_reason": {
+      "anyOf": [
+        {
+          "enum": [
+            "disabled",
+            "not_configured"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Unavailable Reason"
     }
-    ```
+  },
+  "required": [
+    "provider",
+    "display_name",
+    "consent_available",
+    "unavailable_reason"
+  ],
+  "title": "SourceProviderCapability",
+  "type": "object"
+}
+```

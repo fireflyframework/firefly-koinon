@@ -26,36 +26,34 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "items": {
-          "items": {
-            "$ref": "#/$defs/DirectoryRecipient"
-          },
-          "title": "Items",
-          "type": "array"
-        },
-        "next_cursor": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Next Cursor"
-        }
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "items": {
+      "items": {
+        "$ref": "#/$defs/DirectoryRecipient"
       },
-      "required": [
-        "items"
+      "title": "Items",
+      "type": "array"
+    },
+    "next_cursor": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
       ],
-      "title": "DirectoryRecipientPage",
-      "type": "object"
+      "default": null,
+      "title": "Next Cursor"
     }
-    ```
+  },
+  "required": [
+    "items"
+  ],
+  "title": "DirectoryRecipientPage",
+  "type": "object"
+}
+```

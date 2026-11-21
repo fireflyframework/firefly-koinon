@@ -45,58 +45,55 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Minimum length: `1`
 - Maximum length: `64`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "reader_source_connections": {
-          "anyOf": [
-            {
-              "items": {
-                "$ref": "#/$defs/ReaderSourceSelection"
-              },
-              "maxItems": 100,
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Reader Source Connections"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "reader_source_connections": {
+      "anyOf": [
+        {
+          "items": {
+            "$ref": "#/$defs/ReaderSourceSelection"
+          },
+          "maxItems": 100,
+          "type": "array"
         },
-        "page": {
-          "default": 1,
-          "maximum": 100000,
-          "minimum": 1,
-          "title": "Page",
-          "type": "integer"
-        },
-        "page_size": {
-          "default": 25,
-          "maximum": 100,
-          "minimum": 1,
-          "title": "Page Size",
-          "type": "integer"
-        },
-        "snapshot_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Snapshot Id",
-          "type": "string"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "snapshot_id"
       ],
-      "title": "SnapshotPageReadInput",
-      "type": "object"
+      "default": null,
+      "title": "Reader Source Connections"
+    },
+    "page": {
+      "default": 1,
+      "maximum": 100000,
+      "minimum": 1,
+      "title": "Page",
+      "type": "integer"
+    },
+    "page_size": {
+      "default": 25,
+      "maximum": 100,
+      "minimum": 1,
+      "title": "Page Size",
+      "type": "integer"
+    },
+    "snapshot_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Snapshot Id",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "snapshot_id"
+  ],
+  "title": "SnapshotPageReadInput",
+  "type": "object"
+}
+```

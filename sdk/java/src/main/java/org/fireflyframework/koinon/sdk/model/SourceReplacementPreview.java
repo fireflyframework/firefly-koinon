@@ -10,6 +10,8 @@ import java.util.List;
 public record SourceReplacementPreview(
     @JsonProperty("object_id") String objectId,
     @JsonProperty("remote_version") String remoteVersion,
+    @JsonProperty("mapping_revision") Long mappingRevision,
+    @JsonProperty("processing_revision") String processingRevision,
     @JsonProperty("content_sha256") String contentSha256,
     @JsonProperty("baseline_sha256") String baselineSha256,
     @JsonProperty("new_locator_set_sha256") String newLocatorSetSha256,

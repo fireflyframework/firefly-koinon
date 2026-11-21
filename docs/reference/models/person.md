@@ -29,62 +29,60 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "profile_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Profile Id"
-        },
-        "subject": {
-          "title": "Subject",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "profile_id": {
+      "anyOf": [
+        {
           "type": "string"
         },
-        "display_name": {
-          "title": "Display Name",
-          "type": "string"
-        },
-        "avatar_url": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Avatar Url"
-        },
-        "avatar_version": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Avatar Version"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "subject",
-        "display_name"
       ],
-      "title": "Person",
-      "type": "object"
+      "default": null,
+      "title": "Profile Id"
+    },
+    "subject": {
+      "title": "Subject",
+      "type": "string"
+    },
+    "display_name": {
+      "title": "Display Name",
+      "type": "string"
+    },
+    "avatar_url": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Avatar Url"
+    },
+    "avatar_version": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Avatar Version"
     }
-    ```
+  },
+  "required": [
+    "subject",
+    "display_name"
+  ],
+  "title": "Person",
+  "type": "object"
+}
+```

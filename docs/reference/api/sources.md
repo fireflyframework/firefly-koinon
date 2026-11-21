@@ -9,93 +9,129 @@ Use the linked wire models for field constraints. Operation metadata does not en
 
 ## On this page
 
-- [Get](#sourcecapabilitiescontroller-get) (GET)
-- [List](#contentconnectionscontroller-list) (GET)
-- [Get](#contentconnectionscontroller-get) (GET)
-- [Disconnect](#contentconnectionscontroller-disconnect) (POST)
-- [Sites](#contentconnectionscontroller-sites) (GET)
-- [Drives](#contentconnectionscontroller-drives) (GET)
-- [Children](#contentconnectionscontroller-children) (GET)
-- [Mappings page](#sourcemappingcontroller-mappings-page) (GET)
-- [Get](#sourcemappingcontroller-get) (GET)
-- [Runs](#sourcemappingcontroller-runs) (GET)
-- [Initial operation](#sourcemappingcontroller-initial-operation) (GET)
-- [Operation](#sourcemappingcontroller-operation) (GET)
-- [Run](#sourcemappingcontroller-run) (GET)
-- [Run items](#sourcemappingcontroller-run-items) (GET)
-- [Cancel](#sourcemappingcontroller-cancel) (POST)
-- [Retry](#sourcemappingcontroller-retry) (POST)
-- [Review](#sourcemappingcontroller-review) (POST)
-- [Items](#sourcemappingcontroller-items) (GET)
-- [Create](#sourcemappingcontroller-create) (POST)
-- [Revise](#sourcemappingcontroller-revise) (POST)
-- [Apply](#sourcemappingcontroller-apply) (POST)
-- [Sync](#sourcemappingcontroller-sync) (POST)
-- [Pause](#sourcemappingcontroller-pause) (POST)
-- [Resume](#sourcemappingcontroller-resume) (POST)
-- [Retire](#sourcemappingcontroller-retire) (POST)
-- [Begin](#sourcemappingvalidationcontroller-begin) (POST)
-- [Receipt](#sourcemappingvalidationcontroller-receipt) (GET)
-- [Status](#sourcemappingvalidationcontroller-status) (GET)
-- [Advance](#sourcemappingvalidationcontroller-advance) (POST)
-- [Items](#sourcemappingvalidationcontroller-items) (GET)
-- [Abandon](#sourcemappingvalidationcontroller-abandon) (POST)
-- [Get](#sourcereaderselectioncontroller-get) (GET)
-- [Replace](#sourcereaderselectioncontroller-replace) (PUT)
-- [Capabilities](#filebatchcontroller-capabilities) (GET)
-- [Create](#filebatchcontroller-create) (POST)
-- [List](#filebatchcontroller-list) (GET)
-- [Get](#filebatchcontroller-get) (GET)
-- [Items](#filebatchcontroller-items) (GET)
-- [Content](#filebatchcontroller-content) (PUT)
-- [Receipt](#filebatchcontroller-receipt) (GET)
-- [Submit](#filebatchcontroller-submit) (POST)
-- [Cancel](#filebatchcontroller-cancel) (POST)
-- [Reconcile](#filebatchcontroller-reconcile) (POST)
-- [Recover original](#filebatchcontroller-recover-original) (POST)
-- [Processing recovery](#filebatchcontroller-processing-recovery) (GET)
-- [Recover processing](#filebatchcontroller-recover-processing) (POST)
-- [Upload](#knowledgecontroller-upload) (POST)
-- [Schema](#knowledgecontroller-schema) (GET)
-- [Lineage](#knowledgecontroller-lineage) (GET)
-- [Document chunks](#knowledgecontroller-document-chunks) (GET)
-- [Document original](#knowledgecontroller-document-original) (GET)
-- [Reingest document](#contentcontroller-reingest-document) (POST)
-- [Reingest table](#contentcontroller-reingest-table) (POST)
-- [Document](#contentcontroller-document) (POST)
-- [Table](#contentcontroller-table) (POST)
-- [Append](#datasetfilescontroller-append) (POST)
-- [Versions](#documenthistorycontroller-versions) (GET)
-- [Version](#documenthistorycontroller-version) (GET)
-- [Extractions](#documenthistorycontroller-extractions) (GET)
-- [Parts](#documenthistorycontroller-parts) (GET)
-- [Part](#documenthistorycontroller-part) (GET)
-- [Original](#documenthistorycontroller-original) (GET)
-- [Versions read](#documenthistoryreadcontroller-versions-read) (POST)
-- [Version read](#documenthistoryreadcontroller-version-read) (POST)
-- [Extractions read](#documenthistoryreadcontroller-extractions-read) (POST)
-- [Parts read](#documenthistoryreadcontroller-parts-read) (POST)
-- [Part read](#documenthistoryreadcontroller-part-read) (POST)
-- [Original read](#documenthistoryreadcontroller-original-read) (POST)
-- [Snapshot](#tableprovenancecontroller-snapshot) (GET)
-- [History](#tableprovenancecontroller-history) (GET)
-- [Manifest](#tablecoordinatecontroller-manifest) (GET)
-- [Cells](#tablecoordinatecontroller-cells) (POST)
-- [Rows](#tablecoordinatecontroller-rows) (GET)
-- [Columns](#tablecoordinatecontroller-columns) (GET)
-- [Snapshot read](#tableprovenancereadcontroller-snapshot-read) (POST)
-- [History read](#tableprovenancereadcontroller-history-read) (POST)
-- [Manifest read](#tableprovenancereadcontroller-manifest-read) (POST)
-- [Rows read](#tableprovenancereadcontroller-rows-read) (POST)
-- [Columns read](#tableprovenancereadcontroller-columns-read) (POST)
-- [Schema read](#knowledgereadcontroller-schema-read) (POST)
-- [Lineage read](#knowledgereadcontroller-lineage-read) (POST)
-- [Document chunks read](#knowledgereadcontroller-document-chunks-read) (POST)
-- [Document original read](#knowledgereadcontroller-document-original-read) (POST)
+- [Get (SourceCapabilitiesController)](#sourcecapabilitiescontroller-get) (GET)
+- [List (ContentConnectionsController)](#contentconnectionscontroller-list) (GET)
+- [Get (ContentConnectionsController)](#contentconnectionscontroller-get) (GET)
+- [Disconnect (ContentConnectionsController)](#contentconnectionscontroller-disconnect) (POST)
+- [Sites (ContentConnectionsController)](#contentconnectionscontroller-sites) (GET)
+- [Drives (ContentConnectionsController)](#contentconnectionscontroller-drives) (GET)
+- [Children (ContentConnectionsController)](#contentconnectionscontroller-children) (GET)
+- [Review excluded items (SourceMappingController)](#sourcemappingcontroller-review-excluded-items) (GET)
+- [Excluded items (SourceMappingController)](#sourcemappingcontroller-excluded-items) (GET)
+- [Replacement preview (SourceMappingController)](#sourcemappingcontroller-replacement-preview) (POST)
+- [Mappings page (SourceMappingController)](#sourcemappingcontroller-mappings-page) (GET)
+- [Get (SourceMappingController)](#sourcemappingcontroller-get) (GET)
+- [Runs (SourceMappingController)](#sourcemappingcontroller-runs) (GET)
+- [Initial operation (SourceMappingController)](#sourcemappingcontroller-initial-operation) (GET)
+- [Operation (SourceMappingController)](#sourcemappingcontroller-operation) (GET)
+- [Run (SourceMappingController)](#sourcemappingcontroller-run) (GET)
+- [Run items (SourceMappingController)](#sourcemappingcontroller-run-items) (GET)
+- [Cancel (SourceMappingController)](#sourcemappingcontroller-cancel) (POST)
+- [Retry (SourceMappingController)](#sourcemappingcontroller-retry) (POST)
+- [Review (SourceMappingController)](#sourcemappingcontroller-review) (POST)
+- [Items (SourceMappingController)](#sourcemappingcontroller-items) (GET)
+- [Create (SourceMappingController)](#sourcemappingcontroller-create) (POST)
+- [Revise (SourceMappingController)](#sourcemappingcontroller-revise) (POST)
+- [Apply (SourceMappingController)](#sourcemappingcontroller-apply) (POST)
+- [Sync (SourceMappingController)](#sourcemappingcontroller-sync) (POST)
+- [Pause (SourceMappingController)](#sourcemappingcontroller-pause) (POST)
+- [Resume (SourceMappingController)](#sourcemappingcontroller-resume) (POST)
+- [Retire (SourceMappingController)](#sourcemappingcontroller-retire) (POST)
+- [Review excluded items (FolderMappingController)](#foldermappingcontroller-review-excluded-items) (GET)
+- [Excluded items (FolderMappingController)](#foldermappingcontroller-excluded-items) (GET)
+- [Replacement preview (FolderMappingController)](#foldermappingcontroller-replacement-preview) (POST)
+- [Mappings page (FolderMappingController)](#foldermappingcontroller-mappings-page) (GET)
+- [Get (FolderMappingController)](#foldermappingcontroller-get) (GET)
+- [Runs (FolderMappingController)](#foldermappingcontroller-runs) (GET)
+- [Initial operation (FolderMappingController)](#foldermappingcontroller-initial-operation) (GET)
+- [Operation (FolderMappingController)](#foldermappingcontroller-operation) (GET)
+- [Run (FolderMappingController)](#foldermappingcontroller-run) (GET)
+- [Run items (FolderMappingController)](#foldermappingcontroller-run-items) (GET)
+- [Cancel (FolderMappingController)](#foldermappingcontroller-cancel) (POST)
+- [Retry (FolderMappingController)](#foldermappingcontroller-retry) (POST)
+- [Review (FolderMappingController)](#foldermappingcontroller-review) (POST)
+- [Items (FolderMappingController)](#foldermappingcontroller-items) (GET)
+- [Create (FolderMappingController)](#foldermappingcontroller-create) (POST)
+- [Revise (FolderMappingController)](#foldermappingcontroller-revise) (POST)
+- [Apply (FolderMappingController)](#foldermappingcontroller-apply) (POST)
+- [Sync (FolderMappingController)](#foldermappingcontroller-sync) (POST)
+- [Pause (FolderMappingController)](#foldermappingcontroller-pause) (POST)
+- [Resume (FolderMappingController)](#foldermappingcontroller-resume) (POST)
+- [Retire (FolderMappingController)](#foldermappingcontroller-retire) (POST)
+- [Owned (FolderMappingValidationController)](#foldermappingvalidationcontroller-owned) (GET)
+- [Discard (FolderMappingValidationController)](#foldermappingvalidationcontroller-discard) (POST)
+- [Begin (FolderMappingValidationController)](#foldermappingvalidationcontroller-begin) (POST)
+- [Receipt (FolderMappingValidationController)](#foldermappingvalidationcontroller-receipt) (GET)
+- [Status (FolderMappingValidationController)](#foldermappingvalidationcontroller-status) (GET)
+- [Advance (FolderMappingValidationController)](#foldermappingvalidationcontroller-advance) (POST)
+- [Items (FolderMappingValidationController)](#foldermappingvalidationcontroller-items) (GET)
+- [Abandon (FolderMappingValidationController)](#foldermappingvalidationcontroller-abandon) (POST)
+- [Get (FolderCapabilitiesController)](#foldercapabilitiescontroller-get) (GET)
+- [Owned (SourceMappingValidationController)](#sourcemappingvalidationcontroller-owned) (GET)
+- [Discard (SourceMappingValidationController)](#sourcemappingvalidationcontroller-discard) (POST)
+- [Begin (SourceMappingValidationController)](#sourcemappingvalidationcontroller-begin) (POST)
+- [Receipt (SourceMappingValidationController)](#sourcemappingvalidationcontroller-receipt) (GET)
+- [Status (SourceMappingValidationController)](#sourcemappingvalidationcontroller-status) (GET)
+- [Advance (SourceMappingValidationController)](#sourcemappingvalidationcontroller-advance) (POST)
+- [Items (SourceMappingValidationController)](#sourcemappingvalidationcontroller-items) (GET)
+- [Abandon (SourceMappingValidationController)](#sourcemappingvalidationcontroller-abandon) (POST)
+- [Get (SourceReaderSelectionController)](#sourcereaderselectioncontroller-get) (GET)
+- [Replace (SourceReaderSelectionController)](#sourcereaderselectioncontroller-replace) (PUT)
+- [Capabilities (FileBatchController)](#filebatchcontroller-capabilities) (GET)
+- [Create (FileBatchController)](#filebatchcontroller-create) (POST)
+- [List (FileBatchController)](#filebatchcontroller-list) (GET)
+- [Get (FileBatchController)](#filebatchcontroller-get) (GET)
+- [Items (FileBatchController)](#filebatchcontroller-items) (GET)
+- [Content (FileBatchController)](#filebatchcontroller-content) (PUT)
+- [Receipt (FileBatchController)](#filebatchcontroller-receipt) (GET)
+- [Submit (FileBatchController)](#filebatchcontroller-submit) (POST)
+- [Cancel (FileBatchController)](#filebatchcontroller-cancel) (POST)
+- [Reconcile (FileBatchController)](#filebatchcontroller-reconcile) (POST)
+- [Recover original (FileBatchController)](#filebatchcontroller-recover-original) (POST)
+- [Processing recovery (FileBatchController)](#filebatchcontroller-processing-recovery) (GET)
+- [Recover processing (FileBatchController)](#filebatchcontroller-recover-processing) (POST)
+- [Upload (KnowledgeController)](#knowledgecontroller-upload) (POST)
+- [Schema (KnowledgeController)](#knowledgecontroller-schema) (GET)
+- [Lineage (KnowledgeController)](#knowledgecontroller-lineage) (GET)
+- [Document chunks (KnowledgeController)](#knowledgecontroller-document-chunks) (GET)
+- [Document original (KnowledgeController)](#knowledgecontroller-document-original) (GET)
+- [Reingest document (ContentController)](#contentcontroller-reingest-document) (POST)
+- [Reingest table (ContentController)](#contentcontroller-reingest-table) (POST)
+- [Document (ContentController)](#contentcontroller-document) (POST)
+- [Table (ContentController)](#contentcontroller-table) (POST)
+- [Append (DatasetFilesController)](#datasetfilescontroller-append) (POST)
+- [Versions (DocumentHistoryController)](#documenthistorycontroller-versions) (GET)
+- [Version (DocumentHistoryController)](#documenthistorycontroller-version) (GET)
+- [Extractions (DocumentHistoryController)](#documenthistorycontroller-extractions) (GET)
+- [Parts (DocumentHistoryController)](#documenthistorycontroller-parts) (GET)
+- [Part (DocumentHistoryController)](#documenthistorycontroller-part) (GET)
+- [Original (DocumentHistoryController)](#documenthistorycontroller-original) (GET)
+- [Versions read (DocumentHistoryReadController)](#documenthistoryreadcontroller-versions-read) (POST)
+- [Version read (DocumentHistoryReadController)](#documenthistoryreadcontroller-version-read) (POST)
+- [Extractions read (DocumentHistoryReadController)](#documenthistoryreadcontroller-extractions-read) (POST)
+- [Parts read (DocumentHistoryReadController)](#documenthistoryreadcontroller-parts-read) (POST)
+- [Part read (DocumentHistoryReadController)](#documenthistoryreadcontroller-part-read) (POST)
+- [Original read (DocumentHistoryReadController)](#documenthistoryreadcontroller-original-read) (POST)
+- [Snapshot (TableProvenanceController)](#tableprovenancecontroller-snapshot) (GET)
+- [History (TableProvenanceController)](#tableprovenancecontroller-history) (GET)
+- [Manifest (TableCoordinateController)](#tablecoordinatecontroller-manifest) (GET)
+- [Cells (TableCoordinateController)](#tablecoordinatecontroller-cells) (POST)
+- [Rows (TableCoordinateController)](#tablecoordinatecontroller-rows) (GET)
+- [Columns (TableCoordinateController)](#tablecoordinatecontroller-columns) (GET)
+- [Snapshot read (TableProvenanceReadController)](#tableprovenancereadcontroller-snapshot-read) (POST)
+- [History read (TableProvenanceReadController)](#tableprovenancereadcontroller-history-read) (POST)
+- [Manifest read (TableProvenanceReadController)](#tableprovenancereadcontroller-manifest-read) (POST)
+- [Rows read (TableProvenanceReadController)](#tableprovenancereadcontroller-rows-read) (POST)
+- [Columns read (TableProvenanceReadController)](#tableprovenancereadcontroller-columns-read) (POST)
+- [Schema read (KnowledgeReadController)](#knowledgereadcontroller-schema-read) (POST)
+- [Lineage read (KnowledgeReadController)](#knowledgereadcontroller-lineage-read) (POST)
+- [Document chunks read (KnowledgeReadController)](#knowledgereadcontroller-document-chunks-read) (POST)
+- [Document original read (KnowledgeReadController)](#knowledgereadcontroller-document-original-read) (POST)
 
 <!-- operation: SourceCapabilitiesController.get -->
 <a id="sourcecapabilitiescontroller-get"></a>
-## Get
+
+## Get (SourceCapabilitiesController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/content-sources/capabilities
@@ -111,7 +147,7 @@ Contract operation: `SourceCapabilitiesController.get`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -126,7 +162,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -136,7 +172,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: ContentConnectionsController.list -->
 <a id="contentconnectionscontroller-list"></a>
-## List
+
+## List (ContentConnectionsController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/content-sources/connections
@@ -152,12 +189,12 @@ Contract operation: `ContentConnectionsController.list`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
-| `cursor` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
+| `cursor` | query | `QueryParam[str` &#124; `None]` | No | `null` |
 | `limit` | query | `QueryParam[int]` | No | `25` |
 
 ### Request and response
@@ -169,7 +206,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -179,7 +216,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: ContentConnectionsController.get -->
 <a id="contentconnectionscontroller-get"></a>
-## Get
+
+## Get (ContentConnectionsController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/content-sources/connections/{connection_id}
@@ -195,7 +233,7 @@ Contract operation: `ContentConnectionsController.get`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -211,7 +249,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -221,7 +259,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: ContentConnectionsController.disconnect -->
 <a id="contentconnectionscontroller-disconnect"></a>
-## Disconnect
+
+## Disconnect (ContentConnectionsController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/content-sources/connections/{connection_id}/disconnect
@@ -237,7 +276,7 @@ Contract operation: `ContentConnectionsController.disconnect`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -254,7 +293,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -264,7 +303,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: ContentConnectionsController.sites -->
 <a id="contentconnectionscontroller-sites"></a>
-## Sites
+
+## Sites (ContentConnectionsController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/content-sources/connections/{connection_id}/sites
@@ -280,14 +320,14 @@ Contract operation: `ContentConnectionsController.sites`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
 | `connection_id` | path | `PathVar[str]` | Yes | Not specified |
 | `q` | query | `QueryParam[str]` | Yes | Not specified |
-| `cursor` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
+| `cursor` | query | `QueryParam[str` &#124; `None]` | No | `null` |
 
 ### Request and response
 
@@ -298,7 +338,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -308,7 +348,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: ContentConnectionsController.drives -->
 <a id="contentconnectionscontroller-drives"></a>
-## Drives
+
+## Drives (ContentConnectionsController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/content-sources/connections/{connection_id}/drives
@@ -324,14 +365,14 @@ Contract operation: `ContentConnectionsController.drives`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
 | `connection_id` | path | `PathVar[str]` | Yes | Not specified |
-| `site_id` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
-| `cursor` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
+| `site_id` | query | `QueryParam[str` &#124; `None]` | No | `null` |
+| `cursor` | query | `QueryParam[str` &#124; `None]` | No | `null` |
 
 ### Request and response
 
@@ -342,7 +383,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -352,7 +393,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: ContentConnectionsController.children -->
 <a id="contentconnectionscontroller-children"></a>
-## Children
+
+## Children (ContentConnectionsController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/content-sources/connections/{connection_id}/children
@@ -368,15 +410,15 @@ Contract operation: `ContentConnectionsController.children`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
 | `connection_id` | path | `PathVar[str]` | Yes | Not specified |
 | `drive_id` | query | `QueryParam[str]` | Yes | Not specified |
-| `folder_id` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
-| `cursor` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
+| `folder_id` | query | `QueryParam[str` &#124; `None]` | No | `null` |
+| `cursor` | query | `QueryParam[str` &#124; `None]` | No | `null` |
 
 ### Request and response
 
@@ -387,7 +429,142 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: SourceMappingController.review_excluded_items -->
+<a id="sourcemappingcontroller-review-excluded-items"></a>
+
+## Review excluded items (SourceMappingController)
+
+```http
+GET /api/v1/tenants/{tenant_id}/content-sources/mapping-reviews/{review_id}/excluded-items
+```
+
+Contract operation: `SourceMappingController.review_excluded_items`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `source_review_excluded_items` |
+| TypeScript | `contentSources.reviewExcludedItems` |
+| Java | `client.contentSources.reviewExcludedItems` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `review_id` | path | `PathVar[str]` | Yes | Not specified |
+| `limit` | query | `QueryParam[int]` | No | `25` |
+| `cursor` | query | `QueryParam[str` &#124; `None]` | No | `null` |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | No request schema declared |
+| Response schema | [`SourceExcludedItemPage`](../models/sourceexcludeditempage.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: SourceMappingController.excluded_items -->
+<a id="sourcemappingcontroller-excluded-items"></a>
+
+## Excluded items (SourceMappingController)
+
+```http
+GET /api/v1/tenants/{tenant_id}/content-sources/mappings/{mapping_id}/excluded-items
+```
+
+Contract operation: `SourceMappingController.excluded_items`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `source_mapping_excluded_items` |
+| TypeScript | `contentSources.mappingExcludedItems` |
+| Java | `client.contentSources.mappingExcludedItems` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `mapping_id` | path | `PathVar[str]` | Yes | Not specified |
+| `limit` | query | `QueryParam[int]` | No | `25` |
+| `cursor` | query | `QueryParam[str` &#124; `None]` | No | `null` |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | No request schema declared |
+| Response schema | [`SourceExcludedItemPage`](../models/sourceexcludeditempage.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: SourceMappingController.replacement_preview -->
+<a id="sourcemappingcontroller-replacement-preview"></a>
+
+## Replacement preview (SourceMappingController)
+
+```http
+POST /api/v1/tenants/{tenant_id}/content-sources/mappings/{mapping_id}/objects/{object_id}/replacement-preview
+```
+
+Contract operation: `SourceMappingController.replacement_preview`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `source_replacement_preview` |
+| TypeScript | `contentSources.replacementPreview` |
+| Java | `client.contentSources.replacementPreview` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `mapping_id` | path | `PathVar[str]` | Yes | Not specified |
+| `object_id` | path | `PathVar[str]` | Yes | Not specified |
+| `body` | body | `Valid[Body[SourceReplacementPreviewInput]]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | [`SourceReplacementPreviewInput`](../models/sourcereplacementpreviewinput.md) |
+| Response schema | [`SourceReplacementPreview`](../models/sourcereplacementpreview.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -397,7 +574,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: SourceMappingController.mappings_page -->
 <a id="sourcemappingcontroller-mappings-page"></a>
-## Mappings page
+
+## Mappings page (SourceMappingController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/content-sources/mappings
@@ -413,13 +591,13 @@ Contract operation: `SourceMappingController.mappings_page`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
 | `limit` | query | `QueryParam[int]` | No | `25` |
-| `cursor` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
+| `cursor` | query | `QueryParam[str` &#124; `None]` | No | `null` |
 
 ### Request and response
 
@@ -430,7 +608,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -440,7 +618,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: SourceMappingController.get -->
 <a id="sourcemappingcontroller-get"></a>
-## Get
+
+## Get (SourceMappingController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/content-sources/mappings/{mapping_id}
@@ -456,7 +635,7 @@ Contract operation: `SourceMappingController.get`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -472,7 +651,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -482,7 +661,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: SourceMappingController.runs -->
 <a id="sourcemappingcontroller-runs"></a>
-## Runs
+
+## Runs (SourceMappingController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/content-sources/mappings/{mapping_id}/runs
@@ -498,14 +678,14 @@ Contract operation: `SourceMappingController.runs`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
 | `mapping_id` | path | `PathVar[str]` | Yes | Not specified |
 | `limit` | query | `QueryParam[int]` | No | `25` |
-| `cursor` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
+| `cursor` | query | `QueryParam[str` &#124; `None]` | No | `null` |
 
 ### Request and response
 
@@ -516,7 +696,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -526,7 +706,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: SourceMappingController.initial_operation -->
 <a id="sourcemappingcontroller-initial-operation"></a>
-## Initial operation
+
+## Initial operation (SourceMappingController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/content-sources/operations/{operation_id}
@@ -542,7 +723,7 @@ Contract operation: `SourceMappingController.initial_operation`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -559,7 +740,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -569,7 +750,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: SourceMappingController.operation -->
 <a id="sourcemappingcontroller-operation"></a>
-## Operation
+
+## Operation (SourceMappingController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/content-sources/mappings/{mapping_id}/operations/{operation_id}
@@ -585,7 +767,7 @@ Contract operation: `SourceMappingController.operation`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -603,7 +785,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -613,7 +795,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: SourceMappingController.run -->
 <a id="sourcemappingcontroller-run"></a>
-## Run
+
+## Run (SourceMappingController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/content-sources/runs/{run_id}
@@ -629,7 +812,7 @@ Contract operation: `SourceMappingController.run`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -645,7 +828,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -655,7 +838,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: SourceMappingController.run_items -->
 <a id="sourcemappingcontroller-run-items"></a>
-## Run items
+
+## Run items (SourceMappingController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/content-sources/runs/{run_id}/items
@@ -671,14 +855,14 @@ Contract operation: `SourceMappingController.run_items`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
 | `run_id` | path | `PathVar[str]` | Yes | Not specified |
 | `limit` | query | `QueryParam[int]` | No | `25` |
-| `cursor` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
+| `cursor` | query | `QueryParam[str` &#124; `None]` | No | `null` |
 
 ### Request and response
 
@@ -689,7 +873,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -699,7 +883,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: SourceMappingController.cancel -->
 <a id="sourcemappingcontroller-cancel"></a>
-## Cancel
+
+## Cancel (SourceMappingController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/content-sources/runs/{run_id}/cancel
@@ -715,7 +900,7 @@ Contract operation: `SourceMappingController.cancel`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -732,7 +917,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -742,7 +927,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: SourceMappingController.retry -->
 <a id="sourcemappingcontroller-retry"></a>
-## Retry
+
+## Retry (SourceMappingController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/content-sources/runs/{run_id}/retry
@@ -758,7 +944,7 @@ Contract operation: `SourceMappingController.retry`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -775,7 +961,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -785,7 +971,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: SourceMappingController.review -->
 <a id="sourcemappingcontroller-review"></a>
-## Review
+
+## Review (SourceMappingController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/content-sources/mapping-reviews
@@ -801,7 +988,7 @@ Contract operation: `SourceMappingController.review`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -817,7 +1004,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `201` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -827,7 +1014,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: SourceMappingController.items -->
 <a id="sourcemappingcontroller-items"></a>
-## Items
+
+## Items (SourceMappingController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/content-sources/mapping-reviews/{review_id}/items
@@ -843,14 +1031,14 @@ Contract operation: `SourceMappingController.items`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
 | `review_id` | path | `PathVar[str]` | Yes | Not specified |
 | `limit` | query | `QueryParam[int]` | No | `25` |
-| `cursor` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
+| `cursor` | query | `QueryParam[str` &#124; `None]` | No | `null` |
 
 ### Request and response
 
@@ -861,7 +1049,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -871,7 +1059,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: SourceMappingController.create -->
 <a id="sourcemappingcontroller-create"></a>
-## Create
+
+## Create (SourceMappingController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/content-sources/mappings
@@ -887,7 +1076,7 @@ Contract operation: `SourceMappingController.create`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -903,7 +1092,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `201` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -913,7 +1102,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: SourceMappingController.revise -->
 <a id="sourcemappingcontroller-revise"></a>
-## Revise
+
+## Revise (SourceMappingController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/content-sources/mappings/{mapping_id}/reviews
@@ -929,7 +1119,7 @@ Contract operation: `SourceMappingController.revise`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -946,7 +1136,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `201` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -956,7 +1146,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: SourceMappingController.apply -->
 <a id="sourcemappingcontroller-apply"></a>
-## Apply
+
+## Apply (SourceMappingController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/content-sources/mappings/{mapping_id}/apply
@@ -972,7 +1163,7 @@ Contract operation: `SourceMappingController.apply`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -989,7 +1180,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -999,7 +1190,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: SourceMappingController.sync -->
 <a id="sourcemappingcontroller-sync"></a>
-## Sync
+
+## Sync (SourceMappingController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/content-sources/mappings/{mapping_id}/sync
@@ -1015,7 +1207,7 @@ Contract operation: `SourceMappingController.sync`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -1032,7 +1224,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1042,7 +1234,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: SourceMappingController.pause -->
 <a id="sourcemappingcontroller-pause"></a>
-## Pause
+
+## Pause (SourceMappingController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/content-sources/mappings/{mapping_id}/pause
@@ -1058,7 +1251,7 @@ Contract operation: `SourceMappingController.pause`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -1075,7 +1268,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1085,7 +1278,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: SourceMappingController.resume -->
 <a id="sourcemappingcontroller-resume"></a>
-## Resume
+
+## Resume (SourceMappingController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/content-sources/mappings/{mapping_id}/resume
@@ -1101,7 +1295,7 @@ Contract operation: `SourceMappingController.resume`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -1118,7 +1312,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1128,7 +1322,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: SourceMappingController.retire -->
 <a id="sourcemappingcontroller-retire"></a>
-## Retire
+
+## Retire (SourceMappingController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/content-sources/mappings/{mapping_id}/retire
@@ -1144,7 +1339,7 @@ Contract operation: `SourceMappingController.retire`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -1161,7 +1356,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1169,41 +1364,44 @@ No operation-specific headers are declared in the canonical metadata.
 
 Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
 
-<!-- operation: SourceMappingValidationController.begin -->
-<a id="sourcemappingvalidationcontroller-begin"></a>
-## Begin
+<!-- operation: FolderMappingController.review_excluded_items -->
+<a id="foldermappingcontroller-review-excluded-items"></a>
+
+## Review excluded items (FolderMappingController)
 
 ```http
-POST /api/v1/tenants/{tenant_id}/content-sources/mapping-validations
+GET /api/v2/tenants/{tenant_id}/content-sources/mapping-reviews/{review_id}/excluded-items
 ```
 
-Contract operation: `SourceMappingValidationController.begin`.
+Contract operation: `FolderMappingController.review_excluded_items`.
 
 | SDK | Method |
 | --- | --- |
-| Python | `begin_source_mapping_validation` |
-| TypeScript | `contentSources.beginValidation` |
-| Java | `client.contentSources.beginValidation` |
+| Python | `folder_source_review_excluded_items` |
+| TypeScript | `contentSources.folderReviewExcludedItems` |
+| Java | `client.contentSources.folderReviewExcludedItems` |
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
-| `body` | body | `Valid[Body[SourceMappingValidationInput]]` | Yes | Not specified |
+| `review_id` | path | `PathVar[str]` | Yes | Not specified |
+| `limit` | query | `QueryParam[int]` | No | `25` |
+| `cursor` | query | `QueryParam[str` &#124; `None]` | No | `null` |
 
 ### Request and response
 
 | Contract | Value |
 | --- | --- |
-| Request schema | [`SourceMappingValidationInput`](../models/sourcemappingvalidationinput.md) |
-| Response schema | [`SourceMappingValidationOutput`](../models/sourcemappingvalidationoutput.md) |
-| Success status | `201` |
+| Request schema | No request schema declared |
+| Response schema | [`SourceExcludedItemPage`](../models/sourceexcludeditempage.md) |
+| Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1211,25 +1409,1039 @@ No operation-specific headers are declared in the canonical metadata.
 
 Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
 
-<!-- operation: SourceMappingValidationController.receipt -->
-<a id="sourcemappingvalidationcontroller-receipt"></a>
-## Receipt
+<!-- operation: FolderMappingController.excluded_items -->
+<a id="foldermappingcontroller-excluded-items"></a>
+
+## Excluded items (FolderMappingController)
 
 ```http
-GET /api/v1/tenants/{tenant_id}/content-sources/mapping-validations/operations/{operation_id}
+GET /api/v2/tenants/{tenant_id}/content-sources/mappings/{mapping_id}/excluded-items
 ```
 
-Contract operation: `SourceMappingValidationController.receipt`.
+Contract operation: `FolderMappingController.excluded_items`.
 
 | SDK | Method |
 | --- | --- |
-| Python | `source_mapping_validation_receipt` |
-| TypeScript | `contentSources.validationReceipt` |
-| Java | `client.contentSources.validationReceipt` |
+| Python | `folder_source_mapping_excluded_items` |
+| TypeScript | `contentSources.folderMappingExcludedItems` |
+| Java | `client.contentSources.folderMappingExcludedItems` |
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `mapping_id` | path | `PathVar[str]` | Yes | Not specified |
+| `limit` | query | `QueryParam[int]` | No | `25` |
+| `cursor` | query | `QueryParam[str` &#124; `None]` | No | `null` |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | No request schema declared |
+| Response schema | [`SourceExcludedItemPage`](../models/sourceexcludeditempage.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: FolderMappingController.replacement_preview -->
+<a id="foldermappingcontroller-replacement-preview"></a>
+
+## Replacement preview (FolderMappingController)
+
+```http
+POST /api/v2/tenants/{tenant_id}/content-sources/mappings/{mapping_id}/objects/{object_id}/replacement-preview
+```
+
+Contract operation: `FolderMappingController.replacement_preview`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `folder_source_replacement_preview` |
+| TypeScript | `contentSources.folderReplacementPreview` |
+| Java | `client.contentSources.folderReplacementPreview` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `mapping_id` | path | `PathVar[str]` | Yes | Not specified |
+| `object_id` | path | `PathVar[str]` | Yes | Not specified |
+| `body` | body | `Valid[Body[SourceReplacementPreviewInput]]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | [`SourceReplacementPreviewInput`](../models/sourcereplacementpreviewinput.md) |
+| Response schema | [`SourceReplacementPreview`](../models/sourcereplacementpreview.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: FolderMappingController.mappings_page -->
+<a id="foldermappingcontroller-mappings-page"></a>
+
+## Mappings page (FolderMappingController)
+
+```http
+GET /api/v2/tenants/{tenant_id}/content-sources/mappings
+```
+
+Contract operation: `FolderMappingController.mappings_page`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `folder_source_mappings` |
+| TypeScript | `contentSources.folderMappings` |
+| Java | `client.contentSources.folderMappings` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `limit` | query | `QueryParam[int]` | No | `25` |
+| `cursor` | query | `QueryParam[str` &#124; `None]` | No | `null` |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | No request schema declared |
+| Response schema | [`FolderMappingPage`](../models/foldermappingpage.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: FolderMappingController.get -->
+<a id="foldermappingcontroller-get"></a>
+
+## Get (FolderMappingController)
+
+```http
+GET /api/v2/tenants/{tenant_id}/content-sources/mappings/{mapping_id}
+```
+
+Contract operation: `FolderMappingController.get`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `folder_source_mapping` |
+| TypeScript | `contentSources.folderMapping` |
+| Java | `client.contentSources.folderMapping` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `mapping_id` | path | `PathVar[str]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | No request schema declared |
+| Response schema | [`VersionedMappingOutput`](../models/versionedmappingoutput.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: FolderMappingController.runs -->
+<a id="foldermappingcontroller-runs"></a>
+
+## Runs (FolderMappingController)
+
+```http
+GET /api/v2/tenants/{tenant_id}/content-sources/mappings/{mapping_id}/runs
+```
+
+Contract operation: `FolderMappingController.runs`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `folder_source_mapping_runs` |
+| TypeScript | `contentSources.folderRuns` |
+| Java | `client.contentSources.folderRuns` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `mapping_id` | path | `PathVar[str]` | Yes | Not specified |
+| `limit` | query | `QueryParam[int]` | No | `25` |
+| `cursor` | query | `QueryParam[str` &#124; `None]` | No | `null` |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | No request schema declared |
+| Response schema | [`SourceRunPage`](../models/sourcerunpage.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: FolderMappingController.initial_operation -->
+<a id="foldermappingcontroller-initial-operation"></a>
+
+## Initial operation (FolderMappingController)
+
+```http
+GET /api/v2/tenants/{tenant_id}/content-sources/operations/{operation_id}
+```
+
+Contract operation: `FolderMappingController.initial_operation`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `folder_source_initial_operation` |
+| TypeScript | `contentSources.folderInitialOperation` |
+| Java | `client.contentSources.folderInitialOperation` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `operation_id` | path | `PathVar[str]` | Yes | Not specified |
+| `action` | query | `QueryParam[str]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | No request schema declared |
+| Response schema | [`FolderOperationReceipt`](../models/folderoperationreceipt.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: FolderMappingController.operation -->
+<a id="foldermappingcontroller-operation"></a>
+
+## Operation (FolderMappingController)
+
+```http
+GET /api/v2/tenants/{tenant_id}/content-sources/mappings/{mapping_id}/operations/{operation_id}
+```
+
+Contract operation: `FolderMappingController.operation`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `folder_source_operation` |
+| TypeScript | `contentSources.folderOperation` |
+| Java | `client.contentSources.folderOperation` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `mapping_id` | path | `PathVar[str]` | Yes | Not specified |
+| `operation_id` | path | `PathVar[str]` | Yes | Not specified |
+| `action` | query | `QueryParam[str]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | No request schema declared |
+| Response schema | [`FolderOperationReceipt`](../models/folderoperationreceipt.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: FolderMappingController.run -->
+<a id="foldermappingcontroller-run"></a>
+
+## Run (FolderMappingController)
+
+```http
+GET /api/v2/tenants/{tenant_id}/content-sources/runs/{run_id}
+```
+
+Contract operation: `FolderMappingController.run`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `folder_source_run` |
+| TypeScript | `contentSources.folderRun` |
+| Java | `client.contentSources.folderRun` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `run_id` | path | `PathVar[str]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | No request schema declared |
+| Response schema | [`SourceRunOutput`](../models/sourcerunoutput.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: FolderMappingController.run_items -->
+<a id="foldermappingcontroller-run-items"></a>
+
+## Run items (FolderMappingController)
+
+```http
+GET /api/v2/tenants/{tenant_id}/content-sources/runs/{run_id}/items
+```
+
+Contract operation: `FolderMappingController.run_items`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `folder_source_run_items` |
+| TypeScript | `contentSources.folderRunItems` |
+| Java | `client.contentSources.folderRunItems` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `run_id` | path | `PathVar[str]` | Yes | Not specified |
+| `limit` | query | `QueryParam[int]` | No | `25` |
+| `cursor` | query | `QueryParam[str` &#124; `None]` | No | `null` |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | No request schema declared |
+| Response schema | [`FolderRunItemPage`](../models/folderrunitempage.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: FolderMappingController.cancel -->
+<a id="foldermappingcontroller-cancel"></a>
+
+## Cancel (FolderMappingController)
+
+```http
+POST /api/v2/tenants/{tenant_id}/content-sources/runs/{run_id}/cancel
+```
+
+Contract operation: `FolderMappingController.cancel`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `folder_cancel_source_run` |
+| TypeScript | `contentSources.folderCancelRun` |
+| Java | `client.contentSources.folderCancelRun` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `run_id` | path | `PathVar[str]` | Yes | Not specified |
+| `body` | body | `Valid[Body[SourceControlInput]]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | [`SourceControlInput`](../models/sourcecontrolinput.md) |
+| Response schema | [`SourceControlOutput`](../models/sourcecontroloutput.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: FolderMappingController.retry -->
+<a id="foldermappingcontroller-retry"></a>
+
+## Retry (FolderMappingController)
+
+```http
+POST /api/v2/tenants/{tenant_id}/content-sources/runs/{run_id}/retry
+```
+
+Contract operation: `FolderMappingController.retry`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `folder_retry_source_run` |
+| TypeScript | `contentSources.folderRetryRun` |
+| Java | `client.contentSources.folderRetryRun` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `run_id` | path | `PathVar[str]` | Yes | Not specified |
+| `body` | body | `Valid[Body[SourceControlInput]]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | [`SourceControlInput`](../models/sourcecontrolinput.md) |
+| Response schema | [`SourceControlOutput`](../models/sourcecontroloutput.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: FolderMappingController.review -->
+<a id="foldermappingcontroller-review"></a>
+
+## Review (FolderMappingController)
+
+```http
+POST /api/v2/tenants/{tenant_id}/content-sources/mapping-reviews
+```
+
+Contract operation: `FolderMappingController.review`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `folder_review_source_mapping` |
+| TypeScript | `contentSources.folderReviewMapping` |
+| Java | `client.contentSources.folderReviewMapping` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `body` | body | `Valid[Body[FolderPolicyReviewInput]]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | [`FolderPolicyReviewInput`](../models/folderpolicyreviewinput.md) |
+| Response schema | [`FolderPolicyOperationOutput`](../models/folderpolicyoperationoutput.md) |
+| Success status | `201` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: FolderMappingController.items -->
+<a id="foldermappingcontroller-items"></a>
+
+## Items (FolderMappingController)
+
+```http
+GET /api/v2/tenants/{tenant_id}/content-sources/mapping-reviews/{review_id}/items
+```
+
+Contract operation: `FolderMappingController.items`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `folder_source_review_items` |
+| TypeScript | `contentSources.folderReviewItems` |
+| Java | `client.contentSources.folderReviewItems` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `review_id` | path | `PathVar[str]` | Yes | Not specified |
+| `limit` | query | `QueryParam[int]` | No | `25` |
+| `cursor` | query | `QueryParam[str` &#124; `None]` | No | `null` |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | No request schema declared |
+| Response schema | [`FolderReviewPage`](../models/folderreviewpage.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: FolderMappingController.create -->
+<a id="foldermappingcontroller-create"></a>
+
+## Create (FolderMappingController)
+
+```http
+POST /api/v2/tenants/{tenant_id}/content-sources/mappings
+```
+
+Contract operation: `FolderMappingController.create`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `folder_create_source_mapping` |
+| TypeScript | `contentSources.folderCreateMapping` |
+| Java | `client.contentSources.folderCreateMapping` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `body` | body | `Valid[Body[SourcePolicyApplyInput]]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | [`SourcePolicyApplyInput`](../models/sourcepolicyapplyinput.md) |
+| Response schema | [`FolderPolicyOperationOutput`](../models/folderpolicyoperationoutput.md) |
+| Success status | `201` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: FolderMappingController.revise -->
+<a id="foldermappingcontroller-revise"></a>
+
+## Revise (FolderMappingController)
+
+```http
+POST /api/v2/tenants/{tenant_id}/content-sources/mappings/{mapping_id}/reviews
+```
+
+Contract operation: `FolderMappingController.revise`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `folder_revise_source_mapping` |
+| TypeScript | `contentSources.folderReviseMapping` |
+| Java | `client.contentSources.folderReviseMapping` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `mapping_id` | path | `PathVar[str]` | Yes | Not specified |
+| `body` | body | `Valid[Body[VersionedExistingPolicyReviewInput]]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | [`VersionedExistingPolicyReviewInput`](../models/versionedexistingpolicyreviewinput.md) |
+| Response schema | [`FolderPolicyOperationOutput`](../models/folderpolicyoperationoutput.md) |
+| Success status | `201` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: FolderMappingController.apply -->
+<a id="foldermappingcontroller-apply"></a>
+
+## Apply (FolderMappingController)
+
+```http
+POST /api/v2/tenants/{tenant_id}/content-sources/mappings/{mapping_id}/apply
+```
+
+Contract operation: `FolderMappingController.apply`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `folder_apply_source_mapping` |
+| TypeScript | `contentSources.folderApplyMapping` |
+| Java | `client.contentSources.folderApplyMapping` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `mapping_id` | path | `PathVar[str]` | Yes | Not specified |
+| `body` | body | `Valid[Body[SourcePolicyApplyInput]]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | [`SourcePolicyApplyInput`](../models/sourcepolicyapplyinput.md) |
+| Response schema | [`FolderPolicyOperationOutput`](../models/folderpolicyoperationoutput.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: FolderMappingController.sync -->
+<a id="foldermappingcontroller-sync"></a>
+
+## Sync (FolderMappingController)
+
+```http
+POST /api/v2/tenants/{tenant_id}/content-sources/mappings/{mapping_id}/sync
+```
+
+Contract operation: `FolderMappingController.sync`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `folder_sync_source_mapping` |
+| TypeScript | `contentSources.folderSyncMapping` |
+| Java | `client.contentSources.folderSyncMapping` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `mapping_id` | path | `PathVar[str]` | Yes | Not specified |
+| `body` | body | `Valid[Body[SourceControlInput]]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | [`SourceControlInput`](../models/sourcecontrolinput.md) |
+| Response schema | [`SourceControlOutput`](../models/sourcecontroloutput.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: FolderMappingController.pause -->
+<a id="foldermappingcontroller-pause"></a>
+
+## Pause (FolderMappingController)
+
+```http
+POST /api/v2/tenants/{tenant_id}/content-sources/mappings/{mapping_id}/pause
+```
+
+Contract operation: `FolderMappingController.pause`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `folder_pause_source_mapping` |
+| TypeScript | `contentSources.folderPauseMapping` |
+| Java | `client.contentSources.folderPauseMapping` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `mapping_id` | path | `PathVar[str]` | Yes | Not specified |
+| `body` | body | `Valid[Body[SourceControlInput]]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | [`SourceControlInput`](../models/sourcecontrolinput.md) |
+| Response schema | [`SourceControlOutput`](../models/sourcecontroloutput.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: FolderMappingController.resume -->
+<a id="foldermappingcontroller-resume"></a>
+
+## Resume (FolderMappingController)
+
+```http
+POST /api/v2/tenants/{tenant_id}/content-sources/mappings/{mapping_id}/resume
+```
+
+Contract operation: `FolderMappingController.resume`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `folder_resume_source_mapping` |
+| TypeScript | `contentSources.folderResumeMapping` |
+| Java | `client.contentSources.folderResumeMapping` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `mapping_id` | path | `PathVar[str]` | Yes | Not specified |
+| `body` | body | `Valid[Body[SourceControlInput]]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | [`SourceControlInput`](../models/sourcecontrolinput.md) |
+| Response schema | [`SourceControlOutput`](../models/sourcecontroloutput.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: FolderMappingController.retire -->
+<a id="foldermappingcontroller-retire"></a>
+
+## Retire (FolderMappingController)
+
+```http
+POST /api/v2/tenants/{tenant_id}/content-sources/mappings/{mapping_id}/retire
+```
+
+Contract operation: `FolderMappingController.retire`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `folder_retire_source_mapping` |
+| TypeScript | `contentSources.folderRetireMapping` |
+| Java | `client.contentSources.folderRetireMapping` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `mapping_id` | path | `PathVar[str]` | Yes | Not specified |
+| `body` | body | `Valid[Body[SourceControlInput]]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | [`SourceControlInput`](../models/sourcecontrolinput.md) |
+| Response schema | [`SourceControlOutput`](../models/sourcecontroloutput.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: FolderMappingValidationController.owned -->
+<a id="foldermappingvalidationcontroller-owned"></a>
+
+## Owned (FolderMappingValidationController)
+
+```http
+GET /api/v2/tenants/{tenant_id}/content-sources/mapping-validations
+```
+
+Contract operation: `FolderMappingValidationController.owned`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `folder_source_preparations` |
+| TypeScript | `contentSources.folderPreparations` |
+| Java | `client.contentSources.folderPreparations` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `cursor` | query | `QueryParam[str` &#124; `None]` | No | `null` |
+| `limit` | query | `QueryParam[int]` | No | `25` |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | No request schema declared |
+| Response schema | [`SourcePreparationPage`](../models/sourcepreparationpage.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: FolderMappingValidationController.discard -->
+<a id="foldermappingvalidationcontroller-discard"></a>
+
+## Discard (FolderMappingValidationController)
+
+```http
+POST /api/v2/tenants/{tenant_id}/content-sources/mapping-validations/{validation_id}/discard
+```
+
+Contract operation: `FolderMappingValidationController.discard`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `folder_discard_source_preparation` |
+| TypeScript | `contentSources.folderDiscardPreparation` |
+| Java | `client.contentSources.folderDiscardPreparation` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `validation_id` | path | `PathVar[UUID]` | Yes | Not specified |
+| `body` | body | `Valid[Body[SourceMappingValidationAbandonInput]]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | [`SourceMappingValidationAbandonInput`](../models/sourcemappingvalidationabandoninput.md) |
+| Response schema | [`SourcePreparationSummary`](../models/sourcepreparationsummary.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: FolderMappingValidationController.begin -->
+<a id="foldermappingvalidationcontroller-begin"></a>
+
+## Begin (FolderMappingValidationController)
+
+```http
+POST /api/v2/tenants/{tenant_id}/content-sources/mapping-validations
+```
+
+Contract operation: `FolderMappingValidationController.begin`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `folder_begin_source_mapping_validation` |
+| TypeScript | `contentSources.folderBeginValidation` |
+| Java | `client.contentSources.folderBeginValidation` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `body` | body | `Valid[Body[VersionedMappingValidationInput]]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | [`VersionedMappingValidationInput`](../models/versionedmappingvalidationinput.md) |
+| Response schema | [`SourceMappingValidationOutput`](../models/sourcemappingvalidationoutput.md) |
+| Success status | `201` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: FolderMappingValidationController.receipt -->
+<a id="foldermappingvalidationcontroller-receipt"></a>
+
+## Receipt (FolderMappingValidationController)
+
+```http
+GET /api/v2/tenants/{tenant_id}/content-sources/mapping-validations/operations/{operation_id}
+```
+
+Contract operation: `FolderMappingValidationController.receipt`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `folder_source_mapping_validation_receipt` |
+| TypeScript | `contentSources.folderValidationReceipt` |
+| Java | `client.contentSources.folderValidationReceipt` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -1245,7 +2457,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1253,25 +2465,26 @@ No operation-specific headers are declared in the canonical metadata.
 
 Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
 
-<!-- operation: SourceMappingValidationController.status -->
-<a id="sourcemappingvalidationcontroller-status"></a>
-## Status
+<!-- operation: FolderMappingValidationController.status -->
+<a id="foldermappingvalidationcontroller-status"></a>
+
+## Status (FolderMappingValidationController)
 
 ```http
-GET /api/v1/tenants/{tenant_id}/content-sources/mapping-validations/{validation_id}
+GET /api/v2/tenants/{tenant_id}/content-sources/mapping-validations/{validation_id}
 ```
 
-Contract operation: `SourceMappingValidationController.status`.
+Contract operation: `FolderMappingValidationController.status`.
 
 | SDK | Method |
 | --- | --- |
-| Python | `source_mapping_validation` |
-| TypeScript | `contentSources.validation` |
-| Java | `client.contentSources.validation` |
+| Python | `folder_source_mapping_validation` |
+| TypeScript | `contentSources.folderValidation` |
+| Java | `client.contentSources.folderValidation` |
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -1287,7 +2500,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1295,25 +2508,26 @@ No operation-specific headers are declared in the canonical metadata.
 
 Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
 
-<!-- operation: SourceMappingValidationController.advance -->
-<a id="sourcemappingvalidationcontroller-advance"></a>
-## Advance
+<!-- operation: FolderMappingValidationController.advance -->
+<a id="foldermappingvalidationcontroller-advance"></a>
+
+## Advance (FolderMappingValidationController)
 
 ```http
-POST /api/v1/tenants/{tenant_id}/content-sources/mapping-validations/{validation_id}/continue
+POST /api/v2/tenants/{tenant_id}/content-sources/mapping-validations/{validation_id}/continue
 ```
 
-Contract operation: `SourceMappingValidationController.advance`.
+Contract operation: `FolderMappingValidationController.advance`.
 
 | SDK | Method |
 | --- | --- |
-| Python | `advance_source_mapping_validation` |
-| TypeScript | `contentSources.advanceValidation` |
-| Java | `client.contentSources.advanceValidation` |
+| Python | `folder_advance_source_mapping_validation` |
+| TypeScript | `contentSources.folderAdvanceValidation` |
+| Java | `client.contentSources.folderAdvanceValidation` |
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -1330,7 +2544,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1338,31 +2552,32 @@ No operation-specific headers are declared in the canonical metadata.
 
 Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
 
-<!-- operation: SourceMappingValidationController.items -->
-<a id="sourcemappingvalidationcontroller-items"></a>
-## Items
+<!-- operation: FolderMappingValidationController.items -->
+<a id="foldermappingvalidationcontroller-items"></a>
+
+## Items (FolderMappingValidationController)
 
 ```http
-GET /api/v1/tenants/{tenant_id}/content-sources/mapping-validations/{validation_id}/items
+GET /api/v2/tenants/{tenant_id}/content-sources/mapping-validations/{validation_id}/items
 ```
 
-Contract operation: `SourceMappingValidationController.items`.
+Contract operation: `FolderMappingValidationController.items`.
 
 | SDK | Method |
 | --- | --- |
-| Python | `source_mapping_validation_items` |
-| TypeScript | `contentSources.validationItems` |
-| Java | `client.contentSources.validationItems` |
+| Python | `folder_source_mapping_validation_items` |
+| TypeScript | `contentSources.folderValidationItems` |
+| Java | `client.contentSources.folderValidationItems` |
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
 | `validation_id` | path | `PathVar[UUID]` | Yes | Not specified |
-| `cursor` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
+| `cursor` | query | `QueryParam[str` &#124; `None]` | No | `null` |
 | `limit` | query | `QueryParam[int]` | No | `25` |
 
 ### Request and response
@@ -1370,11 +2585,11 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Contract | Value |
 | --- | --- |
 | Request schema | No request schema declared |
-| Response schema | [`SourceMappingValidationItemPage`](../models/sourcemappingvalidationitempage.md) |
+| Response schema | [`FolderValidationItemPage`](../models/foldervalidationitempage.md) |
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1382,25 +2597,26 @@ No operation-specific headers are declared in the canonical metadata.
 
 Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
 
-<!-- operation: SourceMappingValidationController.abandon -->
-<a id="sourcemappingvalidationcontroller-abandon"></a>
-## Abandon
+<!-- operation: FolderMappingValidationController.abandon -->
+<a id="foldermappingvalidationcontroller-abandon"></a>
+
+## Abandon (FolderMappingValidationController)
 
 ```http
-POST /api/v1/tenants/{tenant_id}/content-sources/mapping-validations/{validation_id}/abandon
+POST /api/v2/tenants/{tenant_id}/content-sources/mapping-validations/{validation_id}/abandon
 ```
 
-Contract operation: `SourceMappingValidationController.abandon`.
+Contract operation: `FolderMappingValidationController.abandon`.
 
 | SDK | Method |
 | --- | --- |
-| Python | `abandon_source_mapping_validation` |
-| TypeScript | `contentSources.abandonValidation` |
-| Java | `client.contentSources.abandonValidation` |
+| Python | `folder_abandon_source_mapping_validation` |
+| TypeScript | `contentSources.folderAbandonValidation` |
+| Java | `client.contentSources.folderAbandonValidation` |
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -1417,7 +2633,399 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: FolderCapabilitiesController.get -->
+<a id="foldercapabilitiescontroller-get"></a>
+
+## Get (FolderCapabilitiesController)
+
+```http
+GET /api/v2/tenants/{tenant_id}/content-sources/capabilities
+```
+
+Contract operation: `FolderCapabilitiesController.get`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `folder_source_capabilities` |
+| TypeScript | `contentSources.folderCapabilities` |
+| Java | `client.contentSources.folderCapabilities` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | No request schema declared |
+| Response schema | [`FolderCapabilitiesOutput`](../models/foldercapabilitiesoutput.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: SourceMappingValidationController.owned -->
+<a id="sourcemappingvalidationcontroller-owned"></a>
+
+## Owned (SourceMappingValidationController)
+
+```http
+GET /api/v1/tenants/{tenant_id}/content-sources/mapping-validations
+```
+
+Contract operation: `SourceMappingValidationController.owned`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `source_preparations` |
+| TypeScript | `contentSources.preparations` |
+| Java | `client.contentSources.preparations` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `cursor` | query | `QueryParam[str` &#124; `None]` | No | `null` |
+| `limit` | query | `QueryParam[int]` | No | `25` |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | No request schema declared |
+| Response schema | [`SourcePreparationPage`](../models/sourcepreparationpage.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: SourceMappingValidationController.discard -->
+<a id="sourcemappingvalidationcontroller-discard"></a>
+
+## Discard (SourceMappingValidationController)
+
+```http
+POST /api/v1/tenants/{tenant_id}/content-sources/mapping-validations/{validation_id}/discard
+```
+
+Contract operation: `SourceMappingValidationController.discard`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `discard_source_preparation` |
+| TypeScript | `contentSources.discardPreparation` |
+| Java | `client.contentSources.discardPreparation` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `validation_id` | path | `PathVar[UUID]` | Yes | Not specified |
+| `body` | body | `Valid[Body[SourceMappingValidationAbandonInput]]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | [`SourceMappingValidationAbandonInput`](../models/sourcemappingvalidationabandoninput.md) |
+| Response schema | [`SourcePreparationSummary`](../models/sourcepreparationsummary.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: SourceMappingValidationController.begin -->
+<a id="sourcemappingvalidationcontroller-begin"></a>
+
+## Begin (SourceMappingValidationController)
+
+```http
+POST /api/v1/tenants/{tenant_id}/content-sources/mapping-validations
+```
+
+Contract operation: `SourceMappingValidationController.begin`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `begin_source_mapping_validation` |
+| TypeScript | `contentSources.beginValidation` |
+| Java | `client.contentSources.beginValidation` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `body` | body | `Valid[Body[SourceMappingValidationInput]]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | [`SourceMappingValidationInput`](../models/sourcemappingvalidationinput.md) |
+| Response schema | [`SourceMappingValidationOutput`](../models/sourcemappingvalidationoutput.md) |
+| Success status | `201` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: SourceMappingValidationController.receipt -->
+<a id="sourcemappingvalidationcontroller-receipt"></a>
+
+## Receipt (SourceMappingValidationController)
+
+```http
+GET /api/v1/tenants/{tenant_id}/content-sources/mapping-validations/operations/{operation_id}
+```
+
+Contract operation: `SourceMappingValidationController.receipt`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `source_mapping_validation_receipt` |
+| TypeScript | `contentSources.validationReceipt` |
+| Java | `client.contentSources.validationReceipt` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `operation_id` | path | `PathVar[UUID]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | No request schema declared |
+| Response schema | [`SourceMappingValidationOutput`](../models/sourcemappingvalidationoutput.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: SourceMappingValidationController.status -->
+<a id="sourcemappingvalidationcontroller-status"></a>
+
+## Status (SourceMappingValidationController)
+
+```http
+GET /api/v1/tenants/{tenant_id}/content-sources/mapping-validations/{validation_id}
+```
+
+Contract operation: `SourceMappingValidationController.status`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `source_mapping_validation` |
+| TypeScript | `contentSources.validation` |
+| Java | `client.contentSources.validation` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `validation_id` | path | `PathVar[UUID]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | No request schema declared |
+| Response schema | [`SourceMappingValidationOutput`](../models/sourcemappingvalidationoutput.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: SourceMappingValidationController.advance -->
+<a id="sourcemappingvalidationcontroller-advance"></a>
+
+## Advance (SourceMappingValidationController)
+
+```http
+POST /api/v1/tenants/{tenant_id}/content-sources/mapping-validations/{validation_id}/continue
+```
+
+Contract operation: `SourceMappingValidationController.advance`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `advance_source_mapping_validation` |
+| TypeScript | `contentSources.advanceValidation` |
+| Java | `client.contentSources.advanceValidation` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `validation_id` | path | `PathVar[UUID]` | Yes | Not specified |
+| `body` | body | `Valid[Body[SourceMappingValidationContinueInput]]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | [`SourceMappingValidationContinueInput`](../models/sourcemappingvalidationcontinueinput.md) |
+| Response schema | [`SourceMappingValidationOutput`](../models/sourcemappingvalidationoutput.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: SourceMappingValidationController.items -->
+<a id="sourcemappingvalidationcontroller-items"></a>
+
+## Items (SourceMappingValidationController)
+
+```http
+GET /api/v1/tenants/{tenant_id}/content-sources/mapping-validations/{validation_id}/items
+```
+
+Contract operation: `SourceMappingValidationController.items`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `source_mapping_validation_items` |
+| TypeScript | `contentSources.validationItems` |
+| Java | `client.contentSources.validationItems` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `validation_id` | path | `PathVar[UUID]` | Yes | Not specified |
+| `cursor` | query | `QueryParam[str` &#124; `None]` | No | `null` |
+| `limit` | query | `QueryParam[int]` | No | `25` |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | No request schema declared |
+| Response schema | [`SourceMappingValidationItemPage`](../models/sourcemappingvalidationitempage.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: SourceMappingValidationController.abandon -->
+<a id="sourcemappingvalidationcontroller-abandon"></a>
+
+## Abandon (SourceMappingValidationController)
+
+```http
+POST /api/v1/tenants/{tenant_id}/content-sources/mapping-validations/{validation_id}/abandon
+```
+
+Contract operation: `SourceMappingValidationController.abandon`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `abandon_source_mapping_validation` |
+| TypeScript | `contentSources.abandonValidation` |
+| Java | `client.contentSources.abandonValidation` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `validation_id` | path | `PathVar[UUID]` | Yes | Not specified |
+| `body` | body | `Valid[Body[SourceMappingValidationAbandonInput]]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | [`SourceMappingValidationAbandonInput`](../models/sourcemappingvalidationabandoninput.md) |
+| Response schema | [`SourceMappingValidationOutput`](../models/sourcemappingvalidationoutput.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1427,7 +3035,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: SourceReaderSelectionController.get -->
 <a id="sourcereaderselectioncontroller-get"></a>
-## Get
+
+## Get (SourceReaderSelectionController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/content-sources/reader-selection
@@ -1443,7 +3052,7 @@ Contract operation: `SourceReaderSelectionController.get`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -1458,7 +3067,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1468,7 +3077,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: SourceReaderSelectionController.replace -->
 <a id="sourcereaderselectioncontroller-replace"></a>
-## Replace
+
+## Replace (SourceReaderSelectionController)
 
 ```http
 PUT /api/v1/tenants/{tenant_id}/content-sources/reader-selection
@@ -1484,7 +3094,7 @@ Contract operation: `SourceReaderSelectionController.replace`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -1500,7 +3110,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1510,7 +3120,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: FileBatchController.capabilities -->
 <a id="filebatchcontroller-capabilities"></a>
-## Capabilities
+
+## Capabilities (FileBatchController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/source-batch-capabilities
@@ -1526,7 +3137,7 @@ Contract operation: `FileBatchController.capabilities`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -1542,7 +3153,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1552,7 +3163,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: FileBatchController.create -->
 <a id="filebatchcontroller-create"></a>
-## Create
+
+## Create (FileBatchController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/sources/batches
@@ -1568,7 +3180,7 @@ Contract operation: `FileBatchController.create`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -1584,7 +3196,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `201` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1594,7 +3206,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: FileBatchController.list -->
 <a id="filebatchcontroller-list"></a>
-## List
+
+## List (FileBatchController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/sources/batches
@@ -1610,7 +3223,7 @@ Contract operation: `FileBatchController.list`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -1627,7 +3240,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1637,7 +3250,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: FileBatchController.get -->
 <a id="filebatchcontroller-get"></a>
-## Get
+
+## Get (FileBatchController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/sources/batches/{batch_id}
@@ -1653,7 +3267,7 @@ Contract operation: `FileBatchController.get`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -1669,7 +3283,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1679,7 +3293,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: FileBatchController.items -->
 <a id="filebatchcontroller-items"></a>
-## Items
+
+## Items (FileBatchController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/sources/batches/{batch_id}/items
@@ -1695,7 +3310,7 @@ Contract operation: `FileBatchController.items`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -1713,7 +3328,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1723,7 +3338,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: FileBatchController.content -->
 <a id="filebatchcontroller-content"></a>
-## Content
+
+## Content (FileBatchController)
 
 ```http
 PUT /api/v1/tenants/{tenant_id}/sources/batches/{batch_id}/items/{item_id}/content
@@ -1739,7 +3355,7 @@ Contract operation: `FileBatchController.content`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -1756,7 +3372,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/octet-stream` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1766,7 +3382,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: FileBatchController.receipt -->
 <a id="filebatchcontroller-receipt"></a>
-## Receipt
+
+## Receipt (FileBatchController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/sources/batches/{batch_id}/items/{item_id}/receipt
@@ -1782,7 +3399,7 @@ Contract operation: `FileBatchController.receipt`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -1799,7 +3416,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1809,7 +3426,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: FileBatchController.submit -->
 <a id="filebatchcontroller-submit"></a>
-## Submit
+
+## Submit (FileBatchController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/sources/batches/{batch_id}/submit
@@ -1825,7 +3443,7 @@ Contract operation: `FileBatchController.submit`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -1842,7 +3460,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `202` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1852,7 +3470,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: FileBatchController.cancel -->
 <a id="filebatchcontroller-cancel"></a>
-## Cancel
+
+## Cancel (FileBatchController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/sources/batches/{batch_id}/cancel
@@ -1868,7 +3487,7 @@ Contract operation: `FileBatchController.cancel`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -1885,7 +3504,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1895,7 +3514,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: FileBatchController.reconcile -->
 <a id="filebatchcontroller-reconcile"></a>
-## Reconcile
+
+## Reconcile (FileBatchController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/sources/batches/{batch_id}/items/{item_id}/reconcile
@@ -1911,7 +3531,7 @@ Contract operation: `FileBatchController.reconcile`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -1929,7 +3549,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1939,7 +3559,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: FileBatchController.recover_original -->
 <a id="filebatchcontroller-recover-original"></a>
-## Recover original
+
+## Recover original (FileBatchController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/sources/batches/{batch_id}/items/{item_id}/original/reconcile
@@ -1955,7 +3576,7 @@ Contract operation: `FileBatchController.recover_original`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -1973,7 +3594,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1983,7 +3604,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: FileBatchController.processing_recovery -->
 <a id="filebatchcontroller-processing-recovery"></a>
-## Processing recovery
+
+## Processing recovery (FileBatchController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/sources/batches/{batch_id}/items/{item_id}/recovery
@@ -1999,7 +3621,7 @@ Contract operation: `FileBatchController.processing_recovery`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -2016,7 +3638,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -2026,7 +3648,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: FileBatchController.recover_processing -->
 <a id="filebatchcontroller-recover-processing"></a>
-## Recover processing
+
+## Recover processing (FileBatchController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/sources/batches/{batch_id}/items/{item_id}/recover
@@ -2042,7 +3665,7 @@ Contract operation: `FileBatchController.recover_processing`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -2060,7 +3683,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `202` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -2070,7 +3693,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: KnowledgeController.upload -->
 <a id="knowledgecontroller-upload"></a>
-## Upload
+
+## Upload (KnowledgeController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/sources/upload
@@ -2086,7 +3710,7 @@ Contract operation: `KnowledgeController.upload`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -2101,7 +3725,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `201` |
 | Declared encoding | `multipart/form-data` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -2111,7 +3735,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: KnowledgeController.schema -->
 <a id="knowledgecontroller-schema"></a>
-## Schema
+
+## Schema (KnowledgeController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/datasets/{dataset_id}/schema
@@ -2127,7 +3752,7 @@ Contract operation: `KnowledgeController.schema`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -2143,7 +3768,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -2153,7 +3778,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: KnowledgeController.lineage -->
 <a id="knowledgecontroller-lineage"></a>
-## Lineage
+
+## Lineage (KnowledgeController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/lineage
@@ -2169,12 +3795,12 @@ Contract operation: `KnowledgeController.lineage`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
-| `asset_id` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
+| `asset_id` | query | `QueryParam[str` &#124; `None]` | No | `null` |
 
 ### Request and response
 
@@ -2185,7 +3811,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -2195,7 +3821,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: KnowledgeController.document_chunks -->
 <a id="knowledgecontroller-document-chunks"></a>
-## Document chunks
+
+## Document chunks (KnowledgeController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/documents/{document_id}/chunks
@@ -2211,7 +3838,7 @@ Contract operation: `KnowledgeController.document_chunks`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -2219,9 +3846,9 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | `document_id` | path | `PathVar[str]` | Yes | Not specified |
 | `offset` | query | `QueryParam[int]` | No | `0` |
 | `limit` | query | `QueryParam[int]` | No | `50` |
-| `page` | query | <code>QueryParam&#91;int &#124; None&#93;</code> | No | `null` |
-| `section` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
-| `q` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
+| `page` | query | `QueryParam[int` &#124; `None]` | No | `null` |
+| `section` | query | `QueryParam[str` &#124; `None]` | No | `null` |
+| `q` | query | `QueryParam[str` &#124; `None]` | No | `null` |
 
 ### Request and response
 
@@ -2232,7 +3859,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -2242,7 +3869,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: KnowledgeController.document_original -->
 <a id="knowledgecontroller-document-original"></a>
-## Document original
+
+## Document original (KnowledgeController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/documents/{document_id}/original
@@ -2258,7 +3886,7 @@ Contract operation: `KnowledgeController.document_original`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -2274,7 +3902,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `binary` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -2284,7 +3912,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: ContentController.reingest_document -->
 <a id="contentcontroller-reingest-document"></a>
-## Reingest document
+
+## Reingest document (ContentController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/documents/{document_id}/reingest
@@ -2300,7 +3929,7 @@ Contract operation: `ContentController.reingest_document`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -2317,7 +3946,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `201` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -2329,7 +3958,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: ContentController.reingest_table -->
 <a id="contentcontroller-reingest-table"></a>
-## Reingest table
+
+## Reingest table (ContentController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/datasets/{dataset_id}/tables/{table_id}/reingest
@@ -2345,7 +3975,7 @@ Contract operation: `ContentController.reingest_table`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -2363,7 +3993,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `201` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -2373,7 +4003,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: ContentController.document -->
 <a id="contentcontroller-document"></a>
-## Document
+
+## Document (ContentController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/documents/{document_id}/content
@@ -2389,7 +4020,7 @@ Contract operation: `ContentController.document`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -2405,7 +4036,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `201` |
 | Declared encoding | `multipart/form-data` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -2417,7 +4048,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: ContentController.table -->
 <a id="contentcontroller-table"></a>
-## Table
+
+## Table (ContentController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/datasets/{dataset_id}/tables/{table_id}/content
@@ -2433,7 +4065,7 @@ Contract operation: `ContentController.table`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -2450,7 +4082,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `201` |
 | Declared encoding | `multipart/form-data` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -2460,7 +4092,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: DatasetFilesController.append -->
 <a id="datasetfilescontroller-append"></a>
-## Append
+
+## Append (DatasetFilesController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/datasets/{dataset_id}/files
@@ -2476,7 +4109,7 @@ Contract operation: `DatasetFilesController.append`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -2492,7 +4125,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `201` |
 | Declared encoding | `multipart/form-data` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -2502,7 +4135,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: DocumentHistoryController.versions -->
 <a id="documenthistorycontroller-versions"></a>
-## Versions
+
+## Versions (DocumentHistoryController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/documents/{document_id}/versions
@@ -2518,7 +4152,7 @@ Contract operation: `DocumentHistoryController.versions`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -2536,7 +4170,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -2546,7 +4180,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: DocumentHistoryController.version -->
 <a id="documenthistorycontroller-version"></a>
-## Version
+
+## Version (DocumentHistoryController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/documents/{document_id}/versions/{source_version_id}
@@ -2562,7 +4197,7 @@ Contract operation: `DocumentHistoryController.version`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -2579,7 +4214,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -2589,7 +4224,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: DocumentHistoryController.extractions -->
 <a id="documenthistorycontroller-extractions"></a>
-## Extractions
+
+## Extractions (DocumentHistoryController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/documents/{document_id}/versions/{source_version_id}/extractions
@@ -2605,7 +4241,7 @@ Contract operation: `DocumentHistoryController.extractions`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -2624,7 +4260,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -2634,7 +4270,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: DocumentHistoryController.parts -->
 <a id="documenthistorycontroller-parts"></a>
-## Parts
+
+## Parts (DocumentHistoryController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/documents/{document_id}/versions/{source_version_id}/extractions/{extraction_id}/parts
@@ -2650,7 +4287,7 @@ Contract operation: `DocumentHistoryController.parts`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -2658,7 +4295,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | `document_id` | path | `PathVar[str]` | Yes | Not specified |
 | `source_version_id` | path | `PathVar[str]` | Yes | Not specified |
 | `extraction_id` | path | `PathVar[str]` | Yes | Not specified |
-| `kind` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
+| `kind` | query | `QueryParam[str` &#124; `None]` | No | `null` |
 | `page` | query | `QueryParam[int]` | No | `1` |
 | `page_size` | query | `QueryParam[int]` | No | `25` |
 
@@ -2671,7 +4308,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -2681,7 +4318,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: DocumentHistoryController.part -->
 <a id="documenthistorycontroller-part"></a>
-## Part
+
+## Part (DocumentHistoryController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/documents/{document_id}/versions/{source_version_id}/extractions/{extraction_id}/parts/{source_part_id}
@@ -2697,7 +4335,7 @@ Contract operation: `DocumentHistoryController.part`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -2716,7 +4354,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -2726,7 +4364,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: DocumentHistoryController.original -->
 <a id="documenthistorycontroller-original"></a>
-## Original
+
+## Original (DocumentHistoryController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/documents/{document_id}/versions/{source_version_id}/original
@@ -2742,7 +4381,7 @@ Contract operation: `DocumentHistoryController.original`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -2759,7 +4398,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `binary` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -2769,7 +4408,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: DocumentHistoryReadController.versions_read -->
 <a id="documenthistoryreadcontroller-versions-read"></a>
-## Versions read
+
+## Versions read (DocumentHistoryReadController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/documents/{document_id}/versions/read
@@ -2785,7 +4425,7 @@ Contract operation: `DocumentHistoryReadController.versions_read`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -2802,7 +4442,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -2812,7 +4452,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: DocumentHistoryReadController.version_read -->
 <a id="documenthistoryreadcontroller-version-read"></a>
-## Version read
+
+## Version read (DocumentHistoryReadController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/documents/{document_id}/versions/{source_version_id}/read
@@ -2828,7 +4469,7 @@ Contract operation: `DocumentHistoryReadController.version_read`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -2846,7 +4487,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -2856,7 +4497,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: DocumentHistoryReadController.extractions_read -->
 <a id="documenthistoryreadcontroller-extractions-read"></a>
-## Extractions read
+
+## Extractions read (DocumentHistoryReadController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/documents/{document_id}/versions/{source_version_id}/extractions/read
@@ -2872,7 +4514,7 @@ Contract operation: `DocumentHistoryReadController.extractions_read`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -2890,7 +4532,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -2900,7 +4542,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: DocumentHistoryReadController.parts_read -->
 <a id="documenthistoryreadcontroller-parts-read"></a>
-## Parts read
+
+## Parts read (DocumentHistoryReadController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/documents/{document_id}/versions/{source_version_id}/extractions/{extraction_id}/parts/read
@@ -2916,7 +4559,7 @@ Contract operation: `DocumentHistoryReadController.parts_read`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -2935,7 +4578,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -2945,7 +4588,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: DocumentHistoryReadController.part_read -->
 <a id="documenthistoryreadcontroller-part-read"></a>
-## Part read
+
+## Part read (DocumentHistoryReadController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/documents/{document_id}/versions/{source_version_id}/extractions/{extraction_id}/parts/{source_part_id}/read
@@ -2961,7 +4605,7 @@ Contract operation: `DocumentHistoryReadController.part_read`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -2981,7 +4625,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -2991,7 +4635,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: DocumentHistoryReadController.original_read -->
 <a id="documenthistoryreadcontroller-original-read"></a>
-## Original read
+
+## Original read (DocumentHistoryReadController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/documents/{document_id}/versions/{source_version_id}/original/read
@@ -3007,7 +4652,7 @@ Contract operation: `DocumentHistoryReadController.original_read`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -3025,7 +4670,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `binary` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -3035,7 +4680,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: TableProvenanceController.snapshot -->
 <a id="tableprovenancecontroller-snapshot"></a>
-## Snapshot
+
+## Snapshot (TableProvenanceController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/datasets/{dataset_id}/tables/{table_id}/provenance
@@ -3051,7 +4697,7 @@ Contract operation: `TableProvenanceController.snapshot`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -3069,7 +4715,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -3079,7 +4725,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: TableProvenanceController.history -->
 <a id="tableprovenancecontroller-history"></a>
-## History
+
+## History (TableProvenanceController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/datasets/{dataset_id}/tables/{table_id}/snapshots
@@ -3095,7 +4742,7 @@ Contract operation: `TableProvenanceController.history`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -3114,7 +4761,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -3124,7 +4771,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: TableCoordinateController.manifest -->
 <a id="tablecoordinatecontroller-manifest"></a>
-## Manifest
+
+## Manifest (TableCoordinateController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/datasets/{dataset_id}/tables/{table_id}/coordinates
@@ -3140,7 +4788,7 @@ Contract operation: `TableCoordinateController.manifest`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -3158,7 +4806,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -3168,7 +4816,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: TableCoordinateController.cells -->
 <a id="tablecoordinatecontroller-cells"></a>
-## Cells
+
+## Cells (TableCoordinateController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/datasets/{dataset_id}/tables/{table_id}/coordinates/cells
@@ -3184,7 +4833,7 @@ Contract operation: `TableCoordinateController.cells`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -3202,7 +4851,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -3212,7 +4861,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: TableCoordinateController.rows -->
 <a id="tablecoordinatecontroller-rows"></a>
-## Rows
+
+## Rows (TableCoordinateController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/datasets/{dataset_id}/tables/{table_id}/coordinates/rows
@@ -3228,7 +4878,7 @@ Contract operation: `TableCoordinateController.rows`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -3248,7 +4898,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -3258,7 +4908,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: TableCoordinateController.columns -->
 <a id="tablecoordinatecontroller-columns"></a>
-## Columns
+
+## Columns (TableCoordinateController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/datasets/{dataset_id}/tables/{table_id}/coordinates/columns
@@ -3274,7 +4925,7 @@ Contract operation: `TableCoordinateController.columns`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -3294,7 +4945,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -3304,7 +4955,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: TableProvenanceReadController.snapshot_read -->
 <a id="tableprovenancereadcontroller-snapshot-read"></a>
-## Snapshot read
+
+## Snapshot read (TableProvenanceReadController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/datasets/{dataset_id}/tables/{table_id}/provenance/read
@@ -3320,7 +4972,7 @@ Contract operation: `TableProvenanceReadController.snapshot_read`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -3338,7 +4990,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -3348,7 +5000,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: TableProvenanceReadController.history_read -->
 <a id="tableprovenancereadcontroller-history-read"></a>
-## History read
+
+## History read (TableProvenanceReadController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/datasets/{dataset_id}/tables/{table_id}/snapshots/read
@@ -3364,7 +5017,7 @@ Contract operation: `TableProvenanceReadController.history_read`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -3382,7 +5035,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -3392,7 +5045,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: TableProvenanceReadController.manifest_read -->
 <a id="tableprovenancereadcontroller-manifest-read"></a>
-## Manifest read
+
+## Manifest read (TableProvenanceReadController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/datasets/{dataset_id}/tables/{table_id}/coordinates/read
@@ -3408,7 +5062,7 @@ Contract operation: `TableProvenanceReadController.manifest_read`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -3426,7 +5080,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -3436,7 +5090,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: TableProvenanceReadController.rows_read -->
 <a id="tableprovenancereadcontroller-rows-read"></a>
-## Rows read
+
+## Rows read (TableProvenanceReadController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/datasets/{dataset_id}/tables/{table_id}/coordinates/rows/read
@@ -3452,7 +5107,7 @@ Contract operation: `TableProvenanceReadController.rows_read`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -3470,7 +5125,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -3480,7 +5135,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: TableProvenanceReadController.columns_read -->
 <a id="tableprovenancereadcontroller-columns-read"></a>
-## Columns read
+
+## Columns read (TableProvenanceReadController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/datasets/{dataset_id}/tables/{table_id}/coordinates/columns/read
@@ -3496,7 +5152,7 @@ Contract operation: `TableProvenanceReadController.columns_read`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -3514,7 +5170,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -3524,7 +5180,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: KnowledgeReadController.schema_read -->
 <a id="knowledgereadcontroller-schema-read"></a>
-## Schema read
+
+## Schema read (KnowledgeReadController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/datasets/{dataset_id}/schema/read
@@ -3540,7 +5197,7 @@ Contract operation: `KnowledgeReadController.schema_read`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -3557,7 +5214,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -3567,7 +5224,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: KnowledgeReadController.lineage_read -->
 <a id="knowledgereadcontroller-lineage-read"></a>
-## Lineage read
+
+## Lineage read (KnowledgeReadController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/lineage/read
@@ -3583,7 +5241,7 @@ Contract operation: `KnowledgeReadController.lineage_read`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -3599,7 +5257,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -3609,7 +5267,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: KnowledgeReadController.document_chunks_read -->
 <a id="knowledgereadcontroller-document-chunks-read"></a>
-## Document chunks read
+
+## Document chunks read (KnowledgeReadController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/documents/{document_id}/chunks/read
@@ -3625,7 +5284,7 @@ Contract operation: `KnowledgeReadController.document_chunks_read`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -3642,7 +5301,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -3652,7 +5311,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: KnowledgeReadController.document_original_read -->
 <a id="knowledgereadcontroller-document-original-read"></a>
-## Document original read
+
+## Document original read (KnowledgeReadController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/documents/{document_id}/original/read
@@ -3668,7 +5328,7 @@ Contract operation: `KnowledgeReadController.document_original_read`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -3685,7 +5345,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `binary` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 

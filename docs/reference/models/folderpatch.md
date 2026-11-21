@@ -30,56 +30,53 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Minimum: `1`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "expected_revision": {
-          "minimum": 1,
-          "title": "Expected Revision",
-          "type": "integer"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "expected_revision": {
+      "minimum": 1,
+      "title": "Expected Revision",
+      "type": "integer"
+    },
+    "name": {
+      "anyOf": [
+        {
+          "type": "string"
         },
-        "name": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Name"
-        },
-        "parent_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Parent Id"
-        },
-        "memory_enabled": {
-          "default": false,
-          "title": "Memory Enabled",
-          "type": "boolean"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "expected_revision"
       ],
-      "title": "FolderPatch",
-      "type": "object"
+      "default": null,
+      "title": "Name"
+    },
+    "parent_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Parent Id"
+    },
+    "memory_enabled": {
+      "default": false,
+      "title": "Memory Enabled",
+      "type": "boolean"
     }
-    ```
+  },
+  "required": [
+    "expected_revision"
+  ],
+  "title": "FolderPatch",
+  "type": "object"
+}
+```

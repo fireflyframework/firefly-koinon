@@ -10,7 +10,7 @@ import java.util.List;
 public record SourceMappingValidationItem(
     @JsonProperty("item_id") String itemId,
     @JsonProperty("name") String name,
-    @JsonProperty("kind") SourceItemOutputKind kind,
+    @JsonProperty("kind") SourceExcludedItemKind kind,
     @JsonProperty("version") String version,
     @JsonProperty("filename") String filename,
     @JsonProperty("export_mime") String exportMime,

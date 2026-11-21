@@ -32,36 +32,33 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Maximum items: `256`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "name": {
-          "maxLength": 4096,
-          "title": "Name",
-          "type": "string"
-        },
-        "relative_path": {
-          "items": {
-            "type": "string"
-          },
-          "maxItems": 256,
-          "title": "Relative Path",
-          "type": "array"
-        }
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "name": {
+      "maxLength": 4096,
+      "title": "Name",
+      "type": "string"
+    },
+    "relative_path": {
+      "items": {
+        "type": "string"
       },
-      "required": [
-        "name",
-        "relative_path"
-      ],
-      "title": "SourceRootPresentation",
-      "type": "object"
+      "maxItems": 256,
+      "title": "Relative Path",
+      "type": "array"
     }
-    ```
+  },
+  "required": [
+    "name",
+    "relative_path"
+  ],
+  "title": "SourceRootPresentation",
+  "type": "object"
+}
+```

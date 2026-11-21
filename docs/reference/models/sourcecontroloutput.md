@@ -46,78 +46,75 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"queued"`, `"paused"`, `"active"`, `"stopping"`, `"reconciling"`, `"retired"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "operation_id": {
-          "title": "Operation Id",
-          "type": "string"
-        },
-        "receipt_id": {
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "operation_id": {
+      "title": "Operation Id",
+      "type": "string"
+    },
+    "receipt_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Receipt Id",
+      "type": "string"
+    },
+    "action": {
+      "enum": [
+        "sync",
+        "pause",
+        "resume",
+        "cancel",
+        "retry",
+        "retire"
+      ],
+      "title": "Action",
+      "type": "string"
+    },
+    "control_revision": {
+      "title": "Control Revision",
+      "type": "integer"
+    },
+    "run_id": {
+      "anyOf": [
+        {
           "maxLength": 64,
           "minLength": 1,
-          "title": "Receipt Id",
           "type": "string"
         },
-        "action": {
-          "enum": [
-            "sync",
-            "pause",
-            "resume",
-            "cancel",
-            "retry",
-            "retire"
-          ],
-          "title": "Action",
-          "type": "string"
-        },
-        "control_revision": {
-          "title": "Control Revision",
-          "type": "integer"
-        },
-        "run_id": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Run Id"
-        },
-        "disposition": {
-          "enum": [
-            "queued",
-            "paused",
-            "active",
-            "stopping",
-            "reconciling",
-            "retired"
-          ],
-          "title": "Disposition",
-          "type": "string"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "operation_id",
-        "receipt_id",
-        "action",
-        "control_revision",
-        "disposition"
       ],
-      "title": "SourceControlOutput",
-      "type": "object"
+      "default": null,
+      "title": "Run Id"
+    },
+    "disposition": {
+      "enum": [
+        "queued",
+        "paused",
+        "active",
+        "stopping",
+        "reconciling",
+        "retired"
+      ],
+      "title": "Disposition",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "operation_id",
+    "receipt_id",
+    "action",
+    "control_revision",
+    "disposition"
+  ],
+  "title": "SourceControlOutput",
+  "type": "object"
+}
+```

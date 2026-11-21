@@ -29,55 +29,53 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "title": "Id",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "data_type": {
+      "title": "Data Type",
+      "type": "string"
+    },
+    "description": {
+      "anyOf": [
+        {
           "type": "string"
         },
-        "name": {
-          "title": "Name",
-          "type": "string"
-        },
-        "data_type": {
-          "title": "Data Type",
-          "type": "string"
-        },
-        "description": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Description"
-        },
-        "pii_tag": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Pii Tag"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "id",
-        "name",
-        "data_type"
       ],
-      "title": "Column",
-      "type": "object"
+      "default": null,
+      "title": "Description"
+    },
+    "pii_tag": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Pii Tag"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "name",
+    "data_type"
+  ],
+  "title": "Column",
+  "type": "object"
+}
+```

@@ -14,7 +14,12 @@ AREAS = (
     (
         "catalog",
         "Catalog and proposals",
-        ("CatalogController", "CatalogReadController", "CatalogHierarchyController", "CatalogProposalController"),
+        (
+            "CatalogController",
+            "CatalogReadController",
+            "CatalogHierarchyController",
+            "CatalogProposalController",
+        ),
     ),
     (
         "sources",
@@ -37,7 +42,11 @@ AREAS = (
         ),
     ),
     ("queries", "Search and queries", ("QueryBatchController",)),
-    ("curated-knowledge", "Curated knowledge", ("CuratedKnowledgeController", "CuratedKnowledgeReadController")),
+    (
+        "curated-knowledge",
+        "Curated knowledge",
+        ("CuratedKnowledgeController", "CuratedKnowledgeReadController"),
+    ),
     (
         "chat",
         "Chat and attachments",
@@ -49,7 +58,16 @@ AREAS = (
             "OrganizationChatController",
         ),
     ),
-    ("exports-sharing", "Exports and sharing", ("ExportController", "ExportReadController", "ShareController", "ShareReadController")),
+    (
+        "exports-sharing",
+        "Exports and sharing",
+        (
+            "ExportController",
+            "ExportReadController",
+            "ShareController",
+            "ShareReadController",
+        ),
+    ),
     (
         "knowledge-services",
         "Knowledge connections and indexes",
@@ -112,6 +130,12 @@ AREAS = (
 
 def area_for(operation: dict[str, Any]) -> str:
     controller, action = operation["operation"].split(".")
+    if controller in {
+        "FolderMappingController",
+        "FolderMappingValidationController",
+        "FolderCapabilitiesController",
+    }:
+        return "sources"
     if controller == "KnowledgeController":
         return "queries" if action in {"query", "search"} else "sources"
     for key, _, controllers in AREAS:
@@ -125,11 +149,12 @@ def operation_link(operation: dict[str, Any], prefix: str = "api/") -> str:
 
 
 def operation_title(name: str) -> str:
-    return (
+    action = (
         re.sub(r"(?<=[a-z])(?=[A-Z])", " ", name.split(".")[1])
         .replace("_", " ")
         .capitalize()
     )
+    return f"{action} ({name.split('.')[0]})"
 
 
 def render_operation(operation: dict[str, Any], schemas: SchemaReference) -> list[str]:
@@ -138,6 +163,7 @@ def render_operation(operation: dict[str, Any], schemas: SchemaReference) -> lis
     lines = [
         f"<!-- operation: {name} -->",
         f'<a id="{slug(name)}"></a>',
+        "",
         f"## {title}",
         "",
         "```http",
@@ -156,11 +182,11 @@ def render_operation(operation: dict[str, Any], schemas: SchemaReference) -> lis
     ):
         if not operation.get(key):
             raise ValueError(f"Missing {label} mapping: {name}")
-        lines.append(f"| {label} | {code(operation[key])} |")
+        lines.append(f"| {label} | {code(operation[key], table=True)} |")
     lines += ["", "### Parameters", ""]
     if operation["parameters"]:
         lines += [
-            "These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.",
+            "These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.",
             "",
             "| Name | Location | Declared type | Required | Default |",
             "| --- | --- | --- | --- | --- |",
@@ -171,16 +197,16 @@ def render_operation(operation: dict[str, Any], schemas: SchemaReference) -> lis
                     f"Unsupported parameter location: {parameter['location']}"
                 )
             default = (
-                literal(parameter["default"])
+                literal(parameter["default"], table=True)
                 if "default" in parameter
                 else "Not specified"
             )
             lines.append(
-                f"| {code(parameter['name'])} | {parameter['location']} | {code(parameter['annotation'])} | {'Yes' if parameter['required'] else 'No'} | {default} |"
+                f"| {code(parameter['name'], table=True)} | {parameter['location']} | {code(parameter['annotation'], table=True)} | {'Yes' if parameter['required'] else 'No'} | {default} |"
             )
     else:
         lines += [
-            "No path, query or body arguments are declared in the canonical operation metadata."
+            "No path, query, or body arguments are declared in the canonical operation metadata."
         ]
     request = operation["request_schema"]
     statuses = operation.get("success_statuses", [operation["success_status"]])
@@ -190,12 +216,12 @@ def render_operation(operation: dict[str, Any], schemas: SchemaReference) -> lis
         "",
         "| Contract | Value |",
         "| --- | --- |",
-        f"| Request schema | {schemas.name_link(request, '../models/') if request else 'No request schema declared'} |",
-        f"| Response schema | {schemas.name_link(operation['response_schema'], '../models/')} |",
-        f"| Success status | {', '.join(code(s) for s in statuses)} |",
-        f"| Declared encoding | {code(operation['encoding'])} |",
+        f"| Request schema | {schemas.name_link(request, '../models/', table=True) if request else 'No request schema declared'} |",
+        f"| Response schema | {schemas.name_link(operation['response_schema'], '../models/', table=True)} |",
+        f"| Success status | {', '.join(code(s, table=True) for s in statuses)} |",
+        f"| Declared encoding | {code(operation['encoding'], table=True)} |",
         "",
-        "Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.",
+        "Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.",
         "",
         "### Headers",
         "",
@@ -228,7 +254,7 @@ def render_api(contract: dict[str, Any], schemas: SchemaReference) -> dict[str, 
         LICENSE,
         "# API operations",
         "",
-        "Choose an area, then an operation. Each operation records its exact SDK mappings, declared parameters, request and response types, success statuses and header requirements.",
+        "Choose an area, then an operation. Each operation records its exact SDK mappings, declared parameters, request and response types, success statuses, and header requirements.",
         "",
         "| Area | Operations |",
         "| --- | --- |",

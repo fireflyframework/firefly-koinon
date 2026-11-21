@@ -35,48 +35,45 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Format: `"date-time"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "connection_id": {
-          "title": "Connection Id",
-          "type": "string"
-        },
-        "challenge_id": {
-          "title": "Challenge Id",
-          "type": "string"
-        },
-        "authorization_url": {
-          "title": "Authorization Url",
-          "type": "string"
-        },
-        "callback_uri": {
-          "maxLength": 2048,
-          "title": "Callback Uri",
-          "type": "string"
-        },
-        "expires_at": {
-          "format": "date-time",
-          "title": "Expires At",
-          "type": "string"
-        }
-      },
-      "required": [
-        "connection_id",
-        "challenge_id",
-        "authorization_url",
-        "callback_uri",
-        "expires_at"
-      ],
-      "title": "SourceAuthorizationOutput",
-      "type": "object"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "connection_id": {
+      "title": "Connection Id",
+      "type": "string"
+    },
+    "challenge_id": {
+      "title": "Challenge Id",
+      "type": "string"
+    },
+    "authorization_url": {
+      "title": "Authorization Url",
+      "type": "string"
+    },
+    "callback_uri": {
+      "maxLength": 2048,
+      "title": "Callback Uri",
+      "type": "string"
+    },
+    "expires_at": {
+      "format": "date-time",
+      "title": "Expires At",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "connection_id",
+    "challenge_id",
+    "authorization_url",
+    "callback_uri",
+    "expires_at"
+  ],
+  "title": "SourceAuthorizationOutput",
+  "type": "object"
+}
+```

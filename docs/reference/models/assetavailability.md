@@ -32,57 +32,54 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"unknown"`, `"queued"`, `"processing"`, `"indexing"`, `"complete"`, `"failed"`, `"cancelled"`, `"reconciliation_required"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "phase": {
-          "default": "unknown",
-          "enum": [
-            "unknown",
-            "queued",
-            "processing",
-            "indexing",
-            "complete",
-            "failed",
-            "cancelled",
-            "reconciliation_required"
-          ],
-          "title": "Phase",
-          "type": "string"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "phase": {
+      "default": "unknown",
+      "enum": [
+        "unknown",
+        "queued",
+        "processing",
+        "indexing",
+        "complete",
+        "failed",
+        "cancelled",
+        "reconciliation_required"
+      ],
+      "title": "Phase",
+      "type": "string"
+    },
+    "read": {
+      "$ref": "#/$defs/AvailabilityCapability"
+    },
+    "search": {
+      "$ref": "#/$defs/AvailabilityCapability"
+    },
+    "query": {
+      "$ref": "#/$defs/AvailabilityCapability"
+    },
+    "revision": {
+      "$ref": "#/$defs/AvailabilityRevision"
+    },
+    "latest_attempt": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AvailabilityAttempt"
         },
-        "read": {
-          "$ref": "#/$defs/AvailabilityCapability"
-        },
-        "search": {
-          "$ref": "#/$defs/AvailabilityCapability"
-        },
-        "query": {
-          "$ref": "#/$defs/AvailabilityCapability"
-        },
-        "revision": {
-          "$ref": "#/$defs/AvailabilityRevision"
-        },
-        "latest_attempt": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/AvailabilityAttempt"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
+        {
+          "type": "null"
         }
-      },
-      "title": "AssetAvailability",
-      "type": "object"
+      ],
+      "default": null
     }
-    ```
+  },
+  "title": "AssetAvailability",
+  "type": "object"
+}
+```

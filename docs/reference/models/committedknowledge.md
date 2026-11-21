@@ -28,31 +28,28 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Exact value: `"committed"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "status": {
-          "const": "committed",
-          "default": "committed",
-          "title": "Status",
-          "type": "string"
-        },
-        "receipt": {
-          "$ref": "#/$defs/KnowledgeCommitReceipt"
-        }
-      },
-      "required": [
-        "receipt"
-      ],
-      "title": "CommittedKnowledge",
-      "type": "object"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "status": {
+      "const": "committed",
+      "default": "committed",
+      "title": "Status",
+      "type": "string"
+    },
+    "receipt": {
+      "$ref": "#/$defs/KnowledgeCommitReceipt"
     }
-    ```
+  },
+  "required": [
+    "receipt"
+  ],
+  "title": "CommittedKnowledge",
+  "type": "object"
+}
+```

@@ -34,35 +34,32 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Minimum: `0`
 - Maximum: `9007199254740991`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "row": {
-          "maximum": 9007199254740991,
-          "minimum": 0,
-          "title": "Row",
-          "type": "integer"
-        },
-        "column": {
-          "maximum": 9007199254740991,
-          "minimum": 0,
-          "title": "Column",
-          "type": "integer"
-        }
-      },
-      "required": [
-        "row",
-        "column"
-      ],
-      "title": "CoordinateCellPosition",
-      "type": "object"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "row": {
+      "maximum": 9007199254740991,
+      "minimum": 0,
+      "title": "Row",
+      "type": "integer"
+    },
+    "column": {
+      "maximum": 9007199254740991,
+      "minimum": 0,
+      "title": "Column",
+      "type": "integer"
     }
-    ```
+  },
+  "required": [
+    "row",
+    "column"
+  ],
+  "title": "CoordinateCellPosition",
+  "type": "object"
+}
+```

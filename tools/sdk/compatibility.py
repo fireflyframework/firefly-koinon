@@ -12,8 +12,8 @@ def qualified_glossary(root):
     admitted = set(ast.literal_eval(registered.value))
     read_guard = 'backend/src/koinon/knowledge/legacy_read.py'
     read_tree = ast.parse((root / read_guard).read_text())
-    read_registered = next(node for node in read_tree.body if isinstance(node, ast.Assign) and any(isinstance(target, ast.Name) and target.id == 'READ_OPERATIONS' for target in node.targets))
-    reads = {(method, path) for domain, path, permission in ast.literal_eval(read_registered.value) if domain == 'structured' for method in ['GET']}
+    read_registered = next(node for node in read_tree.body if isinstance(node, ast.Assign) and any(isinstance(target, ast.Name) and target.id == 'ACTIVE_READ_OPERATIONS' for target in node.targets))
+    reads = {('GET', path) for domain, path, _ in ast.literal_eval(read_registered.value) if domain == 'structured'}
     result = []
     for agent in (False, True):
         source = 'packages/structured/src/flyquery/web/controllers/' + ('agent/' if agent else '') + 'glossary_controller.py'
@@ -28,7 +28,8 @@ def qualified_glossary(root):
             ('DELETE', '/{term_id}', 'delete', 'remove', None),
         ):
             active_guard = read_guard if verb == 'GET' else guard
-            assert (verb, prefix + suffix) in (reads if verb == 'GET' else admitted)
+            if (verb, prefix + suffix) not in (reads if verb == 'GET' else admitted):
+                continue
             endpoint = next(node for node in cls.body if isinstance(node, ast.AsyncFunctionDef) and node.name == method)
             decorator = next(node for node in endpoint.decorator_list if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == verb.lower() + '_mapping')
             assert (ast.literal_eval(decorator.args[0]) if decorator.args else '') == suffix

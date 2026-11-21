@@ -31,57 +31,54 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"direct"`, `"transitive"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "title": "Id",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "provider_id": {
+      "title": "Provider Id",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "path": {
+      "anyOf": [
+        {
           "type": "string"
         },
-        "provider_id": {
-          "title": "Provider Id",
-          "type": "string"
-        },
-        "name": {
-          "title": "Name",
-          "type": "string"
-        },
-        "path": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Path"
-        },
-        "membership_mode": {
-          "enum": [
-            "direct",
-            "transitive"
-          ],
-          "title": "Membership Mode",
-          "type": "string"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "id",
-        "provider_id",
-        "name",
-        "membership_mode"
       ],
-      "title": "IdentityGroup",
-      "type": "object"
+      "default": null,
+      "title": "Path"
+    },
+    "membership_mode": {
+      "enum": [
+        "direct",
+        "transitive"
+      ],
+      "title": "Membership Mode",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "provider_id",
+    "name",
+    "membership_mode"
+  ],
+  "title": "IdentityGroup",
+  "type": "object"
+}
+```

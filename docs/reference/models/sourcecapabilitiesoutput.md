@@ -22,6 +22,9 @@ Required means the key must be present. Nullable means its value may be `null`; 
 | `modes` | Array of `string` | Yes | Not specified |
 | `formats` | Array of [`SourceFormatCapability`](sourceformatcapability.md) | Yes | Not specified |
 | `schedule` | [`SourceScheduleCapability`](sourceschedulecapability.md) | Yes | Not specified |
+| `validation_limits` | [`SourceValidationLimits`](sourcevalidationlimits.md) | Yes | Not specified |
+| `processing` | Array of [`SourceProcessingPresentation`](sourceprocessingpresentation.md) or `null` | No | `null` |
+| `processing_unavailable_reason` | `string` or `null` | No | `null` |
 
 ## Model constraints
 
@@ -37,69 +40,105 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Each item: Allowed values: `"document"`, `"dataset"`
 
+### processing_unavailable_reason
+
+- anyOf branch 1 (`string`): Allowed values: `"not_configured"`, `"unavailable"`
 
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "accounts_available": {
-          "title": "Accounts Available",
-          "type": "boolean"
-        },
-        "inbound_only": {
-          "const": true,
-          "default": true,
-          "title": "Inbound Only",
-          "type": "boolean"
-        },
-        "synchronization_available": {
-          "title": "Synchronization Available",
-          "type": "boolean"
-        },
-        "providers": {
-          "items": {
-            "$ref": "#/$defs/SourceProviderCapability"
-          },
-          "title": "Providers",
-          "type": "array"
-        },
-        "modes": {
-          "items": {
-            "enum": [
-              "document",
-              "dataset"
-            ],
-            "type": "string"
-          },
-          "title": "Modes",
-          "type": "array"
-        },
-        "formats": {
-          "items": {
-            "$ref": "#/$defs/SourceFormatCapability"
-          },
-          "title": "Formats",
-          "type": "array"
-        },
-        "schedule": {
-          "$ref": "#/$defs/SourceScheduleCapability"
-        }
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "accounts_available": {
+      "title": "Accounts Available",
+      "type": "boolean"
+    },
+    "inbound_only": {
+      "const": true,
+      "default": true,
+      "title": "Inbound Only",
+      "type": "boolean"
+    },
+    "synchronization_available": {
+      "title": "Synchronization Available",
+      "type": "boolean"
+    },
+    "providers": {
+      "items": {
+        "$ref": "#/$defs/SourceProviderCapability"
       },
-      "required": [
-        "accounts_available",
-        "synchronization_available",
-        "providers",
-        "modes",
-        "formats",
-        "schedule"
+      "title": "Providers",
+      "type": "array"
+    },
+    "modes": {
+      "items": {
+        "enum": [
+          "document",
+          "dataset"
+        ],
+        "type": "string"
+      },
+      "title": "Modes",
+      "type": "array"
+    },
+    "formats": {
+      "items": {
+        "$ref": "#/$defs/SourceFormatCapability"
+      },
+      "title": "Formats",
+      "type": "array"
+    },
+    "schedule": {
+      "$ref": "#/$defs/SourceScheduleCapability"
+    },
+    "validation_limits": {
+      "$ref": "#/$defs/SourceValidationLimits"
+    },
+    "processing": {
+      "anyOf": [
+        {
+          "items": {
+            "$ref": "#/$defs/SourceProcessingPresentation"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
       ],
-      "title": "SourceCapabilitiesOutput",
-      "type": "object"
+      "default": null,
+      "title": "Processing"
+    },
+    "processing_unavailable_reason": {
+      "anyOf": [
+        {
+          "enum": [
+            "not_configured",
+            "unavailable"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Processing Unavailable Reason"
     }
-    ```
+  },
+  "required": [
+    "accounts_available",
+    "synchronization_available",
+    "providers",
+    "modes",
+    "formats",
+    "schedule",
+    "validation_limits"
+  ],
+  "title": "SourceCapabilitiesOutput",
+  "type": "object"
+}
+```

@@ -35,80 +35,77 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"viewer"`, `"analyst"`, `"editor"`, `"operator"`, `"admin"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "title": "Id",
-          "type": "string"
-        },
-        "tenant_id": {
-          "title": "Tenant Id",
-          "type": "string"
-        },
-        "provider_id": {
-          "title": "Provider Id",
-          "type": "string"
-        },
-        "group_id": {
-          "title": "Group Id",
-          "type": "string"
-        },
-        "group_name": {
-          "title": "Group Name",
-          "type": "string"
-        },
-        "role": {
-          "enum": [
-            "viewer",
-            "analyst",
-            "editor",
-            "operator",
-            "admin"
-          ],
-          "title": "Role",
-          "type": "string"
-        },
-        "workspace_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Workspace Id"
-        },
-        "enabled": {
-          "title": "Enabled",
-          "type": "boolean"
-        },
-        "revision": {
-          "title": "Revision",
-          "type": "integer"
-        }
-      },
-      "required": [
-        "id",
-        "tenant_id",
-        "provider_id",
-        "group_id",
-        "group_name",
-        "role",
-        "workspace_id",
-        "enabled",
-        "revision"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "tenant_id": {
+      "title": "Tenant Id",
+      "type": "string"
+    },
+    "provider_id": {
+      "title": "Provider Id",
+      "type": "string"
+    },
+    "group_id": {
+      "title": "Group Id",
+      "type": "string"
+    },
+    "group_name": {
+      "title": "Group Name",
+      "type": "string"
+    },
+    "role": {
+      "enum": [
+        "viewer",
+        "analyst",
+        "editor",
+        "operator",
+        "admin"
       ],
-      "title": "IdentityMapping",
-      "type": "object"
+      "title": "Role",
+      "type": "string"
+    },
+    "workspace_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Workspace Id"
+    },
+    "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+    },
+    "revision": {
+      "title": "Revision",
+      "type": "integer"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "tenant_id",
+    "provider_id",
+    "group_id",
+    "group_name",
+    "role",
+    "workspace_id",
+    "enabled",
+    "revision"
+  ],
+  "title": "IdentityMapping",
+  "type": "object"
+}
+```

@@ -3,7 +3,7 @@
 """Generated wire fields.
 
 Source: backend/src/koinon/integrations/content_sources/api_dtos.py
-SHA256: 1e2fdc39267c07e74f209d72afe67a29ed744d0c700690d0b426b694749feec0
+SHA256: a56a34a14cdb5b705ddeb7e53bf3c072b27b899cbc1d531c8a82eaac4ffe5eaf
 
 Server authorization and semantic validation remain authoritative.
 """
@@ -37,6 +37,34 @@ class SourceScheduleCapability(ResponseModel):
     max_calendar_weekdays: Literal[7] = 7
 
 
+class SourceValidationLimits(ResponseModel):
+    max_scan_items: int
+    max_active_per_owner: int
+    max_active_per_tenant: int
+    max_records_per_tenant: int
+    max_retained_bytes_per_tenant: int
+    max_lifetime_seconds: int
+    lifetime_limited_by_session: Literal[True] = True
+
+
+class SourceProcessingLimits(ResponseModel):
+    max_file_bytes: int | None = Field(default=None, gt=0)
+    max_batch_bytes: int | None = Field(default=None, gt=0)
+    max_expanded_bytes: int | None = Field(default=None, gt=0)
+    max_processing_seconds: int | None = Field(default=None, gt=0)
+    max_text_bytes: int | None = Field(default=None, gt=0)
+    max_chunks: int | None = Field(default=None, gt=0)
+
+
+class SourceProcessingPresentation(ResponseModel):
+    authority: Literal["installation"] = "installation"
+    revision: str = Field(min_length=1, max_length=128)
+    mode: Literal["document", "dataset"]
+    available: bool
+    formats: list[str]
+    limits: SourceProcessingLimits
+
+
 class SourceCapabilitiesOutput(ResponseModel):
     accounts_available: bool
     inbound_only: Literal[True] = True
@@ -45,6 +73,9 @@ class SourceCapabilitiesOutput(ResponseModel):
     modes: list[Literal["document", "dataset"]]
     formats: list[SourceFormatCapability]
     schedule: SourceScheduleCapability
+    validation_limits: SourceValidationLimits
+    processing: list[SourceProcessingPresentation] | None = None
+    processing_unavailable_reason: Literal["not_configured", "unavailable"] | None = None
 
 
 class SourceAuthorizationInput(InputModel):

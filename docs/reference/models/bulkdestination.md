@@ -40,42 +40,39 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Minimum length: `1`
 - Maximum length: `64`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "workspace_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Workspace Id",
-          "type": "string"
-        },
-        "project_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Project Id",
-          "type": "string"
-        },
-        "parent_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Parent Id",
-          "type": "string"
-        }
-      },
-      "required": [
-        "workspace_id",
-        "project_id",
-        "parent_id"
-      ],
-      "title": "BulkDestination",
-      "type": "object"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "workspace_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Workspace Id",
+      "type": "string"
+    },
+    "project_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Project Id",
+      "type": "string"
+    },
+    "parent_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Parent Id",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "workspace_id",
+    "project_id",
+    "parent_id"
+  ],
+  "title": "BulkDestination",
+  "type": "object"
+}
+```

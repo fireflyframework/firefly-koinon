@@ -28,28 +28,25 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Minimum length: `36`
 - Maximum length: `36`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "operation_id": {
-          "maxLength": 36,
-          "minLength": 36,
-          "title": "Operation Id",
-          "type": "string"
-        }
-      },
-      "required": [
-        "operation_id"
-      ],
-      "title": "OperationInput",
-      "type": "object"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "operation_id": {
+      "maxLength": 36,
+      "minLength": 36,
+      "title": "Operation Id",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "operation_id"
+  ],
+  "title": "OperationInput",
+  "type": "object"
+}
+```

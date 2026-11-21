@@ -34,35 +34,32 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Minimum length: `1`
 - Maximum length: `1024`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "expected_revision": {
-          "maximum": 2147483646,
-          "minimum": 1,
-          "title": "Expected Revision",
-          "type": "integer"
-        },
-        "remote_version": {
-          "maxLength": 1024,
-          "minLength": 1,
-          "title": "Remote Version",
-          "type": "string"
-        }
-      },
-      "required": [
-        "expected_revision",
-        "remote_version"
-      ],
-      "title": "SourceReplacementPreviewInput",
-      "type": "object"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "expected_revision": {
+      "maximum": 2147483646,
+      "minimum": 1,
+      "title": "Expected Revision",
+      "type": "integer"
+    },
+    "remote_version": {
+      "maxLength": 1024,
+      "minLength": 1,
+      "title": "Remote Version",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "expected_revision",
+    "remote_version"
+  ],
+  "title": "SourceReplacementPreviewInput",
+  "type": "object"
+}
+```

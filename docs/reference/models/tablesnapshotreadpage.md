@@ -32,69 +32,66 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Exact value: `false`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "items": {
-          "items": {
-            "$ref": "#/$defs/TableSnapshotSummary"
-          },
-          "title": "Items",
-          "type": "array"
-        },
-        "next_cursor": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Next Cursor"
-        },
-        "total": {
-          "default": null,
-          "title": "Total",
-          "type": "null"
-        },
-        "pages": {
-          "default": null,
-          "title": "Pages",
-          "type": "null"
-        },
-        "total_is_exact": {
-          "const": false,
-          "default": false,
-          "title": "Total Is Exact",
-          "type": "boolean"
-        },
-        "current_snapshot_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Current Snapshot Id"
-        }
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "items": {
+      "items": {
+        "$ref": "#/$defs/TableSnapshotSummary"
       },
-      "required": [
-        "items",
-        "next_cursor"
+      "title": "Items",
+      "type": "array"
+    },
+    "next_cursor": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
       ],
-      "title": "TableSnapshotReadPage",
-      "type": "object"
+      "title": "Next Cursor"
+    },
+    "total": {
+      "default": null,
+      "title": "Total",
+      "type": "null"
+    },
+    "pages": {
+      "default": null,
+      "title": "Pages",
+      "type": "null"
+    },
+    "total_is_exact": {
+      "const": false,
+      "default": false,
+      "title": "Total Is Exact",
+      "type": "boolean"
+    },
+    "current_snapshot_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Current Snapshot Id"
     }
-    ```
+  },
+  "required": [
+    "items",
+    "next_cursor"
+  ],
+  "title": "TableSnapshotReadPage",
+  "type": "object"
+}
+```

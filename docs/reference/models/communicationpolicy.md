@@ -44,103 +44,100 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Maximum items: `3`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "revision": {
-          "title": "Revision",
-          "type": "integer"
-        },
-        "sender_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Sender Id"
-        },
-        "rules": {
-          "items": {
-            "$ref": "#/$defs/NotificationPreferenceRule"
-          },
-          "title": "Rules",
-          "type": "array"
-        },
-        "digest_enabled": {
-          "title": "Digest Enabled",
-          "type": "boolean"
-        },
-        "can_update": {
-          "title": "Can Update",
-          "type": "boolean"
-        },
-        "allowed_digests": {
-          "items": {
-            "enum": [
-              "off",
-              "daily",
-              "weekly",
-              "monthly"
-            ],
-            "type": "string"
-          },
-          "title": "Allowed Digests",
-          "type": "array"
-        },
-        "default_digest": {
-          "default": "off",
-          "enum": [
-            "off",
-            "daily",
-            "weekly",
-            "monthly"
-          ],
-          "title": "Default Digest",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "revision": {
+      "title": "Revision",
+      "type": "integer"
+    },
+    "sender_id": {
+      "anyOf": [
+        {
           "type": "string"
         },
-        "default_schedule": {
-          "$ref": "#/$defs/DigestSchedule"
-        },
-        "admin_summaries": {
-          "items": {
-            "$ref": "#/$defs/AdministrativeSummarySchedule"
-          },
-          "maxItems": 3,
-          "title": "Admin Summaries",
-          "type": "array"
-        },
-        "default_locale": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Default Locale"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "revision",
-        "sender_id",
-        "rules",
-        "digest_enabled",
-        "can_update"
       ],
-      "title": "CommunicationPolicy",
-      "type": "object"
+      "title": "Sender Id"
+    },
+    "rules": {
+      "items": {
+        "$ref": "#/$defs/NotificationPreferenceRule"
+      },
+      "title": "Rules",
+      "type": "array"
+    },
+    "digest_enabled": {
+      "title": "Digest Enabled",
+      "type": "boolean"
+    },
+    "can_update": {
+      "title": "Can Update",
+      "type": "boolean"
+    },
+    "allowed_digests": {
+      "items": {
+        "enum": [
+          "off",
+          "daily",
+          "weekly",
+          "monthly"
+        ],
+        "type": "string"
+      },
+      "title": "Allowed Digests",
+      "type": "array"
+    },
+    "default_digest": {
+      "default": "off",
+      "enum": [
+        "off",
+        "daily",
+        "weekly",
+        "monthly"
+      ],
+      "title": "Default Digest",
+      "type": "string"
+    },
+    "default_schedule": {
+      "$ref": "#/$defs/DigestSchedule"
+    },
+    "admin_summaries": {
+      "items": {
+        "$ref": "#/$defs/AdministrativeSummarySchedule"
+      },
+      "maxItems": 3,
+      "title": "Admin Summaries",
+      "type": "array"
+    },
+    "default_locale": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Default Locale"
     }
-    ```
+  },
+  "required": [
+    "revision",
+    "sender_id",
+    "rules",
+    "digest_enabled",
+    "can_update"
+  ],
+  "title": "CommunicationPolicy",
+  "type": "object"
+}
+```

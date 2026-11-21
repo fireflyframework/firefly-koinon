@@ -65,7 +65,11 @@ public final class Transport implements AutoCloseable {
   }
 
   private Transport(Transport parent) {
-    base = URI.create(parent.base.getScheme() + "://" + parent.base.getRawAuthority() + "/");
+    this(parent, URI.create(parent.base.getScheme() + "://" + parent.base.getRawAuthority() + "/"));
+  }
+
+  private Transport(Transport parent, URI address) {
+    base = address;
     http = parent.http;
     ownsClient = false;
     bearer = parent.bearer;
@@ -78,6 +82,14 @@ public final class Transport implements AutoCloseable {
 
   public Transport atOrigin() {
     return base.getPath().equals("/") ? this : new Transport(this);
+  }
+
+  /** Retain the installation mount path and identity while selecting the explicit folder API. */
+  public Transport atApiVersion(int version) {
+    if (version != 2 || !base.getPath().matches(".*/api/v[12]/?"))
+      throw new IllegalArgumentException("Folder methods require a base URL ending in /api/v1 or /api/v2");
+    String address = base.toString().replaceFirst("/v[12]/?$", "/v2/");
+    return new Transport(this, URI.create(address));
   }
 
   public static void validate(URI uri) {

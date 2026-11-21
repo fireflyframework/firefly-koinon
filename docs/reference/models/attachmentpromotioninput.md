@@ -9,7 +9,6 @@ Model aliases: `AttachmentPromotionInput`.
 
 Type: [`AddKnowledge`](addknowledge.md) or [`ReplaceDocument`](replacedocument.md) or [`ReplaceTable`](replacetable.md).
 
-
 ## Model constraints
 
 - Discriminator field: `action`
@@ -21,29 +20,27 @@ Type: [`AddKnowledge`](addknowledge.md) or [`ReplaceDocument`](replacedocument.m
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
+```json
+{
+  "discriminator": {
+    "mapping": {
+      "add": "#/$defs/AddKnowledge",
+      "replace_document": "#/$defs/ReplaceDocument",
+      "replace_table": "#/$defs/ReplaceTable"
+    },
+    "propertyName": "action"
+  },
+  "oneOf": [
     {
-      "discriminator": {
-        "mapping": {
-          "add": "#/$defs/AddKnowledge",
-          "replace_document": "#/$defs/ReplaceDocument",
-          "replace_table": "#/$defs/ReplaceTable"
-        },
-        "propertyName": "action"
-      },
-      "oneOf": [
-        {
-          "$ref": "#/$defs/AddKnowledge"
-        },
-        {
-          "$ref": "#/$defs/ReplaceDocument"
-        },
-        {
-          "$ref": "#/$defs/ReplaceTable"
-        }
-      ],
-      "title": "AttachmentPromotionInput"
+      "$ref": "#/$defs/AddKnowledge"
+    },
+    {
+      "$ref": "#/$defs/ReplaceDocument"
+    },
+    {
+      "$ref": "#/$defs/ReplaceTable"
     }
-    ```
+  ],
+  "title": "AttachmentPromotionInput"
+}
+```

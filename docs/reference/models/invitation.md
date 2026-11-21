@@ -41,110 +41,107 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"pending"`, `"accepted"`, `"expired"`, `"revoked"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "title": "Id",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "tenant_id": {
+      "title": "Tenant Id",
+      "type": "string"
+    },
+    "workspace_id": {
+      "anyOf": [
+        {
           "type": "string"
         },
-        "tenant_id": {
-          "title": "Tenant Id",
-          "type": "string"
-        },
-        "workspace_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Workspace Id"
-        },
-        "role": {
-          "enum": [
-            "viewer",
-            "analyst",
-            "editor",
-            "operator",
-            "admin"
-          ],
-          "title": "Role",
-          "type": "string"
-        },
-        "label": {
-          "title": "Label",
-          "type": "string"
-        },
-        "created_by": {
-          "title": "Created By",
-          "type": "string"
-        },
-        "created_at": {
-          "title": "Created At",
-          "type": "string"
-        },
-        "expires_at": {
-          "title": "Expires At",
-          "type": "string"
-        },
-        "status": {
-          "enum": [
-            "pending",
-            "accepted",
-            "expired",
-            "revoked"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "accepted_at": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Accepted At"
-        },
-        "accepted_by": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Accepted By"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "id",
-        "tenant_id",
-        "workspace_id",
-        "role",
-        "label",
-        "created_by",
-        "created_at",
-        "expires_at",
-        "status"
       ],
-      "title": "Invitation",
-      "type": "object"
+      "title": "Workspace Id"
+    },
+    "role": {
+      "enum": [
+        "viewer",
+        "analyst",
+        "editor",
+        "operator",
+        "admin"
+      ],
+      "title": "Role",
+      "type": "string"
+    },
+    "label": {
+      "title": "Label",
+      "type": "string"
+    },
+    "created_by": {
+      "title": "Created By",
+      "type": "string"
+    },
+    "created_at": {
+      "title": "Created At",
+      "type": "string"
+    },
+    "expires_at": {
+      "title": "Expires At",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "pending",
+        "accepted",
+        "expired",
+        "revoked"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "accepted_at": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Accepted At"
+    },
+    "accepted_by": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Accepted By"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "tenant_id",
+    "workspace_id",
+    "role",
+    "label",
+    "created_by",
+    "created_at",
+    "expires_at",
+    "status"
+  ],
+  "title": "Invitation",
+  "type": "object"
+}
+```

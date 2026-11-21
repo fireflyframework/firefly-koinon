@@ -26,32 +26,30 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "client": {
-          "$ref": "#/$defs/McpOAuthClient"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "client": {
+      "$ref": "#/$defs/McpOAuthClient"
+    },
+    "client_secret": {
+      "anyOf": [
+        {
+          "type": "string"
         },
-        "client_secret": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Client Secret"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "client"
       ],
-      "title": "McpOAuthClientCredential",
-      "type": "object"
+      "default": null,
+      "title": "Client Secret"
     }
-    ```
+  },
+  "required": [
+    "client"
+  ],
+  "title": "McpOAuthClientCredential",
+  "type": "object"
+}
+```

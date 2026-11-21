@@ -35,134 +35,131 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - anyOf branch 1 (Array of `string`): Each item: Allowed values: `"search_knowledge"`, `"inspect_schema"`, `"query_dataset"`, `"propose_catalog_update"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "model_options": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/ModelParameters"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "model_options": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ModelParameters"
         },
-        "name": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Name"
-        },
-        "description": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Description"
-        },
-        "provider_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Provider Id"
-        },
-        "model_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Model Id"
-        },
-        "tools": {
-          "anyOf": [
-            {
-              "items": {
-                "enum": [
-                  "search_knowledge",
-                  "inspect_schema",
-                  "query_dataset",
-                  "propose_catalog_update"
-                ],
-                "type": "string"
-              },
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Tools"
-        },
-        "scope": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/KnowledgeScope"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "instructions": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Instructions"
-        },
-        "enabled": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Enabled"
+        {
+          "type": "null"
         }
-      },
-      "title": "AgentInput",
-      "type": "object"
+      ],
+      "default": null
+    },
+    "name": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Name"
+    },
+    "description": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Description"
+    },
+    "provider_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Provider Id"
+    },
+    "model_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Model Id"
+    },
+    "tools": {
+      "anyOf": [
+        {
+          "items": {
+            "enum": [
+              "search_knowledge",
+              "inspect_schema",
+              "query_dataset",
+              "propose_catalog_update"
+            ],
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Tools"
+    },
+    "scope": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/KnowledgeScope"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "instructions": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Instructions"
+    },
+    "enabled": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Enabled"
     }
-    ```
+  },
+  "title": "AgentInput",
+  "type": "object"
+}
+```

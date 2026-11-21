@@ -29,47 +29,44 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Format: `"date-time"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "observed_at": {
-          "format": "date-time",
-          "title": "Observed At",
-          "type": "string"
-        },
-        "items": {
-          "items": {
-            "$ref": "#/$defs/ProcessingActivity"
-          },
-          "title": "Items",
-          "type": "array"
-        },
-        "next_page": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Next Page"
-        }
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "observed_at": {
+      "format": "date-time",
+      "title": "Observed At",
+      "type": "string"
+    },
+    "items": {
+      "items": {
+        "$ref": "#/$defs/ProcessingActivity"
       },
-      "required": [
-        "observed_at",
-        "items"
+      "title": "Items",
+      "type": "array"
+    },
+    "next_page": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
       ],
-      "title": "ProcessingResponse",
-      "type": "object"
+      "default": null,
+      "title": "Next Page"
     }
-    ```
+  },
+  "required": [
+    "observed_at",
+    "items"
+  ],
+  "title": "ProcessingResponse",
+  "type": "object"
+}
+```

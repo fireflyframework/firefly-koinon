@@ -17,6 +17,8 @@ Required means the key must be present. Nullable means its value may be `null`; 
 | --- | --- | --- | --- |
 | `object_id` | `string` | Yes | Not specified |
 | `remote_version` | `string` | Yes | Not specified |
+| `mapping_revision` | `integer` | Yes | Not specified |
+| `processing_revision` | `string` | Yes | Not specified |
 | `content_sha256` | `string` | Yes | Not specified |
 | `baseline_sha256` | `string` | Yes | Not specified |
 | `new_locator_set_sha256` | `string` | Yes | Not specified |
@@ -38,6 +40,15 @@ Required means the key must be present. Nullable means its value may be `null`; 
 ### remote_version
 
 - Maximum length: `1024`
+
+### mapping_revision
+
+- Minimum: `1`
+
+### processing_revision
+
+- Minimum length: `1`
+- Maximum length: `128`
 
 ### content_sha256
 
@@ -65,78 +76,88 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Minimum items: `1`
 - Maximum items: `16`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "object_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Object Id",
-          "type": "string"
-        },
-        "remote_version": {
-          "maxLength": 1024,
-          "title": "Remote Version",
-          "type": "string"
-        },
-        "content_sha256": {
-          "pattern": "^[a-f0-9]{64}$",
-          "title": "Content Sha256",
-          "type": "string"
-        },
-        "baseline_sha256": {
-          "pattern": "^[a-f0-9]{64}$",
-          "title": "Baseline Sha256",
-          "type": "string"
-        },
-        "new_locator_set_sha256": {
-          "pattern": "^[a-f0-9]{64}$",
-          "title": "New Locator Set Sha256",
-          "type": "string"
-        },
-        "parser_fingerprint": {
-          "maxLength": 128,
-          "title": "Parser Fingerprint",
-          "type": "string"
-        },
-        "previous_members": {
-          "items": {
-            "$ref": "#/$defs/SourcePreviousMember"
-          },
-          "maxItems": 16,
-          "minItems": 1,
-          "title": "Previous Members",
-          "type": "array"
-        },
-        "new_members": {
-          "items": {
-            "$ref": "#/$defs/SourceDiscoveredMember"
-          },
-          "maxItems": 16,
-          "minItems": 1,
-          "title": "New Members",
-          "type": "array"
-        }
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "object_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Object Id",
+      "type": "string"
+    },
+    "remote_version": {
+      "maxLength": 1024,
+      "title": "Remote Version",
+      "type": "string"
+    },
+    "mapping_revision": {
+      "minimum": 1,
+      "title": "Mapping Revision",
+      "type": "integer"
+    },
+    "processing_revision": {
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Processing Revision",
+      "type": "string"
+    },
+    "content_sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Content Sha256",
+      "type": "string"
+    },
+    "baseline_sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Baseline Sha256",
+      "type": "string"
+    },
+    "new_locator_set_sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "New Locator Set Sha256",
+      "type": "string"
+    },
+    "parser_fingerprint": {
+      "maxLength": 128,
+      "title": "Parser Fingerprint",
+      "type": "string"
+    },
+    "previous_members": {
+      "items": {
+        "$ref": "#/$defs/SourcePreviousMember"
       },
-      "required": [
-        "object_id",
-        "remote_version",
-        "content_sha256",
-        "baseline_sha256",
-        "new_locator_set_sha256",
-        "parser_fingerprint",
-        "previous_members",
-        "new_members"
-      ],
-      "title": "SourceReplacementPreview",
-      "type": "object"
+      "maxItems": 16,
+      "minItems": 1,
+      "title": "Previous Members",
+      "type": "array"
+    },
+    "new_members": {
+      "items": {
+        "$ref": "#/$defs/SourceDiscoveredMember"
+      },
+      "maxItems": 16,
+      "minItems": 1,
+      "title": "New Members",
+      "type": "array"
     }
-    ```
+  },
+  "required": [
+    "object_id",
+    "remote_version",
+    "mapping_revision",
+    "processing_revision",
+    "content_sha256",
+    "baseline_sha256",
+    "new_locator_set_sha256",
+    "parser_fingerprint",
+    "previous_members",
+    "new_members"
+  ],
+  "title": "SourceReplacementPreview",
+  "type": "object"
+}
+```

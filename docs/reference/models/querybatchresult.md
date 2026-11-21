@@ -31,67 +31,64 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"queued"`, `"running"`, `"succeeded"`, `"failed"`, `"cancelled"`, `"reconciling"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "batch_id": {
-          "title": "Batch Id",
-          "type": "string"
-        },
-        "item_id": {
-          "title": "Item Id",
-          "type": "string"
-        },
-        "status": {
-          "enum": [
-            "queued",
-            "running",
-            "succeeded",
-            "failed",
-            "cancelled",
-            "reconciling"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "result": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/BatchQueryOutcome"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "error_code": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Error Code"
-        }
-      },
-      "required": [
-        "batch_id",
-        "item_id",
-        "status"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "batch_id": {
+      "title": "Batch Id",
+      "type": "string"
+    },
+    "item_id": {
+      "title": "Item Id",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "queued",
+        "running",
+        "succeeded",
+        "failed",
+        "cancelled",
+        "reconciling"
       ],
-      "title": "QueryBatchResult",
-      "type": "object"
+      "title": "Status",
+      "type": "string"
+    },
+    "result": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/BatchQueryOutcome"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "error_code": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Error Code"
     }
-    ```
+  },
+  "required": [
+    "batch_id",
+    "item_id",
+    "status"
+  ],
+  "title": "QueryBatchResult",
+  "type": "object"
+}
+```

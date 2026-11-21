@@ -12,21 +12,39 @@ Schema = dict[str, Any]
 LICENSE = "<!-- Copyright 2026 Firefly Software Foundation -->\n<!-- SPDX-License-Identifier: Apache-2.0 -->\n"
 
 
-def code(value: object) -> str:
+def code(value: object, *, table: bool = False) -> str:
+    """Render literals without HTML or table delimiters inside code spans.
+
+    GFM needs pipes escaped in tables, while Python-Markdown preserves that
+    backslash inside code. Put the pipe entity between code spans so both
+    renderers retain the same visible value and column boundaries.
+    """
     text = str(value).replace("\n", " ")
-    if any(character in text for character in "|`<>&"):
-        escaped = "".join(
-            character
-            if character.isalnum() or character == " "
-            else f"&#{ord(character)};"
-            for character in text
-        )
-        return "<code>" + escaped + "</code>"
-    return "`" + text + "`"
+    if table and "|" in text:
+        parts = []
+        for part in text.split("|"):
+            stripped = part.strip(" ")
+            if not stripped:
+                parts.append(part)
+                continue
+            leading = part[: len(part) - len(part.lstrip(" "))]
+            trailing = part[len(part.rstrip(" ")) :]
+            parts.append(leading + code(stripped) + trailing)
+        return "&#124;".join(parts)
+    fence = "`" * (max((len(run) for run in re.findall(r"`+", text)), default=0) + 1)
+    if (
+        text.startswith("`")
+        or text.endswith("`")
+        or (text.startswith(" ") and text.endswith(" ") and text.strip())
+    ):
+        text = " " + text + " "
+    return fence + text + fence
 
 
-def literal(value: object) -> str:
-    return code(json.dumps(value, ensure_ascii=False, separators=(",", ":")))
+def literal(value: object, *, table: bool = False) -> str:
+    return code(
+        json.dumps(value, ensure_ascii=False, separators=(",", ":")), table=table
+    )
 
 
 def slug(name: str) -> str:
@@ -86,41 +104,47 @@ class SchemaReference:
         for ref in value.get("discriminator", {}).get("mapping", {}).values():
             self.ref_name(ref)
 
-    def name_link(self, name: str, prefix: str = "") -> str:
+    def name_link(self, name: str, prefix: str = "", *, table: bool = False) -> str:
         if name == "void":
             return "No response body"
         key = name if name in self.definitions else re.sub(r"[^a-zA-Z0-9_]", "_", name)
         if key not in self.definitions:
             raise ValueError(f"Unknown operation schema: {name}")
-        return f"[{code(name)}]({prefix}{self.filename(key)})"
+        return f"[{code(name, table=table)}]({prefix}{self.filename(key)})"
 
-    def describe(self, schema: Any, prefix: str = "") -> str:
+    def describe(self, schema: Any, prefix: str = "", *, table: bool = False) -> str:
         if schema is True or schema == {}:
             return "Any JSON value"
         if schema is False:
             return "No value permitted"
         if "$ref" in schema:
-            return self.name_link(self.ref_name(schema["$ref"]), prefix)
+            return self.name_link(self.ref_name(schema["$ref"]), prefix, table=table)
         for union in ("anyOf", "oneOf", "allOf"):
             if union in schema:
                 join = " or " if union != "allOf" else " and "
-                return join.join(self.describe(item, prefix) for item in schema[union])
+                return join.join(
+                    self.describe(item, prefix, table=table) for item in schema[union]
+                )
         kind = schema.get("type")
         if isinstance(kind, list):
-            return " or ".join(code(value) for value in kind)
+            return " or ".join(code(value, table=table) for value in kind)
         if kind == "array":
-            return "Array of " + self.describe(schema.get("items", {}), prefix)
+            return "Array of " + self.describe(
+                schema.get("items", {}), prefix, table=table
+            )
         if kind == "object":
             additional = schema.get("additionalProperties", True)
             if isinstance(additional, dict):
-                return "Map of string keys to " + self.describe(additional, prefix)
-            return code("object")
+                return "Map of string keys to " + self.describe(
+                    additional, prefix, table=table
+                )
+            return code("object", table=table)
         if kind:
-            return code(kind)
+            return code(kind, table=table)
         if "const" in schema:
-            return literal(schema["const"])
+            return literal(schema["const"], table=table)
         if "enum" in schema:
-            return " or ".join(literal(item) for item in schema["enum"])
+            return " or ".join(literal(item, table=table) for item in schema["enum"])
         return "Any JSON value"
 
     def constraints(self, schema: Any, context: str = "") -> list[str]:
@@ -170,7 +194,7 @@ class SchemaReference:
             )
             rows.append(context + "Additional properties: " + detail)
         if schema.get("description"):
-            rows.append(context + str(schema["description"]).replace("\n", " "))
+            rows.append(context + " ".join(str(schema["description"]).split()))
         if "discriminator" in schema:
             discriminator = schema["discriminator"]
             rows.append(
@@ -221,16 +245,18 @@ class SchemaReference:
             ]
             for field, value in schema["properties"].items():
                 default = (
-                    literal(value["default"]) if "default" in value else "Not specified"
+                    literal(value["default"], table=True)
+                    if "default" in value
+                    else "Not specified"
                 )
                 lines.append(
-                    f"| {code(field)} | {self.describe(value)} | {'Yes' if field in schema.get('required', []) else 'No'} | {default} |"
+                    f"| {code(field, table=True)} | {self.describe(value, table=True)} | {'Yes' if field in schema.get('required', []) else 'No'} | {default} |"
                 )
         constraints = self.constraints(schema)
         if constraints:
-            lines += ["", "## Model constraints", ""] + [
-                "- " + row for row in constraints
-            ]
+            if lines[-1]:
+                lines.append("")
+            lines += ["## Model constraints", ""] + ["- " + row for row in constraints]
         fields = [
             (field, self.constraints(value))
             for field, value in schema.get("properties", {}).items()
@@ -240,22 +266,16 @@ class SchemaReference:
             for field, rows in fields:
                 if rows:
                     lines += [f"### {field}", ""] + ["- " + row for row in rows] + [""]
+        if lines[-1]:
+            lines.append("")
         lines += [
-            "",
             "## Exact JSON Schema",
             "",
             "This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.",
             "",
-            '??? note "Complete JSON Schema"',
-            "",
-            "    ```json",
-            "\n".join(
-                "    " + line
-                for line in json.dumps(
-                    schema, indent=2, ensure_ascii=False
-                ).splitlines()
-            ),
-            "    ```",
+            "```json",
+            json.dumps(schema, indent=2, ensure_ascii=False),
+            "```",
             "",
         ]
         return "\n".join(lines)
@@ -267,7 +287,7 @@ class SchemaReference:
             "",
             f"The canonical schema contains {len(self.definitions)} definitions and {sum(len(v) for v in self.aliases.values())} named model aliases. Supporting definitions are included so every schema reference can be followed. Language-specific generated names can differ from wire names; consult the SDK imports in the workflow guides.",
             "",
-            "Each page lists field presence, nullability, defaults and validation constraints. The downloadable [complete schema](../sdk-schemas.json) remains the machine-readable contract.",
+            "Each page lists field presence, nullability, defaults, and validation constraints. The downloadable [complete schema](../sdk-schemas.json) remains the machine-readable contract.",
             "",
         ]
         letters = sorted({name[0].upper() for name in self.definitions})

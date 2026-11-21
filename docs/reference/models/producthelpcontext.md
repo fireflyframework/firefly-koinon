@@ -60,82 +60,79 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Maximum items: `5`
 - Each item: Allowed values: `"search_knowledge"`, `"inspect_schema"`, `"query_dataset"`, `"propose_catalog_update"`, `"search_private_attachments"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "kind": {
-          "const": "product_configuration",
-          "default": "product_configuration",
-          "title": "Kind",
-          "type": "string"
-        },
-        "product_name": {
-          "maxLength": 120,
-          "minLength": 1,
-          "title": "Product Name",
-          "type": "string"
-        },
-        "assistant_name": {
-          "maxLength": 120,
-          "minLength": 1,
-          "title": "Assistant Name",
-          "type": "string"
-        },
-        "branding_revision": {
-          "minimum": 0,
-          "title": "Branding Revision",
-          "type": "integer"
-        },
-        "branding_origin": {
-          "default": "deployment",
-          "enum": [
-            "organization",
-            "deployment"
-          ],
-          "title": "Branding Origin",
-          "type": "string"
-        },
-        "selection": {
-          "default": "broader_scope",
-          "enum": [
-            "explicit_selection",
-            "broader_scope",
-            "private_attachments"
-          ],
-          "title": "Selection",
-          "type": "string"
-        },
-        "tools": {
-          "default": [],
-          "items": {
-            "enum": [
-              "search_knowledge",
-              "inspect_schema",
-              "query_dataset",
-              "propose_catalog_update",
-              "search_private_attachments"
-            ],
-            "type": "string"
-          },
-          "maxItems": 5,
-          "title": "Tools",
-          "type": "array"
-        }
-      },
-      "required": [
-        "product_name",
-        "assistant_name",
-        "branding_revision"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "kind": {
+      "const": "product_configuration",
+      "default": "product_configuration",
+      "title": "Kind",
+      "type": "string"
+    },
+    "product_name": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Product Name",
+      "type": "string"
+    },
+    "assistant_name": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Assistant Name",
+      "type": "string"
+    },
+    "branding_revision": {
+      "minimum": 0,
+      "title": "Branding Revision",
+      "type": "integer"
+    },
+    "branding_origin": {
+      "default": "deployment",
+      "enum": [
+        "organization",
+        "deployment"
       ],
-      "title": "ProductHelpContext",
-      "type": "object"
+      "title": "Branding Origin",
+      "type": "string"
+    },
+    "selection": {
+      "default": "broader_scope",
+      "enum": [
+        "explicit_selection",
+        "broader_scope",
+        "private_attachments"
+      ],
+      "title": "Selection",
+      "type": "string"
+    },
+    "tools": {
+      "default": [],
+      "items": {
+        "enum": [
+          "search_knowledge",
+          "inspect_schema",
+          "query_dataset",
+          "propose_catalog_update",
+          "search_private_attachments"
+        ],
+        "type": "string"
+      },
+      "maxItems": 5,
+      "title": "Tools",
+      "type": "array"
     }
-    ```
+  },
+  "required": [
+    "product_name",
+    "assistant_name",
+    "branding_revision"
+  ],
+  "title": "ProductHelpContext",
+  "type": "object"
+}
+```

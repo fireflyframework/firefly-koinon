@@ -33,34 +33,31 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Minimum: `900`
 - Maximum: `604800`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "kind": {
-          "const": "interval",
-          "title": "Kind",
-          "type": "string"
-        },
-        "seconds": {
-          "maximum": 604800,
-          "minimum": 900,
-          "title": "Seconds",
-          "type": "integer"
-        }
-      },
-      "required": [
-        "kind",
-        "seconds"
-      ],
-      "title": "IntervalSchedule",
-      "type": "object"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "kind": {
+      "const": "interval",
+      "title": "Kind",
+      "type": "string"
+    },
+    "seconds": {
+      "maximum": 604800,
+      "minimum": 900,
+      "title": "Seconds",
+      "type": "integer"
     }
-    ```
+  },
+  "required": [
+    "kind",
+    "seconds"
+  ],
+  "title": "IntervalSchedule",
+  "type": "object"
+}
+```

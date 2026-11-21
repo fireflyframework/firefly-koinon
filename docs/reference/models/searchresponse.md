@@ -28,54 +28,52 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "knowledge_settings_snapshot": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/OrganizationKnowledgeSnapshot"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "knowledge_settings_snapshot": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/OrganizationKnowledgeSnapshot"
         },
-        "hits": {
-          "items": {
-            "$ref": "#/$defs/SearchHit"
-          },
-          "title": "Hits",
-          "type": "array"
-        },
-        "answer": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Answer"
-        },
-        "citations": {
-          "items": {
-            "$ref": "#/$defs/Citation"
-          },
-          "title": "Citations",
-          "type": "array"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "hits"
       ],
-      "title": "SearchResponse",
-      "type": "object"
+      "default": null
+    },
+    "hits": {
+      "items": {
+        "$ref": "#/$defs/SearchHit"
+      },
+      "title": "Hits",
+      "type": "array"
+    },
+    "answer": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Answer"
+    },
+    "citations": {
+      "items": {
+        "$ref": "#/$defs/Citation"
+      },
+      "title": "Citations",
+      "type": "array"
     }
-    ```
+  },
+  "required": [
+    "hits"
+  ],
+  "title": "SearchResponse",
+  "type": "object"
+}
+```

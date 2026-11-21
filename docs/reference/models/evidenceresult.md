@@ -30,68 +30,65 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"search"`, `"query"`, `"schema"`, `"lineage"`, `"attachment"`, `"proposal"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "title": "Id",
-          "type": "string"
-        },
-        "run_id": {
-          "title": "Run Id",
-          "type": "string"
-        },
-        "kind": {
-          "enum": [
-            "search",
-            "query",
-            "schema",
-            "lineage",
-            "attachment",
-            "proposal"
-          ],
-          "title": "Kind",
-          "type": "string"
-        },
-        "data": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/SearchResponse"
-            },
-            {
-              "$ref": "#/$defs/QueryResponse"
-            },
-            {
-              "$ref": "#/$defs/DatasetSchema"
-            },
-            {
-              "$ref": "#/$defs/Lineage"
-            },
-            {
-              "$ref": "#/$defs/AttachmentEvidence"
-            },
-            {
-              "$ref": "#/$defs/CatalogProposal"
-            }
-          ],
-          "title": "Data"
-        }
-      },
-      "required": [
-        "id",
-        "run_id",
-        "kind",
-        "data"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "run_id": {
+      "title": "Run Id",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "search",
+        "query",
+        "schema",
+        "lineage",
+        "attachment",
+        "proposal"
       ],
-      "title": "EvidenceResult",
-      "type": "object"
+      "title": "Kind",
+      "type": "string"
+    },
+    "data": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SearchResponse"
+        },
+        {
+          "$ref": "#/$defs/QueryResponse"
+        },
+        {
+          "$ref": "#/$defs/DatasetSchema"
+        },
+        {
+          "$ref": "#/$defs/Lineage"
+        },
+        {
+          "$ref": "#/$defs/AttachmentEvidence"
+        },
+        {
+          "$ref": "#/$defs/CatalogProposal"
+        }
+      ],
+      "title": "Data"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "run_id",
+    "kind",
+    "data"
+  ],
+  "title": "EvidenceResult",
+  "type": "object"
+}
+```

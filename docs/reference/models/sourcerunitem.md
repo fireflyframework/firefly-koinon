@@ -76,154 +76,151 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Format: `"date-time"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Id",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Id",
+      "type": "string"
+    },
+    "object_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Object Id",
+      "type": "string"
+    },
+    "generation": {
+      "minimum": 1,
+      "title": "Generation",
+      "type": "integer"
+    },
+    "remote_version": {
+      "anyOf": [
+        {
           "type": "string"
         },
-        "object_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Object Id",
-          "type": "string"
-        },
-        "generation": {
-          "minimum": 1,
-          "title": "Generation",
-          "type": "integer"
-        },
-        "remote_version": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Remote Version"
-        },
-        "kind": {
-          "enum": [
-            "file",
-            "folder",
-            "deleted",
-            "unknown"
-          ],
-          "title": "Kind",
-          "type": "string"
-        },
-        "name": {
-          "title": "Name",
-          "type": "string"
-        },
-        "relative_path": {
-          "items": {
-            "type": "string"
-          },
-          "title": "Relative Path",
-          "type": "array"
-        },
-        "status": {
-          "enum": [
-            "observed",
-            "downloading",
-            "processing",
-            "synchronized",
-            "searchable",
-            "skipped",
-            "conflict",
-            "retired",
-            "failed",
-            "indeterminate"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "error_code": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Error Code"
-        },
-        "source_id": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Source Id"
-        },
-        "asset_id": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Asset Id"
-        },
-        "attempt_id": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Attempt Id"
-        },
-        "updated_at": {
-          "format": "date-time",
-          "title": "Updated At",
-          "type": "string"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "id",
-        "object_id",
-        "generation",
-        "remote_version",
-        "kind",
-        "name",
-        "relative_path",
-        "status",
-        "error_code",
-        "source_id",
-        "asset_id",
-        "attempt_id",
-        "updated_at"
       ],
-      "title": "SourceRunItem",
-      "type": "object"
+      "title": "Remote Version"
+    },
+    "kind": {
+      "enum": [
+        "file",
+        "folder",
+        "deleted",
+        "unknown"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "relative_path": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Relative Path",
+      "type": "array"
+    },
+    "status": {
+      "enum": [
+        "observed",
+        "downloading",
+        "processing",
+        "synchronized",
+        "searchable",
+        "skipped",
+        "conflict",
+        "retired",
+        "failed",
+        "indeterminate"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "error_code": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Error Code"
+    },
+    "source_id": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Source Id"
+    },
+    "asset_id": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Asset Id"
+    },
+    "attempt_id": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Attempt Id"
+    },
+    "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "object_id",
+    "generation",
+    "remote_version",
+    "kind",
+    "name",
+    "relative_path",
+    "status",
+    "error_code",
+    "source_id",
+    "asset_id",
+    "attempt_id",
+    "updated_at"
+  ],
+  "title": "SourceRunItem",
+  "type": "object"
+}
+```

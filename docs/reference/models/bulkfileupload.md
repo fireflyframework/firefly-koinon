@@ -9,7 +9,6 @@ Supporting wire definition. It is not a separate public model alias in the canon
 
 Type: `string`.
 
-
 ## Model constraints
 
 - Content encoding: `"binary"`
@@ -19,12 +18,10 @@ Type: `string`.
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "type": "string",
-      "contentEncoding": "binary",
-      "description": "Exact admitted original bytes, 1..134217728 bytes; raw application/octet-stream, never JSON/base64/multipart."
-    }
-    ```
+```json
+{
+  "type": "string",
+  "contentEncoding": "binary",
+  "description": "Exact admitted original bytes, 1..134217728 bytes; raw application/octet-stream, never JSON/base64/multipart."
+}
+```

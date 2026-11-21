@@ -21,7 +21,9 @@ public record SourceMappingOutput(
     @JsonProperty("can_pause") Boolean canPause,
     @JsonProperty("can_resume") Boolean canResume,
     @JsonProperty("can_retire") Boolean canRetire,
-    @JsonProperty("can_sync") Boolean canSync
+    @JsonProperty("can_sync") Boolean canSync,
+    @JsonProperty("operational") SourceMappingOperational operational,
+    @JsonProperty("operational_unavailable_reason") SourceMappingOutputOperationalUnavailableReason operationalUnavailableReason
 ) {
 
 }

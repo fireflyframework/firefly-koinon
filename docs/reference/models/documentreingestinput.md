@@ -25,19 +25,17 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "acknowledge_chunk_invalidation": {
-          "default": false,
-          "title": "Acknowledge Chunk Invalidation",
-          "type": "boolean"
-        }
-      },
-      "title": "DocumentReingestInput",
-      "type": "object"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "acknowledge_chunk_invalidation": {
+      "default": false,
+      "title": "Acknowledge Chunk Invalidation",
+      "type": "boolean"
     }
-    ```
+  },
+  "title": "DocumentReingestInput",
+  "type": "object"
+}
+```

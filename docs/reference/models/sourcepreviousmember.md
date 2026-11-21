@@ -39,45 +39,42 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Maximum length: `255`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "table_id": {
-          "title": "Table Id",
-          "type": "string"
-        },
-        "catalog_table_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Catalog Table Id",
-          "type": "string"
-        },
-        "locator": {
-          "maxLength": 2048,
-          "title": "Locator",
-          "type": "string"
-        },
-        "name": {
-          "maxLength": 255,
-          "title": "Name",
-          "type": "string"
-        }
-      },
-      "required": [
-        "table_id",
-        "catalog_table_id",
-        "locator",
-        "name"
-      ],
-      "title": "SourcePreviousMember",
-      "type": "object"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "table_id": {
+      "title": "Table Id",
+      "type": "string"
+    },
+    "catalog_table_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Catalog Table Id",
+      "type": "string"
+    },
+    "locator": {
+      "maxLength": 2048,
+      "title": "Locator",
+      "type": "string"
+    },
+    "name": {
+      "maxLength": 255,
+      "title": "Name",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "table_id",
+    "catalog_table_id",
+    "locator",
+    "name"
+  ],
+  "title": "SourcePreviousMember",
+  "type": "object"
+}
+```

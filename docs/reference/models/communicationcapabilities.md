@@ -42,120 +42,117 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"user"`, `"organization"`, `"installation"`, `"default"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "state": {
-          "enum": [
-            "disabled",
-            "not_configured",
-            "ready",
-            "degraded"
-          ],
-          "title": "State",
-          "type": "string"
-        },
-        "provider_label": {
-          "title": "Provider Label",
-          "type": "string"
-        },
-        "sender_name": {
-          "title": "Sender Name",
-          "type": "string"
-        },
-        "sender_address": {
-          "title": "Sender Address",
-          "type": "string"
-        },
-        "reply_to": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Reply To"
-        },
-        "sender_options": {
-          "items": {
-            "$ref": "#/$defs/VerifiedSenderOption"
-          },
-          "title": "Sender Options",
-          "type": "array"
-        },
-        "public_address_configured": {
-          "title": "Public Address Configured",
-          "type": "boolean"
-        },
-        "public_url": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Public Url"
-        },
-        "acceptance_base": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Acceptance Base"
-        },
-        "issues": {
-          "items": {
-            "$ref": "#/$defs/CommunicationIssue"
-          },
-          "title": "Issues",
-          "type": "array"
-        },
-        "effective_locale": {
-          "default": "en-US",
-          "title": "Effective Locale",
-          "type": "string"
-        },
-        "locale_origin": {
-          "default": "default",
-          "enum": [
-            "user",
-            "organization",
-            "installation",
-            "default"
-          ],
-          "title": "Locale Origin",
-          "type": "string"
-        }
-      },
-      "required": [
-        "state",
-        "provider_label",
-        "sender_name",
-        "sender_address",
-        "sender_options",
-        "public_address_configured",
-        "public_url",
-        "acceptance_base",
-        "issues"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "state": {
+      "enum": [
+        "disabled",
+        "not_configured",
+        "ready",
+        "degraded"
       ],
-      "title": "CommunicationCapabilities",
-      "type": "object"
+      "title": "State",
+      "type": "string"
+    },
+    "provider_label": {
+      "title": "Provider Label",
+      "type": "string"
+    },
+    "sender_name": {
+      "title": "Sender Name",
+      "type": "string"
+    },
+    "sender_address": {
+      "title": "Sender Address",
+      "type": "string"
+    },
+    "reply_to": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reply To"
+    },
+    "sender_options": {
+      "items": {
+        "$ref": "#/$defs/VerifiedSenderOption"
+      },
+      "title": "Sender Options",
+      "type": "array"
+    },
+    "public_address_configured": {
+      "title": "Public Address Configured",
+      "type": "boolean"
+    },
+    "public_url": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Public Url"
+    },
+    "acceptance_base": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Acceptance Base"
+    },
+    "issues": {
+      "items": {
+        "$ref": "#/$defs/CommunicationIssue"
+      },
+      "title": "Issues",
+      "type": "array"
+    },
+    "effective_locale": {
+      "default": "en-US",
+      "title": "Effective Locale",
+      "type": "string"
+    },
+    "locale_origin": {
+      "default": "default",
+      "enum": [
+        "user",
+        "organization",
+        "installation",
+        "default"
+      ],
+      "title": "Locale Origin",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "state",
+    "provider_label",
+    "sender_name",
+    "sender_address",
+    "sender_options",
+    "public_address_configured",
+    "public_url",
+    "acceptance_base",
+    "issues"
+  ],
+  "title": "CommunicationCapabilities",
+  "type": "object"
+}
+```

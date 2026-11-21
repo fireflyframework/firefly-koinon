@@ -102,164 +102,161 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - anyOf branch 1 (`integer`): Minimum: `1`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "connection_id": {
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "connection_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Connection Id",
+      "type": "string"
+    },
+    "drive_id": {
+      "maxLength": 1024,
+      "minLength": 1,
+      "title": "Drive Id",
+      "type": "string"
+    },
+    "root_id": {
+      "maxLength": 1024,
+      "minLength": 1,
+      "title": "Root Id",
+      "type": "string"
+    },
+    "destination": {
+      "$ref": "#/$defs/BulkDestination"
+    },
+    "recursive": {
+      "title": "Recursive",
+      "type": "boolean"
+    },
+    "removal_policy": {
+      "enum": [
+        "retire",
+        "pause_for_review"
+      ],
+      "title": "Removal Policy",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "mode": {
+      "default": "document",
+      "enum": [
+        "document",
+        "dataset"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "hierarchy": {
+      "default": "preserve",
+      "enum": [
+        "preserve",
+        "flatten"
+      ],
+      "title": "Hierarchy",
+      "type": "string"
+    },
+    "excluded_ids": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 1000,
+      "title": "Excluded Ids",
+      "type": "array"
+    },
+    "formats": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 100,
+      "minItems": 1,
+      "title": "Formats",
+      "type": "array"
+    },
+    "schedule": {
+      "discriminator": {
+        "mapping": {
+          "calendar": "#/$defs/CalendarSchedule",
+          "interval": "#/$defs/IntervalSchedule",
+          "manual": "#/$defs/ManualSchedule"
+        },
+        "propertyName": "kind"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ManualSchedule"
+        },
+        {
+          "$ref": "#/$defs/IntervalSchedule"
+        },
+        {
+          "$ref": "#/$defs/CalendarSchedule"
+        }
+      ],
+      "title": "Schedule"
+    },
+    "replacement_resolutions": {
+      "items": {
+        "$ref": "#/$defs/ReplacementResolutionInput"
+      },
+      "maxItems": 16,
+      "title": "Replacement Resolutions",
+      "type": "array"
+    },
+    "operation_id": {
+      "format": "uuid",
+      "title": "Operation Id",
+      "type": "string"
+    },
+    "mapping_id": {
+      "anyOf": [
+        {
           "maxLength": 64,
           "minLength": 1,
-          "title": "Connection Id",
           "type": "string"
         },
-        "drive_id": {
-          "maxLength": 1024,
-          "minLength": 1,
-          "title": "Drive Id",
-          "type": "string"
-        },
-        "root_id": {
-          "maxLength": 1024,
-          "minLength": 1,
-          "title": "Root Id",
-          "type": "string"
-        },
-        "destination": {
-          "$ref": "#/$defs/BulkDestination"
-        },
-        "recursive": {
-          "title": "Recursive",
-          "type": "boolean"
-        },
-        "removal_policy": {
-          "enum": [
-            "retire",
-            "pause_for_review"
-          ],
-          "title": "Removal Policy",
-          "type": "string"
-        },
-        "schema_version": {
-          "const": 1,
-          "default": 1,
-          "title": "Schema Version",
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Mapping Id"
+    },
+    "expected_revision": {
+      "anyOf": [
+        {
+          "minimum": 1,
           "type": "integer"
         },
-        "mode": {
-          "default": "document",
-          "enum": [
-            "document",
-            "dataset"
-          ],
-          "title": "Mode",
-          "type": "string"
-        },
-        "hierarchy": {
-          "default": "preserve",
-          "enum": [
-            "preserve",
-            "flatten"
-          ],
-          "title": "Hierarchy",
-          "type": "string"
-        },
-        "excluded_ids": {
-          "items": {
-            "type": "string"
-          },
-          "maxItems": 1000,
-          "title": "Excluded Ids",
-          "type": "array"
-        },
-        "formats": {
-          "items": {
-            "type": "string"
-          },
-          "maxItems": 100,
-          "minItems": 1,
-          "title": "Formats",
-          "type": "array"
-        },
-        "schedule": {
-          "discriminator": {
-            "mapping": {
-              "calendar": "#/$defs/CalendarSchedule",
-              "interval": "#/$defs/IntervalSchedule",
-              "manual": "#/$defs/ManualSchedule"
-            },
-            "propertyName": "kind"
-          },
-          "oneOf": [
-            {
-              "$ref": "#/$defs/ManualSchedule"
-            },
-            {
-              "$ref": "#/$defs/IntervalSchedule"
-            },
-            {
-              "$ref": "#/$defs/CalendarSchedule"
-            }
-          ],
-          "title": "Schedule"
-        },
-        "replacement_resolutions": {
-          "items": {
-            "$ref": "#/$defs/ReplacementResolutionInput"
-          },
-          "maxItems": 16,
-          "title": "Replacement Resolutions",
-          "type": "array"
-        },
-        "operation_id": {
-          "format": "uuid",
-          "title": "Operation Id",
-          "type": "string"
-        },
-        "mapping_id": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Mapping Id"
-        },
-        "expected_revision": {
-          "anyOf": [
-            {
-              "minimum": 1,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Expected Revision"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "connection_id",
-        "drive_id",
-        "root_id",
-        "destination",
-        "recursive",
-        "removal_policy",
-        "operation_id"
       ],
-      "title": "SourceMappingValidationInput",
-      "type": "object"
+      "default": null,
+      "title": "Expected Revision"
     }
-    ```
+  },
+  "required": [
+    "connection_id",
+    "drive_id",
+    "root_id",
+    "destination",
+    "recursive",
+    "removal_policy",
+    "operation_id"
+  ],
+  "title": "SourceMappingValidationInput",
+  "type": "object"
+}
+```

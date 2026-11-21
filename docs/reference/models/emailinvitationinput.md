@@ -49,66 +49,63 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Maximum length: `1000`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "recipient_ref": {
-          "maxLength": 4096,
-          "minLength": 8,
-          "title": "Recipient Ref",
-          "type": "string"
-        },
-        "role": {
-          "enum": [
-            "viewer",
-            "analyst",
-            "editor",
-            "operator",
-            "admin"
-          ],
-          "title": "Role",
-          "type": "string"
-        },
-        "workspace_id": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Workspace Id"
-        },
-        "expires_in_hours": {
-          "default": 24,
-          "maximum": 168,
-          "minimum": 1,
-          "title": "Expires In Hours",
-          "type": "integer"
-        },
-        "message": {
-          "default": "",
-          "maxLength": 1000,
-          "title": "Message",
-          "type": "string"
-        }
-      },
-      "required": [
-        "recipient_ref",
-        "role"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "recipient_ref": {
+      "maxLength": 4096,
+      "minLength": 8,
+      "title": "Recipient Ref",
+      "type": "string"
+    },
+    "role": {
+      "enum": [
+        "viewer",
+        "analyst",
+        "editor",
+        "operator",
+        "admin"
       ],
-      "title": "EmailInvitationInput",
-      "type": "object"
+      "title": "Role",
+      "type": "string"
+    },
+    "workspace_id": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Workspace Id"
+    },
+    "expires_in_hours": {
+      "default": 24,
+      "maximum": 168,
+      "minimum": 1,
+      "title": "Expires In Hours",
+      "type": "integer"
+    },
+    "message": {
+      "default": "",
+      "maxLength": 1000,
+      "title": "Message",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "recipient_ref",
+    "role"
+  ],
+  "title": "EmailInvitationInput",
+  "type": "object"
+}
+```

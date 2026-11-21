@@ -8,7 +8,7 @@ from typing import Literal
 from pydantic import Field
 
 from koinon_sdk._base import ResponseModel
-from koinon_sdk.source_sync import SourceMappingPresentation, SourceRunOutput
+from koinon_sdk.source_sync import SourceMappingOperational, SourceMappingPresentation, SourceRunOutput
 
 
 class SourceMappingSummary(ResponseModel):
@@ -20,6 +20,10 @@ class SourceMappingSummary(ResponseModel):
     control_revision: int | None
     next_run_at: datetime | None
     presentation: SourceMappingPresentation
+    operational: SourceMappingOperational | None = None
+    operational_unavailable_reason: Literal["access_denied", "reconnect_required", "unavailable"] | None = (
+        None
+    )
 
 
 class SourceMappingPage(ResponseModel):

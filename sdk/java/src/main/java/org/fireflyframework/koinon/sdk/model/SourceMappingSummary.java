@@ -15,7 +15,9 @@ public record SourceMappingSummary(
     @JsonProperty("latest_review_revision") Long latestReviewRevision,
     @JsonProperty("control_revision") Long controlRevision,
     @JsonProperty("next_run_at") Instant nextRunAt,
-    @JsonProperty("presentation") SourceMappingPresentation presentation
+    @JsonProperty("presentation") SourceMappingPresentation presentation,
+    @JsonProperty("operational") SourceMappingOperational operational,
+    @JsonProperty("operational_unavailable_reason") SourceMappingOutputOperationalUnavailableReason operationalUnavailableReason
 ) {
 
 }

@@ -27,41 +27,39 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "items": {
-          "items": {
-            "$ref": "#/$defs/SourceConnectionOutput"
-          },
-          "title": "Items",
-          "type": "array"
-        },
-        "next_cursor": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Next Cursor"
-        },
-        "synchronization_available": {
-          "default": false,
-          "title": "Synchronization Available",
-          "type": "boolean"
-        }
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "items": {
+      "items": {
+        "$ref": "#/$defs/SourceConnectionOutput"
       },
-      "required": [
-        "items",
-        "next_cursor"
+      "title": "Items",
+      "type": "array"
+    },
+    "next_cursor": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
       ],
-      "title": "SourceConnectionPage",
-      "type": "object"
+      "title": "Next Cursor"
+    },
+    "synchronization_available": {
+      "default": false,
+      "title": "Synchronization Available",
+      "type": "boolean"
     }
-    ```
+  },
+  "required": [
+    "items",
+    "next_cursor"
+  ],
+  "title": "SourceConnectionPage",
+  "type": "object"
+}
+```

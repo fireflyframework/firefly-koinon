@@ -36,59 +36,57 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "requests": {
-          "$ref": "#/$defs/ObservedCount"
-        },
-        "tool_calls": {
-          "$ref": "#/$defs/ObservedCount"
-        },
-        "succeeded": {
-          "$ref": "#/$defs/ObservedCount"
-        },
-        "failed": {
-          "$ref": "#/$defs/ObservedCount"
-        },
-        "rejected": {
-          "$ref": "#/$defs/ObservedCount"
-        },
-        "average_duration_ms": {
-          "$ref": "#/$defs/ObservedCount"
-        },
-        "p95_duration_ms": {
-          "$ref": "#/$defs/ObservedCount"
-        },
-        "tool_cancelled": {
-          "$ref": "#/$defs/ObservedCount"
-        },
-        "request_succeeded": {
-          "$ref": "#/$defs/ObservedCount"
-        },
-        "request_failed": {
-          "$ref": "#/$defs/ObservedCount"
-        },
-        "request_rejected": {
-          "$ref": "#/$defs/ObservedCount"
-        },
-        "request_cancelled": {
-          "$ref": "#/$defs/ObservedCount"
-        }
-      },
-      "required": [
-        "requests",
-        "tool_calls",
-        "succeeded",
-        "failed",
-        "rejected",
-        "average_duration_ms",
-        "p95_duration_ms"
-      ],
-      "title": "McpActivityCounts",
-      "type": "object"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "requests": {
+      "$ref": "#/$defs/ObservedCount"
+    },
+    "tool_calls": {
+      "$ref": "#/$defs/ObservedCount"
+    },
+    "succeeded": {
+      "$ref": "#/$defs/ObservedCount"
+    },
+    "failed": {
+      "$ref": "#/$defs/ObservedCount"
+    },
+    "rejected": {
+      "$ref": "#/$defs/ObservedCount"
+    },
+    "average_duration_ms": {
+      "$ref": "#/$defs/ObservedCount"
+    },
+    "p95_duration_ms": {
+      "$ref": "#/$defs/ObservedCount"
+    },
+    "tool_cancelled": {
+      "$ref": "#/$defs/ObservedCount"
+    },
+    "request_succeeded": {
+      "$ref": "#/$defs/ObservedCount"
+    },
+    "request_failed": {
+      "$ref": "#/$defs/ObservedCount"
+    },
+    "request_rejected": {
+      "$ref": "#/$defs/ObservedCount"
+    },
+    "request_cancelled": {
+      "$ref": "#/$defs/ObservedCount"
     }
-    ```
+  },
+  "required": [
+    "requests",
+    "tool_calls",
+    "succeeded",
+    "failed",
+    "rejected",
+    "average_duration_ms",
+    "p95_duration_ms"
+  ],
+  "title": "McpActivityCounts",
+  "type": "object"
+}
+```

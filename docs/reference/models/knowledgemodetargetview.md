@@ -67,266 +67,263 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - anyOf branch 1 (`integer`): Minimum: `0`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "title": "Id",
-          "type": "string"
-        },
-        "kind": {
-          "enum": [
-            "workspace",
-            "document",
-            "curated"
-          ],
-          "title": "Kind",
-          "type": "string"
-        },
-        "catalog_id": {
-          "title": "Catalog Id",
-          "type": "string"
-        },
-        "workspace_id": {
-          "title": "Workspace Id",
-          "type": "string"
-        },
-        "status": {
-          "enum": [
-            "queued",
-            "prepared",
-            "ready",
-            "waiting",
-            "failed",
-            "excluded"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "error_code": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Error Code"
-        },
-        "message": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Message"
-        },
-        "action": {
-          "anyOf": [
-            {
-              "enum": [
-                "reprocess_document",
-                "inspect_document_job",
-                "keep_rag",
-                "inspect_source_integrity",
-                "inspect_source_limits",
-                "restart_preparation",
-                "retry_preparation",
-                "configure_models",
-                "inspect_preparation",
-                "inspect_index_job",
-                "reconcile_index"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Action"
-        },
-        "index_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Index Id"
-        },
-        "job_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Job Id"
-        },
-        "job_status": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Job Status"
-        },
-        "index_recovery": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/KnowledgeModeIndexRecovery"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "lease_until": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Lease Until"
-        },
-        "source_version_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Source Version Id"
-        },
-        "ingestion_extraction_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Ingestion Extraction Id"
-        },
-        "view_extraction_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "View Extraction Id"
-        },
-        "raw_sha256": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Raw Sha256"
-        },
-        "raw_bytes": {
-          "anyOf": [
-            {
-              "minimum": 0,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Raw Bytes"
-        },
-        "normalized_sha256": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Normalized Sha256"
-        },
-        "parts": {
-          "anyOf": [
-            {
-              "minimum": 0,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Parts"
-        },
-        "text_bytes": {
-          "anyOf": [
-            {
-              "minimum": 0,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Text Bytes"
-        }
-      },
-      "required": [
-        "id",
-        "kind",
-        "catalog_id",
-        "workspace_id",
-        "status"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "workspace",
+        "document",
+        "curated"
       ],
-      "title": "KnowledgeModeTargetView",
-      "type": "object"
+      "title": "Kind",
+      "type": "string"
+    },
+    "catalog_id": {
+      "title": "Catalog Id",
+      "type": "string"
+    },
+    "workspace_id": {
+      "title": "Workspace Id",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "queued",
+        "prepared",
+        "ready",
+        "waiting",
+        "failed",
+        "excluded"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "error_code": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Error Code"
+    },
+    "message": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Message"
+    },
+    "action": {
+      "anyOf": [
+        {
+          "enum": [
+            "reprocess_document",
+            "inspect_document_job",
+            "keep_rag",
+            "inspect_source_integrity",
+            "inspect_source_limits",
+            "restart_preparation",
+            "retry_preparation",
+            "configure_models",
+            "inspect_preparation",
+            "inspect_index_job",
+            "reconcile_index"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Action"
+    },
+    "index_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Index Id"
+    },
+    "job_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Job Id"
+    },
+    "job_status": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Job Status"
+    },
+    "index_recovery": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/KnowledgeModeIndexRecovery"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "lease_until": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Lease Until"
+    },
+    "source_version_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Source Version Id"
+    },
+    "ingestion_extraction_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Ingestion Extraction Id"
+    },
+    "view_extraction_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "View Extraction Id"
+    },
+    "raw_sha256": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Raw Sha256"
+    },
+    "raw_bytes": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Raw Bytes"
+    },
+    "normalized_sha256": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Normalized Sha256"
+    },
+    "parts": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Parts"
+    },
+    "text_bytes": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Text Bytes"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "kind",
+    "catalog_id",
+    "workspace_id",
+    "status"
+  ],
+  "title": "KnowledgeModeTargetView",
+  "type": "object"
+}
+```

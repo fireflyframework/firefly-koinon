@@ -8,7 +8,7 @@ import json
 import sys
 from pathlib import Path
 
-from pydantic import BaseModel
+from pydantic import BaseModel, TypeAdapter
 from pydantic.json_schema import models_json_schema
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -43,18 +43,37 @@ def kind(schema):
 
 
 def render():
-    classes=[]
-    for name in ("source_validation", "source_mapping", "source_sync", "source_sync_pages", "reader_sources", "document_reads", "provenance_reads", "catalog_browse", "history_browse"):
-        module=importlib.import_module('koinon_sdk.'+name)
-        classes.extend(value for value in vars(module).values() if inspect.isclass(value) and issubclass(value,BaseModel) and value.__module__==module.__name__)
-    module=importlib.import_module('koinon_sdk.content_sources')
-    classes.extend(value for value in vars(module).values() if inspect.isclass(value) and issubclass(value,BaseModel) and value.__module__==module.__name__)
-    for name in ('communications_recovery','platform_health','availability','activity','memory','bulk_queries','bulk','corporate_profiles','organization_people','document_history','mcp_applications','mcp','external_reviews','external_file_reviews','organization_branding','organization_knowledge','mode_transitions','organization_chat','authorized_applications','indexes','identity','attachments','evidence','exports','sharing','proposals','glossary','answer_audit','provenance','coordinates','curated','dataset_files'):
-        module=importlib.import_module('koinon_sdk.'+name)
-        classes.extend(value for value in vars(module).values() if inspect.isclass(value) and issubclass(value,BaseModel) and value.__module__==module.__name__)
+    modules = (
+        'folder_sources', 'recorded_evidence', 'source_validation', 'source_mapping',
+        'source_sync', 'source_sync_pages', 'reader_sources', 'document_reads',
+        'provenance_reads', 'catalog_browse', 'history_browse', 'content_sources',
+        'communications_recovery', 'platform_health', 'availability', 'activity',
+        'memory', 'bulk_queries', 'bulk', 'corporate_profiles',
+        'organization_people', 'document_history', 'mcp_applications', 'mcp',
+        'external_reviews', 'external_file_reviews', 'organization_branding', 'organization_knowledge',
+        'mode_transitions', 'organization_chat', 'authorized_applications', 'indexes',
+        'identity', 'attachments', 'evidence', 'exports',
+        'sharing', 'proposals', 'glossary', 'answer_audit',
+        'provenance', 'coordinates', 'curated', 'dataset_files',
+    )
+    classes = []
+    for name in modules:
+        module = importlib.import_module('koinon_sdk.' + name)
+        # Pydantic can cache specialized generic base classes in the module under
+        # synthetic names. Only named SDK declarations belong in the public API.
+        classes.extend(
+            model for symbol, model in vars(module).items()
+            if symbol.isidentifier() and inspect.isclass(model)
+            and issubclass(model, BaseModel) and model.__module__ == module.__name__
+        )
     from koinon_sdk.models import AttachmentHistorySummary
     classes.append(AttachmentHistorySummary)
     _,schemas=models_json_schema([(value,'validation') for value in classes],ref_template='#/$defs/{model}')
+    from koinon_sdk import folder_sources
+    for name in ('FolderOperationReceipt', 'VersionedMappingOutput'):
+        schema = TypeAdapter(getattr(folder_sources, name)).json_schema(ref_template='#/$defs/{model}')
+        schemas['$defs'].update(schema.pop('$defs', {}))
+        schemas['$defs'][name] = schema
     lines=['// Copyright 2026 Firefly Software Foundation','// SPDX-License-Identifier: Apache-2.0','// Generated from source-backed standalone SDK wire schemas.',"import type {Json} from './types.js';",'']
     for name,schema in sorted(schemas['$defs'].items()):
         name=ALIASES.get(name,name)
@@ -63,6 +82,9 @@ def render():
             lines.append('export type '+name+' = '+kind(schema)+';')
             continue
         required=set(schema.get('required',[]))
+        if name in {'FolderMappingOutput', 'LegacyMappingOutput', 'FolderMappingSummary', 'LegacyMappingSummary'}:
+            # The server always serializes these response discriminants, including their defaults.
+            required.add('schema_version')
         if not properties and schema.get('additionalProperties') is False:
             lines.append('export type '+name+' = Record<string,never>;')
             continue

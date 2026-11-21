@@ -30,71 +30,68 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - anyOf branch 1 (`string`): Allowed values: `"en"`, `"es"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "locale": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Locale"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "locale": {
+      "anyOf": [
+        {
+          "type": "string"
         },
-        "time_zone": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Time Zone"
-        },
-        "response_language": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Response Language"
-        },
-        "effective_language": {
-          "anyOf": [
-            {
-              "enum": [
-                "en",
-                "es"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Effective Language"
+        {
+          "type": "null"
         }
-      },
-      "title": "Presentation",
-      "type": "object"
+      ],
+      "default": null,
+      "title": "Locale"
+    },
+    "time_zone": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Time Zone"
+    },
+    "response_language": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Response Language"
+    },
+    "effective_language": {
+      "anyOf": [
+        {
+          "enum": [
+            "en",
+            "es"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Effective Language"
     }
-    ```
+  },
+  "title": "Presentation",
+  "type": "object"
+}
+```

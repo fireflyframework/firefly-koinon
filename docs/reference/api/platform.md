@@ -9,52 +9,54 @@ Use the linked wire models for field constraints. Operation metadata does not en
 
 ## On this page
 
-- [Personal](#activitycontroller-personal) (POST)
-- [Administrative](#activitycontroller-administrative) (POST)
-- [Audit](#auditcontroller-audit) (GET)
-- [Context](#contextcontroller-context) (GET)
-- [List](#jobcontroller-list) (GET)
-- [Get](#jobcontroller-get) (GET)
-- [Cancel](#jobcontroller-cancel) (POST)
-- [Providers](#communicationscontroller-providers) (GET)
-- [Recipients search](#communicationscontroller-recipients-search) (GET)
-- [Preview](#communicationscontroller-preview) (POST)
-- [Create](#communicationscontroller-create) (POST)
-- [Page](#communicationscontroller-page) (GET)
-- [Revoke](#communicationscontroller-revoke) (DELETE)
-- [Resend](#communicationscontroller-resend) (POST)
-- [Inspect](#communicationscontroller-inspect) (GET)
-- [Accept](#communicationscontroller-accept) (POST)
-- [Decline](#communicationscontroller-decline) (POST)
-- [Capabilities](#communicationscontroller-capabilities) (GET)
-- [Policy](#communicationscontroller-policy) (GET)
-- [Policy update](#communicationscontroller-policy-update) (PATCH)
-- [Deliveries](#communicationscontroller-deliveries) (GET)
-- [Delivery](#communicationscontroller-delivery) (GET)
-- [Retry](#communicationscontroller-retry) (POST)
-- [Page](#notificationcontroller-page) (GET)
-- [Unread count](#notificationcontroller-unread-count) (GET)
-- [Read](#notificationcontroller-read) (POST)
-- [Preferences](#notificationcontroller-preferences) (GET)
-- [Preferences update](#notificationcontroller-preferences-update) (PATCH)
-- [Preferences preview](#notificationcontroller-preferences-preview) (POST)
-- [Email preview](#notificationcontroller-email-preview) (POST)
-- [Delivery recovery](#deliveryrecoverycontroller-delivery-recovery) (GET)
-- [Delivery observations](#deliveryrecoverycontroller-delivery-observations) (GET)
-- [Inspect delivery](#deliveryrecoverycontroller-inspect-delivery) (POST)
-- [Recover welcome](#deliveryrecoverycontroller-recover-welcome) (POST)
-- [Conversation](#evidencecontroller-conversation) (POST)
-- [Defaults](#brandingdefaultscontroller-defaults) (GET)
-- [Get](#organizationbrandingcontroller-get) (GET)
-- [Update](#organizationbrandingcontroller-update) (PUT)
-- [Reset](#organizationbrandingcontroller-reset) (POST)
-- [Health](#platformcontroller-health) (GET)
-- [System information](#platformcontroller-system-information) (GET)
-- [Capabilities](#capabilitiescontroller-capabilities) (GET)
+- [Personal (ActivityController)](#activitycontroller-personal) (POST)
+- [Administrative (ActivityController)](#activitycontroller-administrative) (POST)
+- [Audit (AuditController)](#auditcontroller-audit) (GET)
+- [Context (ContextController)](#contextcontroller-context) (GET)
+- [List (JobController)](#jobcontroller-list) (GET)
+- [Get (JobController)](#jobcontroller-get) (GET)
+- [Cancel (JobController)](#jobcontroller-cancel) (POST)
+- [Providers (CommunicationsController)](#communicationscontroller-providers) (GET)
+- [Recipients search (CommunicationsController)](#communicationscontroller-recipients-search) (GET)
+- [Preview (CommunicationsController)](#communicationscontroller-preview) (POST)
+- [Create (CommunicationsController)](#communicationscontroller-create) (POST)
+- [Page (CommunicationsController)](#communicationscontroller-page) (GET)
+- [Revoke (CommunicationsController)](#communicationscontroller-revoke) (DELETE)
+- [Resend (CommunicationsController)](#communicationscontroller-resend) (POST)
+- [Inspect (CommunicationsController)](#communicationscontroller-inspect) (GET)
+- [Accept (CommunicationsController)](#communicationscontroller-accept) (POST)
+- [Decline (CommunicationsController)](#communicationscontroller-decline) (POST)
+- [Capabilities (CommunicationsController)](#communicationscontroller-capabilities) (GET)
+- [Policy (CommunicationsController)](#communicationscontroller-policy) (GET)
+- [Policy update (CommunicationsController)](#communicationscontroller-policy-update) (PATCH)
+- [Deliveries (CommunicationsController)](#communicationscontroller-deliveries) (GET)
+- [Delivery (CommunicationsController)](#communicationscontroller-delivery) (GET)
+- [Retry (CommunicationsController)](#communicationscontroller-retry) (POST)
+- [Page (NotificationController)](#notificationcontroller-page) (GET)
+- [Unread count (NotificationController)](#notificationcontroller-unread-count) (GET)
+- [Read (NotificationController)](#notificationcontroller-read) (POST)
+- [Preferences (NotificationController)](#notificationcontroller-preferences) (GET)
+- [Preferences update (NotificationController)](#notificationcontroller-preferences-update) (PATCH)
+- [Preferences preview (NotificationController)](#notificationcontroller-preferences-preview) (POST)
+- [Email preview (NotificationController)](#notificationcontroller-email-preview) (POST)
+- [Delivery recovery (DeliveryRecoveryController)](#deliveryrecoverycontroller-delivery-recovery) (GET)
+- [Delivery observations (DeliveryRecoveryController)](#deliveryrecoverycontroller-delivery-observations) (GET)
+- [Inspect delivery (DeliveryRecoveryController)](#deliveryrecoverycontroller-inspect-delivery) (POST)
+- [Recover welcome (DeliveryRecoveryController)](#deliveryrecoverycontroller-recover-welcome) (POST)
+- [Recorded document (EvidenceController)](#evidencecontroller-recorded-document) (POST)
+- [Conversation (EvidenceController)](#evidencecontroller-conversation) (POST)
+- [Defaults (BrandingDefaultsController)](#brandingdefaultscontroller-defaults) (GET)
+- [Get (OrganizationBrandingController)](#organizationbrandingcontroller-get) (GET)
+- [Update (OrganizationBrandingController)](#organizationbrandingcontroller-update) (PUT)
+- [Reset (OrganizationBrandingController)](#organizationbrandingcontroller-reset) (POST)
+- [Health (PlatformController)](#platformcontroller-health) (GET)
+- [System information (PlatformController)](#platformcontroller-system-information) (GET)
+- [Capabilities (CapabilitiesController)](#capabilitiescontroller-capabilities) (GET)
 
 <!-- operation: ActivityController.personal -->
 <a id="activitycontroller-personal"></a>
-## Personal
+
+## Personal (ActivityController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/activity/personal
@@ -70,7 +72,7 @@ Contract operation: `ActivityController.personal`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -86,7 +88,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -96,7 +98,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: ActivityController.administrative -->
 <a id="activitycontroller-administrative"></a>
-## Administrative
+
+## Administrative (ActivityController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/activity/administration
@@ -112,7 +115,7 @@ Contract operation: `ActivityController.administrative`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -128,7 +131,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -138,7 +141,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: AuditController.audit -->
 <a id="auditcontroller-audit"></a>
-## Audit
+
+## Audit (AuditController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/audit
@@ -154,16 +158,16 @@ Contract operation: `AuditController.audit`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
 | `q` | query | `QueryParam[str]` | No | `""` |
-| `action` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
-| `subject` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
-| `from_date` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
-| `through_date` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
+| `action` | query | `QueryParam[str` &#124; `None]` | No | `null` |
+| `subject` | query | `QueryParam[str` &#124; `None]` | No | `null` |
+| `from_date` | query | `QueryParam[str` &#124; `None]` | No | `null` |
+| `through_date` | query | `QueryParam[str` &#124; `None]` | No | `null` |
 | `time_zone` | query | `QueryParam[str]` | No | `"UTC"` |
 | `page` | query | `QueryParam[int]` | No | `1` |
 | `page_size` | query | `QueryParam[int]` | No | `25` |
@@ -179,7 +183,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -189,7 +193,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: ContextController.context -->
 <a id="contextcontroller-context"></a>
-## Context
+
+## Context (ContextController)
 
 ```http
 GET /api/v1/context
@@ -205,7 +210,7 @@ Contract operation: `ContextController.context`.
 
 ### Parameters
 
-No path, query or body arguments are declared in the canonical operation metadata.
+No path, query, or body arguments are declared in the canonical operation metadata.
 
 ### Request and response
 
@@ -216,7 +221,7 @@ No path, query or body arguments are declared in the canonical operation metadat
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -226,7 +231,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: JobController.list -->
 <a id="jobcontroller-list"></a>
-## List
+
+## List (JobController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/jobs
@@ -242,7 +248,7 @@ Contract operation: `JobController.list`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -257,7 +263,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -267,7 +273,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: JobController.get -->
 <a id="jobcontroller-get"></a>
-## Get
+
+## Get (JobController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/jobs/{job_id}
@@ -283,7 +290,7 @@ Contract operation: `JobController.get`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -299,7 +306,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -309,7 +316,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: JobController.cancel -->
 <a id="jobcontroller-cancel"></a>
-## Cancel
+
+## Cancel (JobController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/jobs/{job_id}/cancel
@@ -325,7 +333,7 @@ Contract operation: `JobController.cancel`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -341,7 +349,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -351,7 +359,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: CommunicationsController.providers -->
 <a id="communicationscontroller-providers"></a>
-## Providers
+
+## Providers (CommunicationsController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/communications/recipient-providers
@@ -367,12 +376,12 @@ Contract operation: `CommunicationsController.providers`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
-| `workspace_id` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
+| `workspace_id` | query | `QueryParam[str` &#124; `None]` | No | `null` |
 | `page` | query | `QueryParam[int]` | No | `1` |
 | `page_size` | query | `QueryParam[int]` | No | `20` |
 
@@ -385,7 +394,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -395,7 +404,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: CommunicationsController.recipients_search -->
 <a id="communicationscontroller-recipients-search"></a>
-## Recipients search
+
+## Recipients search (CommunicationsController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/communications/recipients
@@ -411,15 +421,15 @@ Contract operation: `CommunicationsController.recipients_search`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
 | `q` | query | `QueryParam[str]` | No | `""` |
-| `provider_id` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
-| `workspace_id` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
-| `after` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
+| `provider_id` | query | `QueryParam[str` &#124; `None]` | No | `null` |
+| `workspace_id` | query | `QueryParam[str` &#124; `None]` | No | `null` |
+| `after` | query | `QueryParam[str` &#124; `None]` | No | `null` |
 | `limit` | query | `QueryParam[int]` | No | `20` |
 
 ### Request and response
@@ -431,7 +441,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -441,7 +451,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: CommunicationsController.preview -->
 <a id="communicationscontroller-preview"></a>
-## Preview
+
+## Preview (CommunicationsController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/invitations/email/preview
@@ -457,7 +468,7 @@ Contract operation: `CommunicationsController.preview`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -473,7 +484,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -483,7 +494,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: CommunicationsController.create -->
 <a id="communicationscontroller-create"></a>
-## Create
+
+## Create (CommunicationsController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/invitations/email
@@ -499,7 +511,7 @@ Contract operation: `CommunicationsController.create`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -515,7 +527,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `201` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -525,7 +537,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: CommunicationsController.page -->
 <a id="communicationscontroller-page"></a>
-## Page
+
+## Page (CommunicationsController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/invitations/email
@@ -541,12 +554,12 @@ Contract operation: `CommunicationsController.page`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
-| `workspace_id` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
+| `workspace_id` | query | `QueryParam[str` &#124; `None]` | No | `null` |
 | `status` | query | `QueryParam[str]` | No | `"pending"` |
 | `page` | query | `QueryParam[int]` | No | `1` |
 | `page_size` | query | `QueryParam[int]` | No | `25` |
@@ -560,7 +573,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -570,7 +583,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: CommunicationsController.revoke -->
 <a id="communicationscontroller-revoke"></a>
-## Revoke
+
+## Revoke (CommunicationsController)
 
 ```http
 DELETE /api/v1/tenants/{tenant_id}/invitations/email/{invitation_id}
@@ -586,7 +600,7 @@ Contract operation: `CommunicationsController.revoke`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -602,7 +616,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `204` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -612,7 +626,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: CommunicationsController.resend -->
 <a id="communicationscontroller-resend"></a>
-## Resend
+
+## Resend (CommunicationsController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/invitations/email/{invitation_id}/resend
@@ -628,7 +643,7 @@ Contract operation: `CommunicationsController.resend`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -644,7 +659,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -654,7 +669,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: CommunicationsController.inspect -->
 <a id="communicationscontroller-inspect"></a>
-## Inspect
+
+## Inspect (CommunicationsController)
 
 ```http
 GET /api/v1/invitations/email/{invitation_id}
@@ -670,7 +686,7 @@ Contract operation: `CommunicationsController.inspect`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -685,7 +701,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -695,7 +711,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: CommunicationsController.accept -->
 <a id="communicationscontroller-accept"></a>
-## Accept
+
+## Accept (CommunicationsController)
 
 ```http
 POST /api/v1/invitations/email/{invitation_id}/accept
@@ -711,7 +728,7 @@ Contract operation: `CommunicationsController.accept`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -726,7 +743,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -736,7 +753,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: CommunicationsController.decline -->
 <a id="communicationscontroller-decline"></a>
-## Decline
+
+## Decline (CommunicationsController)
 
 ```http
 POST /api/v1/invitations/email/{invitation_id}/decline
@@ -752,7 +770,7 @@ Contract operation: `CommunicationsController.decline`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -767,7 +785,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -777,7 +795,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: CommunicationsController.capabilities -->
 <a id="communicationscontroller-capabilities"></a>
-## Capabilities
+
+## Capabilities (CommunicationsController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/communications/capabilities
@@ -793,7 +812,7 @@ Contract operation: `CommunicationsController.capabilities`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -808,7 +827,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -818,7 +837,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: CommunicationsController.policy -->
 <a id="communicationscontroller-policy"></a>
-## Policy
+
+## Policy (CommunicationsController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/communications/policy
@@ -834,7 +854,7 @@ Contract operation: `CommunicationsController.policy`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -849,7 +869,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -859,7 +879,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: CommunicationsController.policy_update -->
 <a id="communicationscontroller-policy-update"></a>
-## Policy update
+
+## Policy update (CommunicationsController)
 
 ```http
 PATCH /api/v1/tenants/{tenant_id}/communications/policy
@@ -875,7 +896,7 @@ Contract operation: `CommunicationsController.policy_update`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -891,7 +912,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -901,7 +922,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: CommunicationsController.deliveries -->
 <a id="communicationscontroller-deliveries"></a>
-## Deliveries
+
+## Deliveries (CommunicationsController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/communications/deliveries
@@ -917,17 +939,17 @@ Contract operation: `CommunicationsController.deliveries`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
-| `workspace_id` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
-| `status` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
-| `kind` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
+| `workspace_id` | query | `QueryParam[str` &#124; `None]` | No | `null` |
+| `status` | query | `QueryParam[str` &#124; `None]` | No | `null` |
+| `kind` | query | `QueryParam[str` &#124; `None]` | No | `null` |
 | `channel` | query | `QueryParam[str]` | No | `"email"` |
-| `created_from` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
-| `created_to` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
+| `created_from` | query | `QueryParam[str` &#124; `None]` | No | `null` |
+| `created_to` | query | `QueryParam[str` &#124; `None]` | No | `null` |
 | `page` | query | `QueryParam[int]` | No | `1` |
 | `page_size` | query | `QueryParam[int]` | No | `25` |
 
@@ -940,7 +962,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -950,7 +972,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: CommunicationsController.delivery -->
 <a id="communicationscontroller-delivery"></a>
-## Delivery
+
+## Delivery (CommunicationsController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/communications/deliveries/{delivery_id}
@@ -966,7 +989,7 @@ Contract operation: `CommunicationsController.delivery`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -982,7 +1005,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -992,7 +1015,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: CommunicationsController.retry -->
 <a id="communicationscontroller-retry"></a>
-## Retry
+
+## Retry (CommunicationsController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/communications/deliveries/{delivery_id}/retry
@@ -1008,7 +1032,7 @@ Contract operation: `CommunicationsController.retry`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -1024,7 +1048,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1034,7 +1058,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: NotificationController.page -->
 <a id="notificationcontroller-page"></a>
-## Page
+
+## Page (NotificationController)
 
 ```http
 GET /api/v1/notifications
@@ -1050,12 +1075,12 @@ Contract operation: `NotificationController.page`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
-| `tenant_id` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
-| `kind` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
+| `tenant_id` | query | `QueryParam[str` &#124; `None]` | No | `null` |
+| `kind` | query | `QueryParam[str` &#124; `None]` | No | `null` |
 | `read` | query | `QueryParam[str]` | No | `"all"` |
 | `page` | query | `QueryParam[int]` | No | `1` |
 | `page_size` | query | `QueryParam[int]` | No | `25` |
@@ -1069,7 +1094,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1079,7 +1104,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: NotificationController.unread_count -->
 <a id="notificationcontroller-unread-count"></a>
-## Unread count
+
+## Unread count (NotificationController)
 
 ```http
 GET /api/v1/notifications/unread-count
@@ -1095,7 +1121,7 @@ Contract operation: `NotificationController.unread_count`.
 
 ### Parameters
 
-No path, query or body arguments are declared in the canonical operation metadata.
+No path, query, or body arguments are declared in the canonical operation metadata.
 
 ### Request and response
 
@@ -1106,7 +1132,7 @@ No path, query or body arguments are declared in the canonical operation metadat
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1116,7 +1142,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: NotificationController.read -->
 <a id="notificationcontroller-read"></a>
-## Read
+
+## Read (NotificationController)
 
 ```http
 POST /api/v1/notifications/{notification_id}/read
@@ -1132,7 +1159,7 @@ Contract operation: `NotificationController.read`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -1147,7 +1174,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1157,7 +1184,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: NotificationController.preferences -->
 <a id="notificationcontroller-preferences"></a>
-## Preferences
+
+## Preferences (NotificationController)
 
 ```http
 GET /api/v1/notifications/preferences
@@ -1173,7 +1201,7 @@ Contract operation: `NotificationController.preferences`.
 
 ### Parameters
 
-No path, query or body arguments are declared in the canonical operation metadata.
+No path, query, or body arguments are declared in the canonical operation metadata.
 
 ### Request and response
 
@@ -1184,7 +1212,7 @@ No path, query or body arguments are declared in the canonical operation metadat
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1194,7 +1222,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: NotificationController.preferences_update -->
 <a id="notificationcontroller-preferences-update"></a>
-## Preferences update
+
+## Preferences update (NotificationController)
 
 ```http
 PATCH /api/v1/notifications/preferences
@@ -1210,7 +1239,7 @@ Contract operation: `NotificationController.preferences_update`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -1225,7 +1254,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1235,7 +1264,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: NotificationController.preferences_preview -->
 <a id="notificationcontroller-preferences-preview"></a>
-## Preferences preview
+
+## Preferences preview (NotificationController)
 
 ```http
 POST /api/v1/notifications/preferences/preview
@@ -1251,7 +1281,7 @@ Contract operation: `NotificationController.preferences_preview`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -1266,7 +1296,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1276,7 +1306,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: NotificationController.email_preview -->
 <a id="notificationcontroller-email-preview"></a>
-## Email preview
+
+## Email preview (NotificationController)
 
 ```http
 POST /api/v1/notifications/preferences/email-preview
@@ -1292,7 +1323,7 @@ Contract operation: `NotificationController.email_preview`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -1307,7 +1338,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1317,7 +1348,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: DeliveryRecoveryController.delivery_recovery -->
 <a id="deliveryrecoverycontroller-delivery-recovery"></a>
-## Delivery recovery
+
+## Delivery recovery (DeliveryRecoveryController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/communications/deliveries/{delivery_id}/recovery
@@ -1333,7 +1365,7 @@ Contract operation: `DeliveryRecoveryController.delivery_recovery`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -1349,7 +1381,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1359,7 +1391,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: DeliveryRecoveryController.delivery_observations -->
 <a id="deliveryrecoverycontroller-delivery-observations"></a>
-## Delivery observations
+
+## Delivery observations (DeliveryRecoveryController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/communications/deliveries/{delivery_id}/observations
@@ -1375,7 +1408,7 @@ Contract operation: `DeliveryRecoveryController.delivery_observations`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -1391,7 +1424,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1401,7 +1434,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: DeliveryRecoveryController.inspect_delivery -->
 <a id="deliveryrecoverycontroller-inspect-delivery"></a>
-## Inspect delivery
+
+## Inspect delivery (DeliveryRecoveryController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/communications/deliveries/{delivery_id}/observations
@@ -1417,7 +1451,7 @@ Contract operation: `DeliveryRecoveryController.inspect_delivery`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -1434,7 +1468,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1444,7 +1478,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: DeliveryRecoveryController.recover_welcome -->
 <a id="deliveryrecoverycontroller-recover-welcome"></a>
-## Recover welcome
+
+## Recover welcome (DeliveryRecoveryController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/communications/deliveries/{delivery_id}/welcome-recovery
@@ -1460,7 +1495,7 @@ Contract operation: `DeliveryRecoveryController.recover_welcome`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -1477,7 +1512,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1485,9 +1520,53 @@ Encoding identifies the upload, stream or download format when applicable; other
 
 Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
 
+<!-- operation: EvidenceController.recorded_document -->
+<a id="evidencecontroller-recorded-document"></a>
+
+## Recorded document (EvidenceController)
+
+```http
+POST /api/v1/tenants/{tenant_id}/evidence/recorded-document/read
+```
+
+Contract operation: `EvidenceController.recorded_document`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `read_recorded_document` |
+| TypeScript | `evidence.readRecordedDocument` |
+| Java | `client.evidence.readRecordedDocument` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `body` | body | `Valid[Body[RecordedDocumentReadInput]]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | [`RecordedDocumentReadInput`](../models/recordeddocumentreadinput.md) |
+| Response schema | [`DocumentPartContent`](../models/documentpartcontent.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
 <!-- operation: EvidenceController.conversation -->
 <a id="evidencecontroller-conversation"></a>
-## Conversation
+
+## Conversation (EvidenceController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/evidence/conversations
@@ -1503,7 +1582,7 @@ Contract operation: `EvidenceController.conversation`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -1519,7 +1598,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1529,7 +1608,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: BrandingDefaultsController.defaults -->
 <a id="brandingdefaultscontroller-defaults"></a>
-## Defaults
+
+## Defaults (BrandingDefaultsController)
 
 ```http
 GET /api/v1/branding/defaults
@@ -1545,7 +1625,7 @@ Contract operation: `BrandingDefaultsController.defaults`.
 
 ### Parameters
 
-No path, query or body arguments are declared in the canonical operation metadata.
+No path, query, or body arguments are declared in the canonical operation metadata.
 
 ### Request and response
 
@@ -1556,7 +1636,7 @@ No path, query or body arguments are declared in the canonical operation metadat
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1566,7 +1646,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: OrganizationBrandingController.get -->
 <a id="organizationbrandingcontroller-get"></a>
-## Get
+
+## Get (OrganizationBrandingController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/branding
@@ -1582,7 +1663,7 @@ Contract operation: `OrganizationBrandingController.get`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -1597,7 +1678,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1607,7 +1688,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: OrganizationBrandingController.update -->
 <a id="organizationbrandingcontroller-update"></a>
-## Update
+
+## Update (OrganizationBrandingController)
 
 ```http
 PUT /api/v1/tenants/{tenant_id}/branding
@@ -1623,7 +1705,7 @@ Contract operation: `OrganizationBrandingController.update`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -1639,7 +1721,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1649,7 +1731,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: OrganizationBrandingController.reset -->
 <a id="organizationbrandingcontroller-reset"></a>
-## Reset
+
+## Reset (OrganizationBrandingController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/branding/reset
@@ -1665,7 +1748,7 @@ Contract operation: `OrganizationBrandingController.reset`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -1681,7 +1764,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1691,7 +1774,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: PlatformController.health -->
 <a id="platformcontroller-health"></a>
-## Health
+
+## Health (PlatformController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/platform/health
@@ -1707,7 +1791,7 @@ Contract operation: `PlatformController.health`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -1722,7 +1806,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1732,7 +1816,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: PlatformController.system_information -->
 <a id="platformcontroller-system-information"></a>
-## System information
+
+## System information (PlatformController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/platform/system-information
@@ -1748,7 +1833,7 @@ Contract operation: `PlatformController.system_information`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -1763,7 +1848,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -1773,7 +1858,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: CapabilitiesController.capabilities -->
 <a id="capabilitiescontroller-capabilities"></a>
-## Capabilities
+
+## Capabilities (CapabilitiesController)
 
 ```http
 GET /api/v1/capabilities
@@ -1789,7 +1875,7 @@ Contract operation: `CapabilitiesController.capabilities`.
 
 ### Parameters
 
-No path, query or body arguments are declared in the canonical operation metadata.
+No path, query, or body arguments are declared in the canonical operation metadata.
 
 ### Request and response
 
@@ -1800,7 +1886,7 @@ No path, query or body arguments are declared in the canonical operation metadat
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 

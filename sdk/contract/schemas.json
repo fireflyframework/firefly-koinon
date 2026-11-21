@@ -1,5 +1,206 @@
 {
   "$defs": {
+    "AcceptedFolderMappingPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": 2,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "source_kind": {
+          "const": "folder",
+          "title": "Source Kind",
+          "type": "string"
+        },
+        "connection_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Connection Id",
+          "type": "string"
+        },
+        "drive_id": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Drive Id",
+          "type": "string"
+        },
+        "root_id": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Root Id",
+          "type": "string"
+        },
+        "destination": {
+          "$ref": "#/$defs/BulkDestination"
+        },
+        "recursive": {
+          "title": "Recursive",
+          "type": "boolean"
+        },
+        "removal_policy": {
+          "enum": [
+            "retire",
+            "pause_for_review"
+          ],
+          "title": "Removal Policy",
+          "type": "string"
+        },
+        "hierarchy": {
+          "default": "preserve",
+          "enum": [
+            "preserve",
+            "flatten"
+          ],
+          "title": "Hierarchy",
+          "type": "string"
+        },
+        "excluded_ids": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 1000,
+          "title": "Excluded Ids",
+          "type": "array"
+        },
+        "schedule": {
+          "discriminator": {
+            "mapping": {
+              "calendar": "#/$defs/CalendarSchedule",
+              "interval": "#/$defs/IntervalSchedule",
+              "manual": "#/$defs/ManualSchedule"
+            },
+            "propertyName": "kind"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ManualSchedule"
+            },
+            {
+              "$ref": "#/$defs/IntervalSchedule"
+            },
+            {
+              "$ref": "#/$defs/CalendarSchedule"
+            }
+          ],
+          "title": "Schedule"
+        },
+        "replacement_resolutions": {
+          "items": {
+            "$ref": "#/$defs/ReplacementResolutionInput"
+          },
+          "maxItems": 16,
+          "title": "Replacement Resolutions",
+          "type": "array"
+        },
+        "processing_policy": {
+          "$ref": "#/$defs/AcceptedFolderProcessingPolicy"
+        }
+      },
+      "required": [
+        "schema_version",
+        "source_kind",
+        "connection_id",
+        "drive_id",
+        "root_id",
+        "destination",
+        "recursive",
+        "removal_policy",
+        "processing_policy"
+      ],
+      "title": "AcceptedFolderMappingPolicy",
+      "type": "object"
+    },
+    "AcceptedFolderProcessingPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "by_file_type",
+          "title": "Kind",
+          "type": "string"
+        },
+        "routing_revision": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Routing Revision",
+          "type": "string"
+        },
+        "included_formats": {
+          "items": {
+            "maxLength": 128,
+            "minLength": 2,
+            "pattern": "^\\.[a-z0-9]+(?:\\.[a-z0-9]+)?$",
+            "type": "string"
+          },
+          "maxItems": 100,
+          "minItems": 1,
+          "title": "Included Formats",
+          "type": "array"
+        },
+        "available_formats": {
+          "items": {
+            "maxLength": 128,
+            "minLength": 2,
+            "pattern": "^\\.[a-z0-9]+(?:\\.[a-z0-9]+)?$",
+            "type": "string"
+          },
+          "maxItems": 100,
+          "minItems": 1,
+          "title": "Available Formats",
+          "type": "array"
+        },
+        "routes": {
+          "items": {
+            "$ref": "#/$defs/FileProcessingRoute"
+          },
+          "maxItems": 100,
+          "minItems": 1,
+          "title": "Routes",
+          "type": "array"
+        },
+        "exports": {
+          "items": {
+            "$ref": "#/$defs/FileExportRoute"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "title": "Exports",
+          "type": "array"
+        },
+        "processor_revisions": {
+          "additionalProperties": {
+            "pattern": "^[a-f0-9]{64}$",
+            "type": "string"
+          },
+          "maxProperties": 2,
+          "minProperties": 1,
+          "propertyNames": {
+            "enum": [
+              "document",
+              "dataset"
+            ]
+          },
+          "title": "Processor Revisions",
+          "type": "object"
+        },
+        "processing_revision": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Processing Revision",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "routing_revision",
+        "included_formats",
+        "available_formats",
+        "routes",
+        "exports",
+        "processor_revisions",
+        "processing_revision"
+      ],
+      "title": "AcceptedFolderProcessingPolicy",
+      "type": "object"
+    },
     "ActivityCoverage": {
       "additionalProperties": true,
       "properties": {
@@ -10756,6 +10957,46 @@
       "title": "FileBatchView",
       "type": "object"
     },
+    "FileExportRoute": {
+      "additionalProperties": false,
+      "properties": {
+        "source_mime": {
+          "maxLength": 255,
+          "minLength": 1,
+          "title": "Source Mime",
+          "type": "string"
+        },
+        "export_mime": {
+          "maxLength": 255,
+          "minLength": 1,
+          "title": "Export Mime",
+          "type": "string"
+        },
+        "format": {
+          "maxLength": 128,
+          "minLength": 2,
+          "pattern": "^\\.[a-z0-9]+(?:\\.[a-z0-9]+)?$",
+          "title": "Format",
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "document",
+            "dataset"
+          ],
+          "title": "Mode",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_mime",
+        "export_mime",
+        "format",
+        "mode"
+      ],
+      "title": "FileExportRoute",
+      "type": "object"
+    },
     "FileItemPage": {
       "additionalProperties": true,
       "properties": {
@@ -10836,6 +11077,38 @@
         "sha256"
       ],
       "title": "FileManifestItem",
+      "type": "object"
+    },
+    "FileProcessingRoute": {
+      "additionalProperties": false,
+      "properties": {
+        "format": {
+          "maxLength": 128,
+          "minLength": 2,
+          "pattern": "^\\.[a-z0-9]+(?:\\.[a-z0-9]+)?$",
+          "title": "Format",
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "document",
+            "dataset"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "processor_revision": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Processor Revision",
+          "type": "string"
+        }
+      },
+      "required": [
+        "format",
+        "mode",
+        "processor_revision"
+      ],
+      "title": "FileProcessingRoute",
       "type": "object"
     },
     "FileRecoveryView": {
@@ -10962,6 +11235,114 @@
       "title": "FileRecoveryView",
       "type": "object"
     },
+    "FolderCapabilitiesOutput": {
+      "additionalProperties": true,
+      "properties": {
+        "accounts_available": {
+          "title": "Accounts Available",
+          "type": "boolean"
+        },
+        "inbound_only": {
+          "const": true,
+          "default": true,
+          "title": "Inbound Only",
+          "type": "boolean"
+        },
+        "synchronization_available": {
+          "title": "Synchronization Available",
+          "type": "boolean"
+        },
+        "providers": {
+          "items": {
+            "$ref": "#/$defs/SourceProviderCapability"
+          },
+          "title": "Providers",
+          "type": "array"
+        },
+        "modes": {
+          "items": {
+            "enum": [
+              "document",
+              "dataset"
+            ],
+            "type": "string"
+          },
+          "title": "Modes",
+          "type": "array"
+        },
+        "formats": {
+          "items": {
+            "$ref": "#/$defs/SourceFormatCapability"
+          },
+          "title": "Formats",
+          "type": "array"
+        },
+        "schedule": {
+          "$ref": "#/$defs/SourceScheduleCapability"
+        },
+        "validation_limits": {
+          "$ref": "#/$defs/SourceValidationLimits"
+        },
+        "processing": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/SourceProcessingPresentation"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Processing"
+        },
+        "processing_unavailable_reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "not_configured",
+                "unavailable"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Processing Unavailable Reason"
+        },
+        "folder_processing": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FolderProcessingCapabilities"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "folder_creation_available": {
+          "default": false,
+          "title": "Folder Creation Available",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "accounts_available",
+        "synchronization_available",
+        "providers",
+        "modes",
+        "formats",
+        "schedule",
+        "validation_limits"
+      ],
+      "title": "FolderCapabilitiesOutput",
+      "type": "object"
+    },
     "FolderCreate": {
       "additionalProperties": false,
       "properties": {
@@ -11006,6 +11387,839 @@
       "title": "FolderCreate",
       "type": "object"
     },
+    "FolderExistingPolicyReviewInput": {
+      "additionalProperties": false,
+      "properties": {
+        "operation_id": {
+          "maxLength": 36,
+          "minLength": 36,
+          "title": "Operation Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": 2,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "source_kind": {
+          "const": "folder",
+          "title": "Source Kind",
+          "type": "string"
+        },
+        "connection_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Connection Id",
+          "type": "string"
+        },
+        "drive_id": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Drive Id",
+          "type": "string"
+        },
+        "root_id": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Root Id",
+          "type": "string"
+        },
+        "destination": {
+          "$ref": "#/$defs/BulkDestination"
+        },
+        "recursive": {
+          "title": "Recursive",
+          "type": "boolean"
+        },
+        "removal_policy": {
+          "enum": [
+            "retire",
+            "pause_for_review"
+          ],
+          "title": "Removal Policy",
+          "type": "string"
+        },
+        "hierarchy": {
+          "default": "preserve",
+          "enum": [
+            "preserve",
+            "flatten"
+          ],
+          "title": "Hierarchy",
+          "type": "string"
+        },
+        "excluded_ids": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 1000,
+          "title": "Excluded Ids",
+          "type": "array"
+        },
+        "schedule": {
+          "discriminator": {
+            "mapping": {
+              "calendar": "#/$defs/CalendarSchedule",
+              "interval": "#/$defs/IntervalSchedule",
+              "manual": "#/$defs/ManualSchedule"
+            },
+            "propertyName": "kind"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ManualSchedule"
+            },
+            {
+              "$ref": "#/$defs/IntervalSchedule"
+            },
+            {
+              "$ref": "#/$defs/CalendarSchedule"
+            }
+          ],
+          "title": "Schedule"
+        },
+        "replacement_resolutions": {
+          "items": {
+            "$ref": "#/$defs/ReplacementResolutionInput"
+          },
+          "maxItems": 16,
+          "title": "Replacement Resolutions",
+          "type": "array"
+        },
+        "processing_policy": {
+          "$ref": "#/$defs/FolderProcessingPolicyInput"
+        },
+        "validation_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Validation Id"
+        },
+        "expected_revision": {
+          "maximum": 2147483646,
+          "minimum": 1,
+          "title": "Expected Revision",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "operation_id",
+        "schema_version",
+        "source_kind",
+        "connection_id",
+        "drive_id",
+        "root_id",
+        "destination",
+        "recursive",
+        "removal_policy",
+        "processing_policy",
+        "expected_revision"
+      ],
+      "title": "FolderExistingPolicyReviewInput",
+      "type": "object"
+    },
+    "FolderFilePublication": {
+      "additionalProperties": true,
+      "properties": {
+        "remote_version": {
+          "maxLength": 2048,
+          "minLength": 1,
+          "title": "Remote Version",
+          "type": "string"
+        },
+        "published_at": {
+          "format": "date-time",
+          "title": "Published At",
+          "type": "string"
+        },
+        "searchable": {
+          "title": "Searchable",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "remote_version",
+        "published_at",
+        "searchable"
+      ],
+      "title": "FolderFilePublication",
+      "type": "object"
+    },
+    "FolderMappingOutput": {
+      "additionalProperties": true,
+      "properties": {
+        "schema_version": {
+          "const": 2,
+          "default": 2,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "revision": {
+          "title": "Revision",
+          "type": "integer"
+        },
+        "policy_revision": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Policy Revision"
+        },
+        "latest_review_revision": {
+          "title": "Latest Review Revision",
+          "type": "integer"
+        },
+        "control_revision": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Control Revision"
+        },
+        "connection_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Connection Id",
+          "type": "string"
+        },
+        "policy": {
+          "$ref": "#/$defs/AcceptedFolderMappingPolicy"
+        },
+        "presentation": {
+          "$ref": "#/$defs/SourceMappingPresentation"
+        },
+        "status": {
+          "enum": [
+            "reviewed",
+            "active",
+            "paused",
+            "reconnect_required",
+            "retired"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "next_run_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Next Run At"
+        },
+        "can_pause": {
+          "title": "Can Pause",
+          "type": "boolean"
+        },
+        "can_resume": {
+          "title": "Can Resume",
+          "type": "boolean"
+        },
+        "can_retire": {
+          "title": "Can Retire",
+          "type": "boolean"
+        },
+        "can_sync": {
+          "title": "Can Sync",
+          "type": "boolean"
+        },
+        "operational": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceMappingOperational"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "operational_unavailable_reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "access_denied",
+                "reconnect_required",
+                "unavailable"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Operational Unavailable Reason"
+        }
+      },
+      "required": [
+        "id",
+        "revision",
+        "policy_revision",
+        "latest_review_revision",
+        "control_revision",
+        "connection_id",
+        "policy",
+        "presentation",
+        "status",
+        "next_run_at",
+        "can_pause",
+        "can_resume",
+        "can_retire",
+        "can_sync"
+      ],
+      "title": "FolderMappingOutput",
+      "type": "object"
+    },
+    "FolderMappingPage": {
+      "additionalProperties": true,
+      "properties": {
+        "items": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "1": "#/$defs/LegacyMappingSummary",
+                "2": "#/$defs/FolderMappingSummary"
+              },
+              "propertyName": "schema_version"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/FolderMappingSummary"
+              },
+              {
+                "$ref": "#/$defs/LegacyMappingSummary"
+              }
+            ]
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Next Cursor"
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor"
+      ],
+      "title": "FolderMappingPage",
+      "type": "object"
+    },
+    "FolderMappingReviewInput": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": 2,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "source_kind": {
+          "const": "folder",
+          "title": "Source Kind",
+          "type": "string"
+        },
+        "connection_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Connection Id",
+          "type": "string"
+        },
+        "drive_id": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Drive Id",
+          "type": "string"
+        },
+        "root_id": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Root Id",
+          "type": "string"
+        },
+        "destination": {
+          "$ref": "#/$defs/BulkDestination"
+        },
+        "recursive": {
+          "title": "Recursive",
+          "type": "boolean"
+        },
+        "removal_policy": {
+          "enum": [
+            "retire",
+            "pause_for_review"
+          ],
+          "title": "Removal Policy",
+          "type": "string"
+        },
+        "hierarchy": {
+          "default": "preserve",
+          "enum": [
+            "preserve",
+            "flatten"
+          ],
+          "title": "Hierarchy",
+          "type": "string"
+        },
+        "excluded_ids": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 1000,
+          "title": "Excluded Ids",
+          "type": "array"
+        },
+        "schedule": {
+          "discriminator": {
+            "mapping": {
+              "calendar": "#/$defs/CalendarSchedule",
+              "interval": "#/$defs/IntervalSchedule",
+              "manual": "#/$defs/ManualSchedule"
+            },
+            "propertyName": "kind"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ManualSchedule"
+            },
+            {
+              "$ref": "#/$defs/IntervalSchedule"
+            },
+            {
+              "$ref": "#/$defs/CalendarSchedule"
+            }
+          ],
+          "title": "Schedule"
+        },
+        "replacement_resolutions": {
+          "items": {
+            "$ref": "#/$defs/ReplacementResolutionInput"
+          },
+          "maxItems": 16,
+          "title": "Replacement Resolutions",
+          "type": "array"
+        },
+        "processing_policy": {
+          "$ref": "#/$defs/FolderProcessingPolicyInput"
+        }
+      },
+      "required": [
+        "schema_version",
+        "source_kind",
+        "connection_id",
+        "drive_id",
+        "root_id",
+        "destination",
+        "recursive",
+        "removal_policy",
+        "processing_policy"
+      ],
+      "title": "FolderMappingReviewInput",
+      "type": "object"
+    },
+    "FolderMappingSelection": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": 2,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "source_kind": {
+          "const": "folder",
+          "title": "Source Kind",
+          "type": "string"
+        },
+        "connection_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Connection Id",
+          "type": "string"
+        },
+        "drive_id": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Drive Id",
+          "type": "string"
+        },
+        "root_id": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Root Id",
+          "type": "string"
+        },
+        "destination": {
+          "$ref": "#/$defs/BulkDestination"
+        },
+        "recursive": {
+          "title": "Recursive",
+          "type": "boolean"
+        },
+        "removal_policy": {
+          "enum": [
+            "retire",
+            "pause_for_review"
+          ],
+          "title": "Removal Policy",
+          "type": "string"
+        },
+        "hierarchy": {
+          "default": "preserve",
+          "enum": [
+            "preserve",
+            "flatten"
+          ],
+          "title": "Hierarchy",
+          "type": "string"
+        },
+        "excluded_ids": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 1000,
+          "title": "Excluded Ids",
+          "type": "array"
+        },
+        "schedule": {
+          "discriminator": {
+            "mapping": {
+              "calendar": "#/$defs/CalendarSchedule",
+              "interval": "#/$defs/IntervalSchedule",
+              "manual": "#/$defs/ManualSchedule"
+            },
+            "propertyName": "kind"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ManualSchedule"
+            },
+            {
+              "$ref": "#/$defs/IntervalSchedule"
+            },
+            {
+              "$ref": "#/$defs/CalendarSchedule"
+            }
+          ],
+          "title": "Schedule"
+        },
+        "replacement_resolutions": {
+          "items": {
+            "$ref": "#/$defs/ReplacementResolutionInput"
+          },
+          "maxItems": 16,
+          "title": "Replacement Resolutions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "source_kind",
+        "connection_id",
+        "drive_id",
+        "root_id",
+        "destination",
+        "recursive",
+        "removal_policy"
+      ],
+      "title": "FolderMappingSelection",
+      "type": "object"
+    },
+    "FolderMappingSummary": {
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "reviewed",
+            "active",
+            "paused",
+            "reconnect_required",
+            "retired"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "connection_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Connection Id",
+          "type": "string"
+        },
+        "policy_revision": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Policy Revision"
+        },
+        "latest_review_revision": {
+          "title": "Latest Review Revision",
+          "type": "integer"
+        },
+        "control_revision": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Control Revision"
+        },
+        "next_run_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Next Run At"
+        },
+        "presentation": {
+          "$ref": "#/$defs/SourceMappingPresentation"
+        },
+        "operational": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceMappingOperational"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "operational_unavailable_reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "access_denied",
+                "reconnect_required",
+                "unavailable"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Operational Unavailable Reason"
+        },
+        "schema_version": {
+          "const": 2,
+          "default": 2,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "policy": {
+          "$ref": "#/$defs/AcceptedFolderMappingPolicy"
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "connection_id",
+        "policy_revision",
+        "latest_review_revision",
+        "control_revision",
+        "next_run_at",
+        "presentation",
+        "policy"
+      ],
+      "title": "FolderMappingSummary",
+      "type": "object"
+    },
+    "FolderMappingValidationInput": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": 2,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "source_kind": {
+          "const": "folder",
+          "title": "Source Kind",
+          "type": "string"
+        },
+        "connection_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Connection Id",
+          "type": "string"
+        },
+        "drive_id": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Drive Id",
+          "type": "string"
+        },
+        "root_id": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Root Id",
+          "type": "string"
+        },
+        "destination": {
+          "$ref": "#/$defs/BulkDestination"
+        },
+        "recursive": {
+          "title": "Recursive",
+          "type": "boolean"
+        },
+        "removal_policy": {
+          "enum": [
+            "retire",
+            "pause_for_review"
+          ],
+          "title": "Removal Policy",
+          "type": "string"
+        },
+        "hierarchy": {
+          "default": "preserve",
+          "enum": [
+            "preserve",
+            "flatten"
+          ],
+          "title": "Hierarchy",
+          "type": "string"
+        },
+        "excluded_ids": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 1000,
+          "title": "Excluded Ids",
+          "type": "array"
+        },
+        "schedule": {
+          "discriminator": {
+            "mapping": {
+              "calendar": "#/$defs/CalendarSchedule",
+              "interval": "#/$defs/IntervalSchedule",
+              "manual": "#/$defs/ManualSchedule"
+            },
+            "propertyName": "kind"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ManualSchedule"
+            },
+            {
+              "$ref": "#/$defs/IntervalSchedule"
+            },
+            {
+              "$ref": "#/$defs/CalendarSchedule"
+            }
+          ],
+          "title": "Schedule"
+        },
+        "replacement_resolutions": {
+          "items": {
+            "$ref": "#/$defs/ReplacementResolutionInput"
+          },
+          "maxItems": 16,
+          "title": "Replacement Resolutions",
+          "type": "array"
+        },
+        "processing_policy": {
+          "$ref": "#/$defs/FolderProcessingPolicyInput"
+        },
+        "operation_id": {
+          "format": "uuid",
+          "title": "Operation Id",
+          "type": "string"
+        },
+        "mapping_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mapping Id"
+        },
+        "expected_revision": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected Revision"
+        }
+      },
+      "required": [
+        "schema_version",
+        "source_kind",
+        "connection_id",
+        "drive_id",
+        "root_id",
+        "destination",
+        "recursive",
+        "removal_policy",
+        "processing_policy",
+        "operation_id"
+      ],
+      "title": "FolderMappingValidationInput",
+      "type": "object"
+    },
     "FolderPatch": {
       "additionalProperties": false,
       "properties": {
@@ -11048,6 +12262,1148 @@
         "expected_revision"
       ],
       "title": "FolderPatch",
+      "type": "object"
+    },
+    "FolderPolicyOperationOutput": {
+      "additionalProperties": true,
+      "properties": {
+        "schema": {
+          "const": "koinon.source-policy-operation.v2",
+          "default": "koinon.source-policy-operation.v2",
+          "title": "Schema",
+          "type": "string"
+        },
+        "receipt_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Receipt Id",
+          "type": "string"
+        },
+        "operation_id": {
+          "title": "Operation Id",
+          "type": "string"
+        },
+        "action": {
+          "enum": [
+            "review",
+            "apply"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "mapping_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Mapping Id",
+          "type": "string"
+        },
+        "policy_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Policy Id",
+          "type": "string"
+        },
+        "expected_policy_revision": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Expected Policy Revision"
+        },
+        "result_policy_revision": {
+          "title": "Result Policy Revision",
+          "type": "integer"
+        },
+        "review_digest": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Review Digest",
+          "type": "string"
+        },
+        "review_expires_at": {
+          "format": "date-time",
+          "title": "Review Expires At",
+          "type": "string"
+        },
+        "disposition": {
+          "enum": [
+            "reviewed",
+            "accepted"
+          ],
+          "title": "Disposition",
+          "type": "string"
+        }
+      },
+      "required": [
+        "receipt_id",
+        "operation_id",
+        "action",
+        "mapping_id",
+        "policy_id",
+        "expected_policy_revision",
+        "result_policy_revision",
+        "review_digest",
+        "review_expires_at",
+        "disposition"
+      ],
+      "title": "FolderPolicyOperationOutput",
+      "type": "object"
+    },
+    "FolderPolicyReceipt": {
+      "additionalProperties": true,
+      "properties": {
+        "kind": {
+          "const": "policy",
+          "default": "policy",
+          "title": "Kind",
+          "type": "string"
+        },
+        "receipt": {
+          "$ref": "#/$defs/FolderPolicyOperationOutput"
+        }
+      },
+      "required": [
+        "receipt"
+      ],
+      "title": "FolderPolicyReceipt",
+      "type": "object"
+    },
+    "FolderPolicyReviewInput": {
+      "additionalProperties": false,
+      "properties": {
+        "operation_id": {
+          "maxLength": 36,
+          "minLength": 36,
+          "title": "Operation Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": 2,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "source_kind": {
+          "const": "folder",
+          "title": "Source Kind",
+          "type": "string"
+        },
+        "connection_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Connection Id",
+          "type": "string"
+        },
+        "drive_id": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Drive Id",
+          "type": "string"
+        },
+        "root_id": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Root Id",
+          "type": "string"
+        },
+        "destination": {
+          "$ref": "#/$defs/BulkDestination"
+        },
+        "recursive": {
+          "title": "Recursive",
+          "type": "boolean"
+        },
+        "removal_policy": {
+          "enum": [
+            "retire",
+            "pause_for_review"
+          ],
+          "title": "Removal Policy",
+          "type": "string"
+        },
+        "hierarchy": {
+          "default": "preserve",
+          "enum": [
+            "preserve",
+            "flatten"
+          ],
+          "title": "Hierarchy",
+          "type": "string"
+        },
+        "excluded_ids": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 1000,
+          "title": "Excluded Ids",
+          "type": "array"
+        },
+        "schedule": {
+          "discriminator": {
+            "mapping": {
+              "calendar": "#/$defs/CalendarSchedule",
+              "interval": "#/$defs/IntervalSchedule",
+              "manual": "#/$defs/ManualSchedule"
+            },
+            "propertyName": "kind"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ManualSchedule"
+            },
+            {
+              "$ref": "#/$defs/IntervalSchedule"
+            },
+            {
+              "$ref": "#/$defs/CalendarSchedule"
+            }
+          ],
+          "title": "Schedule"
+        },
+        "replacement_resolutions": {
+          "items": {
+            "$ref": "#/$defs/ReplacementResolutionInput"
+          },
+          "maxItems": 16,
+          "title": "Replacement Resolutions",
+          "type": "array"
+        },
+        "processing_policy": {
+          "$ref": "#/$defs/FolderProcessingPolicyInput"
+        },
+        "validation_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Validation Id"
+        }
+      },
+      "required": [
+        "operation_id",
+        "schema_version",
+        "source_kind",
+        "connection_id",
+        "drive_id",
+        "root_id",
+        "destination",
+        "recursive",
+        "removal_policy",
+        "processing_policy"
+      ],
+      "title": "FolderPolicyReviewInput",
+      "type": "object"
+    },
+    "FolderPreviewItem": {
+      "additionalProperties": true,
+      "properties": {
+        "item_id": {
+          "title": "Item Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "kind": {
+          "title": "Kind",
+          "type": "string"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Version"
+        },
+        "filename": {
+          "title": "Filename",
+          "type": "string"
+        },
+        "export_mime": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Export Mime"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reason"
+        },
+        "ancestry": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Ancestry",
+          "type": "array"
+        },
+        "relative_path": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Relative Path",
+          "type": "array"
+        },
+        "destination_relative_path": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Destination Relative Path",
+          "type": "array"
+        },
+        "collision": {
+          "enum": [
+            "none",
+            "source_name",
+            "destination_name",
+            "local_edit"
+          ],
+          "title": "Collision",
+          "type": "string"
+        },
+        "size_bytes": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Size Bytes"
+        },
+        "action": {
+          "enum": [
+            "create",
+            "replace",
+            "move",
+            "skip"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "resolved_mode": {
+          "anyOf": [
+            {
+              "enum": [
+                "document",
+                "dataset"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Resolved Mode"
+        },
+        "resolved_format": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 2,
+              "pattern": "^\\.[a-z0-9]+(?:\\.[a-z0-9]+)?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Resolved Format"
+        },
+        "processing_revision": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Processing Revision"
+        }
+      },
+      "required": [
+        "item_id",
+        "name",
+        "kind",
+        "version",
+        "filename",
+        "export_mime",
+        "reason",
+        "ancestry",
+        "relative_path",
+        "destination_relative_path",
+        "collision",
+        "size_bytes",
+        "action"
+      ],
+      "title": "FolderPreviewItem",
+      "type": "object"
+    },
+    "FolderProcessingCapabilities": {
+      "additionalProperties": true,
+      "properties": {
+        "routing_revision": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Routing Revision",
+          "type": "string"
+        },
+        "routes": {
+          "items": {
+            "$ref": "#/$defs/FileProcessingRoute"
+          },
+          "title": "Routes",
+          "type": "array"
+        },
+        "processing": {
+          "items": {
+            "$ref": "#/$defs/SourceProcessingPresentation"
+          },
+          "title": "Processing",
+          "type": "array"
+        },
+        "exports": {
+          "items": {
+            "$ref": "#/$defs/FileExportRoute"
+          },
+          "title": "Exports",
+          "type": "array"
+        }
+      },
+      "required": [
+        "routing_revision",
+        "routes",
+        "processing",
+        "exports"
+      ],
+      "title": "FolderProcessingCapabilities",
+      "type": "object"
+    },
+    "FolderProcessingPolicyInput": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "by_file_type",
+          "title": "Kind",
+          "type": "string"
+        },
+        "routing_revision": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Routing Revision",
+          "type": "string"
+        },
+        "included_formats": {
+          "items": {
+            "maxLength": 128,
+            "minLength": 2,
+            "pattern": "^\\.[a-z0-9]+(?:\\.[a-z0-9]+)?$",
+            "type": "string"
+          },
+          "maxItems": 100,
+          "minItems": 1,
+          "title": "Included Formats",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "routing_revision",
+        "included_formats"
+      ],
+      "title": "FolderProcessingPolicyInput",
+      "type": "object"
+    },
+    "FolderReviewPage": {
+      "additionalProperties": true,
+      "properties": {
+        "review_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Review Id",
+          "type": "string"
+        },
+        "normalized_policy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AcceptedFolderMappingPolicy"
+            },
+            {
+              "$ref": "#/$defs/MappingReviewInput"
+            }
+          ],
+          "title": "Normalized Policy"
+        },
+        "next_occurrence_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Next Occurrence At"
+        },
+        "validation_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Validation Id"
+        },
+        "root_kind": {
+          "default": "folder",
+          "enum": [
+            "file",
+            "folder"
+          ],
+          "title": "Root Kind",
+          "type": "string"
+        },
+        "policy_revision": {
+          "title": "Policy Revision",
+          "type": "integer"
+        },
+        "review_digest": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Review Digest",
+          "type": "string"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "title": "Expires At",
+          "type": "string"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/FolderPreviewItem"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Next Cursor"
+        },
+        "enumeration_complete": {
+          "title": "Enumeration Complete",
+          "type": "boolean"
+        },
+        "total": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Total"
+        },
+        "observed_count": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Observed Count"
+        },
+        "known_bytes": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Known Bytes"
+        },
+        "unknown_size_count": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Unknown Size Count"
+        },
+        "can_apply": {
+          "title": "Can Apply",
+          "type": "boolean"
+        },
+        "destination": {
+          "$ref": "#/$defs/SourceDestinationPresentation"
+        },
+        "processing": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/SourceProcessingPresentation"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Processing"
+        },
+        "processing_unavailable_reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "not_configured",
+                "unavailable"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Processing Unavailable Reason"
+        },
+        "source_root": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceReviewRootPresentation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "review_id",
+        "normalized_policy",
+        "next_occurrence_at",
+        "policy_revision",
+        "review_digest",
+        "expires_at",
+        "items",
+        "next_cursor",
+        "enumeration_complete",
+        "total",
+        "observed_count",
+        "known_bytes",
+        "unknown_size_count",
+        "can_apply",
+        "destination"
+      ],
+      "title": "FolderReviewPage",
+      "type": "object"
+    },
+    "FolderRunItem": {
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "object_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Object Id",
+          "type": "string"
+        },
+        "generation": {
+          "minimum": 1,
+          "title": "Generation",
+          "type": "integer"
+        },
+        "remote_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Remote Version"
+        },
+        "kind": {
+          "enum": [
+            "file",
+            "folder",
+            "deleted",
+            "unknown"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "relative_path": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Relative Path",
+          "type": "array"
+        },
+        "status": {
+          "enum": [
+            "observed",
+            "downloading",
+            "processing",
+            "synchronized",
+            "searchable",
+            "skipped",
+            "conflict",
+            "retired",
+            "failed",
+            "indeterminate"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "error_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Error Code"
+        },
+        "source_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Source Id"
+        },
+        "asset_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Asset Id"
+        },
+        "attempt_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Attempt Id"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        },
+        "last_publication": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FolderFilePublication"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "resolved_mode": {
+          "anyOf": [
+            {
+              "enum": [
+                "document",
+                "dataset"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Resolved Mode"
+        },
+        "resolved_format": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 2,
+              "pattern": "^\\.[a-z0-9]+(?:\\.[a-z0-9]+)?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Resolved Format"
+        },
+        "processing_revision": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Processing Revision"
+        },
+        "export_mime": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Export Mime"
+        }
+      },
+      "required": [
+        "id",
+        "object_id",
+        "generation",
+        "remote_version",
+        "kind",
+        "name",
+        "relative_path",
+        "status",
+        "error_code",
+        "source_id",
+        "asset_id",
+        "attempt_id",
+        "updated_at"
+      ],
+      "title": "FolderRunItem",
+      "type": "object"
+    },
+    "FolderRunItemPage": {
+      "additionalProperties": true,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/FolderRunItem"
+          },
+          "maxItems": 100,
+          "title": "Items",
+          "type": "array"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Next Cursor"
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor"
+      ],
+      "title": "FolderRunItemPage",
+      "type": "object"
+    },
+    "FolderValidationItem": {
+      "additionalProperties": true,
+      "properties": {
+        "item_id": {
+          "title": "Item Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "file",
+            "folder",
+            "shortcut"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Version"
+        },
+        "filename": {
+          "title": "Filename",
+          "type": "string"
+        },
+        "export_mime": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Export Mime"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reason"
+        },
+        "relative_path": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Relative Path",
+          "type": "array"
+        },
+        "destination_relative_path": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Destination Relative Path",
+          "type": "array"
+        },
+        "size_bytes": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Size Bytes"
+        },
+        "collision": {
+          "enum": [
+            "none",
+            "source_name",
+            "destination_name",
+            "local_edit"
+          ],
+          "title": "Collision",
+          "type": "string"
+        },
+        "action": {
+          "enum": [
+            "create",
+            "replace",
+            "move",
+            "skip"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "resolved_mode": {
+          "anyOf": [
+            {
+              "enum": [
+                "document",
+                "dataset"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Resolved Mode"
+        },
+        "resolved_format": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 2,
+              "pattern": "^\\.[a-z0-9]+(?:\\.[a-z0-9]+)?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Resolved Format"
+        },
+        "processing_revision": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Processing Revision"
+        }
+      },
+      "required": [
+        "item_id",
+        "name",
+        "kind",
+        "version",
+        "filename",
+        "export_mime",
+        "reason",
+        "relative_path",
+        "destination_relative_path",
+        "size_bytes",
+        "collision",
+        "action"
+      ],
+      "title": "FolderValidationItem",
+      "type": "object"
+    },
+    "FolderValidationItemPage": {
+      "additionalProperties": true,
+      "properties": {
+        "validation_id": {
+          "format": "uuid",
+          "title": "Validation Id",
+          "type": "string"
+        },
+        "revision": {
+          "title": "Revision",
+          "type": "integer"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/FolderValidationItem"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "visible_count": {
+          "title": "Visible Count",
+          "type": "integer"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Next Cursor"
+        },
+        "total": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Total"
+        }
+      },
+      "required": [
+        "validation_id",
+        "revision",
+        "items",
+        "visible_count",
+        "next_cursor"
+      ],
+      "title": "FolderValidationItemPage",
       "type": "object"
     },
     "Frozen": {
@@ -16520,6 +18876,287 @@
       "title": "KnowledgeVersionView",
       "type": "object"
     },
+    "LegacyMappingOutput": {
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "revision": {
+          "title": "Revision",
+          "type": "integer"
+        },
+        "policy_revision": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Policy Revision"
+        },
+        "latest_review_revision": {
+          "title": "Latest Review Revision",
+          "type": "integer"
+        },
+        "control_revision": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Control Revision"
+        },
+        "connection_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Connection Id",
+          "type": "string"
+        },
+        "policy": {
+          "$ref": "#/$defs/MappingReviewInput"
+        },
+        "presentation": {
+          "$ref": "#/$defs/SourceMappingPresentation"
+        },
+        "status": {
+          "enum": [
+            "reviewed",
+            "active",
+            "paused",
+            "reconnect_required",
+            "retired"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "next_run_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Next Run At"
+        },
+        "can_pause": {
+          "title": "Can Pause",
+          "type": "boolean"
+        },
+        "can_resume": {
+          "title": "Can Resume",
+          "type": "boolean"
+        },
+        "can_retire": {
+          "title": "Can Retire",
+          "type": "boolean"
+        },
+        "can_sync": {
+          "title": "Can Sync",
+          "type": "boolean"
+        },
+        "operational": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceMappingOperational"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "operational_unavailable_reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "access_denied",
+                "reconnect_required",
+                "unavailable"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Operational Unavailable Reason"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "compatibility": {
+          "enum": [
+            "legacy_file",
+            "legacy_single_mode"
+          ],
+          "title": "Compatibility",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "revision",
+        "policy_revision",
+        "latest_review_revision",
+        "control_revision",
+        "connection_id",
+        "policy",
+        "presentation",
+        "status",
+        "next_run_at",
+        "can_pause",
+        "can_resume",
+        "can_retire",
+        "can_sync",
+        "compatibility"
+      ],
+      "title": "LegacyMappingOutput",
+      "type": "object"
+    },
+    "LegacyMappingSummary": {
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "reviewed",
+            "active",
+            "paused",
+            "reconnect_required",
+            "retired"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "connection_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Connection Id",
+          "type": "string"
+        },
+        "policy_revision": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Policy Revision"
+        },
+        "latest_review_revision": {
+          "title": "Latest Review Revision",
+          "type": "integer"
+        },
+        "control_revision": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Control Revision"
+        },
+        "next_run_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Next Run At"
+        },
+        "presentation": {
+          "$ref": "#/$defs/SourceMappingPresentation"
+        },
+        "operational": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceMappingOperational"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "operational_unavailable_reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "access_denied",
+                "reconnect_required",
+                "unavailable"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Operational Unavailable Reason"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "compatibility": {
+          "enum": [
+            "legacy_file",
+            "legacy_single_mode"
+          ],
+          "title": "Compatibility",
+          "type": "string"
+        },
+        "policy": {
+          "$ref": "#/$defs/MappingReviewInput"
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "connection_id",
+        "policy_revision",
+        "latest_review_revision",
+        "control_revision",
+        "next_run_at",
+        "presentation",
+        "compatibility",
+        "policy"
+      ],
+      "title": "LegacyMappingSummary",
+      "type": "object"
+    },
     "Lineage": {
       "additionalProperties": true,
       "properties": {
@@ -16798,6 +19435,115 @@
         "expires_at"
       ],
       "title": "MappingReviewOutput",
+      "type": "object"
+    },
+    "MappingSummary": {
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "reviewed",
+            "active",
+            "paused",
+            "reconnect_required",
+            "retired"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "connection_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Connection Id",
+          "type": "string"
+        },
+        "policy_revision": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Policy Revision"
+        },
+        "latest_review_revision": {
+          "title": "Latest Review Revision",
+          "type": "integer"
+        },
+        "control_revision": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Control Revision"
+        },
+        "next_run_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Next Run At"
+        },
+        "presentation": {
+          "$ref": "#/$defs/SourceMappingPresentation"
+        },
+        "operational": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceMappingOperational"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "operational_unavailable_reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "access_denied",
+                "reconnect_required",
+                "unavailable"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Operational Unavailable Reason"
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "connection_id",
+        "policy_revision",
+        "latest_review_revision",
+        "control_revision",
+        "next_run_at",
+        "presentation"
+      ],
+      "title": "MappingSummary",
       "type": "object"
     },
     "McpActivityCounts": {
@@ -18706,6 +21452,48 @@
         "reason"
       ],
       "title": "NativeAdapter",
+      "type": "object"
+    },
+    "NativeFailureProof": {
+      "additionalProperties": false,
+      "properties": {
+        "version_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Version Id",
+          "type": "string"
+        },
+        "event_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Event Id",
+          "type": "string"
+        },
+        "failed_at": {
+          "format": "date-time",
+          "title": "Failed At",
+          "type": "string"
+        },
+        "attempt": {
+          "maximum": 2147483647,
+          "minimum": 1,
+          "title": "Attempt",
+          "type": "integer"
+        },
+        "attempt_started_at": {
+          "format": "date-time",
+          "title": "Attempt Started At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version_id",
+        "event_id",
+        "failed_at",
+        "attempt",
+        "attempt_started_at"
+      ],
+      "title": "NativeFailureProof",
       "type": "object"
     },
     "NativeIndexChoice": {
@@ -25423,6 +28211,191 @@
       "title": "RecipientProviderPage",
       "type": "object"
     },
+    "RecordedConversationContext": {
+      "additionalProperties": false,
+      "properties": {
+        "message_ids": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 200,
+          "minItems": 1,
+          "title": "Message Ids",
+          "type": "array"
+        },
+        "kind": {
+          "const": "conversation",
+          "title": "Kind",
+          "type": "string"
+        },
+        "thread_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Thread Id",
+          "type": "string"
+        },
+        "expected_manifest_revision": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Expected Manifest Revision",
+          "type": "string"
+        }
+      },
+      "required": [
+        "message_ids",
+        "kind",
+        "thread_id",
+        "expected_manifest_revision"
+      ],
+      "title": "RecordedConversationContext",
+      "type": "object"
+    },
+    "RecordedDocumentReadInput": {
+      "additionalProperties": false,
+      "properties": {
+        "source_reference_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Source Reference Id",
+          "type": "string"
+        },
+        "context": {
+          "discriminator": {
+            "mapping": {
+              "conversation": "#/$defs/RecordedConversationContext",
+              "run": "#/$defs/RecordedRunContext",
+              "share": "#/$defs/RecordedShareContext"
+            },
+            "propertyName": "kind"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/RecordedRunContext"
+            },
+            {
+              "$ref": "#/$defs/RecordedConversationContext"
+            },
+            {
+              "$ref": "#/$defs/RecordedShareContext"
+            }
+          ],
+          "title": "Context"
+        }
+      },
+      "required": [
+        "source_reference_id",
+        "context"
+      ],
+      "title": "RecordedDocumentReadInput",
+      "type": "object"
+    },
+    "RecordedMessageSelection": {
+      "additionalProperties": false,
+      "properties": {
+        "message_ids": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 200,
+          "minItems": 1,
+          "title": "Message Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "message_ids"
+      ],
+      "title": "RecordedMessageSelection",
+      "type": "object"
+    },
+    "RecordedRunContext": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "run",
+          "title": "Kind",
+          "type": "string"
+        },
+        "run_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Run Id",
+          "type": "string"
+        },
+        "message_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Message Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "run_id",
+        "message_id"
+      ],
+      "title": "RecordedRunContext",
+      "type": "object"
+    },
+    "RecordedShareContext": {
+      "additionalProperties": false,
+      "properties": {
+        "message_ids": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 200,
+          "minItems": 1,
+          "title": "Message Ids",
+          "type": "array"
+        },
+        "kind": {
+          "const": "share",
+          "title": "Kind",
+          "type": "string"
+        },
+        "share_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Share Id",
+          "type": "string"
+        },
+        "expected_revision": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Expected Revision",
+          "type": "string"
+        },
+        "reader_source_connections": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/ReaderSourceSelection"
+              },
+              "maxItems": 100,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reader Source Connections"
+        }
+      },
+      "required": [
+        "message_ids",
+        "kind",
+        "share_id",
+        "expected_revision",
+        "reader_source_connections"
+      ],
+      "title": "RecordedShareContext",
+      "type": "object"
+    },
     "ReplaceDocument": {
       "additionalProperties": false,
       "properties": {
@@ -27012,6 +29985,40 @@
         },
         "schedule": {
           "$ref": "#/$defs/SourceScheduleCapability"
+        },
+        "validation_limits": {
+          "$ref": "#/$defs/SourceValidationLimits"
+        },
+        "processing": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/SourceProcessingPresentation"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Processing"
+        },
+        "processing_unavailable_reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "not_configured",
+                "unavailable"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Processing Unavailable Reason"
         }
       },
       "required": [
@@ -27020,9 +30027,82 @@
         "providers",
         "modes",
         "formats",
-        "schedule"
+        "schedule",
+        "validation_limits"
       ],
       "title": "SourceCapabilitiesOutput",
+      "type": "object"
+    },
+    "SourceCheckFact": {
+      "additionalProperties": true,
+      "properties": {
+        "run_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Run Id",
+          "type": "string"
+        },
+        "policy_revision": {
+          "title": "Policy Revision",
+          "type": "integer"
+        },
+        "checked_at": {
+          "format": "date-time",
+          "title": "Checked At",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "full",
+            "changes"
+          ],
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id",
+        "policy_revision",
+        "checked_at",
+        "kind"
+      ],
+      "title": "SourceCheckFact",
+      "type": "object"
+    },
+    "SourceCompletionFact": {
+      "additionalProperties": true,
+      "properties": {
+        "run_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Run Id",
+          "type": "string"
+        },
+        "policy_revision": {
+          "title": "Policy Revision",
+          "type": "integer"
+        },
+        "finished_at": {
+          "format": "date-time",
+          "title": "Finished At",
+          "type": "string"
+        },
+        "outcome": {
+          "enum": [
+            "changes_applied",
+            "no_changes"
+          ],
+          "title": "Outcome",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id",
+        "policy_revision",
+        "finished_at",
+        "outcome"
+      ],
+      "title": "SourceCompletionFact",
       "type": "object"
     },
     "SourceConnectionOutput": {
@@ -27338,6 +30418,76 @@
         "ambiguous"
       ],
       "title": "SourceDiscoveredMember",
+      "type": "object"
+    },
+    "SourceExcludedItem": {
+      "additionalProperties": true,
+      "properties": {
+        "item_id": {
+          "maxLength": 1024,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 4096,
+          "title": "Name",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "file",
+            "folder",
+            "shortcut"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "relative_path": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Relative Path",
+          "type": "array"
+        }
+      },
+      "required": [
+        "item_id",
+        "name",
+        "kind",
+        "relative_path"
+      ],
+      "title": "SourceExcludedItem",
+      "type": "object"
+    },
+    "SourceExcludedItemPage": {
+      "additionalProperties": true,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/SourceExcludedItem"
+          },
+          "maxItems": 100,
+          "title": "Items",
+          "type": "array"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Next Cursor"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "SourceExcludedItemPage",
       "type": "object"
     },
     "SourceExistingPolicyReviewInput": {
@@ -27689,6 +30839,127 @@
       "title": "SourceLocationPage",
       "type": "object"
     },
+    "SourceMappingOperational": {
+      "additionalProperties": true,
+      "properties": {
+        "observed_at": {
+          "format": "date-time",
+          "title": "Observed At",
+          "type": "string"
+        },
+        "policy_revision": {
+          "title": "Policy Revision",
+          "type": "integer"
+        },
+        "current_run": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceRunReference"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "latest_run": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceRunReference"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_complete_check": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceCheckFact"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_successful_sync": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceCompletionFact"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "next_check_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Next Check At"
+        },
+        "schedule_state": {
+          "enum": [
+            "manual",
+            "scheduled",
+            "paused",
+            "retired",
+            "reconnect_required",
+            "unstarted"
+          ],
+          "title": "Schedule State",
+          "type": "string"
+        },
+        "dispatch_retry_not_before": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Dispatch Retry Not Before"
+        },
+        "status_reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "requires_attention",
+                "reconnect_required",
+                "dispatch_delayed",
+                "unknown_outcome"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Status Reason"
+        }
+      },
+      "required": [
+        "observed_at",
+        "policy_revision",
+        "current_run",
+        "latest_run",
+        "last_complete_check",
+        "last_successful_sync",
+        "next_check_at",
+        "schedule_state",
+        "dispatch_retry_not_before",
+        "status_reason"
+      ],
+      "title": "SourceMappingOperational",
+      "type": "object"
+    },
     "SourceMappingOutput": {
       "additionalProperties": true,
       "properties": {
@@ -27778,6 +31049,34 @@
         "can_sync": {
           "title": "Can Sync",
           "type": "boolean"
+        },
+        "operational": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceMappingOperational"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "operational_unavailable_reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "access_denied",
+                "reconnect_required",
+                "unavailable"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Operational Unavailable Reason"
         }
       },
       "required": [
@@ -27937,6 +31236,34 @@
         },
         "presentation": {
           "$ref": "#/$defs/SourceMappingPresentation"
+        },
+        "operational": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceMappingOperational"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "operational_unavailable_reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "access_denied",
+                "reconnect_required",
+                "unavailable"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Operational Unavailable Reason"
         }
       },
       "required": [
@@ -28720,6 +32047,151 @@
       "title": "SourcePolicyReviewInput",
       "type": "object"
     },
+    "SourcePreparationLimits": {
+      "additionalProperties": true,
+      "properties": {
+        "max_active_per_owner": {
+          "title": "Max Active Per Owner",
+          "type": "integer"
+        },
+        "max_scan_items": {
+          "title": "Max Scan Items",
+          "type": "integer"
+        },
+        "max_lifetime_seconds": {
+          "title": "Max Lifetime Seconds",
+          "type": "integer"
+        },
+        "lifetime_limited_by_session": {
+          "const": true,
+          "default": true,
+          "title": "Lifetime Limited By Session",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "max_active_per_owner",
+        "max_scan_items",
+        "max_lifetime_seconds"
+      ],
+      "title": "SourcePreparationLimits",
+      "type": "object"
+    },
+    "SourcePreparationPage": {
+      "additionalProperties": true,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/SourcePreparationSummary"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Next Cursor"
+        },
+        "limits": {
+          "$ref": "#/$defs/SourcePreparationLimits"
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor",
+        "limits"
+      ],
+      "title": "SourcePreparationPage",
+      "type": "object"
+    },
+    "SourcePreparationSummary": {
+      "additionalProperties": true,
+      "properties": {
+        "validation_id": {
+          "format": "uuid",
+          "title": "Validation Id",
+          "type": "string"
+        },
+        "revision": {
+          "title": "Revision",
+          "type": "integer"
+        },
+        "state": {
+          "enum": [
+            "scanning",
+            "verifying",
+            "checking_changes",
+            "complete",
+            "blocked",
+            "stale",
+            "cleaning",
+            "abandoned",
+            "expired"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "title": "Expires At",
+          "type": "string"
+        },
+        "can_resume": {
+          "title": "Can Resume",
+          "type": "boolean"
+        },
+        "can_abandon": {
+          "title": "Can Abandon",
+          "type": "boolean"
+        },
+        "same_session": {
+          "title": "Same Session",
+          "type": "boolean"
+        },
+        "recovery_reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "different_session",
+                "expired",
+                "cleaning",
+                "blocked",
+                "unavailable"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Recovery Reason"
+        }
+      },
+      "required": [
+        "validation_id",
+        "revision",
+        "state",
+        "created_at",
+        "expires_at",
+        "can_resume",
+        "can_abandon",
+        "same_session",
+        "recovery_reason"
+      ],
+      "title": "SourcePreparationSummary",
+      "type": "object"
+    },
     "SourcePreviewItem": {
       "additionalProperties": true,
       "properties": {
@@ -28874,6 +32346,139 @@
         "name"
       ],
       "title": "SourcePreviousMember",
+      "type": "object"
+    },
+    "SourceProcessingLimits": {
+      "additionalProperties": true,
+      "properties": {
+        "max_file_bytes": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max File Bytes"
+        },
+        "max_batch_bytes": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Batch Bytes"
+        },
+        "max_expanded_bytes": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Expanded Bytes"
+        },
+        "max_processing_seconds": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Processing Seconds"
+        },
+        "max_text_bytes": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Text Bytes"
+        },
+        "max_chunks": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Chunks"
+        }
+      },
+      "title": "SourceProcessingLimits",
+      "type": "object"
+    },
+    "SourceProcessingPresentation": {
+      "additionalProperties": true,
+      "properties": {
+        "authority": {
+          "const": "installation",
+          "default": "installation",
+          "title": "Authority",
+          "type": "string"
+        },
+        "revision": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Revision",
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "document",
+            "dataset"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "available": {
+          "title": "Available",
+          "type": "boolean"
+        },
+        "formats": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Formats",
+          "type": "array"
+        },
+        "limits": {
+          "$ref": "#/$defs/SourceProcessingLimits"
+        }
+      },
+      "required": [
+        "revision",
+        "mode",
+        "available",
+        "formats",
+        "limits"
+      ],
+      "title": "SourceProcessingPresentation",
       "type": "object"
     },
     "SourceProviderCapability": {
@@ -29230,6 +32835,17 @@
           "title": "Remote Version",
           "type": "string"
         },
+        "mapping_revision": {
+          "minimum": 1,
+          "title": "Mapping Revision",
+          "type": "integer"
+        },
+        "processing_revision": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Processing Revision",
+          "type": "string"
+        },
         "content_sha256": {
           "pattern": "^[a-f0-9]{64}$",
           "title": "Content Sha256",
@@ -29272,6 +32888,8 @@
       "required": [
         "object_id",
         "remote_version",
+        "mapping_revision",
+        "processing_revision",
         "content_sha256",
         "baseline_sha256",
         "new_locator_set_sha256",
@@ -29313,6 +32931,21 @@
           "minLength": 1,
           "title": "Review Id",
           "type": "string"
+        },
+        "normalized_policy": {
+          "$ref": "#/$defs/MappingReviewInput"
+        },
+        "next_occurrence_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Next Occurrence At"
         },
         "validation_id": {
           "anyOf": [
@@ -29422,10 +33055,50 @@
         },
         "destination": {
           "$ref": "#/$defs/SourceDestinationPresentation"
+        },
+        "processing": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceProcessingPresentation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "processing_unavailable_reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "not_configured",
+                "unavailable"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Processing Unavailable Reason"
+        },
+        "source_root": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceReviewRootPresentation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
         "review_id",
+        "normalized_policy",
+        "next_occurrence_at",
         "policy_revision",
         "review_digest",
         "expires_at",
@@ -29440,6 +33113,45 @@
         "destination"
       ],
       "title": "SourceReviewPage",
+      "type": "object"
+    },
+    "SourceReviewRootPresentation": {
+      "additionalProperties": true,
+      "properties": {
+        "name": {
+          "maxLength": 4096,
+          "title": "Name",
+          "type": "string"
+        },
+        "relative_path": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Relative Path",
+          "type": "array"
+        },
+        "item_id": {
+          "maxLength": 1024,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "file",
+            "folder"
+          ],
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "relative_path",
+        "item_id",
+        "kind"
+      ],
+      "title": "SourceReviewRootPresentation",
       "type": "object"
     },
     "SourceRootPresentation": {
@@ -29638,6 +33350,99 @@
       "title": "SourceRunItemPage",
       "type": "object"
     },
+    "SourceRunOutcomes": {
+      "additionalProperties": true,
+      "properties": {
+        "scope": {
+          "const": "authorized_run",
+          "default": "authorized_run",
+          "title": "Scope",
+          "type": "string"
+        },
+        "observed_at": {
+          "format": "date-time",
+          "title": "Observed At",
+          "type": "string"
+        },
+        "complete": {
+          "title": "Complete",
+          "type": "boolean"
+        },
+        "total": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Total"
+        },
+        "waiting": {
+          "minimum": 0,
+          "title": "Waiting",
+          "type": "integer"
+        },
+        "processing": {
+          "minimum": 0,
+          "title": "Processing",
+          "type": "integer"
+        },
+        "searchable_files": {
+          "minimum": 0,
+          "title": "Searchable Files",
+          "type": "integer"
+        },
+        "synchronized_folders": {
+          "minimum": 0,
+          "title": "Synchronized Folders",
+          "type": "integer"
+        },
+        "skipped": {
+          "minimum": 0,
+          "title": "Skipped",
+          "type": "integer"
+        },
+        "retired": {
+          "minimum": 0,
+          "title": "Retired",
+          "type": "integer"
+        },
+        "conflicted": {
+          "minimum": 0,
+          "title": "Conflicted",
+          "type": "integer"
+        },
+        "failed": {
+          "minimum": 0,
+          "title": "Failed",
+          "type": "integer"
+        },
+        "indeterminate": {
+          "minimum": 0,
+          "title": "Indeterminate",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "observed_at",
+        "complete",
+        "total",
+        "waiting",
+        "processing",
+        "searchable_files",
+        "synchronized_folders",
+        "skipped",
+        "retired",
+        "conflicted",
+        "failed",
+        "indeterminate"
+      ],
+      "title": "SourceRunOutcomes",
+      "type": "object"
+    },
     "SourceRunOutput": {
       "additionalProperties": true,
       "properties": {
@@ -29727,6 +33532,84 @@
         "can_retry": {
           "title": "Can Retry",
           "type": "boolean"
+        },
+        "trigger_kind": {
+          "default": "unknown",
+          "enum": [
+            "manual",
+            "interval",
+            "calendar",
+            "retry",
+            "unknown"
+          ],
+          "title": "Trigger Kind",
+          "type": "string"
+        },
+        "updated_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Updated At"
+        },
+        "completion_outcome": {
+          "anyOf": [
+            {
+              "enum": [
+                "changes_applied",
+                "no_changes"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Completion Outcome"
+        },
+        "source_checked_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Checked At"
+        },
+        "retry_not_before": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Retry Not Before"
+        },
+        "outcomes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceRunOutcomes"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -29777,6 +33660,77 @@
       "title": "SourceRunPage",
       "type": "object"
     },
+    "SourceRunReference": {
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "queued",
+            "running",
+            "reconciling",
+            "reconnect_required",
+            "succeeded",
+            "partial",
+            "failed",
+            "cancelled"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "finished_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Finished At"
+        },
+        "policy_revision": {
+          "title": "Policy Revision",
+          "type": "integer"
+        },
+        "completion_outcome": {
+          "anyOf": [
+            {
+              "enum": [
+                "changes_applied",
+                "no_changes"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Completion Outcome"
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "created_at",
+        "finished_at",
+        "policy_revision",
+        "completion_outcome"
+      ],
+      "title": "SourceRunReference",
+      "type": "object"
+    },
     "SourceScheduleCapability": {
       "additionalProperties": true,
       "properties": {
@@ -29806,6 +33760,51 @@
         "max_interval_seconds"
       ],
       "title": "SourceScheduleCapability",
+      "type": "object"
+    },
+    "SourceValidationLimits": {
+      "additionalProperties": true,
+      "properties": {
+        "max_scan_items": {
+          "title": "Max Scan Items",
+          "type": "integer"
+        },
+        "max_active_per_owner": {
+          "title": "Max Active Per Owner",
+          "type": "integer"
+        },
+        "max_active_per_tenant": {
+          "title": "Max Active Per Tenant",
+          "type": "integer"
+        },
+        "max_records_per_tenant": {
+          "title": "Max Records Per Tenant",
+          "type": "integer"
+        },
+        "max_retained_bytes_per_tenant": {
+          "title": "Max Retained Bytes Per Tenant",
+          "type": "integer"
+        },
+        "max_lifetime_seconds": {
+          "title": "Max Lifetime Seconds",
+          "type": "integer"
+        },
+        "lifetime_limited_by_session": {
+          "const": true,
+          "default": true,
+          "title": "Lifetime Limited By Session",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "max_scan_items",
+        "max_active_per_owner",
+        "max_active_per_tenant",
+        "max_records_per_tenant",
+        "max_retained_bytes_per_tenant",
+        "max_lifetime_seconds"
+      ],
+      "title": "SourceValidationLimits",
       "type": "object"
     },
     "SqlAttemptReceipt": {
@@ -32469,6 +36468,28 @@
       "title": "VerifiedSenderOption",
       "type": "object"
     },
+    "VersionedExistingPolicyReviewInput": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FolderExistingPolicyReviewInput"
+        },
+        {
+          "$ref": "#/$defs/SourceExistingPolicyReviewInput"
+        }
+      ],
+      "title": "VersionedExistingPolicyReviewInput"
+    },
+    "VersionedMappingValidationInput": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FolderMappingValidationInput"
+        },
+        {
+          "$ref": "#/$defs/SourceMappingValidationInput"
+        }
+      ],
+      "title": "VersionedMappingValidationInput"
+    },
     "WelcomeRecoveryAcknowledgement": {
       "additionalProperties": true,
       "properties": {
@@ -32564,6 +36585,40 @@
         },
         {
           "$ref": "#/$defs/SourceControlReceipt"
+        }
+      ]
+    },
+    "FolderOperationReceipt": {
+      "discriminator": {
+        "mapping": {
+          "control": "#/$defs/SourceControlReceipt",
+          "policy": "#/$defs/FolderPolicyReceipt"
+        },
+        "propertyName": "kind"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/FolderPolicyReceipt"
+        },
+        {
+          "$ref": "#/$defs/SourceControlReceipt"
+        }
+      ]
+    },
+    "VersionedMappingOutput": {
+      "discriminator": {
+        "mapping": {
+          "1": "#/$defs/LegacyMappingOutput",
+          "2": "#/$defs/FolderMappingOutput"
+        },
+        "propertyName": "schema_version"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/FolderMappingOutput"
+        },
+        {
+          "$ref": "#/$defs/LegacyMappingOutput"
         }
       ]
     },
@@ -32688,6 +36743,108 @@
     }
   },
   "models": {
+    "FolderProcessingPolicyInput": {
+      "$ref": "#/$defs/FolderProcessingPolicyInput"
+    },
+    "FolderMappingSelection": {
+      "$ref": "#/$defs/FolderMappingSelection"
+    },
+    "FolderMappingReviewInput": {
+      "$ref": "#/$defs/FolderMappingReviewInput"
+    },
+    "FileProcessingRoute": {
+      "$ref": "#/$defs/FileProcessingRoute"
+    },
+    "FileExportRoute": {
+      "$ref": "#/$defs/FileExportRoute"
+    },
+    "AcceptedFolderProcessingPolicy": {
+      "$ref": "#/$defs/AcceptedFolderProcessingPolicy"
+    },
+    "AcceptedFolderMappingPolicy": {
+      "$ref": "#/$defs/AcceptedFolderMappingPolicy"
+    },
+    "FolderPolicyReviewInput": {
+      "$ref": "#/$defs/FolderPolicyReviewInput"
+    },
+    "FolderPolicyOperationOutput": {
+      "$ref": "#/$defs/FolderPolicyOperationOutput"
+    },
+    "FolderPolicyReceipt": {
+      "$ref": "#/$defs/FolderPolicyReceipt"
+    },
+    "FolderExistingPolicyReviewInput": {
+      "$ref": "#/$defs/FolderExistingPolicyReviewInput"
+    },
+    "FolderMappingValidationInput": {
+      "$ref": "#/$defs/FolderMappingValidationInput"
+    },
+    "VersionedMappingValidationInput": {
+      "$ref": "#/$defs/VersionedMappingValidationInput"
+    },
+    "VersionedExistingPolicyReviewInput": {
+      "$ref": "#/$defs/VersionedExistingPolicyReviewInput"
+    },
+    "FolderProcessingCapabilities": {
+      "$ref": "#/$defs/FolderProcessingCapabilities"
+    },
+    "FolderCapabilitiesOutput": {
+      "$ref": "#/$defs/FolderCapabilitiesOutput"
+    },
+    "FolderPreviewItem": {
+      "$ref": "#/$defs/FolderPreviewItem"
+    },
+    "FolderValidationItem": {
+      "$ref": "#/$defs/FolderValidationItem"
+    },
+    "FolderValidationItemPage": {
+      "$ref": "#/$defs/FolderValidationItemPage"
+    },
+    "FolderReviewPage": {
+      "$ref": "#/$defs/FolderReviewPage"
+    },
+    "FolderMappingOutput": {
+      "$ref": "#/$defs/FolderMappingOutput"
+    },
+    "LegacyMappingOutput": {
+      "$ref": "#/$defs/LegacyMappingOutput"
+    },
+    "MappingSummary": {
+      "$ref": "#/$defs/MappingSummary"
+    },
+    "FolderMappingSummary": {
+      "$ref": "#/$defs/FolderMappingSummary"
+    },
+    "LegacyMappingSummary": {
+      "$ref": "#/$defs/LegacyMappingSummary"
+    },
+    "FolderMappingPage": {
+      "$ref": "#/$defs/FolderMappingPage"
+    },
+    "FolderFilePublication": {
+      "$ref": "#/$defs/FolderFilePublication"
+    },
+    "FolderRunItem": {
+      "$ref": "#/$defs/FolderRunItem"
+    },
+    "FolderRunItemPage": {
+      "$ref": "#/$defs/FolderRunItemPage"
+    },
+    "RecordedRunContext": {
+      "$ref": "#/$defs/RecordedRunContext"
+    },
+    "RecordedMessageSelection": {
+      "$ref": "#/$defs/RecordedMessageSelection"
+    },
+    "RecordedConversationContext": {
+      "$ref": "#/$defs/RecordedConversationContext"
+    },
+    "RecordedShareContext": {
+      "$ref": "#/$defs/RecordedShareContext"
+    },
+    "RecordedDocumentReadInput": {
+      "$ref": "#/$defs/RecordedDocumentReadInput"
+    },
     "SourceMappingValidationInput": {
       "$ref": "#/$defs/SourceMappingValidationInput"
     },
@@ -32705,6 +36862,15 @@
     },
     "SourceMappingValidationItemPage": {
       "$ref": "#/$defs/SourceMappingValidationItemPage"
+    },
+    "SourcePreparationSummary": {
+      "$ref": "#/$defs/SourcePreparationSummary"
+    },
+    "SourcePreparationLimits": {
+      "$ref": "#/$defs/SourcePreparationLimits"
+    },
+    "SourcePreparationPage": {
+      "$ref": "#/$defs/SourcePreparationPage"
     },
     "ReplacementMemberInput": {
       "$ref": "#/$defs/ReplacementMemberInput"
@@ -32754,6 +36920,15 @@
     "SourceRootPresentation": {
       "$ref": "#/$defs/SourceRootPresentation"
     },
+    "SourceReviewRootPresentation": {
+      "$ref": "#/$defs/SourceReviewRootPresentation"
+    },
+    "SourceExcludedItem": {
+      "$ref": "#/$defs/SourceExcludedItem"
+    },
+    "SourceExcludedItemPage": {
+      "$ref": "#/$defs/SourceExcludedItemPage"
+    },
     "SourceMappingPresentation": {
       "$ref": "#/$defs/SourceMappingPresentation"
     },
@@ -32771,6 +36946,21 @@
     },
     "SourceControlReceipt": {
       "$ref": "#/$defs/SourceControlReceipt"
+    },
+    "SourceRunReference": {
+      "$ref": "#/$defs/SourceRunReference"
+    },
+    "SourceCheckFact": {
+      "$ref": "#/$defs/SourceCheckFact"
+    },
+    "SourceCompletionFact": {
+      "$ref": "#/$defs/SourceCompletionFact"
+    },
+    "SourceMappingOperational": {
+      "$ref": "#/$defs/SourceMappingOperational"
+    },
+    "SourceRunOutcomes": {
+      "$ref": "#/$defs/SourceRunOutcomes"
     },
     "SourceMappingOutput": {
       "$ref": "#/$defs/SourceMappingOutput"
@@ -32849,6 +37039,15 @@
     },
     "SourceScheduleCapability": {
       "$ref": "#/$defs/SourceScheduleCapability"
+    },
+    "SourceValidationLimits": {
+      "$ref": "#/$defs/SourceValidationLimits"
+    },
+    "SourceProcessingLimits": {
+      "$ref": "#/$defs/SourceProcessingLimits"
+    },
+    "SourceProcessingPresentation": {
+      "$ref": "#/$defs/SourceProcessingPresentation"
     },
     "SourceCapabilitiesOutput": {
       "$ref": "#/$defs/SourceCapabilitiesOutput"
@@ -34121,6 +38320,9 @@
     },
     "MemoryReceipt": {
       "$ref": "#/$defs/MemoryReceipt"
+    },
+    "NativeFailureProof": {
+      "$ref": "#/$defs/NativeFailureProof"
     },
     "BulkDestination": {
       "$ref": "#/$defs/BulkDestination"

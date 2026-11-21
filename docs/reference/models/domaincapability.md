@@ -29,62 +29,60 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "installed": {
-          "title": "Installed",
-          "type": "boolean"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "installed": {
+      "title": "Installed",
+      "type": "boolean"
+    },
+    "registered": {
+      "title": "Registered",
+      "type": "boolean"
+    },
+    "beans": {
+      "anyOf": [
+        {
+          "type": "integer"
         },
-        "registered": {
-          "title": "Registered",
-          "type": "boolean"
-        },
-        "beans": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Beans"
-        },
-        "qualified": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Qualified"
-        },
-        "reason": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Reason"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "installed",
-        "registered"
       ],
-      "title": "DomainCapability",
-      "type": "object"
+      "default": null,
+      "title": "Beans"
+    },
+    "qualified": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Qualified"
+    },
+    "reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reason"
     }
-    ```
+  },
+  "required": [
+    "installed",
+    "registered"
+  ],
+  "title": "DomainCapability",
+  "type": "object"
+}
+```

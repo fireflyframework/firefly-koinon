@@ -47,70 +47,67 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Exact value: `"explicit_provider"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "configured": {
-          "title": "Configured",
-          "type": "boolean"
-        },
-        "processing_policy": {
-          "const": "independent_nl_v1",
-          "default": "independent_nl_v1",
-          "title": "Processing Policy",
-          "type": "string"
-        },
-        "automatic_unknown_replay": {
-          "const": false,
-          "default": false,
-          "title": "Automatic Unknown Replay",
-          "type": "boolean"
-        },
-        "shared_conversation": {
-          "const": false,
-          "default": false,
-          "title": "Shared Conversation",
-          "type": "boolean"
-        },
-        "connection_mode": {
-          "const": "explicit_provider",
-          "default": "explicit_provider",
-          "title": "Connection Mode",
-          "type": "string"
-        },
-        "max_queries": {
-          "default": 20,
-          "title": "Max Queries",
-          "type": "integer"
-        },
-        "max_question_characters": {
-          "default": 8000,
-          "title": "Max Question Characters",
-          "type": "integer"
-        },
-        "max_question_bytes_per_batch": {
-          "default": 65536,
-          "title": "Max Question Bytes Per Batch",
-          "type": "integer"
-        },
-        "max_result_bytes": {
-          "default": 1048576,
-          "title": "Max Result Bytes",
-          "type": "integer"
-        }
-      },
-      "required": [
-        "configured"
-      ],
-      "title": "QueryBatchCapabilities",
-      "type": "object"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "configured": {
+      "title": "Configured",
+      "type": "boolean"
+    },
+    "processing_policy": {
+      "const": "independent_nl_v1",
+      "default": "independent_nl_v1",
+      "title": "Processing Policy",
+      "type": "string"
+    },
+    "automatic_unknown_replay": {
+      "const": false,
+      "default": false,
+      "title": "Automatic Unknown Replay",
+      "type": "boolean"
+    },
+    "shared_conversation": {
+      "const": false,
+      "default": false,
+      "title": "Shared Conversation",
+      "type": "boolean"
+    },
+    "connection_mode": {
+      "const": "explicit_provider",
+      "default": "explicit_provider",
+      "title": "Connection Mode",
+      "type": "string"
+    },
+    "max_queries": {
+      "default": 20,
+      "title": "Max Queries",
+      "type": "integer"
+    },
+    "max_question_characters": {
+      "default": 8000,
+      "title": "Max Question Characters",
+      "type": "integer"
+    },
+    "max_question_bytes_per_batch": {
+      "default": 65536,
+      "title": "Max Question Bytes Per Batch",
+      "type": "integer"
+    },
+    "max_result_bytes": {
+      "default": 1048576,
+      "title": "Max Result Bytes",
+      "type": "integer"
     }
-    ```
+  },
+  "required": [
+    "configured"
+  ],
+  "title": "QueryBatchCapabilities",
+  "type": "object"
+}
+```

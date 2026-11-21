@@ -10,6 +10,8 @@ import java.util.List;
 /** Typed canonical SourceReviewPage contract. */
 public record SourceReviewPage(
     @JsonProperty("review_id") String reviewId,
+    @JsonProperty("normalized_policy") MappingReviewInput normalizedPolicy,
+    @JsonProperty("next_occurrence_at") Instant nextOccurrenceAt,
     @JsonProperty("validation_id") String validationId,
     @JsonProperty("root_kind") SourceReviewPageRootKind rootKind,
     @JsonProperty("policy_revision") Long policyRevision,
@@ -23,7 +25,10 @@ public record SourceReviewPage(
     @JsonProperty("known_bytes") Long knownBytes,
     @JsonProperty("unknown_size_count") Long unknownSizeCount,
     @JsonProperty("can_apply") Boolean canApply,
-    @JsonProperty("destination") SourceDestinationPresentation destination
+    @JsonProperty("destination") SourceDestinationPresentation destination,
+    @JsonProperty("processing") SourceProcessingPresentation processing,
+    @JsonProperty("processing_unavailable_reason") SourceCapabilitiesOutputProcessingUnavailableReason processingUnavailableReason,
+    @JsonProperty("source_root") SourceReviewRootPresentation sourceRoot
 ) {
     public SourceReviewPage {
         items=items==null?null:List.copyOf(items);

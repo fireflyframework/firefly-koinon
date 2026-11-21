@@ -47,99 +47,96 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - anyOf branch 1 (`string`): Maximum length: `320`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "title": "Id",
-          "type": "string"
-        },
-        "provider": {
-          "enum": [
-            "sharepoint",
-            "onedrive",
-            "google_drive"
-          ],
-          "title": "Provider",
-          "type": "string"
-        },
-        "status": {
-          "enum": [
-            "pending",
-            "connected",
-            "reconnect_required",
-            "disconnected"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "revision": {
-          "title": "Revision",
-          "type": "integer"
-        },
-        "account": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/SourceAccountOutput"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "display_name": {
-          "anyOf": [
-            {
-              "maxLength": 255,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Display Name"
-        },
-        "display_address": {
-          "anyOf": [
-            {
-              "maxLength": 320,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Display Address"
-        },
-        "display_address_verified": {
-          "default": false,
-          "title": "Display Address Verified",
-          "type": "boolean"
-        },
-        "synchronization_available": {
-          "default": false,
-          "title": "Synchronization Available",
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "id",
-        "provider",
-        "status",
-        "revision",
-        "account"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "provider": {
+      "enum": [
+        "sharepoint",
+        "onedrive",
+        "google_drive"
       ],
-      "title": "SourceConnectionOutput",
-      "type": "object"
+      "title": "Provider",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "pending",
+        "connected",
+        "reconnect_required",
+        "disconnected"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "revision": {
+      "title": "Revision",
+      "type": "integer"
+    },
+    "account": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SourceAccountOutput"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "display_name": {
+      "anyOf": [
+        {
+          "maxLength": 255,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Display Name"
+    },
+    "display_address": {
+      "anyOf": [
+        {
+          "maxLength": 320,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Display Address"
+    },
+    "display_address_verified": {
+      "default": false,
+      "title": "Display Address Verified",
+      "type": "boolean"
+    },
+    "synchronization_available": {
+      "default": false,
+      "title": "Synchronization Available",
+      "type": "boolean"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "provider",
+    "status",
+    "revision",
+    "account"
+  ],
+  "title": "SourceConnectionOutput",
+  "type": "object"
+}
+```

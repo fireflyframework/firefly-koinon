@@ -31,43 +31,40 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Exact value: `"not_observed"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "input_tokens": {
-          "$ref": "#/$defs/ObservedCount"
-        },
-        "output_tokens": {
-          "$ref": "#/$defs/ObservedCount"
-        },
-        "embedding_tokens": {
-          "$ref": "#/$defs/ObservedCount"
-        },
-        "cost": {
-          "$ref": "#/$defs/ObservedCost"
-        },
-        "external_client_consumption": {
-          "const": "not_observed",
-          "default": "not_observed",
-          "title": "External Client Consumption",
-          "type": "string"
-        }
-      },
-      "required": [
-        "input_tokens",
-        "output_tokens",
-        "embedding_tokens",
-        "cost"
-      ],
-      "title": "ModelActivityCounts",
-      "type": "object"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "input_tokens": {
+      "$ref": "#/$defs/ObservedCount"
+    },
+    "output_tokens": {
+      "$ref": "#/$defs/ObservedCount"
+    },
+    "embedding_tokens": {
+      "$ref": "#/$defs/ObservedCount"
+    },
+    "cost": {
+      "$ref": "#/$defs/ObservedCost"
+    },
+    "external_client_consumption": {
+      "const": "not_observed",
+      "default": "not_observed",
+      "title": "External Client Consumption",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "input_tokens",
+    "output_tokens",
+    "embedding_tokens",
+    "cost"
+  ],
+  "title": "ModelActivityCounts",
+  "type": "object"
+}
+```

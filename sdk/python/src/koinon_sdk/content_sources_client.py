@@ -16,16 +16,20 @@ from koinon_sdk.content_sources import (
     SourceFolderPage,
     SourceLocationPage,
 )
+from koinon_sdk.folder_sources_client import FolderSourcesClientMixin
 from koinon_sdk.reader_sources import ReaderSelectionInput, ReaderSelectionOutput
 from koinon_sdk.source_sync import (
     SourceControlInput,
     SourceControlOutput,
+    SourceExcludedItemPage,
     SourceExistingPolicyReviewInput,
     SourceMappingOutput,
     SourceOperationReceipt,
     SourcePolicyApplyInput,
     SourcePolicyOperationOutput,
     SourcePolicyReviewInput,
+    SourceReplacementPreview,
+    SourceReplacementPreviewInput,
     SourceReviewPage,
     SourceRunItemPage,
     SourceRunOutput,
@@ -37,10 +41,94 @@ from koinon_sdk.source_validation import (
     SourceMappingValidationInput,
     SourceMappingValidationItemPage,
     SourceMappingValidationOutput,
+    SourcePreparationPage,
+    SourcePreparationSummary,
 )
 
 
-class ContentSourcesClientMixin(ABC):
+class ContentSourcesClientMixin(FolderSourcesClientMixin, ABC):
+    async def source_review_excluded_items(
+        self, tenant_id: str, review_id: str, *, limit: int = 25, cursor: str | None = None
+    ) -> SourceExcludedItemPage:
+        return SourceExcludedItemPage.model_validate(
+            await self._request(
+                "GET",
+                self._tenant(tenant_id)
+                + "/content-sources/mapping-reviews/"
+                + quote(review_id, safe="")
+                + "/excluded-items",
+                params={"limit": limit, "cursor": cursor},
+            )
+        )
+
+    async def source_mapping_excluded_items(
+        self, tenant_id: str, mapping_id: str, *, limit: int = 25, cursor: str | None = None
+    ) -> SourceExcludedItemPage:
+        return SourceExcludedItemPage.model_validate(
+            await self._request(
+                "GET",
+                self._tenant(tenant_id)
+                + "/content-sources/mappings/"
+                + quote(mapping_id, safe="")
+                + "/excluded-items",
+                params={"limit": limit, "cursor": cursor},
+            )
+        )
+
+    async def source_preparations(
+        self,
+        tenant_id: str,
+        *,
+        limit: int = 25,
+        cursor: str | None = None,
+    ) -> SourcePreparationPage:
+        return SourcePreparationPage.model_validate(
+            await self._request(
+                "GET",
+                self._tenant(tenant_id) + "/content-sources/mapping-validations",
+                params={"limit": limit, "cursor": cursor},
+            )
+        )
+
+    async def discard_source_preparation(
+        self,
+        tenant_id: str,
+        validation_id: str,
+        value: SourceMappingValidationAbandonInput,
+    ) -> SourcePreparationSummary:
+        """Request owner-only cleanup; this never transfers a continuation to this session."""
+        return SourcePreparationSummary.model_validate(
+            await self._request(
+                "POST",
+                self._tenant(tenant_id)
+                + "/content-sources/mapping-validations/"
+                + quote(str(validation_id), safe="")
+                + "/discard",
+                json=value.model_dump(mode="json", exclude_unset=True),
+            )
+        )
+
+    async def source_replacement_preview(
+        self,
+        tenant_id: str,
+        mapping_id: str,
+        object_id: str,
+        value: SourceReplacementPreviewInput,
+    ) -> SourceReplacementPreview:
+        """Read a bounded preview; the server requires a live native browser session."""
+        return SourceReplacementPreview.model_validate(
+            await self._request(
+                "POST",
+                self._tenant(tenant_id)
+                + "/content-sources/mappings/"
+                + quote(mapping_id, safe="")
+                + "/objects/"
+                + quote(object_id, safe="")
+                + "/replacement-preview",
+                json=value.model_dump(mode="json", exclude_unset=True),
+            )
+        )
+
     async def reader_source_selection(self, tenant_id: str) -> ReaderSelectionOutput:
         return ReaderSelectionOutput.model_validate(
             await self._request("GET", self._tenant(tenant_id) + "/content-sources/reader-selection")

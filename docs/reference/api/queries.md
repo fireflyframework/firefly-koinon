@@ -9,20 +9,21 @@ Use the linked wire models for field constraints. Operation metadata does not en
 
 ## On this page
 
-- [Capabilities](#querybatchcontroller-capabilities) (GET)
-- [Create](#querybatchcontroller-create) (POST)
-- [List](#querybatchcontroller-list) (GET)
-- [Get](#querybatchcontroller-get) (GET)
-- [Items](#querybatchcontroller-items) (GET)
-- [Result](#querybatchcontroller-result) (GET)
-- [Cancel](#querybatchcontroller-cancel) (POST)
-- [Reconcile](#querybatchcontroller-reconcile) (POST)
-- [Search](#knowledgecontroller-search) (POST)
-- [Query](#knowledgecontroller-query) (POST)
+- [Capabilities (QueryBatchController)](#querybatchcontroller-capabilities) (GET)
+- [Create (QueryBatchController)](#querybatchcontroller-create) (POST)
+- [List (QueryBatchController)](#querybatchcontroller-list) (GET)
+- [Get (QueryBatchController)](#querybatchcontroller-get) (GET)
+- [Items (QueryBatchController)](#querybatchcontroller-items) (GET)
+- [Result (QueryBatchController)](#querybatchcontroller-result) (GET)
+- [Cancel (QueryBatchController)](#querybatchcontroller-cancel) (POST)
+- [Reconcile (QueryBatchController)](#querybatchcontroller-reconcile) (POST)
+- [Search (KnowledgeController)](#knowledgecontroller-search) (POST)
+- [Query (KnowledgeController)](#knowledgecontroller-query) (POST)
 
 <!-- operation: QueryBatchController.capabilities -->
 <a id="querybatchcontroller-capabilities"></a>
-## Capabilities
+
+## Capabilities (QueryBatchController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/query-batch-capabilities
@@ -38,7 +39,7 @@ Contract operation: `QueryBatchController.capabilities`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -54,7 +55,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -64,7 +65,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: QueryBatchController.create -->
 <a id="querybatchcontroller-create"></a>
-## Create
+
+## Create (QueryBatchController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/queries/batches
@@ -80,7 +82,7 @@ Contract operation: `QueryBatchController.create`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -96,7 +98,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `201` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -106,7 +108,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: QueryBatchController.list -->
 <a id="querybatchcontroller-list"></a>
-## List
+
+## List (QueryBatchController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/queries/batches
@@ -122,7 +125,7 @@ Contract operation: `QueryBatchController.list`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -139,7 +142,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -149,7 +152,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: QueryBatchController.get -->
 <a id="querybatchcontroller-get"></a>
-## Get
+
+## Get (QueryBatchController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/queries/batches/{batch_id}
@@ -165,7 +169,7 @@ Contract operation: `QueryBatchController.get`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -181,7 +185,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -191,7 +195,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: QueryBatchController.items -->
 <a id="querybatchcontroller-items"></a>
-## Items
+
+## Items (QueryBatchController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/queries/batches/{batch_id}/items
@@ -207,7 +212,7 @@ Contract operation: `QueryBatchController.items`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -225,7 +230,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -235,7 +240,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: QueryBatchController.result -->
 <a id="querybatchcontroller-result"></a>
-## Result
+
+## Result (QueryBatchController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/queries/batches/{batch_id}/items/{item_id}/result
@@ -251,7 +257,7 @@ Contract operation: `QueryBatchController.result`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -268,7 +274,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -278,7 +284,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: QueryBatchController.cancel -->
 <a id="querybatchcontroller-cancel"></a>
-## Cancel
+
+## Cancel (QueryBatchController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/queries/batches/{batch_id}/cancel
@@ -294,7 +301,7 @@ Contract operation: `QueryBatchController.cancel`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -311,7 +318,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -321,7 +328,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: QueryBatchController.reconcile -->
 <a id="querybatchcontroller-reconcile"></a>
-## Reconcile
+
+## Reconcile (QueryBatchController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/queries/batches/{batch_id}/items/{item_id}/reconcile
@@ -337,7 +345,7 @@ Contract operation: `QueryBatchController.reconcile`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -355,7 +363,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -365,7 +373,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: KnowledgeController.search -->
 <a id="knowledgecontroller-search"></a>
-## Search
+
+## Search (KnowledgeController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/search
@@ -381,7 +390,7 @@ Contract operation: `KnowledgeController.search`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -397,7 +406,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -407,7 +416,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: KnowledgeController.query -->
 <a id="knowledgecontroller-query"></a>
-## Query
+
+## Query (KnowledgeController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/query
@@ -423,7 +433,7 @@ Contract operation: `KnowledgeController.query`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -439,7 +449,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 

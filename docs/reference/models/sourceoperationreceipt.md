@@ -9,7 +9,6 @@ Supporting wire definition. It is not a separate public model alias in the canon
 
 Type: [`SourcePolicyReceipt`](sourcepolicyreceipt.md) or [`SourceControlReceipt`](sourcecontrolreceipt.md).
 
-
 ## Model constraints
 
 - Discriminator field: `kind`
@@ -20,24 +19,22 @@ Type: [`SourcePolicyReceipt`](sourcepolicyreceipt.md) or [`SourceControlReceipt`
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
+```json
+{
+  "discriminator": {
+    "mapping": {
+      "control": "#/$defs/SourceControlReceipt",
+      "policy": "#/$defs/SourcePolicyReceipt"
+    },
+    "propertyName": "kind"
+  },
+  "oneOf": [
     {
-      "discriminator": {
-        "mapping": {
-          "control": "#/$defs/SourceControlReceipt",
-          "policy": "#/$defs/SourcePolicyReceipt"
-        },
-        "propertyName": "kind"
-      },
-      "oneOf": [
-        {
-          "$ref": "#/$defs/SourcePolicyReceipt"
-        },
-        {
-          "$ref": "#/$defs/SourceControlReceipt"
-        }
-      ]
+      "$ref": "#/$defs/SourcePolicyReceipt"
+    },
+    {
+      "$ref": "#/$defs/SourceControlReceipt"
     }
-    ```
+  ]
+}
+```

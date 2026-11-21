@@ -36,71 +36,68 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - anyOf branch 1 (`string`): Allowed values: `"chat"`, `"responses"`, `"messages"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "title": "Id",
-          "type": "string"
-        },
-        "name": {
-          "title": "Name",
-          "type": "string"
-        },
-        "kind": {
-          "enum": [
-            "ollama",
-            "openai",
-            "anthropic"
-          ],
-          "title": "Kind",
-          "type": "string"
-        },
-        "api": {
-          "anyOf": [
-            {
-              "enum": [
-                "chat",
-                "responses",
-                "messages"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Api"
-        },
-        "model_ids": {
-          "items": {
-            "type": "string"
-          },
-          "title": "Model Ids",
-          "type": "array"
-        },
-        "enabled": {
-          "title": "Enabled",
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "id",
-        "name",
-        "kind",
-        "model_ids",
-        "enabled"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "ollama",
+        "openai",
+        "anthropic"
       ],
-      "title": "KnowledgeProvider",
-      "type": "object"
+      "title": "Kind",
+      "type": "string"
+    },
+    "api": {
+      "anyOf": [
+        {
+          "enum": [
+            "chat",
+            "responses",
+            "messages"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Api"
+    },
+    "model_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Model Ids",
+      "type": "array"
+    },
+    "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "name",
+    "kind",
+    "model_ids",
+    "enabled"
+  ],
+  "title": "KnowledgeProvider",
+  "type": "object"
+}
+```

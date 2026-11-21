@@ -35,102 +35,99 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"file"`, `"folder"`, `"shortcut"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "item_id": {
-          "title": "Item Id",
-          "type": "string"
-        },
-        "name": {
-          "title": "Name",
-          "type": "string"
-        },
-        "kind": {
-          "enum": [
-            "file",
-            "folder",
-            "shortcut"
-          ],
-          "title": "Kind",
-          "type": "string"
-        },
-        "version": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Version"
-        },
-        "size_bytes": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Size Bytes"
-        },
-        "mime_type": {
-          "title": "Mime Type",
-          "type": "string"
-        },
-        "parents": {
-          "items": {
-            "type": "string"
-          },
-          "title": "Parents",
-          "type": "array"
-        },
-        "can_download": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Can Download"
-        },
-        "modified_at": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Modified At"
-        }
-      },
-      "required": [
-        "item_id",
-        "name",
-        "kind",
-        "version",
-        "size_bytes",
-        "mime_type",
-        "parents",
-        "can_download",
-        "modified_at"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "item_id": {
+      "title": "Item Id",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "file",
+        "folder",
+        "shortcut"
       ],
-      "title": "SourceItemOutput",
-      "type": "object"
+      "title": "Kind",
+      "type": "string"
+    },
+    "version": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Version"
+    },
+    "size_bytes": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Size Bytes"
+    },
+    "mime_type": {
+      "title": "Mime Type",
+      "type": "string"
+    },
+    "parents": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Parents",
+      "type": "array"
+    },
+    "can_download": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Can Download"
+    },
+    "modified_at": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Modified At"
     }
-    ```
+  },
+  "required": [
+    "item_id",
+    "name",
+    "kind",
+    "version",
+    "size_bytes",
+    "mime_type",
+    "parents",
+    "can_download",
+    "modified_at"
+  ],
+  "title": "SourceItemOutput",
+  "type": "object"
+}
+```

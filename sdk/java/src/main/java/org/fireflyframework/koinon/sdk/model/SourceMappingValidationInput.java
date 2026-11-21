@@ -24,7 +24,7 @@ public record SourceMappingValidationInput(
     @JsonProperty("operation_id") String operationId,
     @JsonProperty("mapping_id") JsonField<String> mappingId,
     @JsonProperty("expected_revision") JsonField<Long> expectedRevision
-) {
+) implements VersionedMappingValidationInput {
     public SourceMappingValidationInput {
         excludedIds=excludedIds==null?null:List.copyOf(excludedIds);
         formats=formats==null?null:List.copyOf(formats);

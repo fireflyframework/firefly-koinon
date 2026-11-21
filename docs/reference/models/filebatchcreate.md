@@ -34,41 +34,38 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Minimum items: `1`
 - Maximum items: `100`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "destination": {
-          "$ref": "#/$defs/BulkDestination"
-        },
-        "processing_policy": {
-          "const": "extract_only_v1",
-          "default": "extract_only_v1",
-          "title": "Processing Policy",
-          "type": "string"
-        },
-        "items": {
-          "items": {
-            "$ref": "#/$defs/FileManifestItem"
-          },
-          "maxItems": 100,
-          "minItems": 1,
-          "title": "Items",
-          "type": "array"
-        }
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "destination": {
+      "$ref": "#/$defs/BulkDestination"
+    },
+    "processing_policy": {
+      "const": "extract_only_v1",
+      "default": "extract_only_v1",
+      "title": "Processing Policy",
+      "type": "string"
+    },
+    "items": {
+      "items": {
+        "$ref": "#/$defs/FileManifestItem"
       },
-      "required": [
-        "destination",
-        "items"
-      ],
-      "title": "FileBatchCreate",
-      "type": "object"
+      "maxItems": 100,
+      "minItems": 1,
+      "title": "Items",
+      "type": "array"
     }
-    ```
+  },
+  "required": [
+    "destination",
+    "items"
+  ],
+  "title": "FileBatchCreate",
+  "type": "object"
+}
+```

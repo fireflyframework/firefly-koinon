@@ -29,51 +29,48 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Additional properties: [`JsonValue`](jsonvalue.md)
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "roles": {
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "roles": {
+      "items": {
+        "$ref": "#/$defs/KnowledgeRole"
+      },
+      "title": "Roles",
+      "type": "array"
+    },
+    "model_options_schema": {
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      },
+      "title": "Model Options Schema",
+      "type": "object"
+    },
+    "providers": {
+      "anyOf": [
+        {
           "items": {
-            "$ref": "#/$defs/KnowledgeRole"
+            "$ref": "#/$defs/KnowledgeProvider"
           },
-          "title": "Roles",
           "type": "array"
         },
-        "model_options_schema": {
-          "additionalProperties": {
-            "$ref": "#/$defs/JsonValue"
-          },
-          "title": "Model Options Schema",
-          "type": "object"
-        },
-        "providers": {
-          "anyOf": [
-            {
-              "items": {
-                "$ref": "#/$defs/KnowledgeProvider"
-              },
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Providers"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "roles"
       ],
-      "title": "KnowledgeRoles",
-      "type": "object"
+      "default": null,
+      "title": "Providers"
     }
-    ```
+  },
+  "required": [
+    "roles"
+  ],
+  "title": "KnowledgeRoles",
+  "type": "object"
+}
+```

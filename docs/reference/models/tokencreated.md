@@ -39,120 +39,117 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Format: `"password"`
 - Write only: `true`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "title": "Id",
-          "type": "string"
-        },
-        "name": {
-          "title": "Name",
-          "type": "string"
-        },
-        "tenant_id": {
-          "title": "Tenant Id",
-          "type": "string"
-        },
-        "prefix": {
-          "title": "Prefix",
-          "type": "string"
-        },
-        "scopes": {
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "tenant_id": {
+      "title": "Tenant Id",
+      "type": "string"
+    },
+    "prefix": {
+      "title": "Prefix",
+      "type": "string"
+    },
+    "scopes": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Scopes",
+      "type": "array"
+    },
+    "workspace_ids": {
+      "anyOf": [
+        {
           "items": {
             "type": "string"
           },
-          "title": "Scopes",
           "type": "array"
         },
-        "workspace_ids": {
-          "anyOf": [
-            {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Workspace Ids"
-        },
-        "asset_ids": {
-          "anyOf": [
-            {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Asset Ids"
-        },
-        "expires_at": {
-          "title": "Expires At",
-          "type": "string"
-        },
-        "revoked_at": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Revoked At"
-        },
-        "last_used_at": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Last Used At"
-        },
-        "created_at": {
-          "title": "Created At",
-          "type": "string"
-        },
-        "token": {
-          "format": "password",
-          "title": "Token",
-          "type": "string",
-          "writeOnly": true
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "id",
-        "name",
-        "tenant_id",
-        "prefix",
-        "scopes",
-        "expires_at",
-        "created_at",
-        "token"
       ],
-      "title": "TokenCreated",
-      "type": "object"
+      "default": null,
+      "title": "Workspace Ids"
+    },
+    "asset_ids": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Asset Ids"
+    },
+    "expires_at": {
+      "title": "Expires At",
+      "type": "string"
+    },
+    "revoked_at": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Revoked At"
+    },
+    "last_used_at": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Last Used At"
+    },
+    "created_at": {
+      "title": "Created At",
+      "type": "string"
+    },
+    "token": {
+      "format": "password",
+      "title": "Token",
+      "type": "string",
+      "writeOnly": true
     }
-    ```
+  },
+  "required": [
+    "id",
+    "name",
+    "tenant_id",
+    "prefix",
+    "scopes",
+    "expires_at",
+    "created_at",
+    "token"
+  ],
+  "title": "TokenCreated",
+  "type": "object"
+}
+```

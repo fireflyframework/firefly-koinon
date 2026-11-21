@@ -45,63 +45,60 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - anyOf branch 1 (`string`): Minimum length: `1`
 - anyOf branch 1 (`string`): Maximum length: `64`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "reader_source_connections": {
-          "anyOf": [
-            {
-              "items": {
-                "$ref": "#/$defs/ReaderSourceSelection"
-              },
-              "maxItems": 100,
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Reader Source Connections"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "reader_source_connections": {
+      "anyOf": [
+        {
+          "items": {
+            "$ref": "#/$defs/ReaderSourceSelection"
+          },
+          "maxItems": 100,
+          "type": "array"
         },
-        "page": {
-          "default": 1,
-          "maximum": 100000,
-          "minimum": 1,
-          "title": "Page",
-          "type": "integer"
-        },
-        "page_size": {
-          "default": 25,
-          "maximum": 50,
-          "minimum": 1,
-          "title": "Page Size",
-          "type": "integer"
-        },
-        "workspace_id": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Workspace Id"
+        {
+          "type": "null"
         }
-      },
-      "title": "ProcessingRequest",
-      "type": "object"
+      ],
+      "default": null,
+      "title": "Reader Source Connections"
+    },
+    "page": {
+      "default": 1,
+      "maximum": 100000,
+      "minimum": 1,
+      "title": "Page",
+      "type": "integer"
+    },
+    "page_size": {
+      "default": 25,
+      "maximum": 50,
+      "minimum": 1,
+      "title": "Page Size",
+      "type": "integer"
+    },
+    "workspace_id": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Workspace Id"
     }
-    ```
+  },
+  "title": "ProcessingRequest",
+  "type": "object"
+}
+```

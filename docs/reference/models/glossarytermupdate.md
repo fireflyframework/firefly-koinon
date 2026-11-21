@@ -51,100 +51,97 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - anyOf branch 1 (Array of `string`): Maximum items: `64`
 - anyOf branch 1 (Array of `string`): Each item: Maximum length: `512`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "definition": {
-          "anyOf": [
-            {
-              "maxLength": 16000,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Definition"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "definition": {
+      "anyOf": [
+        {
+          "maxLength": 16000,
+          "type": "string"
         },
-        "synonyms": {
-          "anyOf": [
-            {
-              "items": {
-                "maxLength": 512,
-                "type": "string"
-              },
-              "maxItems": 64,
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Synonyms"
-        },
-        "tags": {
-          "anyOf": [
-            {
-              "items": {
-                "maxLength": 512,
-                "type": "string"
-              },
-              "maxItems": 64,
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Tags"
-        },
-        "related_columns": {
-          "anyOf": [
-            {
-              "items": {
-                "maxLength": 512,
-                "type": "string"
-              },
-              "maxItems": 64,
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Related Columns"
-        },
-        "related_metrics": {
-          "anyOf": [
-            {
-              "items": {
-                "maxLength": 512,
-                "type": "string"
-              },
-              "maxItems": 64,
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Related Metrics"
+        {
+          "type": "null"
         }
-      },
-      "title": "GlossaryTermUpdate",
-      "type": "object"
+      ],
+      "default": null,
+      "title": "Definition"
+    },
+    "synonyms": {
+      "anyOf": [
+        {
+          "items": {
+            "maxLength": 512,
+            "type": "string"
+          },
+          "maxItems": 64,
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Synonyms"
+    },
+    "tags": {
+      "anyOf": [
+        {
+          "items": {
+            "maxLength": 512,
+            "type": "string"
+          },
+          "maxItems": 64,
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Tags"
+    },
+    "related_columns": {
+      "anyOf": [
+        {
+          "items": {
+            "maxLength": 512,
+            "type": "string"
+          },
+          "maxItems": 64,
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Related Columns"
+    },
+    "related_metrics": {
+      "anyOf": [
+        {
+          "items": {
+            "maxLength": 512,
+            "type": "string"
+          },
+          "maxItems": 64,
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Related Metrics"
     }
-    ```
+  },
+  "title": "GlossaryTermUpdate",
+  "type": "object"
+}
+```

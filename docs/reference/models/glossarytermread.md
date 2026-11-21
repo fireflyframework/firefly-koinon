@@ -35,83 +35,81 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "title": "Id",
-          "type": "string"
-        },
-        "tenant_id": {
-          "title": "Tenant Id",
-          "type": "string"
-        },
-        "workspace_id": {
-          "title": "Workspace Id",
-          "type": "string"
-        },
-        "term": {
-          "title": "Term",
-          "type": "string"
-        },
-        "definition": {
-          "title": "Definition",
-          "type": "string"
-        },
-        "synonyms_json": {
-          "items": {
-            "type": "string"
-          },
-          "title": "Synonyms Json",
-          "type": "array"
-        },
-        "tags_json": {
-          "items": {
-            "type": "string"
-          },
-          "title": "Tags Json",
-          "type": "array"
-        },
-        "related_columns_json": {
-          "items": {
-            "type": "string"
-          },
-          "title": "Related Columns Json",
-          "type": "array"
-        },
-        "related_metrics_json": {
-          "items": {
-            "type": "string"
-          },
-          "title": "Related Metrics Json",
-          "type": "array"
-        },
-        "created_at": {
-          "title": "Created At",
-          "type": "string"
-        },
-        "updated_at": {
-          "title": "Updated At",
-          "type": "string"
-        }
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "tenant_id": {
+      "title": "Tenant Id",
+      "type": "string"
+    },
+    "workspace_id": {
+      "title": "Workspace Id",
+      "type": "string"
+    },
+    "term": {
+      "title": "Term",
+      "type": "string"
+    },
+    "definition": {
+      "title": "Definition",
+      "type": "string"
+    },
+    "synonyms_json": {
+      "items": {
+        "type": "string"
       },
-      "required": [
-        "id",
-        "tenant_id",
-        "workspace_id",
-        "term",
-        "definition",
-        "synonyms_json",
-        "tags_json",
-        "related_columns_json",
-        "related_metrics_json",
-        "created_at",
-        "updated_at"
-      ],
-      "title": "GlossaryTermRead",
-      "type": "object"
+      "title": "Synonyms Json",
+      "type": "array"
+    },
+    "tags_json": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Tags Json",
+      "type": "array"
+    },
+    "related_columns_json": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Related Columns Json",
+      "type": "array"
+    },
+    "related_metrics_json": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Related Metrics Json",
+      "type": "array"
+    },
+    "created_at": {
+      "title": "Created At",
+      "type": "string"
+    },
+    "updated_at": {
+      "title": "Updated At",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "tenant_id",
+    "workspace_id",
+    "term",
+    "definition",
+    "synonyms_json",
+    "tags_json",
+    "related_columns_json",
+    "related_metrics_json",
+    "created_at",
+    "updated_at"
+  ],
+  "title": "GlossaryTermRead",
+  "type": "object"
+}
+```

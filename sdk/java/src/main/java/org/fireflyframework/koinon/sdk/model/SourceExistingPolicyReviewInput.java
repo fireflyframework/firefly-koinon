@@ -24,7 +24,7 @@ public record SourceExistingPolicyReviewInput(
     @JsonProperty("replacement_resolutions") List<ReplacementResolutionInput> replacementResolutions,
     @JsonProperty("validation_id") JsonField<String> validationId,
     @JsonProperty("expected_revision") Integer expectedRevision
-) {
+) implements VersionedExistingPolicyReviewInput {
     public SourceExistingPolicyReviewInput {
         excludedIds=excludedIds==null?null:List.copyOf(excludedIds);
         formats=formats==null?null:List.copyOf(formats);

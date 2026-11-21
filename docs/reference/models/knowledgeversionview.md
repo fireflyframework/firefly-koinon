@@ -84,123 +84,120 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Format: `"date-time"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "item_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Item Id",
-          "type": "string"
-        },
-        "version": {
-          "minimum": 1,
-          "title": "Version",
-          "type": "integer"
-        },
-        "version_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Version Id",
-          "type": "string"
-        },
-        "publication": {
-          "enum": [
-            "draft",
-            "published"
-          ],
-          "title": "Publication",
-          "type": "string"
-        },
-        "serving": {
-          "title": "Serving",
-          "type": "boolean"
-        },
-        "content": {
-          "$ref": "#/$defs/KnowledgeContent"
-        },
-        "evidence": {
-          "items": {
-            "discriminator": {
-              "mapping": {
-                "document_passage": "#/$defs/DocumentEvidence",
-                "external_proposal": "#/$defs/ExternalProposalEvidence",
-                "structured_snapshot": "#/$defs/StructuredEvidence",
-                "user_statement": "#/$defs/UserStatementEvidence"
-              },
-              "propertyName": "kind"
-            },
-            "oneOf": [
-              {
-                "$ref": "#/$defs/UserStatementEvidence"
-              },
-              {
-                "$ref": "#/$defs/DocumentEvidence"
-              },
-              {
-                "$ref": "#/$defs/StructuredEvidence"
-              },
-              {
-                "$ref": "#/$defs/ExternalProposalEvidence"
-              }
-            ]
-          },
-          "maxItems": 500,
-          "minItems": 1,
-          "title": "Evidence",
-          "type": "array"
-        },
-        "content_sha256": {
-          "pattern": "^[a-f0-9]{64}$",
-          "title": "Content Sha256",
-          "type": "string"
-        },
-        "evidence_sha256": {
-          "pattern": "^[a-f0-9]{64}$",
-          "title": "Evidence Sha256",
-          "type": "string"
-        },
-        "operation_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Operation Id",
-          "type": "string"
-        },
-        "author_subject": {
-          "maxLength": 512,
-          "minLength": 1,
-          "title": "Author Subject",
-          "type": "string"
-        },
-        "committed_at": {
-          "format": "date-time",
-          "title": "Committed At",
-          "type": "string"
-        }
-      },
-      "required": [
-        "item_id",
-        "version",
-        "version_id",
-        "publication",
-        "serving",
-        "content",
-        "evidence",
-        "content_sha256",
-        "evidence_sha256",
-        "operation_id",
-        "author_subject",
-        "committed_at"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "item_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Item Id",
+      "type": "string"
+    },
+    "version": {
+      "minimum": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "version_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Version Id",
+      "type": "string"
+    },
+    "publication": {
+      "enum": [
+        "draft",
+        "published"
       ],
-      "title": "KnowledgeVersionView",
-      "type": "object"
+      "title": "Publication",
+      "type": "string"
+    },
+    "serving": {
+      "title": "Serving",
+      "type": "boolean"
+    },
+    "content": {
+      "$ref": "#/$defs/KnowledgeContent"
+    },
+    "evidence": {
+      "items": {
+        "discriminator": {
+          "mapping": {
+            "document_passage": "#/$defs/DocumentEvidence",
+            "external_proposal": "#/$defs/ExternalProposalEvidence",
+            "structured_snapshot": "#/$defs/StructuredEvidence",
+            "user_statement": "#/$defs/UserStatementEvidence"
+          },
+          "propertyName": "kind"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/UserStatementEvidence"
+          },
+          {
+            "$ref": "#/$defs/DocumentEvidence"
+          },
+          {
+            "$ref": "#/$defs/StructuredEvidence"
+          },
+          {
+            "$ref": "#/$defs/ExternalProposalEvidence"
+          }
+        ]
+      },
+      "maxItems": 500,
+      "minItems": 1,
+      "title": "Evidence",
+      "type": "array"
+    },
+    "content_sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Content Sha256",
+      "type": "string"
+    },
+    "evidence_sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Evidence Sha256",
+      "type": "string"
+    },
+    "operation_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Operation Id",
+      "type": "string"
+    },
+    "author_subject": {
+      "maxLength": 512,
+      "minLength": 1,
+      "title": "Author Subject",
+      "type": "string"
+    },
+    "committed_at": {
+      "format": "date-time",
+      "title": "Committed At",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "item_id",
+    "version",
+    "version_id",
+    "publication",
+    "serving",
+    "content",
+    "evidence",
+    "content_sha256",
+    "evidence_sha256",
+    "operation_id",
+    "author_subject",
+    "committed_at"
+  ],
+  "title": "KnowledgeVersionView",
+  "type": "object"
+}
+```

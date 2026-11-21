@@ -49,66 +49,63 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"direct"`, `"transitive"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "kind": {
-          "const": "google_workspace",
-          "title": "Kind",
-          "type": "string"
-        },
-        "client_id": {
-          "maxLength": 255,
-          "minLength": 1,
-          "title": "Client Id",
-          "type": "string"
-        },
-        "hosted_domains": {
-          "items": {
-            "type": "string"
-          },
-          "maxItems": 10,
-          "minItems": 1,
-          "title": "Hosted Domains",
-          "type": "array"
-        },
-        "customer_id": {
-          "anyOf": [
-            {
-              "maxLength": 128,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Customer Id"
-        },
-        "membership_mode": {
-          "default": "direct",
-          "enum": [
-            "direct",
-            "transitive"
-          ],
-          "title": "Membership Mode",
-          "type": "string"
-        }
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "kind": {
+      "const": "google_workspace",
+      "title": "Kind",
+      "type": "string"
+    },
+    "client_id": {
+      "maxLength": 255,
+      "minLength": 1,
+      "title": "Client Id",
+      "type": "string"
+    },
+    "hosted_domains": {
+      "items": {
+        "type": "string"
       },
-      "required": [
-        "kind",
-        "client_id",
-        "hosted_domains"
+      "maxItems": 10,
+      "minItems": 1,
+      "title": "Hosted Domains",
+      "type": "array"
+    },
+    "customer_id": {
+      "anyOf": [
+        {
+          "maxLength": 128,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
       ],
-      "title": "GoogleWorkspaceSettings",
-      "type": "object"
+      "default": null,
+      "title": "Customer Id"
+    },
+    "membership_mode": {
+      "default": "direct",
+      "enum": [
+        "direct",
+        "transitive"
+      ],
+      "title": "Membership Mode",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "kind",
+    "client_id",
+    "hosted_domains"
+  ],
+  "title": "GoogleWorkspaceSettings",
+  "type": "object"
+}
+```

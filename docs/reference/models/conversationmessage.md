@@ -69,110 +69,107 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - anyOf branch 1 (`string`): Format: `"date-time"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Id",
-          "type": "string"
-        },
-        "role": {
-          "enum": [
-            "user",
-            "assistant"
-          ],
-          "title": "Role",
-          "type": "string"
-        },
-        "text": {
-          "maxLength": 1000000,
-          "title": "Text",
-          "type": "string"
-        },
-        "status": {
-          "enum": [
-            "completed",
-            "failed",
-            "cancelled"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "revision": {
-          "pattern": "^[a-f0-9]{64}$",
-          "title": "Revision",
-          "type": "string"
-        },
-        "private_derived": {
-          "default": false,
-          "title": "Private Derived",
-          "type": "boolean"
-        },
-        "source_ids": {
-          "default": [],
-          "items": {
-            "maxLength": 64,
-            "minLength": 1,
-            "type": "string"
-          },
-          "maxItems": 500,
-          "title": "Source Ids",
-          "type": "array"
-        },
-        "result_ids": {
-          "default": [],
-          "items": {
-            "maxLength": 64,
-            "minLength": 1,
-            "type": "string"
-          },
-          "maxItems": 100,
-          "title": "Result Ids",
-          "type": "array"
-        },
-        "created_at": {
-          "anyOf": [
-            {
-              "format": "date-time",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Created At"
-        },
-        "presentation": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/EvidencePresentation"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        }
-      },
-      "required": [
-        "id",
-        "role",
-        "text",
-        "status",
-        "revision"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Id",
+      "type": "string"
+    },
+    "role": {
+      "enum": [
+        "user",
+        "assistant"
       ],
-      "title": "ConversationMessage",
-      "type": "object"
+      "title": "Role",
+      "type": "string"
+    },
+    "text": {
+      "maxLength": 1000000,
+      "title": "Text",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "completed",
+        "failed",
+        "cancelled"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "revision": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Revision",
+      "type": "string"
+    },
+    "private_derived": {
+      "default": false,
+      "title": "Private Derived",
+      "type": "boolean"
+    },
+    "source_ids": {
+      "default": [],
+      "items": {
+        "maxLength": 64,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 500,
+      "title": "Source Ids",
+      "type": "array"
+    },
+    "result_ids": {
+      "default": [],
+      "items": {
+        "maxLength": 64,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 100,
+      "title": "Result Ids",
+      "type": "array"
+    },
+    "created_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Created At"
+    },
+    "presentation": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EvidencePresentation"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     }
-    ```
+  },
+  "required": [
+    "id",
+    "role",
+    "text",
+    "status",
+    "revision"
+  ],
+  "title": "ConversationMessage",
+  "type": "object"
+}
+```

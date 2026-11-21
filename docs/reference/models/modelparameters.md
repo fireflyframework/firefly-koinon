@@ -88,205 +88,202 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - anyOf branch 1 (`string`): Allowed values: `"low"`, `"medium"`, `"high"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "output_mode": {
-          "anyOf": [
-            {
-              "enum": [
-                "default",
-                "native"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "output_mode": {
+      "anyOf": [
+        {
+          "enum": [
+            "default",
+            "native"
           ],
-          "default": null,
-          "title": "Output Mode"
+          "type": "string"
         },
-        "max_tokens": {
-          "default": 4096,
-          "maximum": 16384,
-          "minimum": 64,
-          "title": "Max Tokens",
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Output Mode"
+    },
+    "max_tokens": {
+      "default": 4096,
+      "maximum": 16384,
+      "minimum": 64,
+      "title": "Max Tokens",
+      "type": "integer"
+    },
+    "temperature": {
+      "anyOf": [
+        {
+          "maximum": 2,
+          "minimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Temperature"
+    },
+    "top_p": {
+      "anyOf": [
+        {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Top P"
+    },
+    "top_k": {
+      "anyOf": [
+        {
+          "maximum": 1000,
+          "minimum": 1,
           "type": "integer"
         },
-        "temperature": {
-          "anyOf": [
-            {
-              "maximum": 2,
-              "minimum": 0,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Temperature"
-        },
-        "top_p": {
-          "anyOf": [
-            {
-              "maximum": 1,
-              "minimum": 0,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Top P"
-        },
-        "top_k": {
-          "anyOf": [
-            {
-              "maximum": 1000,
-              "minimum": 1,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Top K"
-        },
-        "seed": {
-          "anyOf": [
-            {
-              "maximum": 2147483647,
-              "minimum": -2147483648,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Seed"
-        },
-        "stop_sequences": {
-          "anyOf": [
-            {
-              "items": {
-                "maxLength": 256,
-                "minLength": 1,
-                "type": "string"
-              },
-              "maxItems": 8,
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Stop Sequences"
-        },
-        "request_timeout": {
-          "anyOf": [
-            {
-              "maximum": 120,
-              "minimum": 0.1,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Request Timeout"
-        },
-        "reasoning": {
-          "anyOf": [
-            {
-              "enum": [
-                "none",
-                "minimal",
-                "low",
-                "medium",
-                "high",
-                "xhigh"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Reasoning"
-        },
-        "reasoning_budget_tokens": {
-          "anyOf": [
-            {
-              "maximum": 16000,
-              "minimum": 1024,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Reasoning Budget Tokens"
-        },
-        "parallel_tool_calls": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Parallel Tool Calls"
-        },
-        "store_responses": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Store Responses"
-        },
-        "output_verbosity": {
-          "anyOf": [
-            {
-              "enum": [
-                "low",
-                "medium",
-                "high"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Output Verbosity"
+        {
+          "type": "null"
         }
-      },
-      "title": "ModelParameters",
-      "type": "object"
+      ],
+      "default": null,
+      "title": "Top K"
+    },
+    "seed": {
+      "anyOf": [
+        {
+          "maximum": 2147483647,
+          "minimum": -2147483648,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Seed"
+    },
+    "stop_sequences": {
+      "anyOf": [
+        {
+          "items": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 8,
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Stop Sequences"
+    },
+    "request_timeout": {
+      "anyOf": [
+        {
+          "maximum": 120,
+          "minimum": 0.1,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Request Timeout"
+    },
+    "reasoning": {
+      "anyOf": [
+        {
+          "enum": [
+            "none",
+            "minimal",
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reasoning"
+    },
+    "reasoning_budget_tokens": {
+      "anyOf": [
+        {
+          "maximum": 16000,
+          "minimum": 1024,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reasoning Budget Tokens"
+    },
+    "parallel_tool_calls": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Parallel Tool Calls"
+    },
+    "store_responses": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Store Responses"
+    },
+    "output_verbosity": {
+      "anyOf": [
+        {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Output Verbosity"
     }
-    ```
+  },
+  "title": "ModelParameters",
+  "type": "object"
+}
+```

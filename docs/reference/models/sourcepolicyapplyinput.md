@@ -45,48 +45,45 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Pattern: `"^[a-f0-9]{64}$"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "operation_id": {
-          "maxLength": 36,
-          "minLength": 36,
-          "title": "Operation Id",
-          "type": "string"
-        },
-        "expected_revision": {
-          "maximum": 2147483646,
-          "minimum": 1,
-          "title": "Expected Revision",
-          "type": "integer"
-        },
-        "review_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Review Id",
-          "type": "string"
-        },
-        "review_digest": {
-          "pattern": "^[a-f0-9]{64}$",
-          "title": "Review Digest",
-          "type": "string"
-        }
-      },
-      "required": [
-        "operation_id",
-        "expected_revision",
-        "review_id",
-        "review_digest"
-      ],
-      "title": "SourcePolicyApplyInput",
-      "type": "object"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "operation_id": {
+      "maxLength": 36,
+      "minLength": 36,
+      "title": "Operation Id",
+      "type": "string"
+    },
+    "expected_revision": {
+      "maximum": 2147483646,
+      "minimum": 1,
+      "title": "Expected Revision",
+      "type": "integer"
+    },
+    "review_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Review Id",
+      "type": "string"
+    },
+    "review_digest": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Review Digest",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "operation_id",
+    "expected_revision",
+    "review_id",
+    "review_digest"
+  ],
+  "title": "SourcePolicyApplyInput",
+  "type": "object"
+}
+```

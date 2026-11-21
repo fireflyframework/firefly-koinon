@@ -40,74 +40,71 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"off"`, `"daily"`, `"weekly"`, `"monthly"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "expected_revision": {
-          "minimum": 0,
-          "title": "Expected Revision",
-          "type": "integer"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "expected_revision": {
+      "minimum": 0,
+      "title": "Expected Revision",
+      "type": "integer"
+    },
+    "rules": {
+      "items": {
+        "$ref": "#/$defs/NotificationPreferenceRuleInput"
+      },
+      "maxItems": 7,
+      "title": "Rules",
+      "type": "array"
+    },
+    "digest": {
+      "enum": [
+        "off",
+        "daily",
+        "weekly",
+        "monthly"
+      ],
+      "title": "Digest",
+      "type": "string"
+    },
+    "schedule": {
+      "$ref": "#/$defs/DigestSchedule"
+    },
+    "admin_summaries": {
+      "anyOf": [
+        {
+          "type": "boolean"
         },
-        "rules": {
-          "items": {
-            "$ref": "#/$defs/NotificationPreferenceRuleInput"
-          },
-          "maxItems": 7,
-          "title": "Rules",
-          "type": "array"
-        },
-        "digest": {
-          "enum": [
-            "off",
-            "daily",
-            "weekly",
-            "monthly"
-          ],
-          "title": "Digest",
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Admin Summaries"
+    },
+    "notification_locale": {
+      "anyOf": [
+        {
           "type": "string"
         },
-        "schedule": {
-          "$ref": "#/$defs/DigestSchedule"
-        },
-        "admin_summaries": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Admin Summaries"
-        },
-        "notification_locale": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Notification Locale"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "expected_revision",
-        "rules",
-        "digest"
       ],
-      "title": "NotificationPreferencesInput",
-      "type": "object"
+      "default": null,
+      "title": "Notification Locale"
     }
-    ```
+  },
+  "required": [
+    "expected_revision",
+    "rules",
+    "digest"
+  ],
+  "title": "NotificationPreferencesInput",
+  "type": "object"
+}
+```

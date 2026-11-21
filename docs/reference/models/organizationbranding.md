@@ -40,52 +40,49 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"deployment"`, `"organization"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "tenant_id": {
-          "title": "Tenant Id",
-          "type": "string"
-        },
-        "schema_version": {
-          "const": 1,
-          "default": 1,
-          "title": "Schema Version",
-          "type": "integer"
-        },
-        "revision": {
-          "maximum": 2147483647,
-          "minimum": 0,
-          "title": "Revision",
-          "type": "integer"
-        },
-        "origin": {
-          "enum": [
-            "deployment",
-            "organization"
-          ],
-          "title": "Origin",
-          "type": "string"
-        },
-        "branding": {
-          "$ref": "#/$defs/BrandingValues"
-        }
-      },
-      "required": [
-        "tenant_id",
-        "revision",
-        "origin",
-        "branding"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "tenant_id": {
+      "title": "Tenant Id",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "revision": {
+      "maximum": 2147483647,
+      "minimum": 0,
+      "title": "Revision",
+      "type": "integer"
+    },
+    "origin": {
+      "enum": [
+        "deployment",
+        "organization"
       ],
-      "title": "OrganizationBranding",
-      "type": "object"
+      "title": "Origin",
+      "type": "string"
+    },
+    "branding": {
+      "$ref": "#/$defs/BrandingValues"
     }
-    ```
+  },
+  "required": [
+    "tenant_id",
+    "revision",
+    "origin",
+    "branding"
+  ],
+  "title": "OrganizationBranding",
+  "type": "object"
+}
+```

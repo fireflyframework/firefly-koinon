@@ -46,132 +46,129 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"create"`, `"replace"`, `"move"`, `"skip"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "item_id": {
-          "title": "Item Id",
-          "type": "string"
-        },
-        "name": {
-          "title": "Name",
-          "type": "string"
-        },
-        "kind": {
-          "enum": [
-            "file",
-            "folder",
-            "shortcut"
-          ],
-          "title": "Kind",
-          "type": "string"
-        },
-        "version": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Version"
-        },
-        "filename": {
-          "title": "Filename",
-          "type": "string"
-        },
-        "export_mime": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Export Mime"
-        },
-        "reason": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Reason"
-        },
-        "relative_path": {
-          "items": {
-            "type": "string"
-          },
-          "title": "Relative Path",
-          "type": "array"
-        },
-        "destination_relative_path": {
-          "items": {
-            "type": "string"
-          },
-          "title": "Destination Relative Path",
-          "type": "array"
-        },
-        "size_bytes": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Size Bytes"
-        },
-        "collision": {
-          "enum": [
-            "none",
-            "source_name",
-            "destination_name",
-            "local_edit"
-          ],
-          "title": "Collision",
-          "type": "string"
-        },
-        "action": {
-          "enum": [
-            "create",
-            "replace",
-            "move",
-            "skip"
-          ],
-          "title": "Action",
-          "type": "string"
-        }
-      },
-      "required": [
-        "item_id",
-        "name",
-        "kind",
-        "version",
-        "filename",
-        "export_mime",
-        "reason",
-        "relative_path",
-        "destination_relative_path",
-        "size_bytes",
-        "collision",
-        "action"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "item_id": {
+      "title": "Item Id",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "file",
+        "folder",
+        "shortcut"
       ],
-      "title": "SourceMappingValidationItem",
-      "type": "object"
+      "title": "Kind",
+      "type": "string"
+    },
+    "version": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Version"
+    },
+    "filename": {
+      "title": "Filename",
+      "type": "string"
+    },
+    "export_mime": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Export Mime"
+    },
+    "reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Reason"
+    },
+    "relative_path": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Relative Path",
+      "type": "array"
+    },
+    "destination_relative_path": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Destination Relative Path",
+      "type": "array"
+    },
+    "size_bytes": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Size Bytes"
+    },
+    "collision": {
+      "enum": [
+        "none",
+        "source_name",
+        "destination_name",
+        "local_edit"
+      ],
+      "title": "Collision",
+      "type": "string"
+    },
+    "action": {
+      "enum": [
+        "create",
+        "replace",
+        "move",
+        "skip"
+      ],
+      "title": "Action",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "item_id",
+    "name",
+    "kind",
+    "version",
+    "filename",
+    "export_mime",
+    "reason",
+    "relative_path",
+    "destination_relative_path",
+    "size_bytes",
+    "collision",
+    "action"
+  ],
+  "title": "SourceMappingValidationItem",
+  "type": "object"
+}
+```

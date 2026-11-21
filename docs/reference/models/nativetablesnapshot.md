@@ -40,42 +40,39 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Minimum length: `1`
 - Maximum length: `64`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "table_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Table Id",
-          "type": "string"
-        },
-        "table_name": {
-          "maxLength": 512,
-          "minLength": 1,
-          "title": "Table Name",
-          "type": "string"
-        },
-        "snapshot_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Snapshot Id",
-          "type": "string"
-        }
-      },
-      "required": [
-        "table_id",
-        "table_name",
-        "snapshot_id"
-      ],
-      "title": "NativeTableSnapshot",
-      "type": "object"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "table_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Table Id",
+      "type": "string"
+    },
+    "table_name": {
+      "maxLength": 512,
+      "minLength": 1,
+      "title": "Table Name",
+      "type": "string"
+    },
+    "snapshot_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Snapshot Id",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "table_id",
+    "table_name",
+    "snapshot_id"
+  ],
+  "title": "NativeTableSnapshot",
+  "type": "object"
+}
+```

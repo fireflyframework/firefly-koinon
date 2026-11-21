@@ -29,48 +29,45 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"sharepoint"`, `"onedrive"`, `"google_drive"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "provider": {
-          "enum": [
-            "sharepoint",
-            "onedrive",
-            "google_drive"
-          ],
-          "title": "Provider",
-          "type": "string"
-        },
-        "subject": {
-          "title": "Subject",
-          "type": "string"
-        },
-        "tenant_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Tenant Id"
-        }
-      },
-      "required": [
-        "provider",
-        "subject",
-        "tenant_id"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "provider": {
+      "enum": [
+        "sharepoint",
+        "onedrive",
+        "google_drive"
       ],
-      "title": "SourceAccountOutput",
-      "type": "object"
+      "title": "Provider",
+      "type": "string"
+    },
+    "subject": {
+      "title": "Subject",
+      "type": "string"
+    },
+    "tenant_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Tenant Id"
     }
-    ```
+  },
+  "required": [
+    "provider",
+    "subject",
+    "tenant_id"
+  ],
+  "title": "SourceAccountOutput",
+  "type": "object"
+}
+```

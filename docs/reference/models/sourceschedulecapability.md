@@ -34,43 +34,40 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Exact value: `7`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "min_interval_seconds": {
-          "title": "Min Interval Seconds",
-          "type": "integer"
-        },
-        "max_interval_seconds": {
-          "title": "Max Interval Seconds",
-          "type": "integer"
-        },
-        "calendar_timezones": {
-          "const": "iana",
-          "default": "iana",
-          "title": "Calendar Timezones",
-          "type": "string"
-        },
-        "max_calendar_weekdays": {
-          "const": 7,
-          "default": 7,
-          "title": "Max Calendar Weekdays",
-          "type": "integer"
-        }
-      },
-      "required": [
-        "min_interval_seconds",
-        "max_interval_seconds"
-      ],
-      "title": "SourceScheduleCapability",
-      "type": "object"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "min_interval_seconds": {
+      "title": "Min Interval Seconds",
+      "type": "integer"
+    },
+    "max_interval_seconds": {
+      "title": "Max Interval Seconds",
+      "type": "integer"
+    },
+    "calendar_timezones": {
+      "const": "iana",
+      "default": "iana",
+      "title": "Calendar Timezones",
+      "type": "string"
+    },
+    "max_calendar_weekdays": {
+      "const": 7,
+      "default": 7,
+      "title": "Max Calendar Weekdays",
+      "type": "integer"
     }
-    ```
+  },
+  "required": [
+    "min_interval_seconds",
+    "max_interval_seconds"
+  ],
+  "title": "SourceScheduleCapability",
+  "type": "object"
+}
+```

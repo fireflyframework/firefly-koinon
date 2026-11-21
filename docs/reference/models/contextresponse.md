@@ -31,65 +31,62 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - anyOf branch 1 (Map of string keys to Array of `string`): Additional properties: Array of `string`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "workspace_permissions": {
-          "anyOf": [
-            {
-              "additionalProperties": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "type": "object"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "workspace_permissions": {
+      "anyOf": [
+        {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
             },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Workspace Permissions"
-        },
-        "subject": {
-          "title": "Subject",
-          "type": "string"
-        },
-        "tenants": {
-          "items": {
-            "$ref": "#/$defs/TenantContext"
+            "type": "array"
           },
-          "title": "Tenants",
-          "type": "array"
+          "type": "object"
         },
-        "memberships": {
-          "items": {
-            "$ref": "#/$defs/Membership"
-          },
-          "title": "Memberships",
-          "type": "array"
-        },
-        "workspaces": {
-          "items": {
-            "$ref": "#/$defs/CatalogEntry"
-          },
-          "title": "Workspaces",
-          "type": "array"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "subject"
       ],
-      "title": "ContextResponse",
-      "type": "object"
+      "default": null,
+      "title": "Workspace Permissions"
+    },
+    "subject": {
+      "title": "Subject",
+      "type": "string"
+    },
+    "tenants": {
+      "items": {
+        "$ref": "#/$defs/TenantContext"
+      },
+      "title": "Tenants",
+      "type": "array"
+    },
+    "memberships": {
+      "items": {
+        "$ref": "#/$defs/Membership"
+      },
+      "title": "Memberships",
+      "type": "array"
+    },
+    "workspaces": {
+      "items": {
+        "$ref": "#/$defs/CatalogEntry"
+      },
+      "title": "Workspaces",
+      "type": "array"
     }
-    ```
+  },
+  "required": [
+    "subject"
+  ],
+  "title": "ContextResponse",
+  "type": "object"
+}
+```

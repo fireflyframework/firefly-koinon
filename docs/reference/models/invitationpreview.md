@@ -33,77 +33,74 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"viewer"`, `"analyst"`, `"editor"`, `"operator"`, `"admin"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "title": "Id",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "tenant_id": {
+      "title": "Tenant Id",
+      "type": "string"
+    },
+    "tenant_name": {
+      "title": "Tenant Name",
+      "type": "string"
+    },
+    "workspace_id": {
+      "anyOf": [
+        {
           "type": "string"
         },
-        "tenant_id": {
-          "title": "Tenant Id",
-          "type": "string"
-        },
-        "tenant_name": {
-          "title": "Tenant Name",
-          "type": "string"
-        },
-        "workspace_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Workspace Id"
-        },
-        "workspace_name": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Workspace Name"
-        },
-        "role": {
-          "enum": [
-            "viewer",
-            "analyst",
-            "editor",
-            "operator",
-            "admin"
-          ],
-          "title": "Role",
-          "type": "string"
-        },
-        "expires_at": {
-          "title": "Expires At",
-          "type": "string"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "id",
-        "tenant_id",
-        "tenant_name",
-        "workspace_id",
-        "workspace_name",
-        "role",
-        "expires_at"
       ],
-      "title": "InvitationPreview",
-      "type": "object"
+      "title": "Workspace Id"
+    },
+    "workspace_name": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Workspace Name"
+    },
+    "role": {
+      "enum": [
+        "viewer",
+        "analyst",
+        "editor",
+        "operator",
+        "admin"
+      ],
+      "title": "Role",
+      "type": "string"
+    },
+    "expires_at": {
+      "title": "Expires At",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "tenant_id",
+    "tenant_name",
+    "workspace_id",
+    "workspace_name",
+    "role",
+    "expires_at"
+  ],
+  "title": "InvitationPreview",
+  "type": "object"
+}
+```

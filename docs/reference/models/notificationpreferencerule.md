@@ -31,55 +31,52 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"invitation"`, `"access_granted"`, `"role_changed"`, `"access_removed"`, `"security"`, `"welcome"`, `"digest"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "kind": {
-          "enum": [
-            "invitation",
-            "access_granted",
-            "role_changed",
-            "access_removed",
-            "security",
-            "welcome",
-            "digest"
-          ],
-          "title": "Kind",
-          "type": "string"
-        },
-        "required": {
-          "title": "Required",
-          "type": "boolean"
-        },
-        "inbox": {
-          "title": "Inbox",
-          "type": "boolean"
-        },
-        "email": {
-          "title": "Email",
-          "type": "boolean"
-        },
-        "email_available": {
-          "title": "Email Available",
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "kind",
-        "required",
-        "inbox",
-        "email",
-        "email_available"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "kind": {
+      "enum": [
+        "invitation",
+        "access_granted",
+        "role_changed",
+        "access_removed",
+        "security",
+        "welcome",
+        "digest"
       ],
-      "title": "NotificationPreferenceRule",
-      "type": "object"
+      "title": "Kind",
+      "type": "string"
+    },
+    "required": {
+      "title": "Required",
+      "type": "boolean"
+    },
+    "inbox": {
+      "title": "Inbox",
+      "type": "boolean"
+    },
+    "email": {
+      "title": "Email",
+      "type": "boolean"
+    },
+    "email_available": {
+      "title": "Email Available",
+      "type": "boolean"
     }
-    ```
+  },
+  "required": [
+    "kind",
+    "required",
+    "inbox",
+    "email",
+    "email_available"
+  ],
+  "title": "NotificationPreferenceRule",
+  "type": "object"
+}
+```

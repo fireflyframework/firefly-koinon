@@ -9,21 +9,22 @@ Use the linked wire models for field constraints. Operation metadata does not en
 
 ## On this page
 
-- [Get](#profilecontroller-get) (GET)
-- [Update](#profilecontroller-update) (PATCH)
-- [Avatar](#profilecontroller-avatar) (GET)
-- [Set avatar](#profilecontroller-set-avatar) (POST)
-- [Delete avatar](#profilecontroller-delete-avatar) (DELETE)
-- [People](#profilecontroller-people) (GET)
-- [Person avatar](#profilecontroller-person-avatar) (GET)
-- [List](#personaltokencontroller-list) (GET)
-- [Scopes](#personaltokencontroller-scopes) (GET)
-- [Create](#personaltokencontroller-create) (POST)
-- [Revoke](#personaltokencontroller-revoke) (DELETE)
+- [Get (ProfileController)](#profilecontroller-get) (GET)
+- [Update (ProfileController)](#profilecontroller-update) (PATCH)
+- [Avatar (ProfileController)](#profilecontroller-avatar) (GET)
+- [Set avatar (ProfileController)](#profilecontroller-set-avatar) (POST)
+- [Delete avatar (ProfileController)](#profilecontroller-delete-avatar) (DELETE)
+- [People (ProfileController)](#profilecontroller-people) (GET)
+- [Person avatar (ProfileController)](#profilecontroller-person-avatar) (GET)
+- [List (PersonalTokenController)](#personaltokencontroller-list) (GET)
+- [Scopes (PersonalTokenController)](#personaltokencontroller-scopes) (GET)
+- [Create (PersonalTokenController)](#personaltokencontroller-create) (POST)
+- [Revoke (PersonalTokenController)](#personaltokencontroller-revoke) (DELETE)
 
 <!-- operation: ProfileController.get -->
 <a id="profilecontroller-get"></a>
-## Get
+
+## Get (ProfileController)
 
 ```http
 GET /api/v1/profile
@@ -39,7 +40,7 @@ Contract operation: `ProfileController.get`.
 
 ### Parameters
 
-No path, query or body arguments are declared in the canonical operation metadata.
+No path, query, or body arguments are declared in the canonical operation metadata.
 
 ### Request and response
 
@@ -50,7 +51,7 @@ No path, query or body arguments are declared in the canonical operation metadat
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -60,7 +61,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: ProfileController.update -->
 <a id="profilecontroller-update"></a>
-## Update
+
+## Update (ProfileController)
 
 ```http
 PATCH /api/v1/profile
@@ -76,7 +78,7 @@ Contract operation: `ProfileController.update`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -91,7 +93,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -101,7 +103,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: ProfileController.avatar -->
 <a id="profilecontroller-avatar"></a>
-## Avatar
+
+## Avatar (ProfileController)
 
 ```http
 GET /api/v1/profile/avatar
@@ -117,7 +120,7 @@ Contract operation: `ProfileController.avatar`.
 
 ### Parameters
 
-No path, query or body arguments are declared in the canonical operation metadata.
+No path, query, or body arguments are declared in the canonical operation metadata.
 
 ### Request and response
 
@@ -128,7 +131,7 @@ No path, query or body arguments are declared in the canonical operation metadat
 | Success status | `200` |
 | Declared encoding | `binary` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -138,7 +141,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: ProfileController.set_avatar -->
 <a id="profilecontroller-set-avatar"></a>
-## Set avatar
+
+## Set avatar (ProfileController)
 
 ```http
 POST /api/v1/profile/avatar
@@ -154,7 +158,7 @@ Contract operation: `ProfileController.set_avatar`.
 
 ### Parameters
 
-No path, query or body arguments are declared in the canonical operation metadata.
+No path, query, or body arguments are declared in the canonical operation metadata.
 
 ### Request and response
 
@@ -163,9 +167,9 @@ No path, query or body arguments are declared in the canonical operation metadat
 | Request schema | [`AvatarUpload`](../models/avatarupload.md) |
 | Response schema | [`UserProfile`](../models/userprofile.md) |
 | Success status | `200` |
-| Declared encoding | <code>image&#47;png&#124;image&#47;jpeg&#124;image&#47;webp</code> |
+| Declared encoding | `image/png`&#124;`image/jpeg`&#124;`image/webp` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -175,7 +179,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: ProfileController.delete_avatar -->
 <a id="profilecontroller-delete-avatar"></a>
-## Delete avatar
+
+## Delete avatar (ProfileController)
 
 ```http
 DELETE /api/v1/profile/avatar
@@ -191,7 +196,7 @@ Contract operation: `ProfileController.delete_avatar`.
 
 ### Parameters
 
-No path, query or body arguments are declared in the canonical operation metadata.
+No path, query, or body arguments are declared in the canonical operation metadata.
 
 ### Request and response
 
@@ -202,7 +207,7 @@ No path, query or body arguments are declared in the canonical operation metadat
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -212,7 +217,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: ProfileController.people -->
 <a id="profilecontroller-people"></a>
-## People
+
+## People (ProfileController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/people
@@ -228,12 +234,12 @@ Contract operation: `ProfileController.people`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
-| `workspace_id` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
+| `workspace_id` | query | `QueryParam[str` &#124; `None]` | No | `null` |
 | `q` | query | `QueryParam[str]` | No | `""` |
 | `limit` | query | `QueryParam[int]` | No | `20` |
 | `after` | query | `QueryParam[str]` | No | `""` |
@@ -247,7 +253,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -257,7 +263,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: ProfileController.person_avatar -->
 <a id="profilecontroller-person-avatar"></a>
-## Person avatar
+
+## Person avatar (ProfileController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/people/{profile_id}/avatar
@@ -273,13 +280,13 @@ Contract operation: `ProfileController.person_avatar`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
 | `profile_id` | path | `PathVar[str]` | Yes | Not specified |
-| `workspace_id` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
+| `workspace_id` | query | `QueryParam[str` &#124; `None]` | No | `null` |
 
 ### Request and response
 
@@ -290,7 +297,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `binary` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -300,7 +307,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: PersonalTokenController.list -->
 <a id="personaltokencontroller-list"></a>
-## List
+
+## List (PersonalTokenController)
 
 ```http
 GET /api/v1/tokens
@@ -316,7 +324,7 @@ Contract operation: `PersonalTokenController.list`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -336,7 +344,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -346,7 +354,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: PersonalTokenController.scopes -->
 <a id="personaltokencontroller-scopes"></a>
-## Scopes
+
+## Scopes (PersonalTokenController)
 
 ```http
 GET /api/v1/tokens/scopes
@@ -362,12 +371,12 @@ Contract operation: `PersonalTokenController.scopes`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | query | `QueryParam[str]` | Yes | Not specified |
-| `workspace_id` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
+| `workspace_id` | query | `QueryParam[str` &#124; `None]` | No | `null` |
 
 ### Request and response
 
@@ -378,7 +387,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -388,7 +397,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: PersonalTokenController.create -->
 <a id="personaltokencontroller-create"></a>
-## Create
+
+## Create (PersonalTokenController)
 
 ```http
 POST /api/v1/tokens
@@ -404,7 +414,7 @@ Contract operation: `PersonalTokenController.create`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -419,7 +429,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `201` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -429,7 +439,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: PersonalTokenController.revoke -->
 <a id="personaltokencontroller-revoke"></a>
-## Revoke
+
+## Revoke (PersonalTokenController)
 
 ```http
 DELETE /api/v1/tokens/{token_id}
@@ -445,7 +456,7 @@ Contract operation: `PersonalTokenController.revoke`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -460,7 +471,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `204` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 

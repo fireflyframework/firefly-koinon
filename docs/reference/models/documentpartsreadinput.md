@@ -44,67 +44,64 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - anyOf branch 1 (`string`): Allowed values: `"artifact"`, `"section"`, `"chunk"`, `"page"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "reader_source_connections": {
-          "anyOf": [
-            {
-              "items": {
-                "$ref": "#/$defs/ReaderSourceSelection"
-              },
-              "maxItems": 100,
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Reader Source Connections"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "reader_source_connections": {
+      "anyOf": [
+        {
+          "items": {
+            "$ref": "#/$defs/ReaderSourceSelection"
+          },
+          "maxItems": 100,
+          "type": "array"
         },
-        "page": {
-          "default": 1,
-          "maximum": 100000,
-          "minimum": 1,
-          "title": "Page",
-          "type": "integer"
-        },
-        "page_size": {
-          "default": 25,
-          "maximum": 100,
-          "minimum": 1,
-          "title": "Page Size",
-          "type": "integer"
-        },
-        "kind": {
-          "anyOf": [
-            {
-              "enum": [
-                "artifact",
-                "section",
-                "chunk",
-                "page"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Kind"
+        {
+          "type": "null"
         }
-      },
-      "title": "DocumentPartsReadInput",
-      "type": "object"
+      ],
+      "default": null,
+      "title": "Reader Source Connections"
+    },
+    "page": {
+      "default": 1,
+      "maximum": 100000,
+      "minimum": 1,
+      "title": "Page",
+      "type": "integer"
+    },
+    "page_size": {
+      "default": 25,
+      "maximum": 100,
+      "minimum": 1,
+      "title": "Page Size",
+      "type": "integer"
+    },
+    "kind": {
+      "anyOf": [
+        {
+          "enum": [
+            "artifact",
+            "section",
+            "chunk",
+            "page"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Kind"
     }
-    ```
+  },
+  "title": "DocumentPartsReadInput",
+  "type": "object"
+}
+```

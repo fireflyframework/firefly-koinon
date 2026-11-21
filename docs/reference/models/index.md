@@ -3,14 +3,16 @@
 
 # Wire models
 
-The canonical schema contains 530 definitions and 517 named model aliases. Supporting definitions are included so every schema reference can be followed. Language-specific generated names can differ from wire names; consult the SDK imports in the workflow guides.
+The canonical schema contains 581 definitions and 566 named model aliases. Supporting definitions are included so every schema reference can be followed. Language-specific generated names can differ from wire names; consult the SDK imports in the workflow guides.
 
-Each page lists field presence, nullability, defaults and validation constraints. The downloadable [complete schema](../sdk-schemas.json) remains the machine-readable contract.
+Each page lists field presence, nullability, defaults, and validation constraints. The downloadable [complete schema](../sdk-schemas.json) remains the machine-readable contract.
 
 [A](#a) [B](#b) [C](#c) [D](#d) [E](#e) [F](#f) [G](#g) [H](#h) [I](#i) [J](#j) [K](#k) [L](#l) [M](#m) [N](#n) [O](#o) [P](#p) [Q](#q) [R](#r) [S](#s) [T](#t) [U](#u) [V](#v) [W](#w)
 
 ## A
 
+- [`AcceptedFolderMappingPolicy`](acceptedfoldermappingpolicy.md)
+- [`AcceptedFolderProcessingPolicy`](acceptedfolderprocessingpolicy.md)
 - [`ActivityCoverage`](activitycoverage.md)
 - [`ActivityEmailPreviewInput`](activityemailpreviewinput.md)
 - [`ActivitySummary`](activitysummary.md)
@@ -209,11 +211,34 @@ Each page lists field presence, nullability, defaults and validation constraints
 - [`FileBatchItemView`](filebatchitemview.md)
 - [`FileBatchPage`](filebatchpage.md)
 - [`FileBatchView`](filebatchview.md)
+- [`FileExportRoute`](fileexportroute.md)
 - [`FileItemPage`](fileitempage.md)
 - [`FileManifestItem`](filemanifestitem.md)
+- [`FileProcessingRoute`](fileprocessingroute.md)
 - [`FileRecoveryView`](filerecoveryview.md)
+- [`FolderCapabilitiesOutput`](foldercapabilitiesoutput.md)
 - [`FolderCreate`](foldercreate.md)
+- [`FolderExistingPolicyReviewInput`](folderexistingpolicyreviewinput.md)
+- [`FolderFilePublication`](folderfilepublication.md)
+- [`FolderMappingOutput`](foldermappingoutput.md)
+- [`FolderMappingPage`](foldermappingpage.md)
+- [`FolderMappingReviewInput`](foldermappingreviewinput.md)
+- [`FolderMappingSelection`](foldermappingselection.md)
+- [`FolderMappingSummary`](foldermappingsummary.md)
+- [`FolderMappingValidationInput`](foldermappingvalidationinput.md)
+- [`FolderOperationReceipt`](folderoperationreceipt.md)
 - [`FolderPatch`](folderpatch.md)
+- [`FolderPolicyOperationOutput`](folderpolicyoperationoutput.md)
+- [`FolderPolicyReceipt`](folderpolicyreceipt.md)
+- [`FolderPolicyReviewInput`](folderpolicyreviewinput.md)
+- [`FolderPreviewItem`](folderpreviewitem.md)
+- [`FolderProcessingCapabilities`](folderprocessingcapabilities.md)
+- [`FolderProcessingPolicyInput`](folderprocessingpolicyinput.md)
+- [`FolderReviewPage`](folderreviewpage.md)
+- [`FolderRunItem`](folderrunitem.md)
+- [`FolderRunItemPage`](folderrunitempage.md)
+- [`FolderValidationItem`](foldervalidationitem.md)
+- [`FolderValidationItemPage`](foldervalidationitempage.md)
 - [`Frozen`](frozen.md)
 
 ## G
@@ -311,6 +336,8 @@ Each page lists field presence, nullability, defaults and validation constraints
 
 ## L
 
+- [`LegacyMappingOutput`](legacymappingoutput.md)
+- [`LegacyMappingSummary`](legacymappingsummary.md)
 - [`Lineage`](lineage.md)
 - [`LineageEdge`](lineageedge.md)
 - [`LineageNode`](lineagenode.md)
@@ -321,6 +348,7 @@ Each page lists field presence, nullability, defaults and validation constraints
 - [`ManualSchedule`](manualschedule.md)
 - [`MappingReviewInput`](mappingreviewinput.md)
 - [`MappingReviewOutput`](mappingreviewoutput.md)
+- [`MappingSummary`](mappingsummary.md)
 - [`McpActivityCounts`](mcpactivitycounts.md)
 - [`McpConnectionDescriptor`](mcpconnectiondescriptor.md)
 - [`McpOAuthClient`](mcpoauthclient.md)
@@ -354,6 +382,7 @@ Each page lists field presence, nullability, defaults and validation constraints
 ## N
 
 - [`NativeAdapter`](nativeadapter.md)
+- [`NativeFailureProof`](nativefailureproof.md)
 - [`NativeIndexChoice`](nativeindexchoice.md)
 - [`NativeIndexPage`](nativeindexpage.md)
 - [`NativeReadOrigin`](nativereadorigin.md)
@@ -475,6 +504,11 @@ Each page lists field presence, nullability, defaults and validation constraints
 - [`ReaderSourceSelection`](readersourceselection.md)
 - [`RecipientProvider`](recipientprovider.md)
 - [`RecipientProviderPage`](recipientproviderpage.md)
+- [`RecordedConversationContext`](recordedconversationcontext.md)
+- [`RecordedDocumentReadInput`](recordeddocumentreadinput.md)
+- [`RecordedMessageSelection`](recordedmessageselection.md)
+- [`RecordedRunContext`](recordedruncontext.md)
+- [`RecordedShareContext`](recordedsharecontext.md)
 - [`ReplaceDocument`](replacedocument.md)
 - [`ReplaceTable`](replacetable.md)
 - [`ReplacementMemberInput`](replacementmemberinput.md)
@@ -508,6 +542,8 @@ Each page lists field presence, nullability, defaults and validation constraints
 - [`SourceAuthorizationInput`](sourceauthorizationinput.md)
 - [`SourceAuthorizationOutput`](sourceauthorizationoutput.md)
 - [`SourceCapabilitiesOutput`](sourcecapabilitiesoutput.md)
+- [`SourceCheckFact`](sourcecheckfact.md)
+- [`SourceCompletionFact`](sourcecompletionfact.md)
 - [`SourceConnectionOutput`](sourceconnectionoutput.md)
 - [`SourceConnectionPage`](sourceconnectionpage.md)
 - [`SourceConnectionRevision`](sourceconnectionrevision.md)
@@ -517,12 +553,15 @@ Each page lists field presence, nullability, defaults and validation constraints
 - [`SourceDestinationPresentation`](sourcedestinationpresentation.md)
 - [`SourceDestinationSegment`](sourcedestinationsegment.md)
 - [`SourceDiscoveredMember`](sourcediscoveredmember.md)
+- [`SourceExcludedItem`](sourceexcludeditem.md)
+- [`SourceExcludedItemPage`](sourceexcludeditempage.md)
 - [`SourceExistingPolicyReviewInput`](sourceexistingpolicyreviewinput.md)
 - [`SourceFolderPage`](sourcefolderpage.md)
 - [`SourceFormatCapability`](sourceformatcapability.md)
 - [`SourceItemOutput`](sourceitemoutput.md)
 - [`SourceLocationOutput`](sourcelocationoutput.md)
 - [`SourceLocationPage`](sourcelocationpage.md)
+- [`SourceMappingOperational`](sourcemappingoperational.md)
 - [`SourceMappingOutput`](sourcemappingoutput.md)
 - [`SourceMappingPage`](sourcemappingpage.md)
 - [`SourceMappingPresentation`](sourcemappingpresentation.md)
@@ -538,20 +577,29 @@ Each page lists field presence, nullability, defaults and validation constraints
 - [`SourcePolicyOperationOutput`](sourcepolicyoperationoutput.md)
 - [`SourcePolicyReceipt`](sourcepolicyreceipt.md)
 - [`SourcePolicyReviewInput`](sourcepolicyreviewinput.md)
+- [`SourcePreparationLimits`](sourcepreparationlimits.md)
+- [`SourcePreparationPage`](sourcepreparationpage.md)
+- [`SourcePreparationSummary`](sourcepreparationsummary.md)
 - [`SourcePreviewItem`](sourcepreviewitem.md)
 - [`SourcePreviousMember`](sourcepreviousmember.md)
+- [`SourceProcessingLimits`](sourceprocessinglimits.md)
+- [`SourceProcessingPresentation`](sourceprocessingpresentation.md)
 - [`SourceProviderCapability`](sourceprovidercapability.md)
 - [`SourceReference`](sourcereference.md)
 - [`SourceReplacementPreview`](sourcereplacementpreview.md)
 - [`SourceReplacementPreviewInput`](sourcereplacementpreviewinput.md)
 - [`SourceReviewPage`](sourcereviewpage.md)
+- [`SourceReviewRootPresentation`](sourcereviewrootpresentation.md)
 - [`SourceRootPresentation`](sourcerootpresentation.md)
 - [`SourceRunItem`](sourcerunitem.md)
 - [`SourceRunItemPage`](sourcerunitempage.md)
+- [`SourceRunOutcomes`](sourcerunoutcomes.md)
 - [`SourceRunOutput`](sourcerunoutput.md)
 - [`SourceRunPage`](sourcerunpage.md)
+- [`SourceRunReference`](sourcerunreference.md)
 - [`SourceScheduleCapability`](sourceschedulecapability.md)
 - [`SourceUpload`](sourceupload.md)
+- [`SourceValidationLimits`](sourcevalidationlimits.md)
 - [`SqlAttemptReceipt`](sqlattemptreceipt.md)
 - [`StagedFileReceipt`](stagedfilereceipt.md)
 - [`StoredResult`](storedresult.md)
@@ -602,6 +650,9 @@ Each page lists field presence, nullability, defaults and validation constraints
 
 - [`ValidationResult`](validationresult.md)
 - [`VerifiedSenderOption`](verifiedsenderoption.md)
+- [`VersionedExistingPolicyReviewInput`](versionedexistingpolicyreviewinput.md)
+- [`VersionedMappingOutput`](versionedmappingoutput.md)
+- [`VersionedMappingValidationInput`](versionedmappingvalidationinput.md)
 
 ## W
 

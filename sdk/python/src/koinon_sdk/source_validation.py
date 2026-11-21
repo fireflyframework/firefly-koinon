@@ -3,7 +3,7 @@
 """Generated wire fields.
 
 Source: backend/src/koinon/integrations/content_sources/mapping_validation_dtos.py
-SHA256: 47522c769e5e46c5f271a232b33e61a38ee8f1ad7e805542a43b049c14a679e5
+SHA256: e06bf7c03e075ef66f9c881ed4ea2db8fb68be46f1493106d294174bf8a863a6
 
 Server authorization and semantic validation remain authoritative.
 """
@@ -94,3 +94,28 @@ class SourceMappingValidationItemPage(ResponseModel):
     visible_count: int
     next_cursor: str | None
     total: int | None = None
+
+
+class SourcePreparationSummary(ResponseModel):
+    validation_id: UUID
+    revision: int
+    state: ValidationState
+    created_at: datetime
+    expires_at: datetime
+    can_resume: bool
+    can_abandon: bool
+    same_session: bool
+    recovery_reason: Literal["different_session", "expired", "cleaning", "blocked", "unavailable"] | None
+
+
+class SourcePreparationLimits(ResponseModel):
+    max_active_per_owner: int
+    max_scan_items: int
+    max_lifetime_seconds: int
+    lifetime_limited_by_session: Literal[True] = True
+
+
+class SourcePreparationPage(ResponseModel):
+    items: list[SourcePreparationSummary]
+    next_cursor: str | None
+    limits: SourcePreparationLimits

@@ -33,82 +33,80 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "title": "Id",
-          "type": "string"
-        },
-        "index": {
-          "title": "Index",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "index": {
+      "title": "Index",
+      "type": "integer"
+    },
+    "total_chunks": {
+      "title": "Total Chunks",
+      "type": "integer"
+    },
+    "text": {
+      "title": "Text",
+      "type": "string"
+    },
+    "char_start": {
+      "title": "Char Start",
+      "type": "integer"
+    },
+    "char_end": {
+      "title": "Char End",
+      "type": "integer"
+    },
+    "page": {
+      "anyOf": [
+        {
           "type": "integer"
         },
-        "total_chunks": {
-          "title": "Total Chunks",
-          "type": "integer"
-        },
-        "text": {
-          "title": "Text",
-          "type": "string"
-        },
-        "char_start": {
-          "title": "Char Start",
-          "type": "integer"
-        },
-        "char_end": {
-          "title": "Char End",
-          "type": "integer"
-        },
-        "page": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Page"
-        },
-        "section_path": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Section Path"
-        },
-        "embedding_model": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Embedding Model"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "id",
-        "index",
-        "total_chunks",
-        "text",
-        "char_start",
-        "char_end"
       ],
-      "title": "DocumentChunk",
-      "type": "object"
+      "default": null,
+      "title": "Page"
+    },
+    "section_path": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Section Path"
+    },
+    "embedding_model": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Embedding Model"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "index",
+    "total_chunks",
+    "text",
+    "char_start",
+    "char_end"
+  ],
+  "title": "DocumentChunk",
+  "type": "object"
+}
+```

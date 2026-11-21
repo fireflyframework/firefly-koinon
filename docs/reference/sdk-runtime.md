@@ -50,6 +50,31 @@ Authentication does not grant additional permissions. Credentials remain subject
 
 ## Request options and typed filters
 
+### Folder synchronization API families
+
+Configure the clients with the installation's `/api/v1` base address. Existing
+content-source methods keep their v1 contract. The explicit `folder_*` Python
+methods and `folderX` TypeScript/Java methods select `/api/v2` while preserving
+the installation mount path and credentials. Custom TypeScript transports must
+honor `RequestOptions.apiVersion: 2` using that same origin and mount path.
+
+Import Python folder models from `koinon_sdk.folder_sources`. Versioned validation
+and revision inputs serialize as flat objects, without a `root` envelope.
+Discriminate mapping responses by `schema_version`: version 2 contains one folder
+policy with per-file document or dataset routes; version 1 retains its explicit
+legacy mode and compatibility reason. Do not add `mixed` to a legacy mode enum.
+
+Keep opaque cursors and operation receipts within the API family that issued them.
+V1 calls can return `409` when the authorized population requires v2. Inspect
+`folder_creation_available`, processing availability and each mapping's controls
+before offering execution. A `503` execution response remains an error: the SDK
+does not turn it into acceptance or retry it automatically. Native mixed-folder
+execution remains unavailable until the server qualifies its worker.
+
+Required nullable fields and unavailable reasons describe missing evidence;
+they do not mean processing succeeded. Per-file `resolved_mode`, `resolved_format`
+and `processing_revision` describe the server's recorded route, not a client choice.
+
 Use each operation's typed filter for supported query fields. Do not infer filters from another list endpoint. Omitting a field, sending `null` and sending an empty string can have different meanings; the [model reference](models/index.md) preserves those differences.
 
 ### Python
