@@ -16,15 +16,15 @@ import tomllib
 from pathlib import Path
 from xml.etree import ElementTree
 
-from package_release import clean_commit
+from package_release import clean_commit, requires_post_26_11_12_checks
 
-# Last product release predating production Chroma. A version string or an
-# absent file on a newer branch cannot grant the historical exemption.
-LAST_PRE_CHROMA_RELEASE = "e8993499100c96313e9b2ddea9cc357bc2d0d506"
 REFERENCE_RUNNERS = {"amd64": "ubuntu-24.04", "arm64": "ubuntu-24.04-arm"}
 PLATFORMS = tuple(REFERENCE_RUNNERS)
 ROLES = ("chroma", "ingress")
 ADAPTER = {
+    "test_real_concurrent_generation_writers_cannot_replace_the_winning_row",
+    "test_real_generation_replay_verifies_every_member_and_isolates_retirement",
+    "test_real_generation_rejects_corrupt_vectors_metadata_text_and_extra_rows",
     "test_real_crud_preserves_equal_logical_ids_and_source_membership",
     "test_real_ingress_denies_unauthenticated_and_administrative_requests",
     *{
@@ -32,8 +32,39 @@ ADAPTER = {
         for case in ("identity", "profile", "dimension", "credential", "tls")
     },
 }
-RESTART = {"test_real_restart_retains_collection_identity_profile_and_scoped_records"}
+RESTART = {
+    "test_real_restart_retains_collection_identity_profile_and_scoped_records",
+    "test_real_restart_preserves_exact_generation_without_rewriting_it",
+}
+PRODUCT_MODULES = {
+    "projection_search": "tests.integration.test_projection_search",
+    "projection_retirement": "tests.integration.test_projection_retirement",
+    "projection_promotion": "tests.integration.test_projection_promotion",
+    "projection_recovery": "tests.integration.test_projection_recovery",
+    "mixed_folder": "tests.integrations.content_sources.test_folder_sync_execution_postgres",
+}
 CASES = {
+    "projection_retirement": {
+        "test_runtime_cannot_release_retained_generations",
+        "test_retirement_requires_explicit_release_and_resumes_an_interrupted_delete",
+        "test_pending_replay_keeps_its_predecessor_generation",
+        "test_deleted_source_generation_respects_existing_readers_and_retention",
+        "test_operator_retires_a_preexisting_orphan_by_exact_generation",
+    },
+    "projection_search": {
+        "test_public_search_selects_current_generations_and_rejects_incomplete_reads"
+    },
+    "projection_promotion": {
+        f"test_restart_reuses_output_and_rechecks_committed_generation[{interruption}]"
+        for interruption in ("authority_revoked", "lost_add_response")
+    },
+    "projection_recovery": {
+        "test_differently_timed_restores_and_same_uuid_cannot_reuse_remote_or_sql_receipts",
+        "test_bootstrap_rechecks_workspace_completeness_and_operator_epoch_at_cutover",
+    },
+    "mixed_folder": {
+        "test_one_folder_publishes_real_pdf_and_workbook_and_recovers_without_reprocessing[chroma-mixed-postgres]"
+    },
     "adapter": ADAPTER,
     "seed": RESTART,
     "graceful_restart": RESTART,
@@ -75,28 +106,6 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def requires_chroma(source, commit):
-    result = subprocess.run(
-        [
-            "git",
-            "-C",
-            str(source),
-            "merge-base",
-            "--is-ancestor",
-            commit,
-            LAST_PRE_CHROMA_RELEASE,
-        ],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if result.returncode not in (0, 1):
-        raise RuntimeError(
-            f"Cannot establish historical release ancestry: {result.stderr.strip()}"
-        )
-    return result.returncode == 1
-
-
 def digest(path):
     require(
         path.is_file() and not path.is_symlink(), f"Missing regular file: {path.name}"
@@ -135,6 +144,10 @@ def check_junit(path, stage):
     require(
         {case.get("name") for case in cases} == expected
         and len(cases) == len(expected)
+        and (
+            stage not in PRODUCT_MODULES
+            or all(case.get("classname") == PRODUCT_MODULES[stage] for case in cases)
+        )
         and all(
             len(
                 case.findall("failure")
@@ -176,6 +189,11 @@ def read_operations(folder, arch, commit):
             and observation["junit"] == f"{stage}.junit.xml",
             f"Failed Chroma stage: {stage}",
         )
+        if stage in PRODUCT_MODULES:
+            require(
+                observation.get("images") == images,
+                f"Product test image mismatch: {stage}",
+            )
         check_junit(folder / observation["junit"], stage)
     measurements = document(folder / "capacity.json")
     rollback = measurements.get("rollback", {})
@@ -448,7 +466,7 @@ def validate_reference_job(jobs, arch, target, attempt):
 
 
 def fetch(source, commit, destination):
-    if not requires_chroma(source, commit):
+    if not requires_post_26_11_12_checks(source, commit):
         return
     require(
         os.environ.get("GITHUB_REF") == "refs/heads/main"

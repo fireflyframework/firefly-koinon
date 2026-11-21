@@ -5,6 +5,7 @@ import hashlib
 import io
 import json
 import subprocess
+import sys
 import tarfile
 import tempfile
 import unittest
@@ -14,7 +15,13 @@ from unittest.mock import patch
 from xml.etree import ElementTree
 
 import chroma_release as release
-from hosted_release import REQUIRED_GATES, finalize, validate_gate_receipts
+import package_release
+from hosted_release import (
+    REQUIRED_GATES,
+    finalize,
+    validate_gate_receipts,
+    validate_source_runs,
+)
 
 COMMIT = "a" * 40
 TREE = "c" * 40
@@ -110,6 +117,8 @@ def native_candidate(folder, arch):
         suite = ElementTree.Element("testsuite")
         for name in names:
             case = ElementTree.SubElement(suite, "testcase", name=name)
+            if stage in release.PRODUCT_MODULES:
+                case.set("classname", release.PRODUCT_MODULES[stage])
             if stage in ("seed", "restore"):
                 props = ElementTree.SubElement(case, "properties")
                 for key in ("restart/a", "restart/b"):
@@ -119,6 +128,8 @@ def native_candidate(folder, arch):
         name = f"{stage}.junit.xml"
         ElementTree.ElementTree(suite).write(folder / name)
         operations[stage] = {"exit_code": 0, "junit": name}
+        if stage in release.PRODUCT_MODULES:
+            operations[stage]["images"] = images.copy()
     write(
         folder,
         "operations.json",
@@ -325,10 +336,40 @@ class ChromaPolicyTests(unittest.TestCase):
                 return git("rev-parse", "HEAD")
 
             old, last, next_commit = commit(), commit(), commit()
-            with patch.object(release, "LAST_PRE_CHROMA_RELEASE", last):
-                self.assertFalse(release.requires_chroma(temp, old))
-                self.assertFalse(release.requires_chroma(temp, last))
-                self.assertTrue(release.requires_chroma(temp, next_commit))
+            with patch.object(package_release, "RELEASE_26_11_12", last):
+                self.assertFalse(
+                    package_release.requires_post_26_11_12_checks(temp, old)
+                )
+                self.assertFalse(
+                    package_release.requires_post_26_11_12_checks(temp, last)
+                )
+                self.assertTrue(
+                    package_release.requires_post_26_11_12_checks(temp, next_commit)
+                )
+
+                # A newer source checkout without the Canon workflow must still provide its result.
+                def historic_rows(commit):
+                    return [
+                        dict(
+                            name=name,
+                            head_sha=commit,
+                            event="push",
+                            status="completed",
+                            conclusion="success",
+                            run_number=1,
+                            run_attempt=1,
+                        )
+                        for name in (
+                            "Product",
+                            "Headless SDKs",
+                            "Integrations",
+                            "Documentation",
+                        )
+                    ]
+
+                validate_source_runs(historic_rows(last), temp, last)
+                with self.assertRaisesRegex(ValueError, "Canon Java SDK"):
+                    validate_source_runs(historic_rows(next_commit), temp, next_commit)
                 # Exercise the normal CLI implementation before it creates any assets.
                 args = SimpleNamespace(
                     source=Path(temp),
@@ -341,7 +382,7 @@ class ChromaPolicyTests(unittest.TestCase):
                 self.assertFalse(args.delivery.exists())
 
                 with self.assertRaises(RuntimeError):
-                    release.requires_chroma(temp, "f" * 40)
+                    package_release.requires_post_26_11_12_checks(temp, "f" * 40)
 
     def test_historical_receipts_are_insufficient_for_a_production_release(self):
         gates = {
@@ -407,6 +448,83 @@ class ChromaEvidenceTests(unittest.TestCase):
             archive.write(b"tamper")
         with self.assertRaisesRegex(ValueError, "ingress.tar"):
             release.production_gate(self.candidates, COMMIT, TREE)
+
+    def test_native_source_identity_includes_the_backend_used_by_folder_acceptance(
+        self,
+    ):
+        root = Path(__file__).resolve().parents[3]
+        with patch.object(sys, "path", [str(root / "deploy/chroma"), *sys.path]):
+            import qualify
+
+        with tempfile.TemporaryDirectory() as temporary:
+            repo = Path(temporary)
+            subprocess.run(["git", "init", "-q", repo], check=True)
+            subprocess.run(
+                [
+                    "git",
+                    "-C",
+                    repo,
+                    "-c",
+                    "user.name=Test",
+                    "-c",
+                    "user.email=test@example.invalid",
+                    "commit",
+                    "--allow-empty",
+                    "-qm",
+                    "fixture",
+                ],
+                check=True,
+            )
+            with patch.object(qualify, "ROOT", repo):
+                commit, clean = qualify.source_state()
+                self.assertTrue(clean)
+                (repo / "backend").mkdir()
+                (repo / "backend/pyproject.toml").write_text("[project]\n")
+                self.assertEqual(qualify.source_state(), (commit, False))
+
+    def test_native_candidate_requires_mounted_product_projection_evidence(self):
+        folder = self.candidates / "arm64"
+        report = release.document(folder / "operations.json")
+        for stage in (
+            "projection_search",
+            "projection_promotion",
+            "projection_recovery",
+            "projection_retirement",
+            "mixed_folder",
+        ):
+            with self.subTest(stage=stage):
+                incomplete = dict(report["operations"])
+                incomplete.pop(stage, None)
+                write(folder, "operations.json", report | {"operations": incomplete})
+                with self.assertRaisesRegex(
+                    ValueError, "Incomplete Chroma runtime stages"
+                ):
+                    release.read_operations(folder, "arm64", COMMIT)
+
+    def test_product_stage_cannot_substitute_a_different_running_image(self):
+        folder = self.candidates / "amd64"
+        report = release.document(folder / "operations.json")
+        report["operations"]["mixed_folder"]["images"]["chroma"] = "sha256:" + "f" * 64
+        write(folder, "operations.json", report)
+        with self.assertRaisesRegex(ValueError, "Product test image mismatch"):
+            release.read_operations(folder, "amd64", COMMIT)
+
+    def test_product_evidence_rejects_a_different_module_and_a_skipped_case(self):
+        path = self.candidates / "arm64/projection_search.junit.xml"
+        original = path.read_bytes()
+        for changed_module in (True, False):
+            with self.subTest(changed_module=changed_module):
+                xml = ElementTree.fromstring(original)
+                case = xml.find(".//testcase")
+                if changed_module:
+                    case.set("classname", "tests.unit.test_search")
+                else:
+                    ElementTree.SubElement(case, "skipped")
+                ElementTree.ElementTree(xml).write(path)
+                with self.assertRaisesRegex(
+                    ValueError, "Required tests missing, skipped or failed"
+                ):
+                    release.check_junit(path, "projection_search")
 
     def test_skips_native_platform_mismatch_and_wrong_source_fail(self):
         folder = self.candidates / "arm64"

@@ -13,10 +13,17 @@ import sys
 import tomllib
 from pathlib import Path
 
-from chroma_release import production_gate, requires_chroma, retain_reviews
-from package_release import WHEELS, clean_commit, pin, verify_versions
+from chroma_release import production_gate, retain_reviews
+from package_release import (
+    WHEELS,
+    clean_commit,
+    pin,
+    requires_post_26_11_12_checks,
+    verify_versions,
+)
 
 REQUIRED_WORKFLOWS = {"Product", "Headless SDKs", "Integrations", "Documentation"}
+CANON_JAVA_WORKFLOW = ".github/workflows/canon-java.yml"
 REQUIRED_GATES = {
     "assembly",
     "installed",
@@ -45,12 +52,14 @@ def validate_identity(commit, version):
     )
 
 
-def validate_runs(runs, commit):
-    for name in REQUIRED_WORKFLOWS:
+def validate_runs(runs, commit, *, canon_java=True):
+    workflows = REQUIRED_WORKFLOWS | ({"Canon Java SDK"} if canon_java else set())
+    for name in workflows:
         candidates = [
             row
             for row in runs
             if row["name"] == name
+            and (name != "Canon Java SDK" or row.get("path") == CANON_JAVA_WORKFLOW)
             and row["head_sha"] == commit
             and row["event"] in {"push", "workflow_dispatch"}
         ]
@@ -62,6 +71,12 @@ def validate_runs(runs, commit):
             current["status"] == "completed" and current["conclusion"] == "success",
             f"Exact-source CI not green: {name}",
         )
+
+
+def validate_source_runs(runs, source, commit):
+    validate_runs(
+        runs, commit, canon_java=requires_post_26_11_12_checks(source, commit)
+    )
 
 
 def validate_gate_receipts(gates, commit, *, production_chroma=False):
@@ -232,7 +247,7 @@ def preflight(args):
             text=True,
         )
     )["workflow_runs"]
-    validate_runs(runs, args.commit)
+    validate_source_runs(runs, args.source, args.commit)
     write_json(
         args.receipt,
         {
@@ -246,6 +261,7 @@ def preflight(args):
                     key: row[key]
                     for key in (
                         "name",
+                        "path",
                         "head_sha",
                         "event",
                         "status",
@@ -511,7 +527,7 @@ def finalize(args):
     evidence = args.delivery / "evidence"
     assets = args.delivery / "assets"
     chroma = None
-    if requires_chroma(args.source, args.commit):
+    if requires_post_26_11_12_checks(args.source, args.commit):
         chroma = production_gate(evidence / "chroma", args.commit, source_tree)
     initial = json.loads((evidence / "inventory.json").read_text())
     require(
@@ -537,7 +553,7 @@ def finalize(args):
     for name, info in initial["assets"].items():
         require(pin(assets / name)["sha256"] == info["sha256"], "Assembly asset drift")
     source_ci = json.loads(args.receipt.read_text())
-    validate_runs(source_ci["runs"], args.commit)
+    validate_source_runs(source_ci["runs"], args.source, args.commit)
     independent = json.loads((evidence / "independent-delivery.json").read_text())
     validate_delivery_receipt(
         independent,

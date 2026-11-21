@@ -24,6 +24,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path, PurePosixPath
 
+RELEASE_26_11_12 = "e8993499100c96313e9b2ddea9cc357bc2d0d506"
 WHEELS = {
     "backend": ("firefly-koinon", "koinon"),
     "packages/canon": ("firefly-koinon-documents", "flycanon"),
@@ -125,6 +126,28 @@ def members(path: Path) -> dict[str, bytes]:
                     result[entry.name] = stream.read()
     require(result, f"Empty archive {path}")
     return result
+
+
+def requires_post_26_11_12_checks(source: Path, commit: str) -> bool:
+    result = subprocess.run(
+        [
+            "git",
+            "-C",
+            str(source),
+            "merge-base",
+            "--is-ancestor",
+            commit,
+            RELEASE_26_11_12,
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode not in (0, 1):
+        raise RuntimeError(
+            f"Cannot establish historical release ancestry: {result.stderr.strip()}"
+        )
+    return result.returncode == 1
 
 
 def clean_commit(checkout: Path, commit: str) -> str:

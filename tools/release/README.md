@@ -8,7 +8,7 @@ The product source commit and the workflow-tools commit are different inputs. A 
 ## Before dispatch
 
 1. Review and merge the operator changes. The workflow must be available in the repository; pull requests execute only its inert operator tests.
-2. Choose a full 40-character product commit already merged into main. Every product/SDK/desktop manifest must contain the requested final CalVer. Its exact-commit Product, Headless SDKs, Integrations and Documentation workflows must have completed successfully. A green run for a different commit is insufficient. The latest matching workflow attempt is authoritative.
+2. Choose a full 40-character product commit already merged into main. Every product/SDK/desktop manifest must contain the requested final CalVer. Its exact-commit Product, Headless SDKs, Integrations and Documentation workflows must have completed successfully. A green run for a different commit is insufficient. The latest matching workflow attempt is authoritative. For product commits after the protected v26.11.12 release, its exact-commit Maven and Gradle consumer checks must also pass. If its path filter skipped the merged commit, dispatch that workflow on `main` while it still points to the selected commit.
 3. Confirm the reviewed tools revision and available hosted-runner capacity. The minimum free-disk floor is **16 GiB**, checked before assembly commands and qualification stages. The workflow does not remove preinstalled runner tools or lower this floor to make a build fit. An insufficient runner fails explicitly.
 4. Dispatch the workflow from the reviewed branch, then record the resulting workflow SHA and run ID:
 

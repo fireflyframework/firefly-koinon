@@ -95,14 +95,48 @@ class HostedGatesTests(unittest.TestCase):
             }
             for name in ("Product", "Headless SDKs", "Integrations", "Documentation")
         ]
-        validate_runs(rows, "a" * 40)
+        validate_runs(rows, "a" * 40, canon_java=False)
         for bad in (
             [*rows[:-1]],
             [*rows, {**rows[0], "run_number": 2, "conclusion": "failure"}],
             [{**row, "head_sha": "b" * 40} for row in rows],
         ):
             with self.assertRaises(ValueError):
-                validate_runs(bad, "a" * 40)
+                validate_runs(bad, "a" * 40, canon_java=False)
+
+    def test_failed_canon_java_blocks_the_current_release(self):
+        sha = "a" * 40
+        rows = [
+            dict(
+                name=name,
+                head_sha=sha,
+                event="push",
+                status="completed",
+                conclusion="success",
+                run_attempt=1,
+                run_number=1,
+            )
+            for name in ("Product", "Headless SDKs", "Integrations", "Documentation")
+        ]
+        canon = dict(
+            rows[0],
+            name="Canon Java SDK",
+            path=".github/workflows/canon-java.yml",
+            conclusion="failure",
+        )
+        green = {**canon, "conclusion": "success"}
+        validate_runs([*rows, green], sha)
+        for candidate in (
+            [],
+            [canon],
+            [{**green, "path": ".github/workflows/other.yml"}],
+            [green, {**canon, "run_attempt": 2}],
+        ):
+            with (
+                self.subTest(candidate=candidate),
+                self.assertRaisesRegex(ValueError, "Canon Java SDK"),
+            ):
+                validate_runs([*rows, *candidate], sha)
 
     def test_receipts_cannot_substitute_other_source_or_missing_gate(self):
         gates = {
