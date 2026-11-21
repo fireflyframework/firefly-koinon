@@ -98,7 +98,7 @@ class DeploymentProfile(BaseModel):
     @field_validator("public_client_id")
     @classmethod
     def client_id(cls, value):
-        if re.fullmatch(r"[A-Za-z0-9._:-]+", value) is None:
+        if re.fullmatch(r"[A-Za-z0-9._~-]+", value) is None:
             raise ValueError("Use the exact registered public OAuth client identifier")
         return value
 

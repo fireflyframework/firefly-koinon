@@ -310,7 +310,7 @@ def build(output: Path, profile: DeploymentProfile | None = None, *, include_app
                 b"<!-- SPDX-License-Identifier: Apache-2.0 -->\n"
             ) + values["README.md"]
         write_new(output / name, values)
-        validation = validate_package(output / name)
+        validation = validate_package(output / name, expected_variant=name)
         suffix = ""
         if name != "skills":
             assert profile is not None

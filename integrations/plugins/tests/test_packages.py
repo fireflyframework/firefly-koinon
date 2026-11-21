@@ -293,3 +293,33 @@ def test_validation_rejects_executable_credential_and_oversized_manifests(
     path.write_text("x" * 65537 if tamper == "oversized" else json.dumps(value))
     with pytest.raises((ValueError, SchemaValidationError)):
         validate_package(root)
+
+
+def test_public_client_id_matches_server_registration(tmp_path):
+    build(tmp_path / "built", profile(public_client_id="public~client"))
+    assert (
+        validate_package(tmp_path / "built/portable")["connection"]
+        == "provided_public_oauth_client"
+    )
+    with pytest.raises(ValueError):
+        profile(public_client_id="public:client")
+
+
+@pytest.mark.parametrize(
+    "variant,unexpected",
+    [
+        ("skills", "commands/extra.md"),
+        ("claude", "hooks/hooks.json"),
+        ("claude", ".claude-plugin/settings.json"),
+        ("portable", "settings.json"),
+        ("skills", "skills/extra/SKILL.md"),
+    ],
+)
+def test_packages_reject_undeclared_components(tmp_path, variant, unexpected):
+    build(tmp_path / "built", profile())
+    root = tmp_path / "built" / variant
+    path = root / unexpected
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("{}")
+    with pytest.raises(ValueError):
+        validate_package(root)
