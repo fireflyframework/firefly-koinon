@@ -104,7 +104,9 @@ def catalog_files():
             b"# firefly koinon\n\nThis package supplies reusable instructions and branded assets. "
             b"It does not create a connection, register a client, grant access or approve a change. "
             b"Connect your own authorized koinon account using your operator's HTTPS endpoint. "
-            b"Use OAuth for a hosted connection; the separately distributed desktop extension is a PAT alternative.\n"
+            b"Use OAuth for a hosted connection. For the desktop extension, ask your operator for the "
+            b"registered public OAuth client ID and loopback callback port. Choose PAT mode only if "
+            b"you are connecting with a scoped personal access token.\n"
         ),
     }
     for name, data in safe_tree(SKILLS).items():
