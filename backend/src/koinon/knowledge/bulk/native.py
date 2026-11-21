@@ -2,13 +2,16 @@
 # SPDX-License-Identifier: Apache-2.0
 """Canonical intake ports reuse native lineage receipts instead of replaying completed work."""
 
+import asyncio
 import json
+import random
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 
 from pyfly.container import Provider, service
 from pyfly.data.relational.sqlalchemy import Isolation, Propagation, transactional
 from pyfly.kernel import ConflictException, ServiceUnavailableException
+from sqlalchemy.exc import DBAPIError
 
 from koinon.knowledge.bulk.dataset_dtos import DatasetReservation
 from koinon.knowledge.bulk.dataset_native import DatasetBulkNative
@@ -317,7 +320,16 @@ class NativeBulkIntake(BulkIntakePort):
                     )
                     await self._record_success(lease, receipt, job, item, batch)
             return
-        await self._acknowledge(lease, receipt)
+        # The native transaction has committed. A busy primary row can abort only
+        # the acknowledgement. Each new transaction rechecks the lease and receipt.
+        for delay in (0.025, 0.05, 0.1, 0.2, None):
+            try:
+                await self._acknowledge(lease, receipt)
+                return
+            except DBAPIError as error:
+                if delay is None or getattr(error.orig, "sqlstate", None) != "55P03":
+                    raise
+                await asyncio.sleep(random.uniform(delay / 2, delay))
 
     @transactional(propagation=Propagation.REQUIRES_NEW)
     async def _acknowledge(self, lease: BulkLease, receipt: NativeCommit) -> None:

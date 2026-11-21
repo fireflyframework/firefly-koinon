@@ -358,3 +358,37 @@ async def test_dataset_tables_are_reserved_before_native_work_and_ack_uses_exact
     port.inspect.assert_not_awaited()
     port.inspect_committed.assert_awaited_once_with(lease)
     assert len(await bindings.find_all(tenant_id="north", domain="structured")) == 5
+
+
+@pytest.mark.parametrize(
+    ("sqlstate", "failures", "attempts", "completes"),
+    [("55P03", 1, 2, True), ("55P03", 10, 5, False), ("42501", 1, 1, False)],
+)
+async def test_primary_acknowledgement_retries_only_rolled_back_lock_conflicts(
+    sqlstate, failures, attempts, completes, monkeypatch
+):
+    from types import SimpleNamespace
+
+    from asyncpg.exceptions import InsufficientPrivilegeError, LockNotAvailableError
+    from sqlalchemy.exc import DBAPIError
+
+    from koinon.knowledge.bulk.native import NativeBulkIntake
+
+    port = NativeBulkIntake(None, None, SimpleNamespace(source_writers=None))
+    lease, receipt = object(), object()
+    observed = []
+    driver_error = {"55P03": LockNotAvailableError, "42501": InsufficientPrivilegeError}[sqlstate]()
+
+    async def acknowledge(current_lease, committed_receipt):
+        observed.append((current_lease, committed_receipt))
+        if len(observed) <= failures:
+            raise DBAPIError(None, None, driver_error)
+
+    monkeypatch.setattr(port, "_acknowledge", acknowledge)
+    if completes:
+        await port.acknowledge(lease, receipt)
+    else:
+        with pytest.raises(DBAPIError) as error:
+            await port.acknowledge(lease, receipt)
+        assert error.value.orig is driver_error
+    assert observed == [(lease, receipt)] * attempts
