@@ -1211,6 +1211,7 @@ gcs = [
 requires-dist = [
     { name = "azure-identity", marker = "extra == 'azure'", specifier = ">=1.19,<2" },
     { name = "azure-storage-blob", marker = "extra == 'azure'", specifier = ">=12.23,<13" },
+    { name = "botocore", marker = "extra == 'dev'", specifier = ">=1.43.116,<2" },
     { name = "google-cloud-storage", marker = "extra == 'gcs'", specifier = ">=3,<4" },
     { name = "pyright", marker = "extra == 'dev'", specifier = ">=1.1" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8" },
