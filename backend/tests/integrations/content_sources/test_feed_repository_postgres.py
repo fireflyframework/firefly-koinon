@@ -243,6 +243,53 @@ async def test_google_start_precedes_walk_and_lost_epoch_never_advances_old_curs
         await repo.close_cycle(completed)
 
 
+async def test_root_invalidation_waits_for_reconciled_membership_in_its_accepted_scope(feed):
+    from dataclasses import replace
+
+    from pyfly.kernel import ConflictException
+    from sqlalchemy import update
+
+    from koinon.integrations.content_sources.feed_repository import FeedRepository
+    from koinon.integrations.content_sources.mapping_entities import SourceObject
+    from koinon.integrations.content_sources.sync_entities import SourceFolderBinding
+
+    sessions, scope = feed
+    async with sessions.begin() as db:
+        repo = FeedRepository(db)
+        db.add(
+            SourceFolderBinding(
+                tenant_id=scope.tenant_id,
+                mapping_id=scope.mapping_id,
+                remote_folder_id="subfolder",
+                remote_parent_id=scope.root_id,
+                local_folder_id="folder",
+                local_parent_id="project",
+                ancestry_json=[scope.root_id],
+            )
+        )
+        initial = await repo.snapshot(scope)
+        await repo.append(initial, page([(scope.root_id, "deleted"), ("subfolder", "deleted")]), "first-run")
+        old = await repo.snapshot(scope)
+        recovered = await repo.recovery(old)
+        await repo.append(recovered, page([], terminal=True), "first-run")
+        completed = await repo.snapshot(scope)
+        with pytest.raises(ConflictException):
+            await repo.reconcile_previous_epoch(
+                replace(completed, scope=replace(scope, root_id="subfolder")), 1
+            )
+        assert (await repo.reconcile_previous_epoch(completed, 1)).settled == 0
+        assert await repo.blocked(scope, "child", (scope.root_id,), reading=True)
+
+        await db.execute(
+            update(SourceObject).where(SourceObject.id == "origin").values(last_complete_scan_generation=1)
+        )
+        assert (await repo.reconcile_previous_epoch(completed, 1)).settled == 1
+        assert not await repo.blocked(scope, "child", (scope.root_id,), reading=True)
+        assert await repo.blocked(scope, "child", ("subfolder",), reading=True)
+        with pytest.raises(ConflictException):
+            await repo.close_cycle(completed)
+
+
 async def test_competing_checkpoint_writers_cannot_both_advance(feed, source_database):
     from asyncio import create_task
     from dataclasses import replace

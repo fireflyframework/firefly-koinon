@@ -669,10 +669,34 @@ class FeedRepository:
                     )
                 )
             )
+        # The selected root has no inventory row of its own. Its fence covers the entire mapping.
+        roots = {
+            row
+            for row in bounded
+            if row.object_id is None and row.affects_descendants and row.item_id == expected.scope.root_id
+        }
+        if roots:
+            stale_member = await self.session.scalar(
+                select(SourceObject.id)
+                .where(
+                    *_key(SourceObject, expected.scope),
+                    SourceObject.state.in_(("pending", "imported", "failed")),
+                    or_(
+                        SourceObject.last_complete_scan_generation.is_(None),
+                        SourceObject.last_complete_scan_generation < baseline_generation,
+                        SourceObject.last_complete_scan_generation > baseline_generation,
+                    ),
+                )
+                .limit(1)
+            )
+            if stale_member is not None:
+                roots.clear()
         obsolete = [
             row
             for row in bounded
-            if (row.object_id is None and not row.affects_descendants) or row.object_id in reconciled
+            if (row.object_id is None and not row.affects_descendants)
+            or row.object_id in reconciled
+            or row in roots
         ]
         if obsolete:
             usage = await self._usage(expected.scope)
