@@ -22,6 +22,15 @@ export interface SourceCapabilities {
     calendar_timezones: 'iana';
     max_calendar_weekdays: 7;
   };
+  validation_limits: {
+    max_scan_items: number;
+    max_active_per_owner: number;
+    max_active_per_tenant: number;
+    max_records_per_tenant: number;
+    max_retained_bytes_per_tenant: number;
+    max_lifetime_seconds: number;
+    lifetime_limited_by_session: true;
+  };
 }
 export interface SourceConnection extends Omit<
   SourceConnectionOutput,

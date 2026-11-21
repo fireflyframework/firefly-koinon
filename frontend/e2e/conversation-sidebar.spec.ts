@@ -297,6 +297,7 @@ test('grouped sidebar uses real pages and lazy folders without replacing the act
 }) => {
   const api = await groupedFixture(page);
   const sidebar = await openSidebar(page);
+  await expect(sidebar.getByRole('region', { name: 'Your conversations' })).toBeVisible();
   await expect(sidebar.locator('.thread-name')).toHaveCount(8);
   const title = await page.locator('.conversation-title').textContent();
   await sidebar.getByRole('button', { name: 'More conversations', exact: true }).click();

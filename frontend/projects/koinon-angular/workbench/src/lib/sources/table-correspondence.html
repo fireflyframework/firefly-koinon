@@ -1,0 +1,127 @@
+<section aria-labelledby="table-review-heading">
+  <h3 id="table-review-heading" tabindex="-1">{{ 'Review table changes' | ffkText }}</h3>
+  <p>
+    {{
+      'Choose which existing table each incoming table replaces, or add it as a new table. Existing tables keep their identity when retained.'
+        | ffkText
+    }}
+  </p>
+  @if (!identifiable()) {
+    <p role="alert">
+      {{
+        'Some tables cannot be distinguished safely. Ask your administrator to check the table details before continuing.'
+          | ffkText
+      }}
+    </p>
+  }
+  <fieldset [disabled]="busy() || accepted()">
+    <legend>{{ 'Incoming tables' | ffkText }}</legend>
+    @for (member of preview().new_members; track member.locator; let index = $index) {
+      <div class="table-pair">
+        <div>
+          <strong>{{ member.name }}</strong>
+          @if (location(member.locator); as place) {
+            <small>{{ place.kind | ffkText }}{{ place.name ? ': ' + place.name : '' }}</small>
+            @if (place.header) {
+              <small
+                >{{ 'Header row' | ffkText }}: {{ place.header }} ·
+                {{ 'Data starts at row' | ffkText }}: {{ place.start }}</small
+              >
+            }
+          } @else {
+            <small>{{ 'Table details unavailable' | ffkText }}</small>
+          }
+        </div>
+        <label [for]="'table-choice-' + index"
+          >{{ 'Use existing table or add new' | ffkText }}
+          <select
+            [id]="'table-choice-' + index"
+            [attr.aria-label]="('Use existing table or add new' | ffkText) + ': ' + member.name"
+            [value]="choices()[member.locator] || ''"
+            (change)="choose(member.locator, $any($event.target).value)"
+          >
+            <option value="">{{ 'Choose a table' | ffkText }}</option>
+            <option value="new">{{ 'Add as a new table' | ffkText }}</option>
+            @for (previous of preview().previous_members; track previous.table_id) {
+              <option
+                [value]="previous.table_id"
+                [disabled]="
+                  choices()[member.locator] !== previous.table_id && !unmatched().includes(previous)
+                "
+              >
+                {{ previous.name }}
+                @if (location(previous.locator); as place) {
+                  · {{ place.kind | ffkText }}{{ place.name ? ': ' + place.name : '' }}
+                  @if (place.header) {
+                    · {{ 'Header row' | ffkText }} {{ place.header }} ·
+                    {{ 'Data starts at row' | ffkText }} {{ place.start }}
+                  }
+                }
+              </option>
+            }
+          </select>
+          @if (selectedPrevious(member.locator); as selected) {
+            <small>{{ selected.name }}</small>
+            @if (location(selected.locator); as place) {
+              <small
+                >{{ place.kind | ffkText }}{{ place.name ? ': ' + place.name : '' }}
+                @if (place.header) {
+                  · {{ 'Header row' | ffkText }} {{ place.header }} ·
+                  {{ 'Data starts at row' | ffkText }} {{ place.start }}
+                }
+              </small>
+            }
+          }
+        </label>
+      </div>
+    }
+    @if (unmatched().length) {
+      <h4>{{ 'Tables to retire' | ffkText }}</h4>
+      <p>
+        {{
+          'Confirm each table to remove from this imported dataset. Original files stay unchanged.'
+            | ffkText
+        }}
+      </p>
+      @for (member of unmatched(); track member.table_id) {
+        <label class="choice"
+          ><input
+            type="checkbox"
+            [checked]="removed().includes(member.table_id)"
+            (change)="retire(member.table_id, $any($event.target).checked)"
+          /><span
+            >{{ 'Remove table' | ffkText }}: {{ member.name }}
+            @if (location(member.locator); as place) {
+              <small
+                >{{ place.kind | ffkText }}{{ place.name ? ': ' + place.name : '' }}
+                @if (place.header) {
+                  · {{ 'Header row' | ffkText }} {{ place.header }} ·
+                  {{ 'Data starts at row' | ffkText }} {{ place.start }}
+                }
+              </small>
+            }
+          </span></label
+        >
+      }
+    }
+  </fieldset>
+  <p role="status">
+    {{ 'Tables retained' | ffkText }}: {{ retainedCount() }} · {{ 'Tables added' | ffkText }}:
+    {{ addedCount() }} · {{ 'Tables removed' | ffkText }}: {{ removed().length }}
+  </p>
+  @if (!accepted()) {
+    <p>
+      {{
+        'Continue checks this file again. You will review and approve the folder rules before any table is replaced.'
+          | ffkText
+      }}
+    </p>
+    <div class="actions">
+      <button class="primary" type="button" [disabled]="!resolution() || busy()" (click)="submit()">
+        {{ 'Continue to policy review' | ffkText }}</button
+      ><button type="button" [disabled]="busy()" (click)="reviewCancelled.emit()">
+        {{ 'Cancel table review' | ffkText }}
+      </button>
+    </div>
+  }
+</section>

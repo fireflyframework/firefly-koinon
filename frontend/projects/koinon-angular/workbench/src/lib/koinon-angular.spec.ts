@@ -300,6 +300,50 @@ it('keeps a controlled account section until the host acknowledges navigation', 
   expect(fixture.componentInstance.accountScreen()).toBe(null);
 });
 
+it.each([false, true])('returns from Connected sources through the controlled host without starting synchronization; session lost=%s', async (sessionLost) => {
+  const writes: string[] = [];
+  const fixture = await mount(async (method, path) => {
+    if (method !== 'GET' && path.includes('/content-sources/')) writes.push(path);
+    if (path === '/context') return { subject: 'reader', tenants: [{ id: 'tenant-one', name: 'Team', roles: ['viewer'], permissions: ['catalog:read'] }], memberships: [], workspaces: [workspace] };
+    if (path.endsWith('/content-sources/capabilities')) return { accounts_available: true, synchronization_available: true, inbound_only: true, providers: [], modes: ['document'], formats: [], schedule: { min_interval_seconds: 900, max_interval_seconds: 604800 } };
+    return { items: [], next_cursor: null };
+  });
+  fixture.componentRef.setInput('accountSection', null);
+  fixture.componentRef.setInput('view', 'synchronization');
+  await fixture.whenStable();
+  const sections: (string | null)[] = [], views: string[] = [];
+  fixture.componentInstance.accountSectionChange.subscribe((value) => sections.push(value));
+  fixture.componentInstance.viewChange.subscribe((value) => views.push(value));
+  const root = fixture.nativeElement.shadowRoot as ShadowRoot;
+  [...root.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.trim() === 'Connected sources')!.click();
+  await fixture.whenStable();
+  expect(sections).toEqual(['connected-sources']);
+  expect(fixture.componentInstance.accountScreen()).toBeNull();
+  fixture.componentRef.setInput('accountSection', 'connected-sources');
+  await fixture.whenStable();
+  const back = [...root.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.trim() === 'Return to synchronization');
+  expect(back).toBeDefined();
+  if (sessionLost) {
+    fixture.componentInstance.f.authRequired.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.synchronizationDraft()).toBeNull();
+    expect(fixture.componentInstance.synchronizationReturn()).toBeNull();
+    expect(writes).toEqual([]);
+    return;
+  }
+  back!.click();
+  await fixture.whenStable();
+  expect(sections).toEqual(['connected-sources', null]);
+  expect(views).toEqual(['synchronization']);
+  expect(fixture.componentInstance.accountScreen()).toBe('connected-sources');
+  fixture.componentRef.setInput('accountSection', null);
+  await fixture.whenStable();
+  expect(fixture.componentInstance.accountScreen()).toBeNull();
+  expect(fixture.componentInstance.synchronizationDraft()).toBeNull();
+  expect(writes).toEqual([]);
+});
+
 it('requests Library and account dismissal when changing organizations from a personal screen', async () => {
   const fixture = await mount(async (_method, path) =>
     path === '/context'

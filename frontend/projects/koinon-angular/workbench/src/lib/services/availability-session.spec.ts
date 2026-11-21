@@ -190,14 +190,18 @@ describe('bounded current-actor availability', () => {
   });
 });
 
-it('uses local-only availability and immediately hides observations when reader choice changes',async()=>{
+it('uses local-only availability and immediately hides observations when reader choice changes', async () => {
   vi.useFakeTimers();
-  const request=vi.fn(async(_method:string,_path:string,_options:RequestOptions)=>({observed_at:'now',items:{one:value}}));
-  const {state,scope}=fixture({request} as unknown as KoinonTransport);
-  scope.readerSources.set([]);state.sync();const stop=state.watch('one');
+  const request = vi.fn<
+    (method: string, path: string, options: RequestOptions) => Promise<unknown>
+  >().mockResolvedValue({ observed_at: 'now', items: { one: value } });
+  const { state, scope } = fixture({ request } as unknown as KoinonTransport);
+  scope.readerSources.set([]);
+  state.sync();
+  const stop = state.watch('one');
   await vi.advanceTimersByTimeAsync(0);
   expect(state.get('one')).toBeDefined();
-  expect(request.mock.calls[0][2].body).toMatchObject({reader_source_connections:[]});
+  expect(request.mock.calls[0][2].body).toMatchObject({ reader_source_connections: [] });
   scope.readerSources.set(null);
   expect(state.get('one')).toBeUndefined();
   stop();

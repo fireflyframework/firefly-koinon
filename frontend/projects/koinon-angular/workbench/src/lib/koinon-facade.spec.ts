@@ -70,6 +70,24 @@ describe('scoped knowledge facade', () => {
     await facade.bootstrap();
     expect(facade.entries().map((x) => x.id)).toEqual(['workspace-one']);
   });
+  it('keeps creation feedback through its own refresh and clears it on the next browse', async () => {
+    const created = entry('new-workspace');
+    let saved = false;
+    const facade = setup(async (method, path) => {
+      if (path === '/context') return context;
+      if (method === 'POST' && path.endsWith('/catalog')) {
+        saved = true;
+        return created;
+      }
+      return { items: saved ? [created] : [], total: null, next_cursor: null };
+    });
+    await facade.bootstrap();
+    expect(await facade.create({ kind: 'workspace', name: 'New workspace' })).toBe(true);
+    expect(facade.selected()?.id).toBe(created.id);
+    expect(facade.notice()).toBe('Created');
+    await facade.refresh();
+    expect(facade.notice()).toBe('');
+  });
   it('reports denied creation without fabricating a saved item', async () => {
     const facade = setup(async (method, path) => {
       if (path === '/context') return context;

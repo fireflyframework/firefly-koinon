@@ -134,7 +134,9 @@ test('provider API choice and explicit key removal use the native request contra
   await page.getByRole('checkbox', { name: 'Remove the current API key', exact: true }).check();
   await expect(page.getByLabel('API key', { exact: true })).toBeDisabled();
   await page.getByRole('button', { name: 'Save provider', exact: true }).click();
-  expect(service.writes[0].body).toMatchObject({ api: 'responses', secret: null });
+  await expect
+    .poll(() => service.writes.filter((write) => write.path.endsWith('/providers/provider-one')))
+    .toEqual([expect.objectContaining({ body: expect.objectContaining({ api: 'responses', secret: null }) })]);
   await expect(page.getByText('Ready', { exact: true })).toHaveCount(0);
 });
 test('schema-backed options reject invalid input and retain false before an unverified agent trial', async ({

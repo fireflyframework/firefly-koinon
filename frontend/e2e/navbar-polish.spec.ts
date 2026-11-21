@@ -3,7 +3,7 @@
 import { test, expect } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { context, mockService } from './fixtures';
+import { accountMenuNames, context, mockService } from './fixtures';
 const longOrganization = 'International research and knowledge operations — Europe & Americas';
 for (const width of [1440, 390])
   test.describe(`navbar composition ${width}`, () => {
@@ -70,7 +70,7 @@ for (const width of [1440, 390])
         'page',
       );
       if (width === 390) await page.keyboard.press('Escape');
-      await page.getByRole('button', {name:'Account menu',exact:true}).click();
+      await page.getByRole('button', { name: accountMenuNames.en }).click();
       const account = page.getByRole('menu',{name:'Account menu',exact:true});
       const accountIcon = (await account.getByRole('menuitem',{name:'Your account',exact:true}).locator('ffk-icon').boundingBox())!;
       for (const label of ['Activity','Settings']) {

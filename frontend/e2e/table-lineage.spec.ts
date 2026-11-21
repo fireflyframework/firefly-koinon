@@ -385,7 +385,6 @@ test('Spanish first-open coordinates retain deferred format translations', async
   await page.goto('/library');
   for (const name of ['Research operations', 'Operations intelligence', 'Reference library'])
     await page.getByRole('button', { name, exact: true }).click();
-  if(mode)await chooseReaderMode(page,mode);
   await page.getByRole('button', { name: 'Quarterly service activity', exact: true }).click();
   await page.getByRole('button', { name: 'Historial y trazabilidad, service_activity', exact: true }).click();
   const panel = page.getByRole('dialog', { name: 'Historial y trazabilidad' });

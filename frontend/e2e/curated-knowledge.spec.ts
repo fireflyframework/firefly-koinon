@@ -4,7 +4,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import type { KnowledgeIntent, KnowledgeIntentInput } from '@fireflyframework/koinon-sdk';
-import { mockService, context, fixtures } from './fixtures';
+import { accountMenuNames, mockService, context, fixtures } from './fixtures';
 const stamp = '2026-10-31T00:00:00Z', hash = 'a'.repeat(64);
 const answer = 'The renewal threshold is 47. A service owner reviews every renewal.';
 async function controlled(page: Page, mode: 'saved' | 'pending' | 'conflict' | 'denied' = 'saved', scoped = false) {
@@ -60,7 +60,7 @@ async function controlled(page: Page, mode: 'saved' | 'pending' | 'conflict' | '
 }
 async function openReview(page: Page) {
   await page.goto('/library');
-  await expect(page.getByRole('button', { name: 'Account menu', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: accountMenuNames.en })).toBeVisible();
   const menu = page.getByRole('button', { name: 'Open navigation', exact: true });
   if (await menu.isVisible()) await menu.click();
   await page.getByRole('button', { name: 'Chat', exact: true }).click();

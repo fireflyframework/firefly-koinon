@@ -73,7 +73,7 @@ async function setup(handler: KoinonTransport['request']) {
   facade.tenantId.set('tenant');
   facade.entries.set([folder, destination]);
   const fixture = TestBed.createComponent(KoinonMoveFolder);
-  fixture.componentRef.setInput('source', folder);
+  fixture.componentRef.setInput('sourceId', folder.id);
   fixture.detectChanges();
   await fixture.whenStable();
   return { fixture, facade };

@@ -73,7 +73,7 @@
     (searchSubmitted)="submitSearch()"
   />
 </div>
-<div class="sidebar-scroll" [attr.aria-label]="'Your conversations' | ffkText">
+<div class="sidebar-scroll" role="region" [attr.aria-label]="'Your conversations' | ffkText">
   @if (!s.canUse()) {
     <p class="empty">{{ 'Choose an authorized space to use conversations.' | ffkText }}</p>
   } @else if (s.searchView()) {

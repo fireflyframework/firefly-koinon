@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { KoinonTextPipe, registerKoinonSpanish } from '@fireflyframework/koinon-angular/workbench/core';
 import { PANEL_SPANISH } from '../foundations/panel-spanish.generated';
-import { KoinonIcon } from '@fireflyframework/koinon-angular/workbench/core';
+import { KoinonIcon, KoinonButton } from '@fireflyframework/koinon-angular/workbench/core';
 import { KoinonAccountPanel } from './account-panel';
 import { KoinonConnectedSources } from '@fireflyframework/koinon-angular/workbench/sources';
 import {NgComponentOutlet} from '@angular/common';
@@ -26,7 +26,7 @@ registerKoinonSpanish(PANEL_SPANISH);
 registerKoinonSpanish({'Connected sources':'Fuentes conectadas','Notification preferences':'Preferencias de notificaciones'});
 @Component({
   selector: 'ffk-account-page',
-  imports: [KoinonConnectedSources,NgComponentOutlet,KoinonTextPipe, KoinonIcon, KoinonAccountPanel],
+  imports: [KoinonConnectedSources,NgComponentOutlet,KoinonTextPipe, KoinonIcon, KoinonButton, KoinonAccountPanel],
   templateUrl: './account-page.html',
   styleUrl: './account-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -40,6 +40,8 @@ export class KoinonAccountPage implements OnChanges {
   readonly communicationActions={modeChanged:(mode:'notifications'|'notification-preferences')=>this.sectionChange.emit(mode),signOut:()=>this.signOutRequested.emit(),target:(target:NotificationTarget)=>this.openNotificationTarget(target)};
   async loadCommunications(){if(this.communications())return;if(!this.communicationsLoader){this.communicationsError.set('Notifications are not enabled in this application.');return;}try{this.communications.set(await this.communicationsLoader('center'));}catch{this.communicationsError.set('Notifications could not be opened. Refresh this page and try again.');}}
   @Input() section: AccountSection = 'profile';
+  @Input() synchronizationReturn: string | null = null;
+  @Output() synchronizationRequested = new EventEmitter<void>();
   @Output() sectionChange = new EventEmitter<AccountSection>();
   @Output() signOutRequested = new EventEmitter<void>();
   private readonly facade=inject(KoinonFacade);

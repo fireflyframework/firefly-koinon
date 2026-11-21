@@ -3,6 +3,7 @@
 import { statusTone } from '@fireflyframework/koinon-angular/workbench/core';
 import { registerKoinonSpanish } from '@fireflyframework/koinon-angular/workbench/core';
 import { CHAT_SPANISH } from './chat-spanish';
+import { CHAT_FEATURE_SPANISH } from './chat-spanish.generated';
 import { KoinonTextPipe, KoinonDatePipe, KoinonI18n } from '@fireflyframework/koinon-angular/workbench/core';
 import { A11yModule } from '@angular/cdk/a11y';
 import {
@@ -41,7 +42,7 @@ import { KoinonKnowledgeReview } from '../artifacts/knowledge-review';
 import { canCurateKnowledge } from '../services/knowledge-permissions';
 import type { ConversationSelection, ExportSelection } from '../services/artifact-selections';
 
-registerKoinonSpanish(CHAT_SPANISH);
+registerKoinonSpanish({ ...CHAT_FEATURE_SPANISH, ...CHAT_SPANISH });
 
 @Component({
   selector: 'ffk-chat-page',

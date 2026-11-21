@@ -1,12 +1,16 @@
 // Copyright 2026 Firefly Software Foundation SPDX-License-Identifier: Apache-2.0
 import { DOCUMENT } from '@angular/common';
+import { KoinonTableCorrespondence } from './table-correspondence';
+import type { FolderRunItem, ReplacementResolutionInput } from '@fireflyframework/koinon-sdk';
 import { A11yModule } from '@angular/cdk/a11y';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   EventEmitter,
   Injector,
+  Input,
   Output,
   PendingTasks,
   afterNextRender,
@@ -32,12 +36,48 @@ import { KoinonSourceAccounts } from './source-accounts';
 import { KoinonSourceMappings } from './source-mappings';
 import { KoinonSourceBrowser, type SourceSelection } from './source-browser';
 import { SOURCE_SPANISH } from './source-spanish';
-import type { Destination, MappingPolicy, SourceSchedule } from './mapping-contracts';
+import { providerName } from './source-presentation';
+import type { SourceConnection } from './source-contracts';
+import type {
+  Destination,
+  MappingPolicy,
+  MappingPresentation,
+  SourceMapping,
+  SourceSchedule,
+} from './mapping-contracts';
+import { policyFormats } from './mapping-contracts';
 registerKoinonSpanish(SOURCE_SPANISH);
 type Screen = 'list' | 'detail' | 'content' | 'structure' | 'updates' | 'review';
+interface SynchronizationDraft {
+  authority: string;
+  screen: Screen;
+  mappingId: string | null;
+  selection: { driveId: string; rootId: string; excludedIds: string[] } | null;
+  inputs: {
+    connectionId: string;
+    destination: Destination | null;
+    mode: 'document' | 'dataset';
+    hierarchy: 'preserve' | 'flatten';
+    recursive: boolean;
+    formats: string[];
+    removal: 'retire' | 'pause_for_review';
+    scheduleKind: 'manual' | 'interval' | 'daily' | 'weekly';
+    intervalMinutes: number;
+    timezone: string;
+    localTime: string;
+    weekdays: number[];
+  };
+}
 @Component({
   selector: 'ffk-synchronization-page',
-  imports: [A11yModule, KoinonTextPipe, KoinonDatePipe, KoinonFolderTree, KoinonSourceBrowser],
+  imports: [
+    KoinonTableCorrespondence,
+    A11yModule,
+    KoinonTextPipe,
+    KoinonDatePipe,
+    KoinonFolderTree,
+    KoinonSourceBrowser,
+  ],
   providers: [KoinonSourceAccounts, KoinonSourceMappings],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './synchronization-page.html',
@@ -52,11 +92,23 @@ export class KoinonSynchronizationPage {
   private readonly tasks = inject(PendingTasks);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly document = inject(DOCUMENT);
+  private readonly visible = signal(this.document.visibilityState === 'visible');
   @Output() libraryRequested = new EventEmitter<void>();
+  @Input() returnDraft: SynchronizationDraft | null = null;
   @Output() accountsRequested = new EventEmitter<void>();
+  @Output() setupAccountsRequested = new EventEmitter<SynchronizationDraft>();
+  @Output() returnDraftConsumed = new EventEmitter<void>();
+  private restoredDraft: SynchronizationDraft | null = null;
+  private readonly pendingSelection = signal<SynchronizationDraft['selection']>(null);
+  readonly sourceRecheck = signal(false);
   readonly summaryOpen =
     inject(DOCUMENT).defaultView?.matchMedia?.('(min-width: 761px)').matches ?? true;
   readonly screen = signal<Screen>('list');
+  readonly editingId = signal<string | null>(null);
+  readonly retainedPolicy = signal<MappingPolicy | null>(null);
+  readonly legacyFile = signal(false);
+  readonly retainedPresentation = signal<MappingPresentation | null>(null);
   readonly source = signal<SourceSelection | null>(null);
   readonly connectionId = signal('');
   readonly mode = signal<'document' | 'dataset'>('document');
@@ -77,14 +129,35 @@ export class KoinonSynchronizationPage {
   readonly createdFolder = signal<CatalogEntry | null>(null);
   folderName = '';
   private confirmationTrigger?: HTMLElement;
+  private tableReviewTrigger?: HTMLElement;
   readonly confirmation = signal<'pause' | 'retire' | 'abandon' | 'cancel' | null>(null);
   readonly account = computed(
     () => this.accounts.page().items.find((row) => row.id === this.connectionId()) ?? null,
   );
-  readonly availableFormats = computed(
-    () =>
-      this.accounts.capabilities()?.formats.filter((format) => format.mode === this.mode()) ?? [],
+  accountLabel(account: SourceConnection) {
+    const identity = account.display_address_verified ? account.display_address : null;
+    return [providerName(account.provider), account.display_name, identity]
+      .filter(Boolean)
+      .join(' · ');
+  }
+  readonly policyFormats = policyFormats;
+  readonly legacy = computed(() => this.retainedPolicy()?.schema_version === 1);
+  readonly availableFormats = computed(() =>
+    this.legacy()
+      ? (this.accounts.capabilities()?.formats.filter((format) => format.mode === this.mode()) ??
+        [])
+      : (this.state.capabilities()?.folder_processing?.routes.map((route) => ({
+          extension: route.format,
+          mode: route.mode,
+        })) ?? []),
   );
+  processingLabel(policy?: MappingPolicy | null) {
+    return policy?.schema_version === 1
+      ? policy.mode === 'document'
+        ? 'Legacy document synchronization'
+        : 'Legacy table synchronization'
+      : 'Automatic processing by file type';
+  }
   readonly steps = [
     { screen: 'content', label: 'Content' },
     { screen: 'structure', label: 'Structure' },
@@ -106,6 +179,32 @@ export class KoinonSynchronizationPage {
   private loadedIdentity = '';
   private loadedContext: ReturnType<KoinonFacade['context']> = null;
   constructor() {
+    const visibilityChanged = () => this.visible.set(this.document.visibilityState === 'visible');
+    this.document.addEventListener('visibilitychange', visibilityChanged);
+    inject(DestroyRef).onDestroy(() =>
+      this.document.removeEventListener('visibilitychange', visibilityChanged),
+    );
+    effect((onCleanup) => {
+      const run = this.state.run();
+      if (
+        !this.visible() ||
+        !this.authorized() ||
+        this.screen() !== 'detail' ||
+        this.state.uncertain() ||
+        !run ||
+        !['queued', 'running', 'reconciling'].includes(run.status)
+      )
+        return;
+      const controller = new AbortController();
+      // The state enforces the retry deadline; short ticks never overflow a long Retry-After.
+      const timer = setInterval(() => {
+        void this.state.refreshRun(controller.signal);
+      }, 15000);
+      onCleanup(() => {
+        clearInterval(timer);
+        controller.abort();
+      });
+    });
     effect(() => {
       this.state.identity();
       this.f.context();
@@ -124,19 +223,56 @@ export class KoinonSynchronizationPage {
       }
     });
   }
+  tableChangeCount(resolution: ReplacementResolutionInput, kind: 'retain' | 'add') {
+    return resolution.replacements.filter((member) =>
+      kind === 'retain' ? member.previous_table_id !== null : member.previous_table_id === null,
+    ).length;
+  }
+  reviewTables(item: FolderRunItem, event: Event) {
+    this.tableReviewTrigger = event.currentTarget as HTMLElement;
+    this.tasks.run(async () => {
+      if (await this.state.reviewTables(item))
+        afterNextRender(
+          () =>
+            this.host.nativeElement.querySelector<HTMLElement>('#table-review-heading')?.focus(),
+          { injector: this.injector },
+        );
+    });
+  }
+  reviewReplacement(resolution: ReplacementResolutionInput) {
+    this.tasks.run(async () => {
+      if (await this.state.reviewReplacement(resolution)) {
+        this.editingId.set(this.state.detail()?.id ?? null);
+        this.show('review');
+      }
+    });
+  }
+  cancelTableReview() {
+    this.state.clearReplacement();
+    afterNextRender(() => this.tableReviewTrigger?.focus(), { injector: this.injector });
+  }
+  returnToTables() {
+    this.state.invalidateReview();
+    this.state.clearReplacement();
+    this.show('detail');
+  }
   reload() {
     this.tasks.run(async () => {
-      await Promise.all([this.accounts.load(), this.accounts.loadCapabilities()]);
+      await Promise.all([
+        this.accounts.load(),
+        this.accounts.loadCapabilities(),
+        this.state.loadCapabilities(),
+      ]);
       if (this.accounts.capabilities()?.synchronization_available) {
         await this.state.load();
-        await this.state.restoreRecovery();
+        const restoredMapping = await this.state.restoreRecovery();
         const policy = this.state.preparedPolicy();
         if (policy) {
           this.connectionId.set(policy.connection_id);
-          this.mode.set(policy.mode);
+          if (policy.schema_version === 1) this.mode.set(policy.mode);
           this.hierarchy.set(policy.hierarchy);
           this.recursive.set(policy.recursive);
-          this.formats.set([...policy.formats]);
+          this.formats.set([...policyFormats(policy)]);
           this.removal.set(policy.removal_policy);
           this.destination.set(policy.destination);
           this.scheduleKind.set(
@@ -157,6 +293,7 @@ export class KoinonSynchronizationPage {
         if (this.state.preparation() || this.state.preparationUncertain() || this.state.review())
           this.show('review');
         else if (this.state.detail()) this.show('detail');
+        await this.restoreReturnDraft(restoredMapping);
       }
     });
   }
@@ -164,6 +301,12 @@ export class KoinonSynchronizationPage {
     this.draftIdentity.set(this.state.identity());
     this.draftContext.set(this.f.context());
     this.source.set(null);
+    this.pendingSelection.set(null);
+    this.sourceRecheck.set(false);
+    this.editingId.set(null);
+    this.retainedPolicy.set(null);
+    this.legacyFile.set(false);
+    this.retainedPresentation.set(null);
     this.connectionId.set('');
     this.destination.set(null);
     this.destinationName.set('');
@@ -183,13 +326,13 @@ export class KoinonSynchronizationPage {
   begin() {
     if (
       !this.accounts.capabilities()?.synchronization_available ||
+      !this.state.canReviewFolder() ||
       this.state.loading() ||
       this.state.uncertain()
     )
       return;
     this.state.close();
     this.resetDraft();
-    this.mode.set(this.accounts.capabilities()?.modes[0] ?? 'document');
     this.formats.set(this.availableFormats().map((item) => item.extension));
     this.show('content');
   }
@@ -201,13 +344,20 @@ export class KoinonSynchronizationPage {
     });
   }
   chooseAccount(id: string) {
+    if (this.editingId()) return;
     this.connectionId.set(id);
     this.source.set(null);
+    this.retainedPolicy.set(null);
+    this.retainedPresentation.set(null);
     this.changed();
   }
   chooseSource(value: SourceSelection | null) {
+    if (value && value.root.kind !== 'folder') return;
     this.source.set(value);
-    if (value?.root.kind === 'file') this.recursive.set(false);
+    if (value) {
+      this.pendingSelection.set(null);
+      this.sourceRecheck.set(false);
+    }
     this.changed();
   }
   changed() {
@@ -215,6 +365,7 @@ export class KoinonSynchronizationPage {
     this.validation.set('');
   }
   setMode(mode: 'document' | 'dataset') {
+    if (this.editingId()) return;
     this.mode.set(mode);
     this.formats.set(this.availableFormats().map((item) => item.extension));
     this.changed();
@@ -234,7 +385,7 @@ export class KoinonSynchronizationPage {
   next() {
     if (this.screen() === 'content') {
       if (
-        !this.source() ||
+        (!this.source() && !this.retainedPolicy()) ||
         !this.account() ||
         this.account()?.status !== 'connected' ||
         !this.formats().length
@@ -252,8 +403,16 @@ export class KoinonSynchronizationPage {
     }
   }
   back() {
+    if (
+      this.screen() === 'review' &&
+      this.state.review()?.normalized_policy.replacement_resolutions?.length
+    ) {
+      this.returnToTables();
+      return;
+    }
     const index = this.stepNumber();
     if (index > 1) this.show(this.steps[index - 2].screen);
+    else if (this.editingId()) this.cancelEdit();
     else this.show('list');
   }
   private invalid(message: string) {
@@ -303,22 +462,41 @@ export class KoinonSynchronizationPage {
   }
   private policy(): MappingPolicy | null {
     const source = this.source(),
+      retained = this.retainedPolicy(),
       destination = this.destination(),
       schedule = this.schedule();
-    if (!source || !destination || !schedule || !this.authorized()) return null;
-    return {
+    if ((!source && !retained) || !destination || !schedule || !this.authorized()) return null;
+    const selection = {
       connection_id: this.connectionId(),
-      drive_id: source.driveId,
-      root_id: source.root.item_id,
+      drive_id: source?.driveId ?? retained!.drive_id,
+      root_id: source?.root.item_id ?? retained!.root_id,
       destination,
-      recursive: source.root.kind === 'file' ? false : this.recursive(),
-      schema_version: 1,
-      mode: this.mode(),
+      recursive: this.legacyFile() ? false : this.recursive(),
       hierarchy: this.hierarchy(),
-      excluded_ids: source.root.kind === 'file' ? [] : source.excluded.map((item) => item.item_id),
-      formats: this.formats(),
+      excluded_ids: source
+        ? source.root.kind === 'file'
+          ? []
+          : source.excluded.map((item) => item.item_id)
+        : [...retained!.excluded_ids],
       schedule,
       removal_policy: this.removal(),
+    };
+    if (retained?.schema_version === 1)
+      return { ...selection, schema_version: 1, mode: retained.mode, formats: this.formats() };
+    const routing = this.state.capabilities()?.folder_processing;
+    if (!routing || !this.state.canReviewFolder()) {
+      this.invalid('Folder synchronization is not available. Contact your administrator.');
+      return null;
+    }
+    return {
+      ...selection,
+      schema_version: 2,
+      source_kind: 'folder',
+      processing_policy: {
+        kind: 'by_file_type',
+        routing_revision: routing.routing_revision,
+        included_formats: [...this.formats()],
+      },
     };
   }
   prepareReview() {
@@ -357,6 +535,9 @@ export class KoinonSynchronizationPage {
   }
   phaseLabel(state: string) {
     const labels: Record<string, string> = {
+      reviewed: 'Awaiting approval',
+      active: 'Active',
+      paused: 'Paused',
       scanning: 'Finding selected content…',
       verifying: 'Verifying selected content…',
       checking_changes: 'Checking for changes…',
@@ -403,6 +584,31 @@ export class KoinonSynchronizationPage {
     };
     return reasons[reason ?? ''] ?? '';
   }
+  itemReason(code: string | null | undefined) {
+    const reasons: Record<string, string> = {
+      SOURCE_FORMAT_UNSUPPORTED: 'This file format is not supported.',
+      SOURCE_FORMAT_UNSELECTED: 'This file format is not included in the accepted rules.',
+      SOURCE_PARSER_UNAVAILABLE: 'Processing is not available for this file format.',
+      SOURCE_DOWNLOAD_DENIED: 'Access to this source file could not be verified.',
+      SOURCE_NAME_UNSUPPORTED: 'This file name cannot be imported.',
+      SOURCE_HIERARCHY_FLATTENED: 'The folder structure is flattened by the accepted rules.',
+      SOURCE_LOCAL_CONFLICT: 'Local changes were preserved. Review this item before replacing it.',
+      SOURCE_MEMBER_REVIEW_REQUIRED: 'Review table correspondence before replacing this dataset.',
+      SOURCE_PROCESSING_KIND_CHANGED:
+        'The file type changed. Automatic conversion is not supported.',
+      SOURCE_METADATA_PENDING: 'Waiting for processing information. Check the result again.',
+      SOURCE_PROCESSING_FAILED: 'Processing failed. Retry eligible items when available.',
+      SOURCE_NO_TABLES:
+        'No tables were recognized. Check headers and table layout; Excel needs at least two populated header cells.',
+      SOURCE_NATIVE_OUTCOME_UNRESOLVED:
+        'The previous result is still being checked. Do not start another import.',
+      SOURCE_ITEM_FAILED: 'This item could not be imported. Check its status before retrying.',
+    };
+    return (
+      reasons[code ?? ''] ??
+      (code ? 'This item needs attention. Check its status before retrying.' : '')
+    );
+  }
   approve() {
     const generation = this.state.generationVersion(),
       mappingId = this.state.reviewReceipt()?.mapping_id;
@@ -438,31 +644,180 @@ export class KoinonSynchronizationPage {
       }
     });
   }
+  openAccounts() {
+    if (!this.authorized() || this.state.loading()) return;
+    const source = this.source(),
+      retained = this.retainedPolicy();
+    this.setupAccountsRequested.emit({
+      authority: this.state.identity(),
+      screen: this.screen(),
+      mappingId: this.editingId() ?? this.state.detail()?.id ?? null,
+      selection: source
+        ? {
+            driveId: source.driveId,
+            rootId: source.root.item_id,
+            excludedIds: source.excluded.map((item) => item.item_id),
+          }
+        : retained
+          ? {
+              driveId: retained.drive_id,
+              rootId: retained.root_id,
+              excludedIds: [...retained.excluded_ids],
+            }
+          : this.pendingSelection(),
+      inputs: this.draftInputs(),
+    });
+    this.accountsRequested.emit();
+  }
+  private draftInputs(): SynchronizationDraft['inputs'] {
+    return {
+      connectionId: this.connectionId(),
+      destination: this.destination() ? { ...this.destination()! } : null,
+      mode: this.mode(),
+      hierarchy: this.hierarchy(),
+      recursive: this.recursive(),
+      formats: [...this.formats()],
+      removal: this.removal(),
+      scheduleKind: this.scheduleKind(),
+      intervalMinutes: this.intervalMinutes(),
+      timezone: this.timezone(),
+      localTime: this.localTime(),
+      weekdays: [...this.weekdays()],
+    };
+  }
+  private async restoreReturnDraft(restoredMapping?: SourceMapping | null) {
+    const draft = this.returnDraft;
+    if (
+      !draft ||
+      draft === this.restoredDraft ||
+      draft.authority !== this.state.identity() ||
+      this.f.authRequired()
+    )
+      return;
+    this.restoredDraft = draft;
+    this.returnDraftConsumed.emit();
+    if (this.state.uncertain()) return;
+    const resumeReview =
+      draft.screen === 'review' && !!(this.state.preparation() || this.state.review());
+    const inputs = resumeReview ? this.draftInputs() : draft.inputs;
+    const preparedPolicy = resumeReview ? this.state.preparedPolicy() : null;
+    const context = this.f.context();
+    this.resetDraft();
+    const current = () =>
+      draft.authority === this.state.identity() &&
+      context === this.f.context() &&
+      !this.f.authRequired();
+    if (draft.screen === 'list') {
+      this.show('list');
+      return;
+    }
+    let mapping = null;
+    if (draft.mappingId) {
+      mapping =
+        resumeReview && restoredMapping?.id === draft.mappingId
+          ? restoredMapping
+          : await this.state.open(draft.mappingId);
+      if (!current() || !mapping) return;
+      if (draft.screen === 'detail') {
+        this.show('detail');
+        await this.state.loadRuns();
+        return;
+      }
+      this.editingId.set(mapping.id);
+      this.legacyFile.set(mapping.compatibility === 'legacy_file');
+      this.retainedPolicy.set({
+        ...structuredClone(mapping.policy),
+        excluded_ids: [...(preparedPolicy?.excluded_ids ?? mapping.policy.excluded_ids)],
+      });
+      this.retainedPresentation.set(mapping.presentation);
+    }
+    if (!current()) return;
+    this.connectionId.set(mapping?.policy.connection_id ?? inputs.connectionId);
+    this.mode.set(mapping?.policy.schema_version === 1 ? mapping.policy.mode : inputs.mode);
+    this.hierarchy.set(inputs.hierarchy);
+    this.recursive.set(inputs.recursive);
+    this.formats.set([...inputs.formats]);
+    this.removal.set(inputs.removal);
+    this.scheduleKind.set(inputs.scheduleKind);
+    this.intervalMinutes.set(inputs.intervalMinutes);
+    this.timezone.set(inputs.timezone);
+    this.localTime.set(inputs.localTime);
+    this.weekdays.set([...inputs.weekdays]);
+    this.pendingSelection.set(draft.selection ? structuredClone(draft.selection) : null);
+    if (inputs.destination) {
+      try {
+        const entry = await this.clients
+          .get()
+          .catalog.read(this.f.tenantId(), inputs.destination.parent_id, {});
+        if (!current()) return;
+        if (
+          this.canSelect(entry) &&
+          entry.workspace_id === inputs.destination.workspace_id &&
+          entry.project_id === inputs.destination.project_id
+        ) {
+          this.destination.set({ ...inputs.destination });
+          this.destinationName.set(entry.name);
+        }
+      } catch (error) {
+        if (current() && error instanceof Error && 'status' in error && error.status === 401)
+          this.f.authRequired.set(true);
+        if (!current()) return;
+      }
+    }
+    if (!current()) return;
+    this.sourceRecheck.set(!mapping && !!draft.selection);
+    this.show(resumeReview ? 'review' : 'content');
+  }
   edit() {
     const current = this.state.detail();
-    if (!current) return;
+    if (!current || this.state.loading() || this.state.uncertain()) return;
+    const identity = this.state.identity(),
+      context = this.f.context();
     this.resetDraft();
-    this.connectionId.set(current.policy.connection_id);
-    this.mode.set(current.policy.mode);
-    this.hierarchy.set(current.policy.hierarchy);
-    this.recursive.set(current.policy.recursive);
-    this.formats.set([...current.policy.formats]);
-    this.removal.set(current.policy.removal_policy);
-    const schedule = current.policy.schedule;
-    this.scheduleKind.set(
-      schedule.kind === 'calendar'
-        ? schedule.weekdays.length === 7
-          ? 'daily'
-          : 'weekly'
-        : schedule.kind,
-    );
-    if (schedule.kind === 'interval') this.intervalMinutes.set(schedule.seconds / 60);
-    if (schedule.kind === 'calendar') {
-      this.timezone.set(schedule.timezone);
-      this.localTime.set(schedule.time);
-      this.weekdays.set([...schedule.weekdays]);
-    }
-    this.show('content');
+    this.tasks.run(async () => {
+      const fresh = await this.state.open(current.id);
+      if (
+        !fresh ||
+        fresh.id !== current.id ||
+        identity !== this.state.identity() ||
+        context !== this.f.context()
+      )
+        return;
+      this.editingId.set(fresh.id);
+      this.legacyFile.set(fresh.compatibility === 'legacy_file');
+      this.retainedPolicy.set(structuredClone(fresh.policy));
+      this.retainedPresentation.set(fresh.presentation);
+      this.destination.set({ ...fresh.policy.destination });
+      this.destinationName.set(
+        fresh.presentation.destination?.segments.map((segment) => segment.name).join(' / ') ?? '',
+      );
+      this.connectionId.set(fresh.policy.connection_id);
+      if (fresh.policy.schema_version === 1) this.mode.set(fresh.policy.mode);
+      this.hierarchy.set(fresh.policy.hierarchy);
+      this.recursive.set(fresh.policy.recursive);
+      this.formats.set([...policyFormats(fresh.policy)]);
+      this.removal.set(fresh.policy.removal_policy);
+      const schedule = fresh.policy.schedule;
+      this.scheduleKind.set(
+        schedule.kind === 'calendar'
+          ? schedule.weekdays.length === 7
+            ? 'daily'
+            : 'weekly'
+          : schedule.kind,
+      );
+      if (schedule.kind === 'interval') this.intervalMinutes.set(schedule.seconds / 60);
+      if (schedule.kind === 'calendar') {
+        this.timezone.set(schedule.timezone);
+        this.localTime.set(schedule.time);
+        this.weekdays.set([...schedule.weekdays]);
+      }
+      this.show('content');
+    });
+  }
+  cancelEdit() {
+    if (!this.editingId() || !this.state.leaveSetup()) return;
+    this.resetDraft();
+    this.show('detail');
   }
   confirm(action: 'pause' | 'retire' | 'abandon' | 'cancel', event: Event) {
     this.confirmationTrigger = event.currentTarget as HTMLElement;
@@ -591,5 +946,10 @@ export class KoinonSynchronizationPage {
         : schedule.weekdays.length === 7
           ? 'Daily'
           : 'Weekly';
+  }
+  scheduledTime(raw: string, schedule?: SourceSchedule) {
+    const preferences = this.i18n.preferences();
+    const zone = schedule?.kind === 'calendar' ? schedule.timezone : preferences.time_zone;
+    return `${this.i18n.date(raw, { ...preferences, time_zone: zone }, 'datetime')} (${zone})`;
   }
 }

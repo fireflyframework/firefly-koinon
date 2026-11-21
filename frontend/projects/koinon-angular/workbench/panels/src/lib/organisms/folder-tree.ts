@@ -1,8 +1,9 @@
 // Copyright 2026 Firefly Software Foundation SPDX-License-Identifier: Apache-2.0
-import {KoinonTextPipe} from '@fireflyframework/koinon-angular/workbench/core';
+import {KoinonTextPipe,registerKoinonSpanish} from '@fireflyframework/koinon-angular/workbench/core';
 import {ChangeDetectionStrategy,Component,Input,Output,EventEmitter,computed,signal,inject,Injector,afterNextRender,ViewChildren,ElementRef,QueryList,OnChanges,OnInit,PendingTasks,type SimpleChanges} from '@angular/core';
 import type {CatalogEntry,ResourceKind} from '@fireflyframework/koinon-sdk';import type {FolderPageState} from '@fireflyframework/koinon-angular/workbench/core';
 import {KoinonIcon} from '@fireflyframework/koinon-angular/workbench/core';import {isFolder,folderTrail} from '@fireflyframework/koinon-angular/workbench/core';
+registerKoinonSpanish({ Expand: 'Expandir', Collapse: 'Contraer' });
 interface TreeRow{id:string;entry:CatalogEntry|null;parentId:string;level:number;expandable:boolean;expanded:boolean;more:boolean}
 @Component({selector:'ffk-folder-tree',imports:[KoinonTextPipe,KoinonIcon],templateUrl:'./folder-tree.html',styleUrl:'./folder-tree.scss',changeDetection:ChangeDetectionStrategy.OnPush})
 export class KoinonFolderTree implements OnChanges,OnInit{

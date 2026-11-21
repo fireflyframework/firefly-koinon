@@ -211,6 +211,9 @@ async function fixture(page: Page) {
 }
 async function open(page: Page) {
   await page.goto('/library');
+  if (page.viewportSize()?.width === 390) {
+    await page.getByText('Library actions', { exact: true }).press('Enter');
+  }
   await page.getByRole('button', { name: 'Uploads', exact: true }).click();
   const panel = page.locator('ffk-library-retained-uploads-panel');
   await expect(
@@ -219,7 +222,7 @@ async function open(page: Page) {
   return panel;
 }
 async function select(panel: ReturnType<Page['locator']>) {
-  await panel.getByRole('button', { name: 'Inspect upload retained-batch', exact: true }).click();
+  await panel.getByRole('button', { name: /^Inspect upload retained-batch(?:\s|$)/ }).click();
   await expect(panel.getByRole('heading', { name: 'Upload details', exact: true })).toBeFocused();
 }
 async function capture(page: Page, name: string) {
@@ -526,9 +529,13 @@ test('Spanish recovery separates a confirmed upload from failed processing on mo
     }),
   );
   await page.goto('/library');
+  await page.getByText('Acciones de la biblioteca', { exact: true }).press('Enter');
   await page.getByRole('button', { name: 'Subidas', exact: true }).click();
   const panel = page.locator('ffk-library-retained-uploads-panel');
-  await panel.getByRole('button', { name: 'Consultar subida retained-batch', exact: true }).click();
+  const row = panel.getByRole('button', { name: /^Consultar subida retained-batch(?:\s|$)/ });
+  const cardText = (await row.innerText()).replace(/\s+/g, ' ').trim();
+  await expect(row).toHaveAccessibleName(cardText);
+  await row.press('Enter');
   await panel.getByRole('button', { name: 'Revisar recuperación', exact: true }).click();
   const recovery = panel.getByRole('region', {
     name: 'Recuperación del procesamiento',

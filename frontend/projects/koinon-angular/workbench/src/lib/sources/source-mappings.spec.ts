@@ -2,6 +2,7 @@
 import { TestBed } from '@angular/core/testing';
 import {
   KoinonClient,
+  KoinonError,
   type HttpMethod,
   type RequestOptions,
   type KoinonTransport,
@@ -37,6 +38,8 @@ const receipt: PolicyReceipt = {
 };
 const review: ReviewPage = {
   review_id: 'review',
+  normalized_policy: policy,
+  next_occurrence_at: null,
   policy_revision: 4,
   review_digest: 'digest',
   expires_at: '2099-01-01T00:00:00Z',
@@ -93,6 +96,463 @@ function setup(
   return { state: TestBed.inject(KoinonSourceMappings), f };
 }
 describe('source policy review and command authority', () => {
+  it.each(['/mappings/mapping/apply', '/runs/run/cancel', '/runs/run/retry'])(
+    'reads previous-client operation receipts for %s',
+    async (path) => {
+      const calls: (number | undefined)[] = [];
+      let operationId = '';
+      const action = path.split('/').at(-1)!;
+      const { state } = setup(async (method, _path, options) => {
+        if (method === 'POST') throw Error('Lost response');
+        calls.push(options?.apiVersion);
+        return {
+          kind: action === 'apply' ? 'policy' : 'control',
+          receipt: { ...receipt, operation_id: operationId, action },
+        };
+      });
+      await state.prepare(policy);
+      const saved = JSON.parse(sessionStorage.getItem('koinon-source-recovery')!);
+      delete saved.apiVersion;
+      operationId = saved.pending.operationId;
+      saved.pending = {
+        ...saved.pending,
+        path,
+        mappingId: 'mapping',
+        kind: action === 'apply' ? 'apply' : 'control',
+      };
+      sessionStorage.setItem('koinon-source-recovery', JSON.stringify(saved));
+      await state.restoreRecovery();
+      expect(calls).toEqual([undefined]);
+      expect(state.uncertain()).toBe(false);
+    },
+  );
+  it('does not retain a rejected processing request as an unknown operation after reload', async () => {
+    const calls: string[] = [];
+    const { state } = setup(async (method) => {
+      calls.push(method);
+      throw new KoinonError(503, 'SOURCE_PROCESSING_UNAVAILABLE', 'Unavailable');
+    });
+    await state.prepare(policy);
+    expect(state.uncertain()).toBe(false);
+    expect(state.error()).toContain('Folder synchronization is not available');
+    calls.length = 0;
+    await state.restoreRecovery();
+    expect(calls).toEqual([]);
+  });
+  it.each(['unknown-family', 'invalid-operation'])(
+    'does not query or replay an unrecognized recovery record: %s',
+    async (variant) => {
+      const calls: string[] = [];
+      const { state } = setup(async (method) => {
+        calls.push(method);
+        throw Error('Lost response');
+      });
+      await state.prepare(policy);
+      const saved = JSON.parse(sessionStorage.getItem('koinon-source-recovery')!);
+      if (variant === 'unknown-family') saved.apiVersion = 99;
+      else {
+        delete saved.apiVersion;
+        saved.pending.operationId = '../other';
+      }
+      sessionStorage.setItem('koinon-source-recovery', JSON.stringify(saved));
+      calls.length = 0;
+      await state.restoreRecovery();
+      expect(calls).toEqual([]);
+      expect(state.canApprove()).toBe(false);
+    },
+  );
+  it('keeps an unresolved previous-client operation blocked and queries only its original family', async () => {
+    const versions: (number | undefined)[] = [];
+    const { state } = setup(async (_method, _path, options) => {
+      versions.push(options?.apiVersion);
+      throw Error('Unavailable');
+    });
+    await state.prepare(policy);
+    const saved = JSON.parse(sessionStorage.getItem('koinon-source-recovery')!);
+    delete saved.apiVersion;
+    sessionStorage.setItem('koinon-source-recovery', JSON.stringify(saved));
+    versions.length = 0;
+    await state.restoreRecovery();
+    expect(state.uncertain()).toBe(true);
+    await state.approve();
+    await state.checkOperation();
+    expect(versions).toEqual([undefined, undefined]);
+  });
+  it('recovers a prior-client receipt through v1 without replaying or approving it', async () => {
+    const calls: { method: string; version: number | undefined }[] = [];
+    const { state } = setup(async (method, path, options) => {
+      calls.push({ method, version: options?.apiVersion ?? 1 });
+      if (method === 'POST') throw Error('Lost response');
+      if (path.includes('/operations/'))
+        return { kind: 'policy', receipt: { ...receipt, operation_id: operationId } };
+      return { items: [], next_cursor: null };
+    });
+    await state.prepare(policy);
+    const saved = JSON.parse(sessionStorage.getItem('koinon-source-recovery')!);
+    const operationId = saved.pending.operationId;
+    delete saved.apiVersion;
+    sessionStorage.setItem('koinon-source-recovery', JSON.stringify(saved));
+    calls.length = 0;
+    await state.restoreRecovery();
+    expect(calls).toEqual([{ method: 'GET', version: 1 }]);
+    expect(state.canApprove()).toBe(false);
+    expect(state.notice()).toContain('previous client');
+  });
+  it.each(['access_denied', 'reconnect_required', 'unavailable'])(
+    'rejects unavailable mapping presentation when opening settings: %s',
+    async (reason) => {
+      const { state } = setup(async () => ({
+        ...mapping,
+        presentation: { source_root: null, destination: null, unavailable_reason: reason },
+      }));
+      expect(await state.open('mapping')).toBeNull();
+      expect(state.detail()).toBeNull();
+      expect(state.error()).toBe('Source access could not be checked. Try again.');
+    },
+  );
+  it('suspends status reads when the server retry deadline exceeds safe arithmetic', async () => {
+    let reads = 0;
+    const { state } = setup(async (_method, path) => {
+      if (path.endsWith('/mappings/mapping')) return mapping;
+      if (path.endsWith('/runs/run')) {
+        reads++;
+        if (reads === 2)
+          throw new KoinonError(429, 'BUSY', 'busy', undefined, undefined, Number.MAX_SAFE_INTEGER);
+        return { id: 'run', mapping_id: 'mapping', status: 'running' };
+      }
+      return { items: [], next_cursor: null };
+    });
+    await state.open('mapping');
+    await state.openRun('run');
+    await state.refreshRun(new AbortController().signal);
+    const distantFuture = vi.spyOn(Date, 'now').mockReturnValue(Number.MAX_SAFE_INTEGER);
+    try {
+      await state.refreshRun(new AbortController().signal);
+    } finally {
+      distantFuture.mockRestore();
+    }
+    expect(reads).toBe(2);
+  });
+  it('honors a Retry-After longer than the browser timer range without issuing early reads', async () => {
+    let reads = 0;
+    const { state } = setup(async (_method, path) => {
+      if (path.endsWith('/mappings/mapping')) return mapping;
+      if (path.endsWith('/runs/run')) {
+        reads++;
+        if (reads === 2)
+          throw new KoinonError(429, 'BUSY', 'busy', undefined, undefined, 2147483648);
+        return { id: 'run', mapping_id: 'mapping', status: 'running' };
+      }
+      return { items: [], next_cursor: null };
+    });
+    await state.open('mapping');
+    await state.openRun('run');
+    let now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    try {
+      await state.refreshRun(new AbortController().signal);
+      expect(reads).toBe(2);
+      now += 2147483647;
+      await state.refreshRun(new AbortController().signal);
+      await state.openRun('run');
+      expect(reads).toBe(2);
+      now++;
+      await state.refreshRun(new AbortController().signal);
+      expect(reads).toBe(3);
+      expect(state.refreshError()).toBe('');
+    } finally {
+      clock.mockRestore();
+    }
+  });
+  it('clears its refresh error on success without clearing an unrelated history error', async () => {
+    let failing = false;
+    const { state } = setup(async (_method, path) => {
+      if (path.endsWith('/mappings/mapping')) return mapping;
+      if (path.endsWith('/runs')) throw new KoinonError(500, 'FAILED', 'history unavailable');
+      if (path.endsWith('/runs/run')) {
+        if (failing) throw new KoinonError(503, 'FAILED', 'status unavailable');
+        return { id: 'run', mapping_id: 'mapping', status: 'running' };
+      }
+      return { items: [], next_cursor: null };
+    });
+    await state.open('mapping');
+    await state.openRun('run');
+    await state.loadRuns();
+    const unrelated = state.error();
+    expect(unrelated).not.toBe('');
+    failing = true;
+    await state.refreshRun(new AbortController().signal);
+    expect(state.refreshError()).not.toBe('');
+    failing = false;
+    const later = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 30000);
+    try {
+      await state.refreshRun(new AbortController().signal);
+    } finally {
+      later.mockRestore();
+    }
+    expect(state.refreshError()).toBe('');
+    expect(state.error()).toBe(unrelated);
+  });
+  it.each([
+    ['access_denied', 'running'],
+    ['reconnect_required', 'running'],
+    ['unavailable', 'running'],
+    ['access_denied', 'succeeded'],
+    ['reconnect_required', 'succeeded'],
+    ['unavailable', 'succeeded'],
+  ])(
+    'clears protected run data and controls when final mapping is %s after a %s read',
+    async (reason, status) => {
+      let refreshing = false;
+      const writes: string[] = [];
+      const { state } = setup(async (method, path) => {
+        if (method === 'POST') writes.push(path);
+        if (path.endsWith('/mappings/mapping'))
+          return refreshing
+            ? {
+                ...mapping,
+                presentation: { source_root: null, destination: null, unavailable_reason: reason },
+              }
+            : mapping;
+        if (path.endsWith('/runs/run'))
+          return {
+            id: 'run',
+            mapping_id: 'mapping',
+            status: refreshing ? status : 'running',
+            can_cancel: true,
+            can_retry: true,
+          };
+        if (path.endsWith('/runs/run/items'))
+          return { items: [{ id: 'private', name: 'Protected.pdf' }], next_cursor: null };
+        if (path.endsWith('/runs'))
+          return {
+            items: [{ id: 'private-history', mapping_id: 'mapping', status: 'succeeded' }],
+            next_cursor: null,
+          };
+        return { items: [mapping], next_cursor: null };
+      });
+      await state.load();
+      await state.open('mapping');
+      await state.loadRuns();
+      await state.openRun('run');
+      expect(state.runItems().items).toHaveLength(1);
+      expect(state.runs().items).toHaveLength(1);
+      refreshing = true;
+      await state.refreshRun(new AbortController().signal);
+      expect(state.detail()).toBeNull();
+      expect(state.run()).toBeNull();
+      expect(state.runItems().items).toEqual([]);
+      expect(state.runs().items).toEqual([]);
+      expect(state.page().items).toEqual([]);
+      expect(await state.command('pause')).toBe(false);
+      expect(await state.runCommand('retry')).toBe(false);
+      expect(writes).toEqual([]);
+    },
+  );
+  it.each(['context', 'hidden', 'unmounted'])(
+    'drops a late automatic status result after the view becomes %s',
+    async (reason) => {
+      let resolveRun!: (value: unknown) => void;
+      const requests: string[] = [];
+      let refresh = false;
+      const run = { id: 'run', mapping_id: 'mapping', status: 'running' };
+      const { state, f } = setup(async (_method, path) => {
+        requests.push(path);
+        if (path.endsWith('/mappings/mapping')) return mapping;
+        if (path.endsWith('/runs/run'))
+          return refresh
+            ? new Promise((resolve) => {
+                resolveRun = resolve;
+              })
+            : run;
+        return { items: [], next_cursor: null };
+      });
+      await state.open('mapping');
+      await state.openRun('run');
+      refresh = true;
+      requests.length = 0;
+      const controller = new AbortController();
+      const pending = state.refreshRun(controller.signal);
+      if (reason === 'context')
+        f.context.set({ subject: 'other', tenants: [], workspaces: [], memberships: [] });
+      if (reason === 'hidden') controller.abort();
+      if (reason === 'unmounted') state.ngOnDestroy();
+      resolveRun({ ...run, status: 'succeeded' });
+      await pending;
+      expect(requests).toHaveLength(1);
+      expect(state.run()?.status).not.toBe('succeeded');
+    },
+  );
+  it('clears rendered run data when automatic refresh loses authorization', async () => {
+    let denied = false;
+    const { state } = setup(async (_method, path) => {
+      if (denied) throw Object.assign(new Error('forbidden'), { status: 403 });
+      if (path.endsWith('/mappings/mapping')) return mapping;
+      if (path.endsWith('/runs/run'))
+        return { id: 'run', mapping_id: 'mapping', status: 'running' };
+      return { items: [{ id: 'sensitive', name: 'Private.pdf' }], next_cursor: null };
+    });
+    await state.open('mapping');
+    await state.openRun('run');
+    expect(state.runItems().items).toHaveLength(1);
+    denied = true;
+    await state.refreshRun(new AbortController().signal);
+    expect(state.run()).toBeNull();
+    expect(state.runItems().items).toHaveLength(0);
+    expect(state.detail()).toBeNull();
+    expect(state.error()).toBe('Access changed. Check your account and try again.');
+  });
+  it('starts the accepted mapping once after an uninterrupted approval', async () => {
+    const writes: string[] = [];
+    const { state } = setup(async (method, path, options) => {
+      if (method === 'POST') writes.push(path);
+      if (path.endsWith('/mapping-reviews')) return receipt;
+      if (path.endsWith('/items')) return review;
+      if (method === 'POST' && path.endsWith('/mappings'))
+        return {
+          ...receipt,
+          operation_id: (options!.body as Record<string, string>)['operation_id'],
+          action: 'apply',
+          disposition: 'accepted',
+        };
+      if (path.endsWith('/sync'))
+        return {
+          operation_id: (options!.body as Record<string, string>)['operation_id'],
+          action: 'sync',
+          run_id: null,
+          disposition: 'queued',
+          control_revision: 10,
+        };
+      return mapping;
+    });
+    await state.prepare(policy);
+    expect(await state.approve()).toBe(true);
+    expect(writes.map((path) => path.split('/').at(-1))).toEqual([
+      'mapping-reviews',
+      'mappings',
+      'sync',
+    ]);
+    expect(state.notice()).toBe('Synchronization request accepted.');
+  });
+  it.each(['operation_id', 'mapping_id', 'policy_id', 'review_digest', 'disposition'])(
+    'does not start from an apply receipt with mismatched %s',
+    async (field) => {
+      const writes: string[] = [];
+      const { state } = setup(async (method, path, options) => {
+        if (method === 'POST') writes.push(path);
+        if (path.endsWith('/mapping-reviews')) return receipt;
+        if (path.endsWith('/items')) return review;
+        if (method === 'POST')
+          return {
+            ...receipt,
+            operation_id: (options!.body as Record<string, string>)['operation_id'],
+            action: 'apply',
+            disposition: 'accepted',
+            [field]: 'mismatched',
+          };
+        return mapping;
+      });
+      await state.prepare(policy);
+      expect(await state.approve()).toBe(false);
+      expect(state.uncertain()).toBe(true);
+      expect(writes.some((path) => path.endsWith('/sync'))).toBe(false);
+    },
+  );
+  it('recovers an unknown approval without starting until an explicit command', async () => {
+    const writes: string[] = [];
+    let operationId = '';
+    const { state } = setup(async (method, path, options) => {
+      if (method === 'POST') writes.push(path);
+      if (path.endsWith('/mapping-reviews')) return receipt;
+      if (path.endsWith('/items')) return review;
+      if (method === 'POST' && path.endsWith('/mappings')) {
+        operationId = (options!.body as Record<string, string>)['operation_id'];
+        throw Error('response lost');
+      }
+      if (path.includes('/operations/'))
+        return {
+          kind: 'policy',
+          receipt: {
+            ...receipt,
+            operation_id: operationId,
+            action: 'apply',
+            disposition: 'accepted',
+          },
+        };
+      if (path.endsWith('/sync')) return { run_id: null };
+      return mapping;
+    });
+    await state.prepare(policy);
+    expect(await state.approve()).toBe(false);
+    expect(await state.checkOperation()).toBe(true);
+    expect(writes).toHaveLength(2);
+    expect(state.notice()).toBe('Rules approved. Start a sync when you are ready.');
+    await state.command('sync');
+    expect(writes.filter((path) => path.endsWith('/sync'))).toHaveLength(1);
+  });
+  it.each(['expired-review', 'changed-context', 'revoked-account'])(
+    'does not chain a start after approval when the refreshed context is %s',
+    async (outcome) => {
+      const writes: string[] = [];
+      const { state, f } = setup(async (method, path, options) => {
+        if (method === 'POST') writes.push(path);
+        if (path.endsWith('/mapping-reviews')) return receipt;
+        if (path.endsWith('/items')) return review;
+        if (method === 'POST')
+          return {
+            ...receipt,
+            operation_id: (options!.body as Record<string, string>)['operation_id'],
+            action: 'apply',
+            disposition: 'accepted',
+          };
+        if (outcome === 'expired-review') state.clock.set(Date.parse('2100-01-01T00:00:00Z'));
+        if (outcome === 'changed-context')
+          f.context.set({
+            subject: 'another-reader',
+            tenants: [],
+            workspaces: [],
+            memberships: [],
+          });
+        return { ...mapping, can_sync: outcome !== 'revoked-account' };
+      });
+      await state.prepare(policy);
+      await state.approve();
+      expect(writes.filter((path) => path.endsWith('/sync'))).toHaveLength(0);
+    },
+  );
+  it('recovers an unknown start without issuing a second start', async () => {
+    const writes: string[] = [];
+    let operationId = '';
+    const { state } = setup(async (method, path, options) => {
+      if (method === 'POST') writes.push(path);
+      if (path.endsWith('/mapping-reviews')) return receipt;
+      if (path.endsWith('/items')) return review;
+      if (path.endsWith('/sync')) {
+        operationId = (options!.body as Record<string, string>)['operation_id'];
+        throw Error('start response lost');
+      }
+      if (method === 'POST')
+        return {
+          ...receipt,
+          operation_id: (options!.body as Record<string, string>)['operation_id'],
+          action: 'apply',
+          disposition: 'accepted',
+        };
+      if (path.includes('/operations/'))
+        return {
+          kind: 'control',
+          receipt: { operation_id: operationId, action: 'sync', run_id: null },
+        };
+      return mapping;
+    });
+    await state.prepare(policy);
+    await state.approve();
+    expect(state.uncertain()).toBe(true);
+    expect(writes.filter((path) => path.endsWith('/sync'))).toHaveLength(1);
+    await state.checkOperation();
+    expect(state.uncertain()).toBe(false);
+    expect(writes.filter((path) => path.endsWith('/sync'))).toHaveLength(1);
+  });
   it('keeps accepted policy visible while a separate exact review expires', async () => {
     const { state } = setup(async (method, path) =>
       method === 'POST' ? receipt : path.endsWith('/items') ? review : mapping,
@@ -104,6 +564,25 @@ describe('source policy review and command authority', () => {
     state.clock.set(Date.parse('2100-01-01T00:00:00Z'));
     expect(state.canApprove()).toBe(false);
     expect(await state.approve()).toBe(false);
+  });
+  it('cancels reviewed edits locally without applying, abandoning, or losing accepted rules', async () => {
+    const writes: string[] = [];
+    const { state } = setup(async (method, path) => {
+      if (method === 'POST') writes.push(path);
+      return method === 'POST' ? receipt : path.endsWith('/items') ? review : mapping;
+    });
+    await state.open('mapping');
+    await state.prepare({ ...policy, hierarchy: 'flatten' });
+    expect(state.canApprove()).toBe(true);
+    const beforeCancel = [...writes];
+    expect(state.leaveSetup()).toBe(true);
+    expect(state.detail()?.policy).toEqual(policy);
+    expect(state.review()).toBeNull();
+    expect(state.preparedPolicy()).toBeNull();
+    expect(state.canApprove()).toBe(false);
+    expect(await state.approve()).toBe(false);
+    expect(writes).toEqual(beforeCancel);
+    expect(beforeCancel).toEqual(['/tenants/tenant/content-sources/mappings/mapping/reviews']);
   });
   it('never approves an incomplete manifest even if the response claims it can apply', async () => {
     const { state } = setup(async (_method, path) =>
@@ -308,11 +787,16 @@ describe('source policy review and command authority', () => {
       let applied = false,
         finish!: (value: unknown) => void,
         reject!: (error: Error) => void;
-      const { state } = setup(async (method, path) => {
+      const { state } = setup(async (method, path, options) => {
         if (method === 'POST' && path.endsWith('/mapping-reviews')) return receipt;
         if (method === 'POST') {
           applied = true;
-          return { ...receipt, action: 'apply' };
+          return {
+            ...receipt,
+            operation_id: (options!.body as Record<string, string>)['operation_id'],
+            action: 'apply',
+            disposition: 'accepted',
+          };
         }
         if (path.endsWith('/items')) return review;
         if (applied && path.endsWith('/mapping'))
@@ -363,5 +847,215 @@ describe('source policy review and command authority', () => {
     expect(state.canApprove()).toBe(false);
     expect(state.uncertain()).toBe(false);
     expect(posts).toBe(1);
+  });
+});
+
+describe('table correspondence authority', () => {
+  const folderMapping: SourceMapping = {
+    ...mapping,
+    policy: {
+      ...policy,
+      schema_version: 2,
+      source_kind: 'folder',
+      processing_policy: {
+        kind: 'by_file_type',
+        routing_revision: 'routing',
+        included_formats: ['.xlsx'],
+        available_formats: ['.xlsx'],
+        processing_revision: 'processing',
+        processor_revisions: { dataset: 'processor' },
+      },
+    },
+  };
+  const item = {
+    id: 'work',
+    object_id: 'object',
+    generation: 2,
+    remote_version: 'v2',
+    kind: 'file' as const,
+    name: 'Budget.xlsx',
+    relative_path: ['Budget.xlsx'],
+    status: 'conflict' as const,
+    error_code: 'SOURCE_MEMBER_REVIEW_REQUIRED',
+    source_id: 'source',
+    asset_id: 'dataset',
+    attempt_id: null,
+    updated_at: '2026-11-14T00:00:00Z',
+    resolved_mode: 'dataset' as const,
+  };
+  const preview = {
+    object_id: 'object',
+    remote_version: 'v2',
+    mapping_revision: 4,
+    processing_revision: 'processing',
+    content_sha256: 'content',
+    baseline_sha256: 'baseline',
+    new_locator_set_sha256: 'locators',
+    parser_fingerprint: 'parser',
+    previous_members: [
+      { table_id: 'table', catalog_table_id: 'catalog', locator: 'root', name: 'Previous' },
+    ],
+    new_members: [{ locator: 'root', name: 'Incoming', ambiguous: false }],
+  };
+  const resolution = {
+    object_id: 'object',
+    remote_version: 'v2',
+    content_sha256: 'content',
+    baseline_sha256: 'baseline',
+    new_locator_set_sha256: 'locators',
+    replacements: [{ new_locator: 'root', previous_table_id: 'table' }],
+    removed_table_ids: [],
+  };
+  it.each([
+    'processing_revision',
+    'content_sha256',
+    'baseline_sha256',
+    'new_locator_set_sha256',
+    'parser_fingerprint',
+    'mapping_revision',
+    'remote_version',
+  ] as const)(
+    'discards choices when refreshed %s changed, without reviewing or applying a policy',
+    async (field) => {
+      let previews = 0;
+      const calls: string[] = [];
+      const { state } = setup(async (_method, path) => {
+        calls.push(path);
+        if (path.endsWith('/replacement-preview'))
+          return ++previews === 1
+            ? preview
+            : { ...preview, [field]: field === 'mapping_revision' ? 5 : 'changed' };
+        return folderMapping;
+      });
+      await state.open('mapping');
+      await state.reviewTables(item);
+      expect(state.replacement()?.previous_members[0].name).toBe('Previous');
+      expect(await state.reviewReplacement(resolution)).toBe(false);
+      expect(state.replacement()).toBeNull();
+      expect(state.error()).toContain('Table details changed');
+      expect(calls.filter((path) => path.endsWith('/reviews') || path.endsWith('/apply'))).toEqual(
+        [],
+      );
+    },
+  );
+  it('rechecks exact file evidence before creating the existing policy review with supported bindings', async () => {
+    const posts: { path: string; body: unknown }[] = [];
+    let reviewedPolicy: unknown;
+    const { state } = setup(async (method, path, options) => {
+      if (method === 'POST') posts.push({ path, body: options?.body });
+      if (path.endsWith('/replacement-preview')) return preview;
+      if (path.endsWith('/reviews')) {
+        reviewedPolicy = options?.body;
+        return receipt;
+      }
+      if (path.endsWith('/items')) return { ...review, normalized_policy: reviewedPolicy };
+      return folderMapping;
+    });
+    await state.open('mapping');
+    await state.reviewTables(item);
+    expect(await state.reviewReplacement(resolution)).toBe(true);
+    expect(posts.map((call) => call.path.split('/').at(-1))).toEqual([
+      'replacement-preview',
+      'replacement-preview',
+      'reviews',
+    ]);
+    expect(posts[2].body).toMatchObject({
+      schema_version: 2,
+      root_id: 'root',
+      expected_revision: 4,
+      replacement_resolutions: [resolution],
+    });
+    expect((posts[2].body as { processing_policy: unknown }).processing_policy).toEqual({
+      kind: 'by_file_type',
+      routing_revision: 'routing',
+      included_formats: ['.xlsx'],
+    });
+    expect(state.review()?.normalized_policy.replacement_resolutions).toEqual([resolution]);
+  });
+  it.each(['organization', 'denied'] as const)(
+    'clears protected preview after %s change',
+    async (variant) => {
+      let deny = false;
+      const { state, f } = setup(async (_method, path) => {
+        if (path.endsWith('/replacement-preview')) {
+          if (deny) throw new KoinonError(403, 'DENIED', 'Denied');
+          return preview;
+        }
+        return folderMapping;
+      });
+      await state.open('mapping');
+      await state.reviewTables(item);
+      if (variant === 'organization')
+        f.context.set({ subject: 'other', tenants: [], workspaces: [], memberships: [] });
+      else {
+        deny = true;
+        await state.reviewReplacement(resolution);
+      }
+      expect(state.replacement()).toBeNull();
+      expect(state.replacementFile()).toBeNull();
+    },
+  );
+  it('ignores a pending preview after an account or context switch', async () => {
+    let finish!: (value: unknown) => void;
+    const { state, f } = setup(async (_method, path) =>
+      path.endsWith('/replacement-preview')
+        ? new Promise((resolve) => {
+            finish = resolve;
+          })
+        : folderMapping,
+    );
+    await state.open('mapping');
+    const pending = state.reviewTables(item);
+    f.context.set({ subject: 'other', tenants: [], workspaces: [], memberships: [] });
+    finish(preview);
+    expect(await pending).toBe(false);
+    expect(state.replacement()).toBeNull();
+  });
+  it('keeps the selected review and stops further approval when the processor goes offline during apply', async () => {
+    let applyCount = 0;
+    const { state } = setup(async (_method, path) => {
+      if (path.endsWith('/reviews')) return receipt;
+      if (path.endsWith('/items')) return { ...review, normalized_policy: folderMapping.policy };
+      if (path.endsWith('/apply')) {
+        applyCount++;
+        throw new KoinonError(503, 'SOURCE_PROCESSING_UNAVAILABLE', 'Unavailable');
+      }
+      return folderMapping;
+    });
+    await state.open('mapping');
+    await state.prepare(folderMapping.policy);
+    expect(state.canApprove()).toBe(true);
+    expect(await state.approve()).toBe(false);
+    expect(state.uncertain()).toBe(false);
+    expect(state.review()?.review_id).toBe(receipt.policy_id);
+    expect(state.canApprove()).toBe(false);
+    expect(await state.approve()).toBe(false);
+    expect(applyCount).toBe(1);
+    await state.loadReview();
+    expect(state.canApprove()).toBe(true);
+    expect(applyCount).toBe(1);
+  });
+  it('uses the selected folder review when other processing is unavailable and rejects an expired review', async () => {
+    let reviewedPolicy: unknown;
+    const { state } = setup(async (_method, path, options) => {
+      if (path.endsWith('/replacement-preview')) return preview;
+      if (path.endsWith('/reviews')) {
+        reviewedPolicy = options?.body;
+        return receipt;
+      }
+      if (path.endsWith('/items')) return { ...review, normalized_policy: reviewedPolicy };
+      if (path.endsWith('/capabilities')) return { folder_creation_available: false };
+      return folderMapping;
+    });
+    await state.open('mapping');
+    await state.loadCapabilities();
+    await state.reviewTables(item);
+    await state.reviewReplacement(resolution);
+    expect(state.canApprove()).toBe(true);
+    state.clock.set(Date.parse('2100-01-01T00:00:00Z'));
+    TestBed.tick();
+    expect(state.canApprove()).toBe(false);
+    expect(state.replacement()).toBeNull();
+    expect(state.replacementAccepted()).toBe(false);
   });
 });

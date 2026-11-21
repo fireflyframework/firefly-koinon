@@ -76,8 +76,8 @@
       <ffk-library-retained-uploads-panel (folderRequested)="w.closeDialog(); w.openFolder($event)" (resourceRequested)="w.closeDialog(); w.openChatResource($event)" />
     } @loading {<ffk-skeleton width="65%" height="3px" [label]="'Opening panel' | ffkText"/>} @error {<p role="alert">{{ 'This panel could not be opened. Refresh this page and try again.' | ffkText }}</p>}
   }
-  @if (w.dialog() === 'move' && w.f.selected(); as entry) {
-    <ffk-move-folder [sessionNotice]="w.sessionNoticePlacement==='account'?w.sessionNotice:null" [source]="entry" (closed)="w.closeDialog()" />
+  @if (w.dialog() === 'move' && w.moveSourceId(); as id) {
+    <ffk-move-folder [sessionNotice]="w.sessionNoticePlacement==='account'?w.sessionNotice:null" [sourceId]="id" (closed)="w.closeDialog()" />
   }
   @if (w.dialog() === 'account') {
     <div class="account-body">

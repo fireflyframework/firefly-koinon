@@ -74,10 +74,15 @@ export interface SourceSelection {
         }
       </nav>
       @if (folderPage(); as page) {
+        @let currentFolderSelected = selected()?.item_id === page.folder.item_id;
         <div class="source-row">
           <strong>{{ page.folder.name }}</strong
-          ><button type="button" (click)="select(page.folder)">
-            {{ 'Use this folder' | ffkText }}
+          ><button
+            type="button"
+            [attr.aria-disabled]="currentFolderSelected || null"
+            (click)="select(page.folder)"
+          >
+            {{ (currentFolderSelected ? 'Source folder selected' : 'Use this folder') | ffkText }}
           </button>
         </div>
         <label
@@ -90,20 +95,38 @@ export interface SourceSelection {
               <div>
                 <strong>{{ item.name }}</strong
                 ><small>{{ (item.kind === 'folder' ? 'Folder' : 'File') | ffkText }}</small>
+                @if (selected() && withinSelection()) {
+                  <small>{{
+                    (beneathExcludedFolder() || excluded().some(isItem(item.item_id))
+                      ? 'Excluded by your rules'
+                      : 'Included in selection'
+                    ) | ffkText
+                  }}</small>
+                }
               </div>
               <div class="actions">
                 @if (item.kind === 'folder') {
+                  @let itemSelected = selected()?.item_id === item.item_id;
                   <button type="button" (click)="openFolder(item)">
                     {{ 'Open folder' | ffkText }}: {{ item.name }}
                   </button>
+                  <button
+                    type="button"
+                    [attr.aria-disabled]="itemSelected || null"
+                    (click)="select(item)"
+                  >
+                    {{
+                      (itemSelected ? 'Source folder selected' : selected() ? 'Use this folder instead' : 'Use this folder')
+                        | ffkText
+                    }}: {{ item.name }}
+                  </button>
                 }
-                @if (item.kind !== 'shortcut') {
-                  <button type="button" (click)="select(item)">
-                    {{ 'Select' | ffkText }}: {{ item.name }}</button
-                  ><label class="choice" [hidden]="selected()?.kind === 'file'"
+                @if (item.kind !== 'shortcut' && selected() && withinSelection()) {
+                  <label class="choice"
                     ><input
                       type="checkbox"
                       [checked]="excluded().some(isItem(item.item_id))"
+                      [disabled]="beneathExcludedFolder()"
                       (change)="exclude(item, $any($event.target).checked)"
                     />{{ 'Exclude' | ffkText }}: {{ item.name }}</label
                   >
@@ -131,9 +154,12 @@ export interface SourceSelection {
       }
       @if (selected(); as root) {
         <p>
-          <strong>{{ 'Selected source' | ffkText }}</strong
+          <strong>{{ 'Source folder' | ffkText }}</strong
           >: {{ root.name }}
         </p>
+      }
+      @if (selectionNotice()) {
+        <p role="status">{{ selectionNotice() | ffkText }}</p>
       }
       @if (excluded().length) {
         <h3>{{ 'Excluded files and folders' | ffkText }}</h3>
@@ -179,6 +205,13 @@ export class KoinonSourceBrowser implements OnChanges, OnDestroy {
   private readonly exclusions = signal<SourceItemOutput[]>([]);
   private readonly busy = signal(false);
   private readonly failure = signal('');
+  readonly selectionNotice = signal('');
+  readonly withinSelection = computed(() =>
+    this.trail().some((folder) => folder.item_id === this.selected()?.item_id),
+  );
+  readonly beneathExcludedFolder = computed(() =>
+    this.trail().some((folder) => this.excluded().some((item) => item.item_id === folder.item_id)),
+  );
   readonly folderPage = computed(() => (this.current() ? this.page() : null));
   readonly locations = computed(() =>
     this.current() ? this.locationPage() : { items: [], next_cursor: null },
@@ -229,6 +262,7 @@ export class KoinonSourceBrowser implements OnChanges, OnDestroy {
     this.failure.set('');
     this.filter.set('');
     this.query = '';
+    this.selectionNotice.set('');
   }
   ngOnChanges() {
     this.clear();
@@ -313,6 +347,9 @@ export class KoinonSourceBrowser implements OnChanges, OnDestroy {
   resetDrive() {
     this.driveId.set('');
     this.page.set(null);
+    this.root.set(null);
+    this.exclusions.set([]);
+    this.selectionChange.emit(null);
     this.drives(this.siteId);
   }
   openFolder(folder: SourceItemOutput, back = false) {
@@ -345,15 +382,18 @@ export class KoinonSourceBrowser implements OnChanges, OnDestroy {
     );
   }
   select(root: SourceItemOutput) {
+    if (root.kind !== 'folder' || this.selected()?.item_id === root.item_id) return;
+    if (this.selected())
+      this.selectionNotice.set('Source folder changed. Review your exclusions.');
+    this.exclusions.set([]);
     this.root.set(root);
-    if (root.kind === 'file') this.exclusions.set([]);
     this.emit();
   }
   isItem(id: string) {
     return (item: SourceItemOutput) => item.item_id === id;
   }
   exclude(item: SourceItemOutput, checked: boolean) {
-    if (this.selected()?.kind === 'file') return;
+    if (!this.selected() || this.beneathExcludedFolder()) return;
     this.exclusions.update((rows) =>
       checked
         ? [...rows.filter((row) => row.item_id !== item.item_id), item]

@@ -470,7 +470,11 @@ select:focus-visible {
     flex-wrap: wrap;
   }
   .conversation-toolbar > .scope-chips {
+    flex: 0 0 100%;
     justify-content: flex-start;
+  }
+  :host(.chat-compact) .scope-chips > span {
+    max-width: 100%;
   }
   .composer-slot {
     margin-top: 10px;

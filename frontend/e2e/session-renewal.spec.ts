@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
-import { context, mockService } from './fixtures';
+import { accountMenuNames, context, mockService } from './fixtures';
 
 for (const width of [1440, 390]) {
   test(`authoritative session warning renews without replaying an interrupted Library draft at ${width}px`, async ({
@@ -59,7 +59,7 @@ for (const width of [1440, 390]) {
     await page.keyboard.press('Escape');
     await expect(session).toBeFocused();
     await session.press('Enter');
-    await page.getByRole('button', { name: 'Account menu', exact: true }).click();
+    await page.getByRole('button', { name: accountMenuNames.en }).click();
     await expect(page.getByRole('menu')).toBeVisible();
     await expect(renew).toHaveCount(0);
     await session.focus();
@@ -183,7 +183,7 @@ for (const width of [1440, 390]) for (const theme of ['light', 'dark']) for (con
     deadline = 28800;
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await expect(session).toHaveCount(0);
-    await expect(page.getByRole('button', { name: locale === 'es' ? 'Menú de cuenta' : 'Account menu', exact: true })).toBeFocused();
+    await expect(page.getByRole('button', { name: locale === 'es' ? accountMenuNames.es : accountMenuNames.en })).toBeFocused();
     deadline = 65;
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await expect(session).toBeVisible();

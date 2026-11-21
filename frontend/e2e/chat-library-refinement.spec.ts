@@ -1,6 +1,6 @@
 // Copyright 2026 Firefly Software Foundation SPDX-License-Identifier: Apache-2.0
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { context, mockService } from './fixtures';
+import { accountMenuNames, context, mockService } from './fixtures';
 
 test.use({ hasTouch: true });
 
@@ -130,7 +130,7 @@ for (const width of [1440, 390]) {
     await page.goto('/');
     await expect(page.locator('.conversation-title')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Library', exact: true })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Account menu', exact: true }).click();
+    await page.getByRole('button', { name: accountMenuNames.en }).click();
     const menu = page.getByRole('menu', { name: 'Account menu', exact: true });
     await expect(menu.getByRole('menuitem', { name: 'Settings', exact: true })).toBeVisible();
     await expect(menu.getByRole('menuitem', { name: 'Activity', exact: true })).toBeVisible();
@@ -176,7 +176,7 @@ for (const width of [1440, 390]) {
       await expect(page.locator('.conversation-title')).toBeVisible();
       await expect(page).toHaveURL(/\/$/);
     }
-    await page.getByRole('button', { name: 'Account menu', exact: true }).click();
+    await page.getByRole('button', { name: accountMenuNames.en }).click();
     const menu = page.getByRole('menu', { name: 'Account menu', exact: true });
     await expect(menu.getByRole('menuitem', { name: 'Settings', exact: true })).toHaveCount(0);
     await expect(menu.getByRole('menuitem', { name: 'Activity', exact: true })).toHaveCount(0);
@@ -211,7 +211,7 @@ test('confirmed native-style redirect logout succeeds after the server clears th
     signedOut ? route.fulfill({ status: 401, json: { detail: 'Sign in required' } }) : route.fallback(),
   );
   await page.goto('/');
-  await page.getByRole('button', { name: 'Account menu', exact: true }).click();
+  await page.getByRole('button', { name: accountMenuNames.en }).click();
   await page.getByRole('menuitem', { name: 'Sign out', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Sign out?', exact: true })).toBeVisible();
   expect(posts).toEqual([]);

@@ -206,7 +206,7 @@ export class KoinonFacade {
     const home=!this.parentId()&&!this.workspaceId()&&!this.projectId();
     return {...filter,kind:home?'workspace':filter.kind,parent_id:this.parentId()||undefined,workspace_id:this.workspaceId()||undefined,cursor,reader_source_connections:this.readerSources()};
   }
-  async refresh(cursor?:string): Promise<void> {
+  async refresh(cursor?: string, completionNotice = ''): Promise<void> {
     const selectedId=this.selected()?.id,selectionRevision=this.selectionRevision;
     const revision = ++this.revision;
     this.clearReaderState();
@@ -236,6 +236,7 @@ export class KoinonFacade {
       const schema=retained?.kind==='dataset' && canRestore()?await this.api().dataset.readSchema(tenantId,retained.id,{reader_source_connections:selection}):null;
       if(current()){
         this.acceptLibraryPage(result);
+        this.notice.set(completionNotice);
         this.entries.update(rows=>[...new Map([...rows,...ancestors].map(row=>[row.id,row])).values()]);
         if(selectedId && canRestore()){
           this.selected.set(retained??null);this.schema.set(schema);
@@ -249,7 +250,10 @@ export class KoinonFacade {
     }
   }
   private acceptLibraryPage(page:Page<CatalogEntry>){this.libraryPage.set({...page,page_size:this.libraryFilter().page_size});this.entries.set(page.items);}
-  async loadLibrary(filter:CatalogFilter={}):Promise<void>{this.libraryFilter.update(current=>({...current,...filter,view:'library'}));await this.refresh();}
+  async loadLibrary(filter: CatalogFilter = {}, completionNotice = ''): Promise<void> {
+    this.libraryFilter.update(current => ({ ...current, ...filter, view: 'library' }));
+    await this.refresh(undefined, completionNotice);
+  }
   async nextLibraryPage():Promise<void>{const cursor=this.libraryPage().next_cursor;if(cursor&&!this.pending())await this.refresh(cursor);}
   async selectReaderSources(selection:ReaderSourceSelection[]|null):Promise<void>{
     this.readerSources.set(selection?.map(row=>({...row}))??null);
@@ -324,7 +328,11 @@ export class KoinonFacade {
     return this.finishMutation(done,scope);
   }
   private scopeStamp(){return JSON.stringify([this.tenantId(),this.workspaceId(),this.parentId()]);}
-  private async finishMutation(done:boolean,scope:string){if(!done||scope!==this.scopeStamp())return false;await this.loadLibrary({page:1});return scope===this.scopeStamp();}
+  private async finishMutation(done: boolean, scope: string): Promise<boolean> {
+    if (!done || scope !== this.scopeStamp()) return false;
+    await this.loadLibrary({ page: 1 }, this.notice());
+    return scope === this.scopeStamp();
+  }
   async archive(entry:CatalogEntry):Promise<boolean>{const scope=this.scopeStamp();const done=await this.action(()=>this.api().catalog.archive(this.tenantId(),entry.id),archived=>{this.entries.update(rows=>[...rows.filter(x=>x.id!==archived.id),archived]);},'Archived');const confirmed=await this.finishMutation(done,scope);if(confirmed)this.selected.set(null);return confirmed;}
   async loadArchived(filter:CatalogFilter={},cursor?:string){
     this.archivedFilter.update(current=>({...current,...filter}));

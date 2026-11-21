@@ -17,7 +17,7 @@ import {KoinonFontLoader} from './services/font-loader';
 import {KoinonFacade} from '@fireflyframework/koinon-angular/workbench/core';
 import {KOINON_ACTIVITY_LOADER,KOINON_COMMUNICATIONS_LOADER,KOINON_CHAT_LOADER,KOINON_SETTINGS_LOADER,KOINON_INVITATION_LOADER,KOINON_SHARED_CONVERSATION_LOADER} from './services/chat-loader';
 import {KoinonAssistant} from './services/assistant';
-import {KoinonClientContext} from '@fireflyframework/koinon-angular/workbench/core';
+import {KoinonClientContext,organizationContextKey} from '@fireflyframework/koinon-angular/workbench/core';
 import {folderTrail,isSystemManaged,friendlyKind,isFolder,nextFolderKind} from '@fireflyframework/koinon-angular/workbench/core';
 import {KoinonCommandPalette,type KoinonCommand} from './organisms/command-palette';
 import {KoinonSignIn} from './organisms/sign-in';
@@ -35,6 +35,27 @@ import {canRunLibraryAction,type LibraryActionRequest} from './services/library-
 type Dialog='uploads'|'move'|'sign-out'|'account'|'archived'|'tree'|'add'|'create'|'edit'|'upload'|'archive'|'query'|'lineage'|'citation';
 @Component({selector:'ffk-workbench',imports:[KoinonReaderSourceSelector,KoinonSynchronizationPage,NgTemplateOutlet,KoinonDocumentViewerPanel,KoinonSignIn,KoinonAccountPage,CdkTrapFocus,KoinonTableLineagePanel,KoinonTextPipe,KoinonCommandPalette,NgComponentOutlet,KoinonWorkbenchDialogs,KoinonShell,KoinonLibraryTemplate,KoinonInspector,KoinonButton,KoinonIcon,KoinonSkeleton],providers:[KoinonBranding,KoinonTableLineage,KoinonFontLoader,KoinonI18n,KoinonAccount,KoinonClientContext,KoinonFacade,KoinonAssistant],templateUrl:'./workbench.html',styleUrl:'./workbench.scss',host:{'[class.koinon-dark]':"theme==='dark'",'[attr.lang]':'i18n.preferences().locale'},encapsulation:ViewEncapsulation.ShadowDom,changeDetection:ChangeDetectionStrategy.OnPush})
 export class KoinonWorkbench implements OnInit,OnChanges,OnDestroy{
+ private readonly synchronizationClients=inject(KoinonClientContext);
+ readonly synchronizationDraft: import('@angular/core').WritableSignal<KoinonSynchronizationPage['returnDraft']>=signal(null);
+ readonly synchronizationReturn=computed(()=>{
+  const draft=this.synchronizationDraft();
+  return draft&&draft.authority===JSON.stringify([organizationContextKey(this.f,this.synchronizationClients),this.f.authRequired()])&&!this.f.authRequired()
+   ? ['list','detail'].includes(draft.screen)?'Return to synchronization':'Return to synchronization setup':null;
+ });
+ private readonly clearSynchronizationReturn=effect(()=>{
+  const account=this.accountScreen();
+  if(this.synchronizationDraft()&&(!this.synchronizationReturn()||this.destination()!=='synchronization'||(account&&account!=='connected-sources')))this.synchronizationDraft.set(null);
+ });
+ openSynchronizationAccounts(draft:NonNullable<KoinonSynchronizationPage['returnDraft']>){
+  if(this.f.authRequired()||draft.authority!==JSON.stringify([organizationContextKey(this.f,this.synchronizationClients),this.f.authRequired()]))return;
+  this.synchronizationDraft.set(structuredClone(draft));
+  this.openAccount('connected-sources');
+ }
+ async returnToSynchronization(){
+  if(!this.synchronizationReturn())return;
+  await this.navigate('synchronization');
+  this.focusMainHeading();
+ }
  readonly readerSelectorOpen=signal(false);
  readerSourceSummary(){
   const selection=this.f.readerSources();
@@ -113,7 +134,7 @@ export class KoinonWorkbench implements OnInit,OnChanges,OnDestroy{
  readonly canConfigure=computed(()=>!!this.f.tenant()?.roles.includes('admin')&&this.f.tenantPermissions().has('members:write'));readonly roleLabel=computed(()=>this.f.tenant()?.roles.includes('admin')?'Administrator':this.f.tenant()?.roles.includes('operator')?'Operator':this.f.canWrite()?'Editor':'Member');readonly displayName=computed(()=>{if(this.account.organizationName()!==null)return this.account.organizationName()||this.i18n.text('Name unavailable');if(this.account.profile()?.display_name)return this.account.profile()!.display_name;const s=this.f.context()?.subject??'';return s.includes('@')&&!s.includes('|')?s.split('@')[0]:s&&!s.includes('|')&&!/^[a-f0-9-]{20,}$/i.test(s)?s:'Your account';});
  readonly queryColumns=computed(()=>Object.keys(this.f.queryResult()?.preview?.[0]??{}));readonly folderTitle=computed(()=>this.currentFolder()?.name??'Library');readonly folderDescription=computed(()=>this.currentFolder()?.description||(!this.f.parentId()?'A shared home for your team’s documents and data.':'Keep the knowledge your team needs together.'));
  ngOnInit(){this.brand.assetBase.set(this.brandBase);this.brand.setOverride(this.branding);if(this.sharedConversationId)void this.loadSharedConversation();if(this.invitationToken)void this.loadInvitation();this.started=true;if(this.client)this.f.bindClient(this.client,this.transport);this.tasks.run(()=>this.initialize());}
- ngOnChanges(changes:SimpleChanges){if(changes['branding'])this.brand.setOverride(this.branding);if(changes['theme'])this.applyBrand();if(changes['accountSection']){this.accountSectionControlled=true;this.accountScreen.set(this.accountSection);}else if(changes['view']&&!this.accountSectionControlled)this.accountScreen.set(null);if(changes['sharedConversationId']&&this.sharedConversationId)void this.loadSharedConversation();if(changes['navigationCollapsed'])this.assistant.historyCollapsed.set(this.navigationCollapsed);if(changes['view']&&this.started&&this.f.context())this.tasks.run(()=>this.navigate(this.view,true));if(changes['invitationToken']&&this.invitationToken)void this.loadInvitation();if(changes['brandBase']){this.brand.assetBase.set(this.brandBase);}if((changes['client']||changes['transport'])&&this.client)this.f.bindClient(this.client,this.transport);if(this.started&&['client','transport','tenantId','workspaceId','projectId','resourceId'].some(x=>changes[x]))this.tasks.run(()=>this.initialize());}
+ ngOnChanges(changes:SimpleChanges){if(changes['branding'])this.brand.setOverride(this.branding);if(changes['theme'])this.applyBrand();if(changes['accountSection']){this.accountSectionControlled=true;this.accountScreen.set(this.accountSection);}else if(changes['view']&&!this.accountSectionControlled)this.accountScreen.set(null);if(changes['sharedConversationId']&&this.sharedConversationId)void this.loadSharedConversation();if(changes['navigationCollapsed'])this.assistant.historyCollapsed.set(this.navigationCollapsed);if(changes['view']&&this.started&&this.f.context()&&this.view!==this.destination())this.tasks.run(()=>this.navigate(this.view,true));if(changes['invitationToken']&&this.invitationToken)void this.loadInvitation();if(changes['brandBase']){this.brand.assetBase.set(this.brandBase);}if((changes['client']||changes['transport'])&&this.client)this.f.bindClient(this.client,this.transport);if(this.started&&['client','transport','tenantId','workspaceId','projectId','resourceId'].some(x=>changes[x]))this.tasks.run(()=>this.initialize());}
  ngOnDestroy(){this.destroyed=true;this.overlayRef?.dispose();this.dialogOverlay?.destroy();}
  retryConnection(){this.tasks.run(()=>this.initialize(this.f.context()?'':this.tenantId));}
  private async initialize(tenantId=this.tenantId){void this.brand.loadDefaults();await this.f.bootstrap(tenantId);if(this.f.tenantId()&&this.workspaceId)await this.f.setWorkspace(this.workspaceId);if(this.f.tenantId()&&this.projectId){this.f.projectId.set(this.projectId);this.f.parentId.set(this.projectId);await this.f.loadLibrary({page:1,q:'',kind:undefined,status:undefined,tag:undefined,format:undefined});}if(this.f.tenantId()&&this.resourceId){const entry=this.allEntries().find(x=>x.id===this.resourceId);if(entry)this.select(entry);else if(await this.f.loadResource(this.resourceId)){const loaded=this.f.selected();if(loaded)this.select(loaded);}}if(this.f.context()){void this.f.loadCapabilities();if(this.showNavigation)void this.account.load();}if(this.f.context()&&this.view!==this.destination())await this.navigate(this.view,true);}
@@ -140,9 +161,16 @@ export class KoinonWorkbench implements OnInit,OnChanges,OnDestroy{
  async search(question:string){if(!question.trim())return;this.destination.set('library');this.f.setSelection(null);if(await this.f.search(question.trim(),false))this.searched.set(question.trim());}
  clearSearch(){this.searchText.set('');this.searched.set('');this.f.searchResult.set(null);}
  async openSearchResource(id:string){if(await this.f.loadResource(id)){const entry=this.f.selected();if(entry){this.selectionChange.emit(entry);this.emitContext();}}}
- showDialog(kind:Dialog){if(!this.dialog())this.dialogTrigger=this.host.nativeElement.shadowRoot?.activeElement as HTMLElement;this.dialog.set(kind);this.dialogError.set('');if(this.overlayRef)return;if(this.dialogOverlay){this.attachDialog();return;}if(this.overlayLoading)return;const complete=this.tasks.add();this.overlayLoading=import('./services/dialog-overlay').then(module=>{if(this.destroyed)return;this.dialogOverlay=module.createDialogOverlay(this.injector,this.host);this.attachDialog();}).catch(()=>{if(!this.destroyed&&this.dialog()){this.dialog.set(null);this.f.error.set('This panel could not be opened. Refresh this page and try again.');this.dialogTrigger?.focus();}}).finally(()=>{this.overlayLoading=undefined;complete();});}
+ readonly moveSourceId = signal('');
+ showDialog(kind:Dialog){
+   if (kind === 'move') {
+     const source = this.f.selected();
+     if (!source) return;
+     this.moveSourceId.set(source.id);
+   }
+   if(!this.dialog())this.dialogTrigger=this.host.nativeElement.shadowRoot?.activeElement as HTMLElement;this.dialog.set(kind);this.dialogError.set('');if(this.overlayRef)return;if(this.dialogOverlay){this.attachDialog();return;}if(this.overlayLoading)return;const complete=this.tasks.add();this.overlayLoading=import('./services/dialog-overlay').then(module=>{if(this.destroyed)return;this.dialogOverlay=module.createDialogOverlay(this.injector,this.host);this.attachDialog();}).catch(()=>{if(!this.destroyed&&this.dialog()){this.dialog.set(null);this.f.error.set('This panel could not be opened. Refresh this page and try again.');this.dialogTrigger?.focus();}}).finally(()=>{this.overlayLoading=undefined;complete();});}
  private attachDialog(){const kind=this.dialog();if(!kind||this.overlayRef||this.destroyed||this.f.authRequired())return;const ref=this.dialogOverlay!.open(kind==='tree',this.dialogContent,this.vcr);this.overlayRef=ref;ref.backdropClick().subscribe(()=>this.closeDialog());ref.keydownEvents().subscribe(event=>{if(event.key==='Escape'){event.preventDefault();this.closeDialog();}});}
- closeDialog(){this.overlayRef?.dispose();this.overlayRef=undefined;this.dialog.set(null);this.dialogError.set('');this.dialogTrigger?.focus();}
+ closeDialog(){this.overlayRef?.dispose();this.overlayRef=undefined;this.dialog.set(null);this.moveSourceId.set('');this.dialogError.set('');this.dialogTrigger?.focus();}
  openLibraryUpload(){if(this.f.pending()||!this.f.canUpload())return;this.openAdd();this.beginUpload();}
  openSynchronization(){this.closeDialog();void this.navigate('synchronization');}
  openAdd(){if(this.uploadState()==='receiving'){this.showDialog('upload');return;}this.formName='';this.formDescription='';this.formParent=this.f.parentId();this.files=[];this.uploadedCount.set(0);this.uploadedFiles.set(new Set());this.uploadCurrentFile.set(null);this.uploadFailedFile.set(null);this.uploadState.set('select');this.showDialog('add');}

@@ -91,7 +91,7 @@
         <button
           class="account-avatar"
           #avatarButton
-          [attr.aria-label]="'Account menu' | ffkText"
+          [attr.aria-label]="('Account menu' | ffkText) + (avatarUrl && failedAvatar() !== avatarUrl ? '' : ' · ' + initials())"
           aria-haspopup="menu"
           [attr.aria-expanded]="accountMenuOpen()"
           (click)="toggleAccountMenu()"

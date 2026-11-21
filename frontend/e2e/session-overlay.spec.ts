@@ -1,7 +1,7 @@
 // Copyright 2026 Firefly Software Foundation
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from '@playwright/test';
-import { mockService } from './fixtures';
+import { accountMenuNames, mockService } from './fixtures';
 import {mkdir} from 'node:fs/promises';
 test('session expiry destroys private account page before showing sign-in', async ({ page }) => {
   await mockService(page);
@@ -25,7 +25,7 @@ test('session expiry destroys private account page before showing sign-in', asyn
         }),
   );
   await page.goto('/library');
-  await page.getByRole('button', { name: 'Account menu', exact: true }).click();
+  await page.getByRole('button', { name: accountMenuNames.en }).click();
   await page.getByRole('menuitem', { name: 'Your account', exact: true }).click();
   await page.getByRole('textbox', { name: 'Display name', exact: true }).fill('Updated reviewer');
   await page.getByRole('button', { name: 'Save preferences', exact: true }).click();

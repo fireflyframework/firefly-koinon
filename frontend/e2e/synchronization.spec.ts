@@ -1,5 +1,5 @@
 // Copyright 2026 Firefly Software Foundation SPDX-License-Identifier: Apache-2.0
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Response } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { mockService } from './fixtures';
@@ -8,6 +8,17 @@ const capabilities = {
   accounts_available: true,
   inbound_only: true,
   synchronization_available: true,
+  folder_creation_available: true,
+  folder_processing: {
+    routing_revision: 'routing-1',
+    routes: [
+      { format: '.pdf', mode: 'document', processor_revision: 'document-1' },
+      { format: '.docx', mode: 'document', processor_revision: 'document-1' },
+      { format: '.xlsx', mode: 'dataset', processor_revision: 'table-1' },
+    ],
+    processing: [],
+    exports: [],
+  },
   providers: [
     {
       provider: 'google_drive',
@@ -62,6 +73,20 @@ const file = {
   size_bytes: null,
   mime_type: 'application/pdf',
 };
+const workbook = {
+  ...file,
+  item_id: 'workbook',
+  name: 'Quarterly operations.xlsx',
+  mime_type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  size_bytes: 512,
+};
+const document = {
+  ...file,
+  item_id: 'document',
+  name: 'Operating procedure.docx',
+  mime_type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  size_bytes: 256,
+};
 const receipt = {
   operation_id: 'operation',
   receipt_id: 'receipt',
@@ -77,7 +102,30 @@ const receipt = {
 const destination = {
   segments: [{ id: 'collection-one', kind: 'collection', name: 'Reference library' }],
 };
+const reviewedFolderPolicy = {
+  schema_version: 2,
+  source_kind: 'folder',
+  connection_id: 'account',
+  drive_id: 'drive',
+  root_id: 'root',
+  destination: {
+    workspace_id: 'workspace-one',
+    project_id: 'project-one',
+    parent_id: 'collection-one',
+  },
+  recursive: true,
+  hierarchy: 'preserve',
+  excluded_ids: [],
+  removal_policy: 'pause_for_review',
+  schedule: { kind: 'manual' },
+  processing_policy: {
+    kind: 'by_file_type',
+    routing_revision: 'routing-1',
+    included_formats: ['.pdf', '.docx', '.xlsx'],
+  },
+};
 async function service(page: Page, locale = 'en-US') {
+  const selectedProcessing = { available: true };
   await mockService(page);
   await page.route('**/bff/api/v1/branding/defaults', (route) => route.fulfill({ json: {} }));
   await page.route('**/bff/api/v1/tenants/*/branding', (route) =>
@@ -134,7 +182,9 @@ async function service(page: Page, locale = 'en-US') {
         },
       });
     if (path.endsWith('/children'))
-      return route.fulfill({ json: { folder: root, items: [file], next_cursor: null } });
+      return route.fulfill({
+        json: { folder: root, items: [file, document, workbook], next_cursor: null },
+      });
     if (path === '/mapping-validations' || path.startsWith('/mapping-validations/')) {
       const complete = path !== '/mapping-validations';
       return route.fulfill({
@@ -203,6 +253,9 @@ async function service(page: Page, locale = 'en-US') {
       return route.fulfill({
         json: {
           review_id: 'review',
+          normalized_policy: policy,
+          source_root: { ...root, relative_path: ['Research shared drive', root.name] },
+          next_occurrence_at: '2026-11-16T08:30:00Z',
           policy_revision: 4,
           review_digest: 'digest',
           expires_at: '2099-01-01T00:00:00Z',
@@ -214,9 +267,24 @@ async function service(page: Page, locale = 'en-US') {
               relative_path: [file.name],
               action: 'create',
               reason: null,
+              resolved_mode: 'document',
+              resolved_format: '.pdf',
               destination_relative_path: ['Policies', file.name],
               collision: 'none',
             },
+            ...[document, workbook].map((item) => ({
+              ...item,
+              filename: item.name,
+              ancestry: [],
+              relative_path: [item.name],
+              action: 'create',
+              reason: null,
+              destination_relative_path: ['Policies', item.name],
+              collision: 'none',
+              resolved_mode:
+                item.kind === 'file' && item.item_id === 'workbook' ? 'dataset' : 'document',
+              resolved_format: item.item_id === 'workbook' ? '.xlsx' : '.docx',
+            })),
           ],
           next_cursor: null,
           enumeration_complete: true,
@@ -226,13 +294,21 @@ async function service(page: Page, locale = 'en-US') {
           observed_count: null,
           known_bytes: null,
           unknown_size_count: null,
-          can_apply: true,
+          can_apply: selectedProcessing.available,
+          processing_unavailable_reason: selectedProcessing.available ? null : 'unavailable',
           destination,
         },
       });
     if (path === '/mappings' && request.method() === 'POST') {
       active = true;
-      return route.fulfill({ json: { ...receipt, action: 'apply', disposition: 'accepted' } });
+      return route.fulfill({
+        json: {
+          ...receipt,
+          operation_id: request.postDataJSON().operation_id,
+          action: 'apply',
+          disposition: 'accepted',
+        },
+      });
     }
     if (path === '/mappings') return route.fulfill({ json: { items: [], next_cursor: null } });
     if (path === '/mappings/mapping/sync') {
@@ -276,7 +352,7 @@ async function service(page: Page, locale = 'en-US') {
       json: { detail: 'No controlled source fixture matches this operation.' },
     });
   });
-  return { writes };
+  return { writes, selectedProcessing };
 }
 async function capture(page: Page, name: string) {
   const directory = process.env['KOINON_E2E_CAPTURE_DIR'];
@@ -316,6 +392,9 @@ for (const width of [1440, 390, 320])
         }),
       ).toBeVisible();
       await expect(page.getByText(account.display_address, { exact: true })).toBeVisible();
+      await expect
+        .soft(page.getByRole('button', { name: /Account menu|Menú de cuenta/ }))
+        .toHaveAccessibleName(t('Account menu · AR', 'Menú de cuenta · AR'));
       await expect(page.locator('body')).not.toContainText('PRIVATE_PROVIDER');
       await capture(page, `accounts-${width}-${theme}`);
       await page.goto('/library');
@@ -340,9 +419,27 @@ for (const width of [1440, 390, 320])
       await page
         .getByRole('button', { name: t('Use this folder', 'Usar esta carpeta'), exact: true })
         .click();
+      const selectedFolder = page.getByRole('button', {
+        name: t('Source folder selected', 'Carpeta de origen seleccionada'),
+        exact: true,
+      });
+      await expect(selectedFolder).toBeDisabled();
+      await expect(selectedFolder).toBeFocused();
       await capture(page, `content-${width}-${theme}`);
+      await expect(
+        page.getByRole('combobox', { name: t('Import as', 'Importar como'), exact: true }),
+      ).toHaveCount(0);
+      await expect(page.getByRole('button', { name: new RegExp('Select:.*\\.pdf') })).toHaveCount(
+        0,
+      );
       await page.getByRole('button', { name: t('Continue', 'Continuar'), exact: true }).click();
       const workspace = page.getByRole('treeitem', { name: 'Research operations', exact: true });
+      const expandTarget = page.getByRole('button', {
+        name: t('Expand Research operations', 'Expandir Research operations'),
+        exact: true,
+      });
+      const expander = await expandTarget.boundingBox();
+      expect(Math.min(expander!.width, expander!.height)).toBeGreaterThanOrEqual(24);
       await workspace.focus();
       await page.keyboard.press('ArrowRight');
       const project = page.getByRole('treeitem', { name: 'Operations intelligence', exact: true });
@@ -359,9 +456,7 @@ for (const width of [1440, 390, 320])
       await page
         .getByRole('combobox', { name: t('Schedule', 'Programación'), exact: true })
         .selectOption('weekly');
-      await page
-        .getByLabel(t('IANA timezone', 'Zona horaria IANA'), { exact: true })
-        .fill('Europe/Madrid');
+      await page.getByLabel(t('Time zone', 'Zona horaria'), { exact: true }).fill('Europe/Madrid');
       await page.getByLabel(t('Local time', 'Hora local'), { exact: true }).fill('09:30');
       await capture(page, `updates-${width}-${theme}`);
       await page
@@ -384,9 +479,46 @@ for (const width of [1440, 390, 320])
         page.getByText(t('Size unknown', 'Tamaño desconocido'), { exact: true }),
       ).toBeVisible();
       const approve = page.getByRole('button', {
-        name: t('Approve synchronization', 'Aprobar sincronización'),
+        name: t('Approve and start sync', 'Aprobar e iniciar sincronización'),
         exact: true,
       });
+      const reviewed = page.getByRole('region', {
+        name: t('Reviewed synchronization', 'Sincronización revisada'),
+        exact: true,
+      });
+      await expect(reviewed).toContainText(root.name);
+      await expect(reviewed).toContainText('Reference library');
+      await expect(reviewed).toContainText('.pdf, .docx, .xlsx');
+      await expect(reviewed.locator('time')).toContainText('9:30');
+      await expect(reviewed.locator('time')).toContainText('Europe/Madrid');
+      await expect(reviewed.locator('details')).toHaveCount(0);
+      await expect(page.locator('.preview')).toContainText(workbook.name);
+      await expect(page.locator('.preview')).toContainText(t('Tables', 'Tablas'));
+      await page.locator('ffk-shell main').evaluate((element) => {
+        element.scrollTop = 0;
+      });
+      await capture(page, `folder-pair-${width}-${theme}`);
+      const reviewCaptureDirectory = process.env['KOINON_E2E_CAPTURE_DIR'];
+      if (reviewCaptureDirectory) {
+        const scrollPane = page.locator('ffk-shell main');
+        await scrollPane.evaluate((element) => {
+          element.scrollTop = (element.scrollHeight - element.clientHeight) / 2;
+        });
+        await page.screenshot({
+          path: resolve(reviewCaptureDirectory, `review-middle-${width}-${theme}.png`),
+          fullPage: true,
+        });
+        await scrollPane.evaluate((element) => {
+          element.scrollTop = 0;
+        });
+        // Diagnostic overview of all scroll content; viewport captures remain the layout proof.
+        await page.screenshot({
+          path: resolve(reviewCaptureDirectory, `review-full-content-${width}-${theme}.png`),
+          fullPage: true,
+          style:
+            'ffk-shell .shell { height: auto !important; overflow: visible !important; } ffk-shell .main, ffk-shell main { height: auto !important; max-height: none !important; overflow: visible !important; }',
+        });
+      }
       await page.mouse.move(0, 0);
       const actionBackground = await approve.evaluate(
         (element) => getComputedStyle(element).backgroundColor,
@@ -475,13 +607,6 @@ for (const width of [1440, 390, 320])
         await page.evaluate(() => (document.documentElement.style.zoom = '1'));
       }
       await approve.click();
-      await expect(
-        page.getByRole('button', { name: t('Sync now', 'Sincronizar ahora'), exact: true }),
-      ).toBeVisible();
-      expect(api.writes.some((row) => row.path.endsWith('/sync'))).toBe(false);
-      await page
-        .getByRole('button', { name: t('Sync now', 'Sincronizar ahora'), exact: true })
-        .click();
       await expect
         .poll(() => api.writes.map((row) => row.path))
         .toEqual([
@@ -492,6 +617,13 @@ for (const width of [1440, 390, 320])
           '/mappings/mapping/sync',
         ]);
       expect(api.writes[0].body).toMatchObject({
+        schema_version: 2,
+        source_kind: 'folder',
+        processing_policy: {
+          kind: 'by_file_type',
+          routing_revision: 'routing-1',
+          included_formats: ['.pdf', '.docx', '.xlsx'],
+        },
         root_id: 'root',
         destination: { parent_id: 'collection-one' },
         schedule: { kind: 'calendar', timezone: 'Europe/Madrid', time: '09:30', weekdays: [1] },
@@ -505,8 +637,8 @@ for (const width of [1440, 390, 320])
       await expect(
         page.getByText(
           t(
-            'Only searchable items are ready for answers.',
-            'Solo los elementos disponibles para búsqueda están listos para responder.',
+            'You can use files in answers once they are marked searchable.',
+            'Solo podrás consultar los archivos cuando aparezcan como disponibles para búsquedas.',
           ),
           { exact: true },
         ),
@@ -517,19 +649,93 @@ for (const width of [1440, 390, 320])
       expect(errors).toEqual([]);
     });
   }
+test('unavailable folder processing keeps setup disabled without suggesting a failed synchronization', async ({
+  page,
+}) => {
+  const api = await service(page);
+  await page.route('**/content-sources/capabilities', (route) =>
+    route.fulfill({
+      json: { ...capabilities, folder_creation_available: false, folder_processing: null },
+    }),
+  );
+  await page.goto('/library/synchronization');
+  await expect(
+    page.getByRole('button', { name: 'New synchronization', exact: true }),
+  ).toBeDisabled();
+  await expect(page.getByRole('status')).toContainText('Folder synchronization is not available');
+  expect(api.writes).toEqual([]);
+  await capture(page, 'folder-processing-unavailable');
+});
+
+for (const width of [390, 1440]) {
+  for (const theme of ['light', 'dark'] as const) {
+    test(`folder review is available during a processing outage at ${width} in ${theme}`, async ({
+      page,
+    }) => {
+      const es = theme === 'dark';
+      const locale = es ? 'es-ES' : 'en-US';
+      await page.addInitScript((theme) => localStorage.setItem('koinon-theme', theme), theme);
+      await page.setViewportSize({ width, height: 900 });
+      const errors: string[] = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      page.on('console', (message) => {
+        if (message.type() === 'error') errors.push(message.text());
+      });
+      const { writes, selectedProcessing } = await service(page, locale);
+      selectedProcessing.available = false;
+      await page.route('**/content-sources/capabilities', (route) =>
+        route.fulfill({ json: { ...capabilities, folder_creation_available: false } }),
+      );
+
+      await prepareSourceReview(page, es);
+      const approve = page.getByRole('button', {
+        name: es ? 'Aprobar e iniciar sincronización' : 'Approve and start sync',
+        exact: true,
+      });
+      await expect(approve).toBeDisabled();
+      await expect(
+        page.getByRole('status').filter({
+          hasText: es
+            ? 'Puedes revisar los archivos. El procesamiento de esta carpeta no está disponible en este momento.'
+            : 'You can review the files. Processing for this folder is temporarily unavailable.',
+        }),
+      ).toBeVisible();
+      await expect(page.getByText(file.name, { exact: true }).first()).toBeVisible();
+      const retry = page.getByRole('button', {
+        name: es ? 'Reintentar' : 'Try again',
+        exact: true,
+      });
+      await retry.focus();
+      await expect(retry).toBeFocused();
+      const writesBeforeRetry = [...writes];
+      selectedProcessing.available = true;
+      await page.keyboard.press('Enter');
+      await expect(approve).toBeEnabled();
+      expect(writes).toEqual(writesBeforeRetry);
+      expect(writes.map(({ path }) => path)).not.toContain('/mappings');
+      expect(writes.some(({ path }) => path.endsWith('/apply') || path.endsWith('/sync'))).toBe(
+        false,
+      );
+      expect(errors).toEqual([]);
+    });
+  }
+}
+
 test('synchronization code remains lazy and account errors retain no protected rows', async ({
   page,
 }) => {
-  const scripts: Promise<string>[] = [];
-  page.on('response', (response) => {
-    if (response.request().resourceType() === 'script') scripts.push(response.text());
-  });
+  const scripts: Response[] = [];
+  const collectScript = (response: Response) => {
+    if (response.request().resourceType() === 'script') scripts.push(response);
+  };
+  page.on('response', collectScript);
   await service(page);
   await page.goto('/library');
   await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
-  expect((await Promise.all(scripts)).some((text) => text.includes('ffk-source-browser'))).toBe(
-    false,
-  );
+  page.off('response', collectScript);
+  expect(scripts.length).toBeGreaterThan(0);
+  const bodies = await Promise.all(scripts.map((script) => script.text()));
+  expect(bodies.some((text) => text.includes('ffk-source-browser'))).toBe(false);
   await page.route('**/content-sources/connections?**', (route) =>
     route.fulfill({ status: 403, json: { detail: 'Denied' } }),
   );
@@ -648,7 +854,13 @@ test('account loading, empty continuation, and a late old-organization page keep
   await capture(page, 'accounts-empty-1440-light');
 });
 
-async function prepareSourceReview(page: Page, es = false, review = true, fileRoot = false) {
+async function prepareSourceReview(
+  page: Page,
+  es = false,
+  review = true,
+  sharepoint = false,
+  calendar = false,
+) {
   const t = (en: string, spanish: string) => (es ? spanish : en);
   await page.goto('/library/synchronization');
   await page
@@ -657,12 +869,22 @@ async function prepareSourceReview(page: Page, es = false, review = true, fileRo
   await page
     .getByRole('combobox', { name: t('Connected account', 'Cuenta conectada'), exact: true })
     .selectOption('account');
-  await page.getByRole('button', { name: 'Research shared drive', exact: true }).click();
+  if (sharepoint) {
+    await page
+      .getByLabel(t('Find a SharePoint site', 'Buscar un sitio de SharePoint'))
+      .fill('Research');
+    await page.getByRole('button', { name: t('Search', 'Buscar'), exact: true }).click();
+    await page.getByRole('button', { name: 'Research team site', exact: true }).click();
+  }
   await page
     .getByRole('button', {
-      name: fileRoot
-        ? t('Select', 'Seleccionar') + ': ' + file.name
-        : t('Use this folder', 'Usar esta carpeta'),
+      name: sharepoint ? 'Governance documents' : 'Research shared drive',
+      exact: true,
+    })
+    .click();
+  await page
+    .getByRole('button', {
+      name: t('Use this folder', 'Usar esta carpeta'),
       exact: true,
     })
     .click();
@@ -674,6 +896,11 @@ async function prepareSourceReview(page: Page, es = false, review = true, fileRo
   await page.getByRole('treeitem', { name: 'Reference library', exact: true }).focus();
   await page.keyboard.press('Enter');
   await page.getByRole('button', { name: t('Continue', 'Continuar'), exact: true }).click();
+  if (calendar) {
+    await page.getByRole('combobox', { name: 'Schedule', exact: true }).selectOption('weekly');
+    await page.getByLabel('Time zone', { exact: true }).fill('Europe/Madrid');
+    await page.getByLabel('Local time', { exact: true }).fill('09:30');
+  }
   await page
     .getByRole('button', {
       name: t('Review synchronization', 'Revisar sincronización'),
@@ -688,6 +915,446 @@ async function prepareSourceReview(page: Page, es = false, review = true, fileRo
       })
       .click();
 }
+test.describe('configured schedule timezone', () => {
+  test.use({ timezoneId: 'America/Los_Angeles' });
+  for (const next of ['2027-03-22T08:30:00Z', '2027-03-29T07:30:00Z']) {
+    test(`keeps Madrid09:30 across DST with a Los Angeles browser: ${next}`, async ({ page }) => {
+      await service(page);
+      expect(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone)).toBe(
+        'America/Los_Angeles',
+      );
+      await page.route('**/mapping-reviews/review/items?**', (route) =>
+        route.fulfill({
+          json: {
+            review_id: 'review',
+            policy_revision: 4,
+            review_digest: 'digest',
+            expires_at: '2099-01-01T00:00:00Z',
+            normalized_policy: {
+              ...reviewedFolderPolicy,
+              schedule: {
+                kind: 'calendar',
+                timezone: 'Europe/Madrid',
+                time: '09:30',
+                weekdays: [1],
+              },
+            },
+            source_root: { ...root, relative_path: [root.name] },
+            destination,
+            next_occurrence_at: next,
+            items: [],
+            next_cursor: null,
+            enumeration_complete: true,
+            can_apply: true,
+            observed_count: null,
+            known_bytes: null,
+            unknown_size_count: null,
+            total: null,
+          },
+        }),
+      );
+      await prepareSourceReview(page, false, true, false, true);
+      const occurrence = page.locator('.review-rules time');
+      await expect(occurrence).toHaveAttribute('datetime', next);
+      await expect(occurrence).toContainText('9:30 AM (Europe/Madrid)');
+    });
+  }
+});
+for (const width of [1440, 390]) {
+  test(`SharePoint site and library selection reaches an exact review at ${width}px`, async ({
+    page,
+  }) => {
+    const es = width === 390;
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text());
+    });
+    await page.setViewportSize({ width, height: 1000 });
+    await page.addInitScript(
+      (theme) => localStorage.setItem('koinon-theme', theme),
+      es ? 'dark' : 'light',
+    );
+    const api = await service(page, es ? 'es-ES' : 'en-US');
+    const locations: URL[] = [];
+    await page.route('**/content-sources/capabilities', (route) =>
+      route.fulfill({
+        json: {
+          ...capabilities,
+          providers: [
+            { ...capabilities.providers[0], provider: 'sharepoint', display_name: 'SharePoint' },
+          ],
+        },
+      }),
+    );
+    await page.route('**/content-sources/connections?**', (route) =>
+      route.fulfill({
+        json: {
+          items: [
+            {
+              ...account,
+              provider: 'sharepoint',
+              account: { ...account.account, provider: 'sharepoint' },
+            },
+          ],
+          next_cursor: null,
+        },
+      }),
+    );
+    await page.route('**/content-sources/connections/account/sites?**', (route) => {
+      locations.push(new URL(route.request().url()));
+      return route.fulfill({
+        json: {
+          items: [{ id: 'team-site', name: 'Research team site', kind: 'site' }],
+          next_cursor: null,
+        },
+      });
+    });
+    await page.route('**/content-sources/connections/account/drives?**', (route) => {
+      locations.push(new URL(route.request().url()));
+      return route.fulfill({
+        json: {
+          items: [{ id: 'document-library', name: 'Governance documents', kind: 'drive' }],
+          next_cursor: null,
+        },
+      });
+    });
+    await prepareSourceReview(page, es, true, true);
+    expect(
+      locations.map((url) => [
+        url.pathname.split('/').pop(),
+        url.searchParams.get('q') || url.searchParams.get('site_id'),
+      ]),
+    ).toEqual([
+      ['sites', 'Research'],
+      ['drives', 'team-site'],
+    ]);
+    expect(api.writes[0].body).toMatchObject({
+      connection_id: 'account',
+      drive_id: 'document-library',
+      root_id: 'root',
+    });
+    await expect(
+      page.getByRole('button', {
+        name: es ? 'Aprobar e iniciar sincronización' : 'Approve and start sync',
+        exact: true,
+      }),
+    ).toBeEnabled();
+    await expect(page.locator('ffk-synchronization-page aside')).toContainText('SharePoint');
+    await expect(page.locator('body')).not.toContainText('PRIVATE_PROVIDER');
+    await capture(page, `sharepoint-review-${width}-${es ? 'dark' : 'light'}`);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    expect(api.writes.some((row) => row.path === '/mappings')).toBe(false);
+    expect(errors).toEqual([]);
+  });
+}
+test('live run refresh preserves focused control and scroll without repeating writes', async ({
+  page,
+}) => {
+  const api = await service(page);
+  let reads = 0;
+  await page.route('**/content-sources/runs/run', (route) =>
+    route.fulfill({
+      json: {
+        id: 'run',
+        mapping_id: 'mapping',
+        policy_revision: 4,
+        control_revision: 10,
+        status: ++reads === 1 ? 'running' : 'succeeded',
+        stopping: false,
+        retry_of_run_id: null,
+        counters: {},
+        enumeration_complete: true,
+        created_at: '2026-11-11T00:00:00Z',
+        finished_at: reads === 1 ? null : '2026-11-11T00:05:00Z',
+        can_cancel: false,
+        can_retry: false,
+      },
+    }),
+  );
+  await prepareSourceReview(page);
+  await page.clock.install();
+  await page.getByRole('button', { name: 'Approve and start sync', exact: true }).click();
+  const check = page.getByRole('button', { name: 'Check status', exact: true });
+  await check.focus();
+  const main = page.locator('ffk-shell main');
+  const scrollTop = await main.evaluate((element) => element.scrollTop);
+  expect(reads).toBe(1);
+  await page.clock.fastForward(15000);
+  await expect(page.getByRole('heading', { name: 'Run status: Completed', exact: true })).toBeVisible();
+  await expect(check).toBeFocused();
+  expect(await main.evaluate((element) => element.scrollTop)).toBe(scrollTop);
+  expect(reads).toBe(2);
+  await page.clock.fastForward(60000);
+  expect(reads).toBe(2);
+  expect(api.writes.map((row) => row.path)).toEqual([
+    '/mapping-validations',
+    '/mapping-validations/validation/continue',
+    '/mapping-reviews',
+    '/mappings',
+    '/mappings/mapping/sync',
+  ]);
+});
+for (const width of [1440, 390]) {
+  for (const theme of ['light', 'dark'] as const) {
+    test(`folder history separates a pending revision from its publication at ${width}px ${theme}`, async ({
+      page,
+    }) => {
+      const es = theme === 'dark';
+      const errors: string[] = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      page.on('console', (message) => {
+        if (message.type() === 'error') errors.push(message.text());
+      });
+      await page.setViewportSize({ width, height: 900 });
+      await page.addInitScript((value) => localStorage.setItem('koinon-theme', value), theme);
+      await service(page, es ? 'es-ES' : 'en-US');
+      const publishedVersion = 'a'.repeat(2048);
+      await page.route(
+        (url) => url.pathname.endsWith('/content-sources/runs/run/items'),
+        (route) =>
+          route.fulfill({
+            json: {
+              items: [
+                {
+                  id: 'report',
+                  name: 'Report.pdf',
+                  relative_path: ['Report.pdf'],
+                  status: 'processing',
+                  resolved_mode: 'document',
+                  resolved_format: '.pdf',
+                  remote_version: 'next-report',
+                  last_publication: {
+                    remote_version: publishedVersion,
+                    published_at: '2026-11-10T12:00:00Z',
+                    searchable: true,
+                  },
+                },
+                {
+                  id: 'table',
+                  name: 'Budget.xlsx',
+                  relative_path: ['Budget.xlsx'],
+                  status: 'processing',
+                  resolved_mode: 'dataset',
+                  resolved_format: '.xlsx',
+                  remote_version: 'next-table',
+                  last_publication: {
+                    remote_version: 'budget-5',
+                    published_at: '2026-11-09T03:00:00Z',
+                    searchable: false,
+                  },
+                },
+              ],
+              next_cursor: null,
+            },
+          }),
+      );
+      await prepareSourceReview(page, es);
+      await page
+        .getByRole('button', {
+          name: es ? 'Aprobar e iniciar sincronización' : 'Approve and start sync',
+          exact: true,
+        })
+        .click();
+      const run = page.getByRole('region', {
+        name: es ? 'Detalles de la ejecución' : 'Run details',
+      });
+      const report = run.locator('.source-row').filter({ hasText: 'Report.pdf' });
+      const table = run.locator('.source-row').filter({ hasText: 'Budget.xlsx' });
+      await expect(report).toContainText(es ? 'Procesando' : 'Processing');
+      await expect(report).toContainText(
+        es
+          ? 'Versión publicada disponible en las búsquedas'
+          : 'Published version available in search',
+      );
+      await expect(table).toContainText(
+        es
+          ? 'La versión publicada no está disponible en las búsquedas'
+          : 'Published version unavailable in search',
+      );
+      const summary = report.locator('summary');
+      const version = report.locator('bdi');
+      await expect(version).toBeHidden();
+      await summary.focus();
+      await summary.press('Enter');
+      await expect(version).toBeVisible();
+      await expect(version).toHaveText(publishedVersion);
+      await expect(summary).toBeFocused();
+      const bounds = await version.evaluate((node) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const box = range.getBoundingClientRect();
+        return { left: box.left, right: box.right, width: document.documentElement.clientWidth };
+      });
+      expect(bounds.left).toBeGreaterThanOrEqual(0);
+      expect(bounds.right).toBeLessThanOrEqual(bounds.width);
+      await summary.press('Space');
+      await expect(version).toBeHidden();
+      expect(errors).toEqual([]);
+    });
+  }
+}
+for (const width of [1440, 390]) {
+  test(`a terminal refresh clears protected names after final mapping access denial at ${width}px`, async ({
+    page,
+  }) => {
+    const es = width === 390;
+    await page.setViewportSize({ width, height: 1000 });
+    await page.addInitScript(
+      (theme) => localStorage.setItem('koinon-theme', theme),
+      es ? 'dark' : 'light',
+    );
+    const api = await service(page, es ? 'es-ES' : 'en-US');
+    let denied = false;
+    let runReads = 0;
+    await page.route('**/content-sources/runs/run', (route) => {
+      runReads++;
+      if (!denied) return route.fallback();
+      return route.fulfill({
+        json: {
+          id: 'run',
+          mapping_id: 'mapping',
+          policy_revision: 4,
+          control_revision: 10,
+          status: 'succeeded',
+          stopping: false,
+          retry_of_run_id: null,
+          counters: {},
+          enumeration_complete: true,
+          created_at: '2026-11-11T00:00:00Z',
+          finished_at: '2026-11-11T00:05:00Z',
+          can_cancel: false,
+          can_retry: false,
+        },
+      });
+    });
+    await page.route('**/content-sources/mappings/mapping', (route) => {
+      if (!denied) return route.fallback();
+      return route.fulfill({
+        json: {
+          id: 'mapping',
+          revision: 4,
+          policy_revision: 4,
+          latest_review_revision: 4,
+          control_revision: 10,
+          connection_id: 'account',
+          status: 'active',
+          next_run_at: null,
+          can_pause: false,
+          can_resume: false,
+          can_retire: false,
+          can_sync: false,
+          policy: {
+            connection_id: 'account',
+            drive_id: 'drive',
+            root_id: 'root',
+            destination: {
+              workspace_id: 'workspace-one',
+              project_id: 'project-one',
+              parent_id: 'collection-one',
+            },
+            mode: 'document',
+            hierarchy: 'preserve',
+            recursive: true,
+            formats: ['.pdf'],
+            excluded_ids: [],
+            removal_policy: 'pause_for_review',
+            schedule: { kind: 'manual' },
+            schema_version: 1,
+          },
+          presentation: {
+            source_root: null,
+            destination: null,
+            unavailable_reason: 'access_denied',
+          },
+        },
+      });
+    });
+    await prepareSourceReview(page, es);
+    await page.clock.install();
+    await page
+      .getByRole('button', {
+        name: es ? 'Aprobar e iniciar sincronización' : 'Approve and start sync',
+        exact: true,
+      })
+      .click();
+    await expect(
+      page.getByRole('region', { name: es ? 'Detalles de la ejecución' : 'Run details' }),
+    ).toContainText(file.name);
+    denied = true;
+    await page.clock.runFor(15000);
+    await expect(page.getByRole('alert')).toContainText(
+      es
+        ? 'No se ha podido comprobar el acceso al origen. Inténtalo de nuevo.'
+        : 'Source access could not be checked. Try again.',
+    );
+    await expect(page.locator('body')).not.toContainText(file.name);
+    await expect(page.locator('body')).not.toContainText(root.name);
+    await expect(page.locator('body')).not.toContainText(
+      es ? 'Todavía no hay sincronizaciones.' : 'No synchronizations yet.',
+    );
+    await expect(
+      page.getByRole('region', { name: es ? 'Detalles de la ejecución' : 'Run details' }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole('button', {
+        name: es ? 'Pausar sincronización' : 'Pause synchronization',
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    const lastReads = runReads;
+    await page.clock.runFor(30000);
+    expect(runReads).toBe(lastReads);
+    expect(api.writes).toHaveLength(5);
+    await capture(page, `refresh-denied-${width}-${es ? 'dark' : 'light'}`);
+  });
+}
+test('status refresh honors an actual Retry-After header and replaces its stale notice on recovery', async ({
+  page,
+}) => {
+  const api = await service(page);
+  let reads = 0;
+  await page.route('**/content-sources/runs/run', (route) => {
+    reads++;
+    if (reads === 2)
+      return route.fulfill({
+        status: 429,
+        headers: { 'Retry-After': '120' },
+        json: { detail: 'Try later.' },
+      });
+    return route.fallback();
+  });
+  await prepareSourceReview(page);
+  await page.clock.install();
+  await page.getByRole('button', { name: 'Approve and start sync', exact: true }).click();
+  const region = page.getByRole('region', { name: 'Run details' });
+  const check = page.getByRole('button', { name: 'Check status', exact: true });
+  await expect(check).toBeEnabled();
+  const originalCheck = await region.locator('time').first().getAttribute('datetime');
+  await page.clock.runFor(15000);
+  const stale = page.getByText('Status could not be refreshed. Showing the last checked status.', {
+    exact: true,
+  });
+  await expect(stale).toBeVisible();
+  await expect(check).toBeDisabled();
+  expect(await region.locator('time').first().getAttribute('datetime')).toBe(originalCheck);
+  await capture(page, 'refresh-stale-1440-light');
+  await page.clock.runFor(100000);
+  expect(reads).toBe(2);
+  // The next polling tick can follow the server deadline by up to 15 seconds.
+  await page.clock.runFor(35000);
+  await expect(stale).toHaveCount(0);
+  await expect(check).toBeEnabled();
+  expect(reads).toBe(3);
+  expect(await region.locator('time').first().getAttribute('datetime')).not.toBe(originalCheck);
+  await expect(page.locator('body')).not.toContainText(
+    'Could not load synchronizations. Try again.',
+  );
+  expect(api.writes).toHaveLength(5);
+  await capture(page, 'refresh-recovered-1440-light');
+});
 test('conflicted Spanish review keeps approval disabled and exposes actual destination paths', async ({
   page,
 }) => {
@@ -698,6 +1365,8 @@ test('conflicted Spanish review keeps approval disabled and exposes actual desti
     route.fulfill({
       json: {
         review_id: 'review',
+        normalized_policy: reviewedFolderPolicy,
+        source_root: { ...root, relative_path: [root.name] },
         policy_revision: 4,
         review_digest: 'digest',
         expires_at: '2099-01-01T00:00:00Z',
@@ -726,7 +1395,7 @@ test('conflicted Spanish review keeps approval disabled and exposes actual desti
   );
   await prepareSourceReview(page, true);
   await expect(
-    page.getByRole('button', { name: 'Aprobar sincronización', exact: true }),
+    page.getByRole('button', { name: 'Aprobar e iniciar sincronización', exact: true }),
   ).toBeDisabled();
   await expect(
     page.getByText('Ya existe un elemento en esta ruta de destino.', { exact: true }),
@@ -739,6 +1408,252 @@ test('conflicted Spanish review keeps approval disabled and exposes actual desti
   ]);
   await capture(page, 'conflict-390-dark-es');
 });
+for (const width of [390, 1440]) {
+  for (const theme of ['light', 'dark'] as const) {
+    test(`existing synchronization edits retain authorized settings and cancel without writes at ${width} ${theme}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 1000 });
+      await page.emulateMedia({ colorScheme: theme });
+      await page.addInitScript((value) => localStorage.setItem('koinon-theme', value), theme);
+      const errors: string[] = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      page.on('console', (message) => {
+        if (message.type() === 'error') errors.push(message.text());
+      });
+      const { writes } = await service(page);
+      const policy = {
+        schema_version: 1,
+        connection_id: 'account',
+        drive_id: 'drive',
+        root_id: 'root',
+        destination: {
+          workspace_id: 'workspace-one',
+          project_id: 'project-one',
+          parent_id: 'collection-one',
+        },
+        mode: 'document',
+        hierarchy: 'preserve',
+        recursive: true,
+        formats: ['.pdf'],
+        excluded_ids: [],
+        removal_policy: 'pause_for_review',
+        schedule: { kind: 'calendar', timezone: 'Europe/Madrid', time: '09:30', weekdays: [1, 3] },
+      };
+      const mapping = {
+        id: 'mapping',
+        revision: 4,
+        policy_revision: 4,
+        latest_review_revision: 4,
+        control_revision: 9,
+        connection_id: 'account',
+        policy,
+        status: 'active',
+        next_run_at: null,
+        can_sync: true,
+        can_pause: true,
+        can_resume: false,
+        can_retire: true,
+        presentation: {
+          source_root: { name: root.name, relative_path: [] },
+          destination,
+          unavailable_reason: null,
+        },
+      };
+      let reads = 0;
+      await page.route(/\/content-sources\/mappings(?:\?|$)/, (route) =>
+        route.fulfill({ json: { items: [mapping], next_cursor: null } }),
+      );
+      await page.route('**/content-sources/mappings/mapping', (route) => {
+        reads++;
+        return route.fulfill({
+          json: {
+            ...mapping,
+            presentation: {
+              ...mapping.presentation,
+              source_root: {
+                name: reads === 1 ? 'Previous folder label' : root.name,
+                relative_path: [],
+              },
+            },
+          },
+        });
+      });
+      await page.goto('/library/synchronization');
+      await page.getByRole('button', { name: 'View synchronization', exact: true }).click();
+      await page.getByRole('button', { name: 'Edit rules', exact: true }).click();
+      await expect(
+        page.getByRole('heading', { name: 'Edit synchronization', exact: true }),
+      ).toBeVisible();
+      const headingBox = await page
+        .getByRole('heading', { name: 'Edit synchronization', exact: true })
+        .boundingBox();
+      const shellHeader = await page.getByRole('banner').boundingBox();
+      expect(headingBox!.y).toBeGreaterThanOrEqual(shellHeader!.y + shellHeader!.height);
+      await expect(page.getByRole('region', { name: 'Current source', exact: true })).toContainText(
+        root.name,
+      );
+      await expect(page.locator('body')).not.toContainText('Previous folder label');
+      expect(reads).toBe(2);
+      await capture(page, `edit-content-${width}-${theme}`);
+      await page.getByRole('button', { name: 'Continue', exact: true }).click();
+      await expect(
+        page.getByText('Selected destination: Reference library', { exact: true }),
+      ).toBeVisible();
+      await page.getByRole('button', { name: 'Continue', exact: true }).click();
+      await expect(page.getByLabel('Time zone', { exact: true })).toHaveValue('Europe/Madrid');
+      await expect(page.getByLabel('Local time', { exact: true })).toHaveValue('09:30');
+      await page.getByLabel('Local time', { exact: true }).fill('11:00');
+      await capture(page, `edit-updates-${width}-${theme}`);
+      await page.getByRole('button', { name: 'Connected sources', exact: true }).click();
+      await page
+        .getByRole('button', { name: 'Return to synchronization setup', exact: true })
+        .click();
+      await expect(
+        page.getByRole('heading', { name: 'Edit synchronization', exact: true }),
+      ).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Current source', exact: true })).toContainText(
+        root.name,
+      );
+      await expect(
+        page.getByRole('combobox', { name: 'Connected account', exact: true }),
+      ).toHaveValue('account');
+      await expect(
+        page.getByRole('combobox', { name: 'Connected account', exact: true }),
+      ).toBeDisabled();
+      await page.getByRole('button', { name: 'Continue', exact: true }).click();
+      await page.getByRole('button', { name: 'Continue', exact: true }).click();
+      await expect(page.getByLabel('Local time', { exact: true })).toHaveValue('11:00');
+      expect(writes).toEqual([]);
+      await page.getByRole('button', { name: 'Review synchronization', exact: true }).click();
+      await expect(
+        page.getByRole('button', { name: 'Review prepared selection', exact: true }),
+      ).toBeVisible();
+      const preparedWrites = [...writes];
+      expect(preparedWrites.map((write) => write.path)).toEqual([
+        '/mapping-validations',
+        '/mapping-validations/validation/continue',
+      ]);
+      expect(preparedWrites[0].body).toMatchObject({
+        mapping_id: 'mapping',
+        connection_id: 'account',
+        drive_id: 'drive',
+        root_id: 'root',
+        schedule: { time: '11:00' },
+      });
+      await page.getByRole('button', { name: 'Connected sources', exact: true }).click();
+      await page
+        .getByRole('button', { name: 'Return to synchronization setup', exact: true })
+        .click();
+      await expect(
+        page.getByRole('button', { name: 'Review prepared selection', exact: true }),
+      ).toBeVisible();
+      await page.getByRole('button', { name: 'Back', exact: true }).click();
+      await expect(page.getByLabel('Local time', { exact: true })).toHaveValue('11:00');
+      await page.getByRole('button', { name: 'Back', exact: true }).click();
+      await expect(
+        page.getByText('Selected destination: Reference library', { exact: true }),
+      ).toBeVisible();
+      await page.getByRole('button', { name: 'Back', exact: true }).click();
+      await expect(page.getByRole('region', { name: 'Current source', exact: true })).toContainText(
+        root.name,
+      );
+      await expect(page.locator('ffk-source-browser')).toHaveCount(0);
+      await expect(
+        page.getByRole('combobox', { name: 'Connected account', exact: true }),
+      ).toBeDisabled();
+      await capture(page, `prepared-edit-return-${width}-${theme}`);
+      const cancel = page.getByRole('button', { name: 'Cancel changes', exact: true });
+      await cancel.focus();
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('button', { name: 'Edit rules', exact: true })).toBeVisible();
+      expect(writes).toEqual(preparedWrites);
+      expect(reads).toBe(5);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      ).toBe(true);
+      expect(errors).toEqual([]);
+    });
+  }
+}
+
+test('a Spanish setup returns from accounts with safe settings and explicit source recheck', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 1000 });
+  await page.addInitScript(() => localStorage.setItem('koinon-theme', 'dark'));
+  const api = await service(page, 'es-ES');
+  await page.goto('/library/synchronization');
+  await page.getByRole('button', { name: 'Nueva sincronización', exact: true }).click();
+  await page
+    .getByRole('combobox', { name: 'Cuenta conectada', exact: true })
+    .selectOption('account');
+  await page.getByRole('button', { name: 'Research shared drive', exact: true }).click();
+  await page.getByRole('button', { name: 'Usar esta carpeta', exact: true }).click();
+  await page.getByRole('button', { name: 'Continuar', exact: true }).click();
+  for (const name of ['Research operations', 'Operations intelligence']) {
+    await page.getByRole('treeitem', { name, exact: true }).focus();
+    await page.keyboard.press('ArrowRight');
+  }
+  await page.getByRole('treeitem', { name: 'Reference library', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Continuar', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Programación', exact: true }).selectOption('weekly');
+  await page.getByLabel('Hora local', { exact: true }).fill('11:15');
+  await page.getByRole('button', { name: 'Fuentes conectadas', exact: true }).click();
+  const back = page.getByRole('button', {
+    name: 'Volver a configurar la sincronización',
+    exact: true,
+  });
+  await expect(back).toBeVisible();
+  expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await capture(page, 'account-return-390-dark-es');
+  await back.focus();
+  await page.keyboard.press('Enter');
+  await expect(
+    page.getByText('Elige de nuevo el origen. Se han conservado los demás ajustes.', {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(page.locator('body')).not.toContainText(root.name);
+  await expect(page.getByRole('combobox', { name: 'Cuenta conectada', exact: true })).toHaveValue(
+    'account',
+  );
+  await capture(page, 'account-return-recheck-390-dark-es');
+  await page.getByRole('button', { name: 'Research shared drive', exact: true }).click();
+  await page.getByRole('button', { name: 'Usar esta carpeta', exact: true }).click();
+  await page.getByRole('button', { name: 'Continuar', exact: true }).click();
+  await expect(
+    page.getByText('Destino seleccionado: Reference library', { exact: true }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Continuar', exact: true }).click();
+  await expect(page.getByRole('combobox', { name: 'Programación', exact: true })).toHaveValue(
+    'weekly',
+  );
+  await expect(page.getByLabel('Hora local', { exact: true })).toHaveValue('11:15');
+  expect(api.writes).toEqual([]);
+});
+
+test('returning from accounts preserves a recoverable preparation without creating or starting work', async ({
+  page,
+}) => {
+  const api = await service(page);
+  await prepareSourceReview(page, false, false);
+  await expect(
+    page.getByRole('button', { name: 'Review prepared selection', exact: true }),
+  ).toBeVisible();
+  const writes = [...api.writes];
+  await page.getByRole('button', { name: 'Connected sources', exact: true }).click();
+  await page.getByRole('button', { name: 'Return to synchronization setup', exact: true }).click();
+  await expect(
+    page.getByRole('button', { name: 'Review prepared selection', exact: true }),
+  ).toBeVisible();
+  expect(api.writes).toEqual(writes);
+  await expect(
+    page.getByRole('button', { name: 'Approve and start sync', exact: true }),
+  ).toHaveCount(0);
+});
+
 test('lost approval checks its receipt and requires a fresh explicit start', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await service(page);
@@ -804,14 +1719,17 @@ test('lost approval checks its receipt and requires a fresh explicit start', asy
     return route.fallback();
   });
   await prepareSourceReview(page);
-  await page.getByRole('button', { name: 'Approve synchronization', exact: true }).click();
+  await page.getByRole('button', { name: 'Approve and start sync', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('Approval result is unknown');
+  await expect(page.locator('ffk-synchronization-page button.primary')).toHaveText([
+    'Check request',
+  ]);
   await expect(
-    page.getByRole('button', { name: 'Approve synchronization', exact: true }),
+    page.getByRole('button', { name: 'Approve and start sync', exact: true }),
   ).toBeDisabled();
   await capture(page, 'approval-unknown-1440-light');
   await page.getByRole('button', { name: 'Check request', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Sync now', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Start sync', exact: true })).toBeVisible();
   expect(approvals).toHaveLength(1);
   expect(syncs).toBe(0);
   const pause = page.getByRole('button', { name: 'Pause synchronization', exact: true });
@@ -871,6 +1789,8 @@ test('expired review cannot approve and keeps refresh explicit', async ({ page }
     route.fulfill({
       json: {
         review_id: 'review',
+        normalized_policy: reviewedFolderPolicy,
+        source_root: { ...root, relative_path: [root.name] },
         policy_revision: 4,
         review_digest: 'digest',
         expires_at: '2000-01-01T00:00:00Z',
@@ -888,7 +1808,7 @@ test('expired review cannot approve and keeps refresh explicit', async ({ page }
   );
   await prepareSourceReview(page);
   await expect(
-    page.getByRole('button', { name: 'Approve synchronization', exact: true }),
+    page.getByRole('button', { name: 'Approve and start sync', exact: true }),
   ).toBeDisabled();
   await expect(
     page.getByRole('button', { name: 'Review prepared selection', exact: true }),
@@ -932,7 +1852,7 @@ test('lost continuation reloads status without replay and requires explicit resu
   await expect(page.getByRole('button', { name: 'Resume preparation', exact: true })).toBeVisible();
   expect(continuations).toBe(1);
   await expect(
-    page.getByRole('button', { name: 'Approve synchronization', exact: true }),
+    page.getByRole('button', { name: 'Approve and start sync', exact: true }),
   ).toHaveCount(0);
   await page.getByRole('button', { name: 'Resume preparation', exact: true }).click();
   await expect(
@@ -983,18 +1903,24 @@ test('a later-page preparation collision blocks review and exposes selection cor
     page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }),
   ).toBeFocused();
   await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
   await expect(
     page.getByRole('button', { name: 'Abandon preparation', exact: true }),
   ).toBeFocused();
   await capture(page, 'preparation-blocked');
 });
 
-test('a file root disables recursion and sends no sibling exclusions', async ({ page }) => {
+test('files cannot replace the source folder in a new synchronization', async ({ page }) => {
   const api = await service(page);
-  await prepareSourceReview(page, false, true, true);
-  expect(api.writes[0].body).toMatchObject({ root_id: 'file', recursive: false, excluded_ids: [] });
+  await prepareSourceReview(page);
+  expect(api.writes[0].body).toMatchObject({
+    schema_version: 2,
+    root_id: 'root',
+    recursive: true,
+    excluded_ids: [],
+  });
   await expect(
-    page.getByRole('button', { name: 'Approve synchronization', exact: true }),
+    page.getByRole('button', { name: 'Approve and start sync', exact: true }),
   ).toBeEnabled();
 });
 
@@ -1008,6 +1934,8 @@ test('denial on a later review page removes prior authorized names and totals', 
     return route.fulfill({
       json: {
         review_id: 'review',
+        normalized_policy: reviewedFolderPolicy,
+        source_root: { ...root, relative_path: [root.name] },
         validation_id: 'validation',
         root_kind: 'folder',
         policy_revision: 4,
@@ -1047,6 +1975,279 @@ test('denial on a later review page removes prior authorized names and totals', 
   );
   await expect(page.locator('ffk-synchronization-page')).not.toContainText(root.name);
   await expect(
-    page.getByRole('button', { name: 'Approve synchronization', exact: true }),
+    page.getByRole('button', { name: 'Approve and start sync', exact: true }),
   ).toHaveCount(0);
 });
+
+for (const width of [1440, 390, 320])
+  for (const theme of ['light', 'dark'] as const) {
+    test(`spreadsheet correspondence requires explicit table choices at ${width} ${theme}`, async ({
+      page,
+    }) => {
+      const es = theme === 'dark';
+      const t = (en: string, spanish: string) => (es ? spanish : en);
+      await page.setViewportSize({ width, height: 1000 });
+      await page.emulateMedia({ colorScheme: theme });
+      await page.addInitScript((value) => localStorage.setItem('koinon-theme', value), theme);
+      const errors: string[] = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      page.on('console', (message) => {
+        if (message.type() === 'error') errors.push(message.text());
+      });
+      await service(page, es ? 'es-ES' : 'en-US');
+      const mapping = {
+        id: 'mapping',
+        revision: 4,
+        policy_revision: 4,
+        latest_review_revision: 4,
+        control_revision: 9,
+        connection_id: 'account',
+        policy: reviewedFolderPolicy,
+        status: 'active',
+        next_run_at: null,
+        can_sync: true,
+        can_pause: true,
+        can_resume: false,
+        can_retire: true,
+        presentation: {
+          source_root: { name: root.name, relative_path: [] },
+          destination,
+          unavailable_reason: null,
+        },
+      };
+      const run = {
+        id: 'run',
+        mapping_id: 'mapping',
+        policy_revision: 4,
+        control_revision: 10,
+        status: 'partial',
+        stopping: false,
+        retry_of_run_id: null,
+        counters: {},
+        enumeration_complete: true,
+        created_at: '2026-11-11T00:00:00Z',
+        finished_at: '2026-11-11T00:01:00Z',
+        can_cancel: false,
+        can_retry: false,
+      };
+      await page.route(/\/content-sources\/mappings(?:\?|$)/, (route) =>
+        route.fulfill({ json: { items: [mapping], next_cursor: null } }),
+      );
+      await page.route('**/content-sources/mappings/mapping', (route) =>
+        route.fulfill({ json: mapping }),
+      );
+      await page.route('**/content-sources/mappings/mapping/runs*', (route) =>
+        route.fulfill({ json: { items: [run], next_cursor: null } }),
+      );
+      await page.route('**/content-sources/runs/run', (route) => route.fulfill({ json: run }));
+      await page.route('**/content-sources/runs/run/items*', (route) =>
+        route.fulfill({
+          json: {
+            items: [
+              {
+                id: 'work',
+                object_id: 'object',
+                generation: 2,
+                remote_version: 'version-2',
+                kind: 'file',
+                name: workbook.name,
+                relative_path: [workbook.name],
+                status: 'conflict',
+                error_code: 'SOURCE_MEMBER_REVIEW_REQUIRED',
+                source_id: 'source',
+                asset_id: 'dataset',
+                attempt_id: null,
+                updated_at: '2026-11-11T00:01:00Z',
+                resolved_mode: 'dataset',
+              },
+            ],
+            next_cursor: null,
+          },
+        }),
+      );
+      const preview = {
+        object_id: 'object',
+        remote_version: 'version-2',
+        mapping_revision: 4,
+        processing_revision: 'processing-1',
+        content_sha256: 'content',
+        baseline_sha256: 'baseline',
+        new_locator_set_sha256: 'locators',
+        parser_fingerprint: 'parser',
+        previous_members: [
+          {
+            table_id: 'prior-one',
+            catalog_table_id: 'catalog-one',
+            locator: 'worksheet:["Sales",0,1]',
+            name: 'Sales',
+          },
+          {
+            table_id: 'prior-two',
+            catalog_table_id: 'catalog-two',
+            locator: 'worksheet:["Sales",10,11]',
+            name: 'Sales',
+          },
+        ],
+        new_members: [
+          { locator: 'worksheet:["Current"]', name: 'Current quarter', ambiguous: false },
+          { locator: 'worksheet:["Forecast"]', name: 'Forecast', ambiguous: false },
+        ],
+      };
+      let previews = 0;
+      let reviewed: Record<string, unknown> | null = null;
+      await page.route(
+        '**/content-sources/mappings/mapping/objects/object/replacement-preview',
+        (route) => {
+          expect(route.request().postDataJSON()).toEqual({
+            expected_revision: 4,
+            remote_version: 'version-2',
+          });
+          previews++;
+          return route.fulfill({ json: preview });
+        },
+      );
+      await page.route('**/content-sources/mappings/mapping/reviews', (route) => {
+        reviewed = route.request().postDataJSON();
+        return route.fulfill({ json: receipt });
+      });
+      await page.route('**/content-sources/mapping-reviews/review/items*', (route) =>
+        route.fulfill({
+          json: {
+            review_id: 'review',
+            normalized_policy: reviewed,
+            source_root: { ...root, relative_path: [root.name] },
+            next_occurrence_at: null,
+            policy_revision: 4,
+            review_digest: 'digest',
+            expires_at: '2099-01-01T00:00:00Z',
+            items: [],
+            next_cursor: null,
+            enumeration_complete: true,
+            total: 1,
+            observed_count: 1,
+            known_bytes: 512,
+            unknown_size_count: 0,
+            can_apply: true,
+            destination,
+          },
+        }),
+      );
+      await page.goto('/library/synchronization');
+      await page
+        .getByRole('button', { name: t('View synchronization', 'Ver sincronización'), exact: true })
+        .click();
+      await page.getByRole('button', { name: t('View run', 'Ver ejecución'), exact: true }).click();
+      await page
+        .getByRole('button', { name: t('Review tables', 'Revisar tablas'), exact: true })
+        .click();
+      const editor = page.locator('ffk-table-correspondence');
+      await expect(
+        editor.getByRole('heading', {
+          name: t('Review table changes', 'Revisar cambios en las tablas'),
+        }),
+      ).toBeFocused();
+      const next = editor.getByRole('button', {
+        name: t('Continue to policy review', 'Continuar a la revisión de reglas'),
+      });
+      await expect(next).toBeDisabled();
+      const conflictingActions = [
+        t('Sync now', 'Sincronizar ahora'),
+        t('Edit rules', 'Editar reglas'),
+        t('Pause synchronization', 'Pausar sincronización'),
+        t('Retire synchronization', 'Retirar sincronización'),
+      ].map((name) => page.getByRole('button', { name, exact: true }));
+      for (const action of conflictingActions) await expect(action).toBeDisabled();
+      await expect(
+        page.getByText(
+          t(
+            'Complete or cancel the table review before changing this synchronization.',
+            'Completa o cancela la revisión de tablas antes de cambiar esta sincronización.',
+          ),
+          { exact: true },
+        ),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: t('Check status', 'Comprobar estado'), exact: true }),
+      ).toBeEnabled();
+      await capture(page, `correspondence-empty-${width}-${theme}`);
+      await editor
+        .getByRole('button', { name: t('Cancel table review', 'Cancelar revisión de tablas') })
+        .click();
+      const opener = page.getByRole('button', {
+        name: t('Review tables', 'Revisar tablas'),
+        exact: true,
+      });
+      await expect(opener).toBeFocused();
+      for (const action of conflictingActions) await expect(action).toBeEnabled();
+      await opener.press('Enter');
+      await expect(next).toBeDisabled();
+      await editor.locator('select').nth(0).selectOption('prior-one');
+      await expect(
+        editor.locator('select').nth(1).locator('option[value="prior-one"]'),
+      ).toHaveJSProperty('disabled', true);
+      await editor.locator('select').nth(1).selectOption('new');
+      await expect(next).toBeDisabled();
+      await editor.getByRole('checkbox').focus();
+      await page.keyboard.press('Space');
+      await expect(next).toBeEnabled();
+      await expect(editor).toContainText(t('Header row 11', 'Fila de encabezado 11'));
+      await expect(editor).not.toContainText('worksheet:');
+      await capture(page, `correspondence-complete-${width}-${theme}`);
+      if (width === 1440) {
+        await page.evaluate(() => {
+          document.documentElement.style.zoom = '2';
+        });
+        await next.scrollIntoViewIfNeeded();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+          true,
+        );
+        await capture(page, `correspondence-zoom200-${theme}`);
+        await page.evaluate(() => {
+          document.documentElement.style.zoom = '';
+        });
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true,
+      );
+      await next.click();
+      await expect(
+        page.getByRole('heading', {
+          name: t('Edit synchronization', 'Editar sincronización'),
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('heading', {
+          name: t('Table changes in this approval', 'Cambios de tablas en esta aprobación'),
+        }),
+      ).toBeVisible();
+      expect(previews).toBe(3);
+      expect(reviewed).toMatchObject({
+        schema_version: 2,
+        source_kind: 'folder',
+        root_id: 'root',
+        replacement_resolutions: [
+          {
+            object_id: 'object',
+            remote_version: 'version-2',
+            content_sha256: 'content',
+            baseline_sha256: 'baseline',
+            new_locator_set_sha256: 'locators',
+            replacements: [
+              { new_locator: 'worksheet:["Current"]', previous_table_id: 'prior-one' },
+              { new_locator: 'worksheet:["Forecast"]', previous_table_id: null },
+            ],
+            removed_table_ids: ['prior-two'],
+          },
+        ],
+      });
+      await expect(
+        page.getByRole('button', {
+          name: t('Approve and start sync', 'Aprobar e iniciar sincronización'),
+          exact: true,
+        }),
+      ).toBeEnabled();
+      await capture(page, `correspondence-approval-${width}-${theme}`);
+      expect(errors).toEqual([]);
+    });
+  }

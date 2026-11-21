@@ -80,7 +80,7 @@
       <h2 class="conversation-title">
         {{ a.activeThread()?.title || ('New conversation' | ffkText) }}
       </h2>
-      <div class="scope-chips" [attr.aria-label]="'Conversation knowledge scope' | ffkText">
+      <div class="scope-chips" role="group" [attr.aria-label]="'Conversation knowledge scope' | ffkText">
         @if (a.scope().workspace_id) {
           <span
             ><ffk-icon name="folder" />{{
@@ -249,7 +249,7 @@
               }
             }
             @if (canAuditMessage(message)) {
-              <div class="answer-actions" [attr.aria-label]="'Answer actions' | ffkText">
+              <div class="answer-actions" role="group" [attr.aria-label]="'Answer actions' | ffkText">
                 <ffk-button
                   compact
                   variant="quiet"

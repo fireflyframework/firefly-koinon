@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { mockService, entry } from './fixtures';
-const directory = resolve('../../control/frontend-captures/atomic-stage2');
+const directory = process.env['KOINON_VISUAL_SCREENSHOTS'];
 async function label(page: Page) {
   await page.evaluate(() => {
     document
@@ -24,13 +24,13 @@ async function capture(page: Page, name: string) {
   await label(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({
-    path: resolve(directory, name + '.png'),
+    path: directory ? resolve(directory, name + '.png') : test.info().outputPath(name + '.png'),
     fullPage: true,
     animations: 'disabled',
   });
 }
 test.beforeAll(async () => {
-  await mkdir(directory, { recursive: true });
+  if (directory) await mkdir(directory, { recursive: true });
 });
 for (const width of [1440, 1024, 390])
   for (const theme of ['light', 'dark'])
@@ -77,6 +77,7 @@ test('720px reflow, long names, folder drawer and reduced motion', async ({ page
   await page.goto('/library');
   await folder(page);
   await capture(page, 'library-720-long-rows');
+  await page.locator('summary').filter({ hasText: 'Library actions' }).click();
   await page.getByRole('button', { name: 'Browse folders', exact: true }).click();
   await expect(page.getByRole('tree')).toBeVisible();
   await capture(page, 'tree-720');

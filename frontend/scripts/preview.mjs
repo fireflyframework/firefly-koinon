@@ -19,7 +19,10 @@ const roots = [
   ['/design/', resolve(workspace, 'dist/catalog/browser')],
   ['/elements/', resolve(workspace, 'dist/elements/browser')],
   ['/sdk/', resolve(workspace, '../sdk/typescript/dist')],
-  ['/consumer/', resolve(workspace, 'smoke/angular-host/dist/host/browser')],
+  [
+    '/consumer/',
+    resolve(workspace, process.env.KOINON_CONSUMER_PREVIEW_DIR || 'smoke/angular-host/dist/host/browser'),
+  ],
   ['/', resolve(workspace, 'dist/management/browser')],
 ];
 createServer(async (req, res) => {

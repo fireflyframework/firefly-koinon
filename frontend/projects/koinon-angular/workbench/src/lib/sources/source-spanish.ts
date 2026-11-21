@@ -1,5 +1,147 @@
 // Copyright 2026 Firefly Software Foundation SPDX-License-Identifier: Apache-2.0
 export const SOURCE_SPANISH: Readonly<Record<string, string>> = {
+  'Review tables': 'Revisar tablas',
+  'Review table changes': 'Revisar cambios en las tablas',
+  'Choose which existing table each incoming table replaces, or add it as a new table. Existing tables keep their identity when retained.':
+    'Elige qué tabla existente sustituye cada tabla entrante o añádela como tabla nueva. Las tablas conservadas mantienen su identidad.',
+  'Some tables cannot be distinguished safely. Ask your administrator to check the table details before continuing.':
+    'Algunas tablas no se pueden distinguir con seguridad. Pide a tu administrador que revise sus detalles antes de continuar.',
+  'Incoming tables': 'Tablas entrantes',
+  'Whole file': 'Archivo completo',
+  'Data path': 'Ruta de datos',
+  Worksheet: 'Hoja',
+  'Header row': 'Fila de encabezado',
+  'Data starts at row': 'Los datos empiezan en la fila',
+  'Table details unavailable': 'Detalles de la tabla no disponibles',
+  'Use existing table or add new': 'Usar tabla existente o añadir una nueva',
+  'Choose a table': 'Elige una tabla',
+  'Add as a new table': 'Añadir como tabla nueva',
+  'Tables to retire': 'Tablas que se retirarán',
+  'Confirm each table to remove from this imported dataset. Original files stay unchanged.':
+    'Confirma cada tabla que se eliminará de este conjunto de datos importado. Los archivos originales no se modifican.',
+  'Remove table': 'Eliminar tabla',
+  'Tables retained': 'Tablas conservadas',
+  'Tables added': 'Tablas añadidas',
+  'Tables removed': 'Tablas eliminadas',
+  'Continue checks this file again. You will review and approve the folder rules before any table is replaced.':
+    'Continuar comprueba este archivo de nuevo. Revisarás y aprobarás las reglas de la carpeta antes de sustituir ninguna tabla.',
+  'Continue to policy review': 'Continuar a la revisión de reglas',
+  'Cancel table review': 'Cancelar revisión de tablas',
+  'Table details changed. Review the file again.':
+    'Los detalles de las tablas han cambiado. Revisa el archivo de nuevo.',
+  'File being reviewed': 'Archivo en revisión',
+  'Table changes in this approval': 'Cambios de tablas en esta aprobación',
+  'Settings you are approving': 'Configuración que vas a aprobar',
+  'Existing synchronization keeps its original source and processing mode.':
+    'La sincronización existente conserva su origen y modo de procesamiento originales.',
+  'The file type changed. Automatic conversion is not supported.':
+    'Ha cambiado el tipo de archivo. No se admite la conversión automática.',
+  'Last complete source check': 'Última comprobación completa del origen',
+  'Last successful synchronization': 'Última sincronización completada',
+  'No complete source check recorded.': 'No consta ninguna comprobación completa del origen.',
+  'No successful synchronization recorded.': 'No consta ninguna sincronización completada.',
+  'No changes found': 'No se han encontrado cambios',
+  'Changes applied': 'Cambios aplicados',
+  'Folder synchronization': 'Sincronización de la carpeta',
+  'Run status': 'Estado de la ejecución',
+  'Source check history is unavailable.':
+    'El historial de comprobaciones del origen no está disponible.',
+  'This run ended before the source check finished.':
+    'La ejecución terminó antes de completar la comprobación del origen.',
+  'The next update is delayed. Previously imported files keep their existing access rules.':
+    'La próxima actualización se ha retrasado. Los archivos ya importados mantienen sus reglas de acceso.',
+  'Included in selection': 'Incluido en la selección',
+  'Excluded by your rules': 'Excluido por tus reglas',
+  'Request from the previous client was checked. Review the synchronization before starting new work.':
+    'Se ha comprobado la solicitud del cliente anterior. Revisa la sincronización antes de iniciar un nuevo trabajo.',
+  'Preparation from the previous client was checked. Review the synchronization before starting new work.':
+    'Se ha comprobado la preparación del cliente anterior. Revisa la sincronización antes de iniciar un nuevo trabajo.',
+  'You can review the files. Processing for this folder is temporarily unavailable.':
+    'Puedes revisar los archivos. El procesamiento de esta carpeta no está disponible en este momento.',
+  'Folder synchronization is not available. Contact your administrator.':
+    'La sincronización de carpetas no está disponible. Contacta con tu administrador.',
+  'Choose one source folder. Compatible files in that folder are synchronized together.':
+    'Elige una carpeta de origen. Los archivos compatibles de esa carpeta se sincronizan juntos.',
+  'Automatic processing by file type': 'Procesamiento automático según el tipo de archivo',
+  'Legacy document synchronization': 'Sincronización anterior de documentos',
+  'Legacy table synchronization': 'Sincronización anterior de tablas',
+  'Reviewed synchronization': 'Sincronización revisada',
+  'Source folder': 'Carpeta de origen',
+  'Source file': 'Archivo de origen',
+  'Imported copy': 'Copia importada',
+  'Files in this update': 'Archivos de esta actualización',
+  'Use this folder instead': 'Usar esta carpeta en su lugar',
+  'Source folder changed. Review your exclusions.':
+    'Ha cambiado la carpeta de origen. Revisa las exclusiones.',
+  Tables: 'Tablas',
+  'Return to synchronization': 'Volver a la sincronización',
+  'Return to synchronization setup': 'Volver a configurar la sincronización',
+  'Edit synchronization': 'Editar sincronización',
+  'Current source': 'Origen actual',
+  'Choose your source again. Your other settings have been kept.':
+    'Elige de nuevo el origen. Se han conservado los demás ajustes.',
+  'Cancel changes': 'Cancelar cambios',
+  'Status could not be refreshed. Showing the last checked status.':
+    'No se ha podido actualizar el estado. Se muestra la última comprobación.',
+  'Status last checked': 'Última comprobación del estado',
+  'Rules approved. Start a sync when you are ready.':
+    'Reglas aprobadas. Inicia una sincronización cuando quieras.',
+  'Start sync': 'Iniciar sincronización',
+  'Next scheduled check': 'Próxima comprobación programada',
+  'Next check is not available.': 'La próxima comprobación no está disponible.',
+  'Reviewed schedule is unavailable.': 'La programación revisada no está disponible.',
+  'Updates run only when you start a sync.':
+    'Las actualizaciones solo se ejecutan cuando inicias una sincronización.',
+  'No synchronizations yet.': 'Todavía no hay sincronizaciones.',
+  'No runs on this page.': 'No hay ejecuciones en esta página.',
+  'Time zone': 'Zona horaria',
+  Finished: 'Finalizada',
+  'Last status update': 'Última actualización de estado',
+  Active: 'Activa',
+  Paused: 'Pausada',
+  'Awaiting approval': 'Pendiente de aprobación',
+  'Processing settings': 'Configuración de procesamiento',
+  'Uses this installation’s processing settings. Your administrator manages extraction, models, and indexing.':
+    'Utiliza la configuración de procesamiento de esta instalación. Tu administrador gestiona la extracción, los modelos y la indexación.',
+  'Extract text and prepare documents for search.':
+    'Extraer texto y preparar documentos para las búsquedas.',
+  'Read tables and prepare them for queries.': 'Leer tablas y prepararlas para consultas.',
+  'Preparation limits': 'Límites de preparación',
+  'Maximum items per preparation': 'Máximo de elementos por preparación',
+  'Your maximum active preparations': 'Tu máximo de preparaciones activas',
+  'Maximum preparation lifetime in minutes': 'Duración máxima de la preparación en minutos',
+  'Preparation also expires when your session ends. These limits do not describe processing time or file size.':
+    'La preparación también caduca cuando termina tu sesión. Estos límites no indican el tiempo de procesamiento ni el tamaño de los archivos.',
+  'This is the interval between checks. Processing may take longer.':
+    'Este es el intervalo entre comprobaciones. El procesamiento puede tardar más.',
+  'The previous result is still being checked. Do not start another import.':
+    'Se sigue comprobando el resultado anterior. No inicies otra importación.',
+  'Local changes were preserved. Review this item before replacing it.':
+    'Se han conservado los cambios locales. Revisa este elemento antes de reemplazarlo.',
+  'Processing failed. Retry eligible items when available.':
+    'El procesamiento ha fallado. Reintenta los elementos aptos cuando esté disponible.',
+  'No tables were recognized. Check headers and table layout; Excel needs at least two populated header cells.':
+    'No se han reconocido tablas. Revisa los encabezados y la disposición de los datos; en Excel se necesitan al menos dos celdas de encabezado con contenido.',
+  'This item needs review before replacement.':
+    'Es necesario revisar este elemento antes de reemplazarlo.',
+  'This item needs attention. Check its status before retrying.':
+    'Este elemento requiere atención. Comprueba su estado antes de reintentarlo.',
+  'This file format is not supported.': 'Este formato de archivo no es compatible.',
+  'This file format is not included in the accepted rules.':
+    'Este formato de archivo no está incluido en las reglas aceptadas.',
+  'Processing is not available for this file format.':
+    'El procesamiento no está disponible para este formato de archivo.',
+  'Access to this source file could not be verified.':
+    'No se ha podido verificar el acceso a este archivo de origen.',
+  'This file name cannot be imported.': 'No se puede importar este nombre de archivo.',
+  'The folder structure is flattened by the accepted rules.':
+    'Las reglas aceptadas agrupan los archivos en una sola carpeta.',
+  'Review table correspondence before replacing this dataset.':
+    'Revisa la correspondencia de las tablas antes de reemplazar este conjunto de datos.',
+  'Waiting for processing information. Check the result again.':
+    'Esperando información del procesamiento. Vuelve a comprobar el resultado.',
+  'This item could not be imported. Check its status before retrying.':
+    'No se ha podido importar este elemento. Comprueba su estado antes de reintentarlo.',
   'Exclusions follow the prepared selection.':
     'Se conservan las exclusiones de la selección preparada.',
   'Source and destination names are refreshed in the review.':
@@ -15,6 +157,11 @@ export const SOURCE_SPANISH: Readonly<Record<string, string>> = {
   Retired: 'Retirado',
   Skipped: 'Omitido',
   Searchable: 'Disponible para búsqueda',
+  'Last published': 'Última publicación',
+  'Published file version': 'Versión publicada del archivo',
+  'Published version available in search': 'Versión publicada disponible en las búsquedas',
+  'Published version unavailable in search':
+    'La versión publicada no está disponible en las búsquedas',
   Synchronized: 'Sincronizado',
   Processing: 'Procesando',
   Downloading: 'Descargando',
@@ -24,10 +171,9 @@ export const SOURCE_SPANISH: Readonly<Record<string, string>> = {
   'Local changes are preserved. Check the result before trying again.':
     'Los cambios locales se conservan. Comprueba el resultado antes de volver a intentarlo.',
   'Retry eligible items': 'Reintentar elementos aptos',
-  'Only searchable items are ready for answers.':
-    'Solo los elementos disponibles para búsqueda están listos para responder.',
-  'Discovery is incomplete. No total or deletion is assumed.':
-    'La detección está incompleta. No se presupone ningún total ni eliminación.',
+  'You can use files in answers once they are marked searchable.':
+    'Solo podrás consultar los archivos cuando aparezcan como disponibles para búsquedas.',
+  'The source check has not finished yet.': 'La revisión del origen aún no ha terminado.',
   'Stopping this run…': 'Deteniendo esta ejecución…',
   'Run details': 'Detalles de la ejecución',
   'View run': 'Ver ejecución',
@@ -198,6 +344,7 @@ export const SOURCE_SPANISH: Readonly<Record<string, string>> = {
   'Source folders': 'Carpetas de origen',
   'Choose another drive': 'Elegir otra unidad',
   'Use this folder': 'Usar esta carpeta',
+  'Source folder selected': 'Carpeta de origen seleccionada',
   'Selected source': 'Origen seleccionado',
   Exclude: 'Excluir',
   'Loading folders…': 'Cargando carpetas…',
@@ -274,6 +421,8 @@ export const SOURCE_SPANISH: Readonly<Record<string, string>> = {
   'Retire synchronization': 'Retirar sincronización',
   'Sync now': 'Sincronizar ahora',
   'Edit rules': 'Editar reglas',
+  'Complete or cancel the table review before changing this synchronization.':
+    'Completa o cancela la revisión de tablas antes de cambiar esta sincronización.',
   Breadcrumb: 'Ruta de navegación',
   'Resolve conflicts before approving this synchronization.':
     'Resuelve los conflictos antes de aprobar esta sincronización.',

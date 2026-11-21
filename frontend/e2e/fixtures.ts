@@ -8,6 +8,11 @@ import type {
   ContextResponse,
   PublicActor,
 } from '@fireflyframework/koinon-sdk';
+export const accountMenuNames = {
+  en: /^Account menu(?: · \S+)?$/,
+  es: /^Menú de cuenta(?: · \S+)?$/,
+  both: /^(?:Account menu|Menú de cuenta)(?: · \S+)?$/,
+};
 export const entry = (
   id: string,
   kind: CatalogEntry['kind'],
@@ -553,7 +558,7 @@ export async function setDarkAppearance(page: Page, spanish = false) {
     return;
   }
   await page
-    .getByRole('button', { name: spanish ? 'Menú de cuenta' : 'Account menu', exact: true })
+    .getByRole('button', { name: spanish ? accountMenuNames.es : accountMenuNames.en })
     .click();
   await page.getByRole('menuitem', { name: label, exact: true }).click();
   await page.keyboard.press('Escape');

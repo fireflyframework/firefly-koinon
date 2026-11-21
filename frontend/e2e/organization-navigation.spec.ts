@@ -1,7 +1,5 @@
 // Copyright 2026 Firefly Software Foundation SPDX-License-Identifier: Apache-2.0
 import { expect, test, type Page } from '@playwright/test';
-import { mkdir } from 'node:fs/promises';
-import { resolve } from 'node:path';
 import { context, mockService } from './fixtures';
 
 const organization = (page: Page) =>
@@ -48,7 +46,7 @@ async function setup(page: Page) {
   );
   page.on('request', (request) => {
     const path = new URL(request.url()).pathname;
-    if (/\/tenants\/[^/]+\/catalog$/.test(path)) catalogs.push(path);
+    if (/\/tenants\/[^/]+\/catalog\/browse$/.test(path)) catalogs.push(path);
     if (/\/tenants\/[^/]+\/(agents|chat\/threads)$/.test(path)) chatReads.push(path);
   });
   return { current, catalogs, chatReads };
@@ -63,22 +61,22 @@ test('management restores the chosen organization before catalog reads across re
   await expect(organization(page)).toHaveValue('tenant-two');
   await expect(page.getByRole('status', { name: 'Working', exact: true })).toHaveCount(0);
   expect(state.catalogs).toEqual([
-    '/bff/api/v1/tenants/tenant-one/catalog',
-    '/bff/api/v1/tenants/tenant-two/catalog',
+    '/bff/api/v1/tenants/tenant-one/catalog/browse',
+    '/bff/api/v1/tenants/tenant-two/catalog/browse',
   ]);
   for (const path of ['/account/profile?retained=one#panel=two', '/chat', '/']) {
     state.catalogs.length = 0;
     await page.goto(path);
     await expect(organization(page)).toHaveValue('tenant-two');
     expect(state.catalogs.length).toBeGreaterThan(0);
-    expect(state.catalogs.every((path) => path === '/bff/api/v1/tenants/tenant-two/catalog')).toBe(
+    expect(state.catalogs.every((path) => path === '/bff/api/v1/tenants/tenant-two/catalog/browse')).toBe(
       true,
     );
   }
   state.catalogs.length = 0;
   await page.reload();
   await expect(organization(page)).toHaveValue('tenant-two');
-  expect(state.catalogs[0]).toBe('/bff/api/v1/tenants/tenant-two/catalog');
+  expect(state.catalogs[0]).toBe('/bff/api/v1/tenants/tenant-two/catalog/browse');
 });
 
 for (const screen of ['/chat', '/account/profile'])
@@ -106,7 +104,7 @@ test('a deferred organization catalog response cannot clobber a later Chat navig
   const pending = new Promise<void>((resolve) => {
     requested = resolve;
   });
-  await page.route('**/bff/api/v1/tenants/tenant-two/catalog**', async (route) => {
+  await page.route('**/bff/api/v1/tenants/tenant-two/catalog/browse**', async (route) => {
     requested();
     await gate;
     await route.fallback();
@@ -146,7 +144,7 @@ test('fresh context validates a saved organization across reorder, identity chan
   state.catalogs.length = 0;
   await page.reload();
   await expect(organization(page)).toHaveValue('tenant-one');
-  expect(state.catalogs).toEqual(['/bff/api/v1/tenants/tenant-one/catalog']);
+  expect(state.catalogs).toEqual(['/bff/api/v1/tenants/tenant-one/catalog/browse']);
   state.current.subject = context.subject;
   await page.reload();
   await expect(organization(page)).toHaveValue('tenant-two');
@@ -155,7 +153,7 @@ test('fresh context validates a saved organization across reorder, identity chan
   await page.reload();
   await expect(page.locator('ffk-shell')).toBeVisible();
   await expect(organization(page)).toHaveCount(0);
-  await expect.poll(() => state.catalogs).toEqual(['/bff/api/v1/tenants/tenant-one/catalog']);
+  await expect.poll(() => state.catalogs).toEqual(['/bff/api/v1/tenants/tenant-one/catalog/browse']);
   state.current.tenants = [];
   state.catalogs.length = 0;
   await page.reload();
@@ -173,7 +171,7 @@ test('malformed tab state falls back before catalog reads', async ({ page }) => 
   });
   await page.goto('/chat');
   await expect(organization(page)).toHaveValue('tenant-one');
-  expect(state.catalogs).toEqual(['/bff/api/v1/tenants/tenant-one/catalog']);
+  expect(state.catalogs).toEqual(['/bff/api/v1/tenants/tenant-one/catalog/browse']);
   expect(
     await page.evaluate(() => sessionStorage.getItem('koinon.organization:/:synthetic.reviewer')),
   ).toBeNull();
@@ -210,7 +208,7 @@ test('an explicit valid share organization wins over the saved organization befo
   await page.goto('about:blank');
   await page.goto('/#share=reviewed-answer&tenant=tenant-one');
   await expect(organization(page)).toHaveValue('tenant-one');
-  expect(state.catalogs).toEqual(['/bff/api/v1/tenants/tenant-one/catalog']);
+  expect(state.catalogs).toEqual(['/bff/api/v1/tenants/tenant-one/catalog/browse']);
   expect(page.url()).not.toContain('reviewed-answer');
   const preferences = await page.evaluate(() =>
     Object.entries(sessionStorage).filter(([key]) => key.startsWith('koinon.organization:')),
@@ -257,7 +255,7 @@ test('an accepted invitation selects its organization instead of a retained pref
   await page.goto('/#invite=' + token);
   await page.getByRole('button', { name: 'Accept invitation', exact: true }).click();
   await expect(organization(page)).toHaveValue('tenant-one');
-  expect(state.catalogs.at(-1)).toBe('/bff/api/v1/tenants/tenant-one/catalog');
+  expect(state.catalogs.at(-1)).toBe('/bff/api/v1/tenants/tenant-one/catalog/browse');
   await page.reload();
   await expect(organization(page)).toHaveValue('tenant-one');
 });
@@ -282,7 +280,7 @@ test('retry restores the chosen authorized organization after a failed fresh-con
   state.catalogs.length = 0;
   await page.getByRole('button', { name: 'Try again', exact: true }).click();
   await expect(organization(page)).toHaveValue('tenant-two');
-  expect(state.catalogs).toEqual(['/bff/api/v1/tenants/tenant-two/catalog']);
+  expect(state.catalogs).toEqual(['/bff/api/v1/tenants/tenant-two/catalog/browse']);
 });
 
 test('embedded organization selection emits context without reading or writing host URL or storage', async ({
@@ -338,8 +336,6 @@ for (const width of [1440, 390])
         .getByRole('button', { name: 'Close navigation', exact: true })
         .click();
     await expect(page.getByRole('status', { name: 'Working', exact: true })).toHaveCount(0);
-    const directory = resolve('.qualification-v22/captures');
-    await mkdir(directory, { recursive: true });
     for (const path of ['/account/profile', '/chat']) {
       await page.goto(path);
       if (width < 1100)
@@ -347,8 +343,7 @@ for (const width of [1440, 390])
       await expect(organization(page)).toHaveValue('tenant-two');
       if (width < 1100) {
         await page.screenshot({
-          path: resolve(
-            directory,
+          path: test.info().outputPath(
             `organization-${path.includes('account') ? 'account' : 'chat'}-${width}.png`,
           ),
           animations: 'disabled',
@@ -367,7 +362,7 @@ for (const width of [1440, 390])
         await expect(page.getByRole('alert')).toHaveCount(0);
       }
       await page.screenshot({
-        path: resolve(directory, `${path.includes('account') ? 'account' : 'chat'}-${width}.png`),
+        path: test.info().outputPath(`${path.includes('account') ? 'account' : 'chat'}-${width}.png`),
         animations: 'disabled',
         fullPage: true,
       });

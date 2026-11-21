@@ -109,7 +109,7 @@ export function canMoveFolderTo(
 })
 export class KoinonMoveFolder implements OnInit {
   @Input() sessionNotice: TemplateRef<unknown> | null = null;
-  @Input({ required: true }) source!: CatalogEntry;
+  @Input({ required: true }) sourceId!: string;
   @Output() closed = new EventEmitter<void>();
   readonly facade = inject(KoinonFacade);
   private readonly clients = inject(KoinonClientContext);
@@ -187,7 +187,7 @@ export class KoinonMoveFolder implements OnInit {
     try {
       const entry = await this.clients
         .get()
-        .catalog.read(this.tenant, this.source.id,{reader_source_connections:this.facade.readerSources()}, { signal: this.request.signal });
+        .catalog.read(this.tenant, this.sourceId,{reader_source_connections:this.facade.readerSources()}, { signal: this.request.signal });
       if (!this.current()) return;
       if (
         !this.facade.canWrite() ||
