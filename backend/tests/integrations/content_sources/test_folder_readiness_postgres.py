@@ -300,17 +300,13 @@ async def test_native_drift_only_invalidates_affected_modes(installed_readiness,
         assert (await latest_status(session, dataset, value.login))[1].available
 
 
-async def test_activation_holds_exact_observation_and_policy_until_commit(installed_readiness):
-    import psycopg
+@pytest.fixture
+async def readiness_port(installed_readiness):
     from pyfly.context import ApplicationContext
     from pyfly.core import Config
 
-    from koinon.integrations.content_sources.folder_readiness_repository import (
-        SqlFolderExecutionReadiness,
-        record_observation,
-    )
+    from koinon.integrations.content_sources.folder_readiness_repository import SqlFolderExecutionReadiness
     from koinon.integrations.content_sources.read_repository import SourceReadRepository
-    from koinon.security.authority import primary_authority
 
     value = installed_readiness
     api = value.roles["KOINON_DATABASE_URL"].set(drivername="postgresql+asyncpg")
@@ -335,29 +331,112 @@ async def test_activation_holds_exact_observation_and_policy_until_commit(instal
     context.register_bean(SqlFolderExecutionReadiness)
     try:
         await context.start()
-        port = context.get_bean(SqlFolderExecutionReadiness)
-        observed = await port.inspect(value.requirements)
-        assert observed.available
-        assert not (await port.hold(value.requirements, observed.observation_id)).available
-        async with primary_authority(read_only=False):
-            assert await port.hold(value.requirements, observed.observation_id) == observed
-            # The operator cannot change the native epoch while the activation transaction holds its claim.
-            with pytest.raises(psycopg.errors.LockNotAvailable):
-                value.admin.execute("SELECT canon_revision.enforce_writers(false)")
-            assert not value.admin.execute(
-                "SELECT pg_try_advisory_xact_lock(hashtextextended(%s,7521))", (str(value.instance),)
-            ).fetchone()[0]
-        async with primary_authority(read_only=False) as stale:
-            await stale.resource.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ"))
-            assert await port.inspect(value.requirements) == observed
-            async with value.worker.begin() as session:
-                await record_observation(session, value.instance, reason="retention_unavailable")
-            assert not (await port.hold(value.requirements, observed.observation_id)).available
-        async with primary_authority(read_only=False):
-            assert not (await port.hold(value.requirements, observed.observation_id)).available
-        assert (await port.inspect(value.requirements)).reason == "retention_unavailable"
+        yield context.get_bean(SqlFolderExecutionReadiness)
     finally:
         await context.stop()
+
+
+async def test_activation_holds_exact_observation_and_policy_until_commit(
+    installed_readiness, readiness_port
+):
+    import psycopg
+
+    from koinon.integrations.content_sources.folder_readiness_repository import record_observation
+    from koinon.security.authority import primary_authority
+
+    value = installed_readiness
+    port = readiness_port
+    observed = await port.inspect(value.requirements)
+    assert observed.available
+    assert not (await port.hold(value.requirements, observed.observation_id)).available
+    async with primary_authority(read_only=False):
+        assert await port.hold(value.requirements, observed.observation_id) == observed
+        # The operator cannot change the native epoch while the activation transaction holds its claim.
+        with pytest.raises(psycopg.errors.LockNotAvailable):
+            value.admin.execute("SELECT canon_revision.enforce_writers(false)")
+        assert not value.admin.execute(
+            "SELECT pg_try_advisory_xact_lock(hashtextextended(%s,7521))", (str(value.instance),)
+        ).fetchone()[0]
+    async with primary_authority(read_only=False) as stale:
+        await stale.resource.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ"))
+        assert await port.inspect(value.requirements) == observed
+        async with value.worker.begin() as session:
+            await record_observation(session, value.instance, reason="retention_unavailable")
+        assert not (await port.hold(value.requirements, observed.observation_id)).available
+    async with primary_authority(read_only=False):
+        assert not (await port.hold(value.requirements, observed.observation_id)).available
+    assert (await port.inspect(value.requirements)).reason == "retention_unavailable"
+
+
+@pytest.mark.parametrize("healthy", [True, False])
+async def test_admission_rechecks_the_heartbeat_that_held_the_worker_lock(
+    installed_readiness, readiness_port, healthy
+):
+    import asyncio
+
+    from koinon.integrations.content_sources.folder_readiness_repository import record_observation
+    from koinon.security.authority import primary_authority
+
+    value = installed_readiness
+    observed = await readiness_port.inspect(value.requirements)
+    assert observed.available
+
+    async def admit():
+        async with primary_authority(read_only=False) as unit:
+            original_timeout = await unit.resource.scalar(text("SHOW lock_timeout"))
+            result = await readiness_port.hold(value.requirements, observed.observation_id)
+            assert await unit.resource.scalar(text("SHOW lock_timeout")) == original_timeout
+            return result
+
+    async with value.worker.begin() as writer:
+        evidence = value.heartbeat if healthy else {"reason": "retention_unavailable"}
+        await record_observation(writer, value.instance, **evidence)
+        writer_pid = await writer.scalar(text("SELECT pg_backend_pid()"))
+        admission = asyncio.create_task(admit())
+        # Release the writer when the API has actually reached the advisory lock.
+        waiting = False
+        async with asyncio.timeout(8):
+            while not admission.done():
+                waiting = value.admin.execute(
+                    "SELECT EXISTS (SELECT FROM pg_stat_activity WHERE %s=ANY(pg_blocking_pids(pid)))",
+                    (writer_pid,),
+                ).fetchone()[0]
+                if waiting:
+                    break
+                await asyncio.sleep(0)
+    result = await admission
+    assert waiting, "The API must wait for the heartbeat transaction before deciding"
+    if healthy:
+        assert result == observed
+    else:
+        assert not result.available
+        assert (await readiness_port.inspect(value.requirements)).reason == "retention_unavailable"
+
+
+@pytest.mark.parametrize("timeout", ["80ms", "0"])
+async def test_admission_bounds_worker_lock_waits(installed_readiness, readiness_port, timeout):
+    import asyncio
+
+    from koinon.integrations.content_sources.folder_readiness_repository import record_observation
+    from koinon.security.authority import primary_authority
+
+    value = installed_readiness
+    observed = await readiness_port.inspect(value.requirements)
+    async with value.worker.begin() as writer:
+        await record_observation(writer, value.instance, **value.heartbeat)
+        async with primary_authority(read_only=False) as unit:
+            await unit.resource.execute(
+                text("SELECT set_config('lock_timeout',:timeout,true)"), {"timeout": timeout}
+            )
+            if timeout == "80ms":
+                # Ignoring this smaller lock timeout would raise a statement cancellation instead.
+                await unit.resource.execute(text("SET LOCAL statement_timeout='300ms'"))
+            started = asyncio.get_running_loop().time()
+            async with asyncio.timeout(2):
+                result = await readiness_port.hold(value.requirements, observed.observation_id)
+            assert result.reason == "worker_unavailable"
+            assert asyncio.get_running_loop().time() - started >= (0.07 if timeout == "80ms" else 0.45)
+            assert await unit.resource.scalar(text("SHOW lock_timeout")) == timeout
 
 
 async def test_database_expiry_invalidates_an_otherwise_healthy_observation(installed_readiness):

@@ -175,6 +175,47 @@ async def latest_status(session, requirements, login, observation_id=None):
     return candidate.instance_id, FolderExecutionStatus(True, None, str(candidate.observation_id))
 
 
+async def hold_worker_lock(session, instance: UUID) -> bool:
+    params = {"instance": str(instance)}
+    # A new statement snapshot must see any invalidation committed by a concurrent heartbeat.
+    locked = await session.scalar(
+        text("""
+            SELECT CASE WHEN current_setting('transaction_isolation') IN ('read committed','read uncommitted')
+                THEN pg_try_advisory_xact_lock_shared(hashtextextended(:instance,7521)) END
+        """),
+        params,
+    )
+    if locked is not False:
+        return locked is True
+
+    # On overlap, let a short heartbeat commit. Preserve the caller's timeout and transaction on failure.
+    try:
+        async with session.begin_nested():
+            previous, milliseconds = (
+                await session.execute(
+                    text(
+                        "SELECT current_setting('lock_timeout'), setting::integer "
+                        "FROM pg_catalog.pg_settings WHERE name='lock_timeout'"
+                    )
+                )
+            ).one()
+            cap_wait = milliseconds == 0 or milliseconds > 500
+            if cap_wait:
+                await session.execute(text("SELECT set_config('lock_timeout','500ms',true)"))
+            await session.execute(
+                text("SELECT pg_advisory_xact_lock_shared(hashtextextended(:instance,7521))"), params
+            )
+            if cap_wait:
+                await session.execute(
+                    text("SELECT set_config('lock_timeout',:previous,true)"), {"previous": previous}
+                )
+        return True
+    except DBAPIError as exc:
+        if getattr(exc.orig, "sqlstate", None) == "55P03":
+            return False
+        raise
+
+
 @repository(name="content_sources.folder_readiness")
 class SqlFolderExecutionReadiness:
     def __init__(self, records: SourceReadRepository, config: Config):
@@ -208,17 +249,7 @@ class SqlFolderExecutionReadiness:
             instance, status = await latest_status(session, requirements, self.login, observation_id)
             if instance is None:
                 return status
-            locked = await session.scalar(
-                # The read after the lock must see an invalidation committed between the two queries.
-                # PostgreSQL uses read-committed semantics for both of these isolation settings.
-                text("""
-                    SELECT CASE WHEN current_setting('transaction_isolation')
-                                      IN ('read committed','read uncommitted')
-                        THEN pg_try_advisory_xact_lock_shared(hashtextextended(:instance,7521)) ELSE false END
-                """),
-                {"instance": str(instance)},
-            )
-            if not locked:
+            if not await hold_worker_lock(session, instance):
                 return unavailable("worker_unavailable")
             _, current = await latest_status(session, requirements, self.login, status.observation_id)
             return current
