@@ -181,3 +181,30 @@ async def test_only_complete_fresh_scan_retires_missing_objects_and_promotes_che
         assert (await session.get(SourceSyncState, "mapping")).last_complete_scan_generation == 1
         assert (await session.get(SourceSyncRun, "run")).status == "succeeded"
         assert (await session.get(Job, "source-run")).status == "succeeded"
+
+
+async def test_changes_finish_preserves_an_object_absent_from_the_delta(intake):
+    lease, capture, now = await execution(intake)
+    async with intake.sessions.begin() as session:
+        (await session.get(SourceSyncWork, "work")).status = "skipped"
+        (await session.get(SourceSyncRun, "run")).enumeration_complete = True
+        session.add(
+            SourceObject(
+                id="quiet",
+                tenant_id="retained",
+                mapping_id="mapping",
+                item_id="quiet",
+                generation=1,
+                mapping_revision=1,
+                remote_version="unchanged",
+                state="pending",
+            )
+        )
+    async with intake.sessions.begin() as session:
+        assert await SourceRunRepository(session=session).finish(
+            lease, capture=capture, at=now, check_kind="changes"
+        )
+    async with intake.sessions() as session:
+        origin = await session.get(SourceObject, "quiet")
+        assert (origin.generation, origin.state) == (1, "pending")
+        assert (await session.get(SourceSyncState, "mapping")).last_complete_scan_generation == 0

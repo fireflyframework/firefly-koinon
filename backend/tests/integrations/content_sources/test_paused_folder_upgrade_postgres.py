@@ -473,7 +473,10 @@ async def run_folder(client, worker, producer, publisher):
     queued = await request_json(client, "POST", f"{route}/sync", json=command(mapping["control_revision"]))
     run_id = queued["run_id"]
     async with worker_login(producer.review.context, publisher):
-        status = await worker.run_once("tenant", "issuer|alice", run_id)
+        for _ in range(20):
+            status = await worker.run_once("tenant", "issuer|alice", run_id)
+            if status not in {"running", "reconciling"}:
+                break
     assert status == "succeeded"
     report = await request_json(client, "GET", f"runs/{run_id}")
     items = await request_json(client, "GET", f"runs/{run_id}/items")

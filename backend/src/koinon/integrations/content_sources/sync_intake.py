@@ -42,6 +42,29 @@ from koinon.knowledge.bulk.queue import BulkLease
 from koinon.knowledge.bulk.repositories import BulkRepository
 
 
+async def feed_blocks(session, tenant, mapping_id, objects, *, reading):
+    """An unresolved folder transition applies to each retained descendant path."""
+    from koinon.integrations.content_sources.feed_entities import SourceFeedResolution as Resolution
+
+    ids = {obj.id for obj in objects}
+    ancestors = {ancestor for obj in objects for ancestor in (obj.remote_ancestry_json or ())}
+    condition = Resolution.object_id.in_(ids)
+    if ancestors:
+        condition |= Resolution.affects_descendants & Resolution.item_id.in_(ancestors)
+    blocked = (
+        select(Resolution.item_id)
+        .where(
+            Resolution.tenant_id == tenant,
+            Resolution.mapping_id == mapping_id,
+            Resolution.state.in_(("pending", "expansion_required")),
+            Resolution.blocks_read if reading else Resolution.blocks_publication,
+            condition,
+        )
+        .limit(1)
+    )
+    return await session.scalar(blocked) is not None
+
+
 @repository(name="content_sources.intake")
 class SourceSyncIntake(Repository[SourceImportAttempt, str], SourceIntakeGuard, SourcePublicationFence):
     def capacity(self) -> SourceBatchSettlement:
@@ -130,6 +153,10 @@ class SourceSyncIntake(Repository[SourceImportAttempt, str], SourceIntakeGuard, 
         ):
             raise _denied()
         if not committed:
+            if mapping.schema_version == 2 and await feed_blocks(
+                session, admission.tenant_id, mapping.id, objects, reading=False
+            ):
+                raise _denied()
             current = await session.get(SourceSyncState, mapping.id)
             policy = await session.get(SourceMappingPolicy, run.policy_id)
             if (

@@ -17,6 +17,12 @@ if TYPE_CHECKING:
     )
     from koinon.integrations.content_sources.account_operations import AccountOperationPermit
     from koinon.integrations.content_sources.dtos import Provider
+    from koinon.integrations.content_sources.feed_ports import (
+        FeedResolution,
+        FeedSnapshot,
+        PreparedFeedPage,
+        PreparedScopeResult,
+    )
     from koinon.integrations.content_sources.metadata_publication import MetadataOutcome, MetadataReadGrants
     from koinon.integrations.content_sources.provider_ports import ContentSourceFactory
     from koinon.integrations.content_sources.sync_controls import SyncAuthorityCapture
@@ -50,12 +56,27 @@ class WorkerPolicy:
 
 
 @dataclass(frozen=True, slots=True)
+class WorkerExpansion:
+    receipt_id: str
+    ordinal: int
+    folder_id: str
+    kind: str
+    position: int
+    resume_ciphertext: bytes | None
+
+
+@dataclass(frozen=True, slots=True)
 class PageSnapshot:
     mapping: WorkerMapping
     policy: WorkerPolicy
     sequence: int
     cursor_ciphertext: bytes | None
     processing_revision: str | None
+    feed: FeedSnapshot | None = None
+    resolutions: tuple[FeedResolution, ...] = ()
+    expansion: WorkerExpansion | None = None
+    carried: tuple[tuple[str, str, int], ...] = ()
+    completed_inventory: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -93,6 +114,78 @@ class SourceWorkerOperations(Protocol):
         page: WalkPage,
         cursor: bytes | None,
         folder: bool,
+        feed: FeedSnapshot | None = None,
+        capture: SyncAuthorityCapture | None = None,
+    ) -> None: ...
+
+    async def feed_capacity(self, execution: SourceRunLease) -> None: ...
+
+    async def seed_feed(
+        self,
+        execution: SourceRunLease,
+        permit: AccountOperationPermit,
+        expected: FeedSnapshot,
+        sealed: bytes,
+        capture: SyncAuthorityCapture,
+    ) -> None: ...
+
+    async def append_feed(
+        self,
+        execution: SourceRunLease,
+        permit: AccountOperationPermit,
+        expected: FeedSnapshot,
+        page: PreparedFeedPage,
+    ) -> None: ...
+
+    async def resolve_feed(
+        self,
+        execution: SourceRunLease,
+        permit: AccountOperationPermit,
+        expected: FeedSnapshot,
+        resolutions: tuple[FeedResolution, ...],
+        results: tuple[PreparedScopeResult, ...],
+        capture: SyncAuthorityCapture,
+    ) -> None: ...
+
+    async def expansion_members(
+        self,
+        execution: SourceRunLease,
+        permit: AccountOperationPermit,
+        expected: FeedSnapshot,
+        expansion: WorkerExpansion,
+        after: str | None,
+        capture: SyncAuthorityCapture,
+    ) -> tuple[tuple[str, str], ...]: ...
+
+    async def advance_expansion(
+        self,
+        execution: SourceRunLease,
+        permit: AccountOperationPermit,
+        expected: FeedSnapshot,
+        expansion: WorkerExpansion,
+        page: WalkPage,
+        absent_ids: tuple[str, ...],
+        continuation: bytes | None,
+        capture: SyncAuthorityCapture,
+    ) -> None: ...
+
+    async def resume_feed(
+        self,
+        execution: SourceRunLease,
+        permit: AccountOperationPermit,
+        expected: FeedSnapshot,
+        carried: tuple[tuple[str, str, int], ...],
+        page: WalkPage,
+        absent_ids: tuple[str, ...],
+        capture: SyncAuthorityCapture,
+    ) -> None: ...
+
+    async def recover_feed(
+        self,
+        execution: SourceRunLease,
+        permit: AccountOperationPermit,
+        expected: FeedSnapshot,
+        capture: SyncAuthorityCapture,
     ) -> None: ...
 
     async def pending(self, execution: SourceRunLease) -> tuple[SourceIntakeAdmission, ...]: ...

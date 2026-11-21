@@ -30,6 +30,7 @@ from pyfly.session.ports.outbound import SessionStore
 from pyfly.web.adapters.starlette.app import create_app
 from pyfly.web.adapters.starlette.errors import global_exception_handler
 from pyfly.web.adapters.starlette.filter_chain import WebFilterChainMiddleware
+from test_connection_lifecycle import begin, complete
 from test_connection_lifecycle import lifecycle as lifecycle
 from test_mapping_review import review as review
 from test_source_migration_postgres import process_role_urls
@@ -82,7 +83,9 @@ def mixed_folder(provider):
     return guide, budget
 
 
-async def review_folder(client, selection):
+async def review_folder(
+    client, selection, *, expected_items=frozenset({("Guide.pdf", "document"), ("Budget.xlsx", "dataset")})
+):
     capabilities = await client.get("capabilities")
     assert capabilities.status_code == 200, capabilities.text
     policy = {
@@ -111,10 +114,7 @@ async def review_folder(client, selection):
     assert check["state"] == "complete", check
     preview = await client.get(f"{path}/items")
     assert preview.status_code == 200, preview.text
-    assert {(item["name"], item["resolved_mode"]) for item in preview.json()["items"]} == {
-        ("Guide.pdf", "document"),
-        ("Budget.xlsx", "dataset"),
-    }
+    assert {(item["name"], item["resolved_mode"]) for item in preview.json()["items"]} == expected_items
     response = await client.post(
         "mapping-reviews",
         json={**policy, "operation_id": str(uuid4()), "validation_id": check["validation_id"]},
@@ -425,3 +425,73 @@ async def test_worker_dispatches_existing_due_folder_calendar_on_startup(
             details = await browser.get(mapping)
             assert details.status_code == 200, details.text
             assert datetime.fromisoformat(details.json()["next_run_at"]) > due
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("lifecycle", ["postgres"], indirect=True)
+@pytest.mark.parametrize("provider", ["google_drive", "sharepoint", "onedrive"])
+async def test_restarted_worker_checks_unchanged_drive_without_listing_folder(
+    folder_process, source_database, review, provider_http, lifecycle, provider
+):
+    with source_database[2].begin() as connection:
+        connection.exec_driver_sql("SELECT canon_revision.enforce_writers(true)")
+        connection.exec_driver_sql("SELECT structured_revision.enforce_writers(true)")
+
+    async def sync(browser, mapping):
+        details = await browser.get(mapping)
+        assert details.status_code == 200, details.text
+        queued = await browser.post(
+            f"{mapping}/sync",
+            json={"operation_id": str(uuid4()), "expected_revision": details.json()["control_revision"]},
+        )
+        assert queued.status_code == 200, queued.text
+        async with asyncio.timeout(45):
+            while True:
+                response = await browser.get(f"runs/{queued.json()['run_id']}")
+                assert response.status_code == 200, response.text
+                run = response.json()
+                if run["finished_at"] is not None:
+                    break
+                await asyncio.sleep(0.2)
+        assert (run["status"], run["completion_outcome"]) == ("succeeded", "no_changes"), run
+        assert run["source_checked_at"] is not None
+        details = await browser.get(mapping)
+        assert details.status_code == 200, details.text
+        operational = details.json()["operational"]
+        checked = operational["last_complete_check"]
+        assert checked["run_id"] == run["id"]
+        assert operational["last_successful_sync"]["run_id"] == run["id"]
+        return run["id"], checked["kind"]
+
+    selection = review.request
+    if provider != "google_drive":
+        service, settings, _, _ = lifecycle
+        settings.providers[provider] = {
+            **settings.providers["google_drive"],
+            "tenant_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+        }
+        start, state = await begin(service, provider)
+        connection = await complete(service, start, state)
+        selection = selection.model_copy(update={"connection_id": connection.id})
+
+    async with folder_process("api") as api, public_client(api) as browser:
+        async with folder_process("worker"):
+            receipt = await review_folder(browser, selection, expected_items=set())
+            mapping = f"mappings/{receipt['mapping_id']}"
+            applied = await browser.post(f"{mapping}/apply", json=activation_request(receipt))
+            assert applied.status_code == 200, applied.text
+            initial, initial_kind = await sync(browser, mapping)
+            assert initial_kind == "full"
+        since = len(provider_http.requests)
+        async with folder_process("worker"):
+            unchanged, unchanged_kind = await sync(browser, mapping)
+            assert unchanged != initial
+    reads = [(path, query) for method, path, query in provider_http.requests[since:] if method == "GET"]
+    suffix, token = ("/changes", "pageToken") if provider == "google_drive" else ("/root/delta", "token")
+    assert any(path.endswith(suffix) and query.get(token) for path, query in reads), reads
+    assert all(
+        not path.endswith(("/files", "/children", "/startPageToken", "/export", "/content"))
+        and query.get("alt") != "media"
+        for path, query in reads
+    ), reads
+    assert unchanged_kind == "changes"

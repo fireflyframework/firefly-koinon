@@ -146,7 +146,11 @@ async def lifecycle(tmp_path, monkeypatch, request):
     @asynccontextmanager
     async def identity(registration):
         class Verifier:
-            issuer = "https://accounts.google.com"
+            issuer = (
+                "https://accounts.google.com"
+                if registration.config.provider == "google_drive"
+                else f"https://login.microsoftonline.com/{registration.config.tenant_id}/v2.0"
+            )
 
             async def verify(self, token, *, nonce):
                 return (await self.verify_with_profile(token, nonce=nonce)).account
@@ -159,7 +163,7 @@ async def lifecycle(tmp_path, monkeypatch, request):
 
                 assert token == "signed-id" and nonce
                 return VerifiedSourceIdentity(
-                    Account("google_drive", "verified-alice"),
+                    Account(registration.config.provider, "verified-alice", registration.config.tenant_id),
                     SourceDisplayProfile.model_validate(state.get("display", {})),
                 )
 
@@ -173,8 +177,8 @@ async def lifecycle(tmp_path, monkeypatch, request):
         await context.stop()
 
 
-async def begin(service):
-    start = await service.begin("issuer|alice", "tenant", "browser-a", "google_drive")
+async def begin(service, provider="google_drive"):
+    start = await service.begin("issuer|alice", "tenant", "browser-a", provider)
     state = parse_qs(urlsplit(start.authorization_url).query)["state"][0]
     return start, state
 

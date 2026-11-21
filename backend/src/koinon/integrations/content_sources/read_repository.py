@@ -853,6 +853,7 @@ class SourceReadRepository(Repository[SourceImportedAsset, str]):
                 .execution_options(populate_existing=True)
             )
         ).all()
+        await self._require_feed_read(tenant, [(row[4], row[3]) for row in rows])
         indexed = {row[0].id: row for row in rows}
         if len(rows) != len(indexed) or len(rows) > 1000:
             raise SourceError("unavailable")
@@ -1085,6 +1086,7 @@ class SourceReadRepository(Repository[SourceImportedAsset, str]):
                 )
             )
         ).all()
+        await self._require_feed_read(tenant, [(mapping, obj) for _, _, mapping, obj, _ in rows])
         versions = {}
         adopted_attempts = await self._adopted_attempts(
             tenant,
@@ -1202,6 +1204,17 @@ class SourceReadRepository(Repository[SourceImportedAsset, str]):
                 )
             )
         return folder_origins + tuple(result)
+
+    async def _require_feed_read(self, tenant, rows):
+        from koinon.integrations.content_sources.sync_intake import feed_blocks
+
+        groups = {}
+        for mapping, obj in rows:
+            if mapping.schema_version == 2:
+                groups.setdefault(mapping.id, []).append(obj)
+        for mapping_id, objects in groups.items():
+            if await feed_blocks(self._require_session(), tenant, mapping_id, objects, reading=True):
+                raise SourceError("unavailable")
 
     async def lock_origins(self, tenant, origins, connections):
         from koinon.catalog.entities import CatalogEntry

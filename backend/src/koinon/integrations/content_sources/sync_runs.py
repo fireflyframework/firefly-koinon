@@ -201,15 +201,100 @@ class SourceRunRepository(Repository[SourceSyncRun, str]):
         await session.flush()
         return "more" if len(rows) > 100 else "complete"
 
-    async def finish(self, lease: SourceRunLease, *, capture: SyncAuthorityCapture | None = None, at=None):
+    async def retire_unseen(self, lease, run, mapping, current, policy, *, predicate, reason, at):
+        """Record a bounded set of independently established source removals and preserve native history."""
+        from koinon.integrations.content_sources.sync_checkpoints import event_hash
+
+        session = self._require_session()
+        missing = list(
+            (
+                await session.scalars(
+                    select(SourceObject)
+                    .where(
+                        SourceObject.tenant_id == lease.tenant_id,
+                        SourceObject.mapping_id == mapping.id,
+                        SourceObject.state.in_(("pending", "imported", "failed")),
+                        predicate,
+                    )
+                    .order_by(SourceObject.id)
+                    .limit(101)
+                    .with_for_update()
+                    .execution_options(populate_existing=True)
+                )
+            ).all()
+        )
+        if not missing:
+            return (), False
+        observations = []
+        page = run.page_sequence + 1
+        for position, origin in enumerate(missing[:100]):
+            origin.generation += 1
+            origin.state, origin.mapping_revision, origin.updated_at = (
+                "removed",
+                mapping.revision,
+                at,
+            )
+            payload = {
+                "reason": reason,
+                "object_id": origin.id,
+                "generation": origin.generation,
+            }
+            digest, identifier = event_hash(payload), str(uuid4())
+            work = SourceSyncWork(
+                id=identifier,
+                tenant_id=lease.tenant_id,
+                mapping_id=mapping.id,
+                object_id=origin.id,
+                generation=origin.generation,
+                remote_version=None,
+                event_sha256=digest,
+                status="removed",
+                error_code="SOURCE_REMOVED",
+                attempt_id=None,
+                expected_local_revision=origin.published_local_revision,
+                expected_sha256=origin.published_sha256,
+            )
+            session.add(work)
+            await session.flush()
+            observation = SourceSyncObservation(
+                id=str(uuid4()),
+                tenant_id=lease.tenant_id,
+                mapping_id=mapping.id,
+                run_id=run.id,
+                page_sequence=page,
+                item_sequence=position,
+                object_id=origin.id,
+                generation=origin.generation,
+                remote_version=None,
+                event_json=payload,
+                event_sha256=digest,
+                work_id=identifier,
+            )
+            session.add(observation)
+            observations.append(observation)
+        run.page_sequence = page
+        selected = parse_mapping_policy(policy.policy_json["request"])
+        if selected.removal_policy == "pause_for_review":
+            mapping.status, current.enabled, current.next_run_at = "paused", False, None
+            current.revision += 1
+        await session.flush()
+        return tuple(observations), len(missing) > 100
+
+    async def finish(
+        self,
+        lease: SourceRunLease,
+        *,
+        capture: SyncAuthorityCapture | None = None,
+        check_kind="full",
+        baseline_generation: int | None = None,
+        at=None,
+    ):
         """Settle known work and retire only an authoritative complete enumeration.
 
         One call retires at most100 missing objects; callers repeat the same leased
         run. Unknown native outcomes retain reconciling state and cannot complete.
         Caller owns canonical destination authority and the surrounding transaction.
         """
-        from koinon.integrations.content_sources.sync_checkpoints import event_hash
-
         session = self._require_session()
         now = at or datetime.now(UTC)
         connection, mapping, run = await self.identity(lease.tenant_id, lease.owner, lease.run_id)
@@ -220,6 +305,8 @@ class SourceRunRepository(Repository[SourceSyncRun, str]):
             .execution_options(populate_existing=True)
         )
         if current is None:
+            raise lost()
+        if check_kind not in {"full", "changes"}:
             raise lost()
         cancelled = run.cancel_requested_at is not None or mapping.status == "retired"
         work_filter = (
@@ -276,79 +363,26 @@ class SourceRunRepository(Repository[SourceSyncRun, str]):
                 or (capture.policy_id, capture.policy_sha256) != (policy.id, policy.policy_sha256)
             ):
                 raise lost()
-            unseen = ~exists().where(
-                SourceSyncObservation.run_id == run.id, SourceSyncObservation.object_id == SourceObject.id
-            )
-            missing = list(
-                (
-                    await session.scalars(
-                        select(SourceObject)
-                        .where(
-                            SourceObject.tenant_id == lease.tenant_id,
-                            SourceObject.mapping_id == mapping.id,
-                            SourceObject.state.in_(("pending", "imported", "failed")),
-                            unseen,
-                        )
-                        .order_by(SourceObject.id)
-                        .limit(101)
-                        .with_for_update()
-                        .execution_options(populate_existing=True)
-                    )
-                ).all()
-            )
+            if baseline_generation is None:
+                unseen = ~exists().where(
+                    SourceSyncObservation.run_id == run.id, SourceSyncObservation.object_id == SourceObject.id
+                )
+            else:
+                unseen = SourceObject.last_complete_scan_generation.is_distinct_from(baseline_generation)
+            if check_kind == "full":
+                missing, more = await self.retire_unseen(
+                    lease,
+                    run,
+                    mapping,
+                    current,
+                    policy,
+                    predicate=unseen,
+                    reason="missing_from_complete_scan",
+                    at=now,
+                )
+            else:
+                missing, more = (), False
             if missing:
-                page = run.page_sequence + 1
-                for position, origin in enumerate(missing[:100]):
-                    origin.generation += 1
-                    origin.state, origin.mapping_revision, origin.updated_at = (
-                        "removed",
-                        mapping.revision,
-                        now,
-                    )
-                    payload = {
-                        "reason": "missing_from_complete_scan",
-                        "object_id": origin.id,
-                        "generation": origin.generation,
-                    }
-                    digest, identifier = event_hash(payload), str(uuid4())
-                    work = SourceSyncWork(
-                        id=identifier,
-                        tenant_id=lease.tenant_id,
-                        mapping_id=mapping.id,
-                        object_id=origin.id,
-                        generation=origin.generation,
-                        remote_version=None,
-                        event_sha256=digest,
-                        status="removed",
-                        error_code="SOURCE_REMOVED",
-                        attempt_id=None,
-                        expected_local_revision=origin.published_local_revision,
-                        expected_sha256=origin.published_sha256,
-                    )
-                    session.add(work)
-                    await session.flush()
-                    session.add(
-                        SourceSyncObservation(
-                            id=str(uuid4()),
-                            tenant_id=lease.tenant_id,
-                            mapping_id=mapping.id,
-                            run_id=run.id,
-                            page_sequence=page,
-                            item_sequence=position,
-                            object_id=origin.id,
-                            generation=origin.generation,
-                            remote_version=None,
-                            event_json=payload,
-                            event_sha256=digest,
-                            work_id=identifier,
-                        )
-                    )
-                run.page_sequence = page
-                selected = parse_mapping_policy(policy.policy_json["request"])
-                if selected.removal_policy == "pause_for_review":
-                    mapping.status, current.enabled, current.next_run_at = "paused", False, None
-                    current.revision += 1
-                await session.flush()
                 counts = dict(
                     (
                         await session.execute(
@@ -359,7 +393,7 @@ class SourceRunRepository(Repository[SourceSyncRun, str]):
                     ).all()
                 )
                 run.counters_json = counts
-                if len(missing) > 100:
+                if more:
                     return False
         qualification = None
         completion_changed = False
@@ -381,7 +415,8 @@ class SourceRunRepository(Repository[SourceSyncRun, str]):
                     )
                 )
         if not cancelled:
-            current.last_complete_scan_generation = run.scan_generation
+            if check_kind == "full":
+                current.last_complete_scan_generation = baseline_generation or run.scan_generation
             current.cursor_ciphertext = run.cursor_ciphertext
             current.revision += 1
             current.updated_at = now
@@ -396,7 +431,7 @@ class SourceRunRepository(Repository[SourceSyncRun, str]):
         )
         run.finished_at, run.updated_at = now, now
         if qualification is not None:
-            run.source_checked_at, run.source_check_kind = now, "full"
+            run.source_checked_at, run.source_check_kind = now, check_kind
             current.last_complete_check_run_id = run.id
             if qualification == "complete":
                 run.completion_outcome = "changes_applied" if completion_changed else "no_changes"

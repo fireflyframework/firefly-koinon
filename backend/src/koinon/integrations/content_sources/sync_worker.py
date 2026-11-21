@@ -5,7 +5,7 @@
 import asyncio
 import logging
 from contextlib import asynccontextmanager
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
@@ -21,6 +21,10 @@ from koinon.integrations.content_sources.account_operation_dtos import (
 )
 from koinon.integrations.content_sources.adoption_work import AdoptionWork, FolderAdoptionVerifier
 from koinon.integrations.content_sources.dtos import Account, SourceScope
+from koinon.integrations.content_sources.errors import SourceError
+from koinon.integrations.content_sources.feed_intake import MAX_ENVELOPE, PURPOSE, FeedIntake
+from koinon.integrations.content_sources.feed_resolution import FeedResolver
+from koinon.integrations.content_sources.feed_scope import FeedScopeProof
 from koinon.integrations.content_sources.folder_publication import FolderPublications
 from koinon.integrations.content_sources.mapping_v2_dtos import (
     AcceptedFolderMappingPolicy,
@@ -31,7 +35,7 @@ from koinon.integrations.content_sources.replacement_operations import Replaceme
 from koinon.integrations.content_sources.settings import ContentSourceSettings
 from koinon.integrations.content_sources.sync_admission import retained_admission
 from koinon.integrations.content_sources.sync_execution import SourceRunLease, lost
-from koinon.integrations.content_sources.sync_walk import walk_page
+from koinon.integrations.content_sources.sync_walk import WalkItem, WalkPage, walk_page
 from koinon.integrations.content_sources.worker_ports import (
     SourceWorkerOperations,
     WorkerAccounts,
@@ -71,6 +75,8 @@ class SourceSyncWorker:
         self.accounts, self.heartbeat = accounts, heartbeat
         self.operations, self.metadata = operations, metadata
         self.adoption = adoption
+        self.feed_intake = FeedIntake(vault)
+        self.metadata_slots = asyncio.Semaphore(4)
         self.worker_id = "source-" + uuid4().hex
         self._lease: SourceRunLease | None = None
         self._busy = asyncio.Lock()
@@ -123,6 +129,72 @@ class SourceSyncWorker:
         )
         if grant.revision != execution.connection_revision:
             raise lost()
+
+        async def confirm():
+            await self.mappings.connections.confirm_read_grant(
+                execution.owner, execution.tenant_id, mapping.connection_id, grant
+            )
+            if (
+                await self.mappings.remote_capture(execution.owner, execution.tenant_id, mapping, policy)
+                != capture
+            ):
+                raise lost()
+
+        feed = snapshot.feed
+        google_walk = (
+            feed is not None and mapping.provider == "google_drive" and feed.mode in {"baseline", "recovery"}
+        )
+        if feed is not None and (not google_walk or feed.resume_ciphertext is None):
+            async with self.mappings.browser.source(scope, OperationToken(account, grant.token)) as adapter:
+                if google_walk:
+                    sealed = await self.feed_intake.google_start(adapter, feed)
+                    await confirm()
+                    await self.operations.seed_feed(execution, permit, feed, sealed, capture)
+                elif snapshot.expansion is not None:
+                    await self._expansion_page(
+                        execution, permit, adapter, feed, snapshot.expansion, capture, confirm
+                    )
+                elif snapshot.carried:
+                    pairs = tuple((obj, item) for obj, item, _ in snapshot.carried)
+                    page, absent = await self._revalidate_members(adapter, feed.scope, pairs)
+                    await confirm()
+                    await self.operations.resume_feed(
+                        execution, permit, feed, snapshot.carried, page, absent, capture
+                    )
+                elif feed.terminal:
+                    resolver = FeedResolver(
+                        adapter,
+                        feed.scope,
+                        complete_inventory=feed.mode in {"baseline", "recovery"},
+                        metadata_slots=self.metadata_slots,
+                    )
+                    resolutions = tuple(
+                        replace(event, proven_unrelated=True)
+                        if snapshot.completed_inventory
+                        and event.known_object_id is None
+                        and not event.known_folder
+                        else event
+                        for event in snapshot.resolutions
+                    )
+                    results = await resolver.prepare_batch(
+                        resolutions, capture, timeout_seconds=self.settings.metadata_timeout_seconds
+                    )
+                    await confirm()
+                    await self.operations.resolve_feed(
+                        execution, permit, feed, snapshot.resolutions, results, capture
+                    )
+                else:
+                    try:
+                        prepared = await self.feed_intake.fetch(adapter, feed, capture)
+                    except SourceError as error:
+                        if error.code != "resync_required":
+                            raise
+                        await confirm()
+                        await self.operations.recover_feed(execution, permit, feed, capture)
+                    else:
+                        await confirm()
+                        await self.operations.append_feed(execution, permit, feed, prepared)
+            return
         state = None
         if ciphertext is not None:
             retained = self.vault.decrypt(
@@ -144,14 +216,7 @@ class SourceSyncWorker:
                 state=state,
                 chosen_root=chosen,
             )
-        await self.mappings.connections.confirm_read_grant(
-            execution.owner, execution.tenant_id, mapping.connection_id, grant
-        )
-        if (
-            await self.mappings.remote_capture(execution.owner, execution.tenant_id, mapping, policy)
-            != capture
-        ):
-            raise lost()
+        await confirm()
         next_cursor = (
             None
             if page.next_state is None
@@ -164,8 +229,119 @@ class SourceSyncWorker:
             )
         )
         await self.operations.append_page(
-            execution, permit, sequence, page, next_cursor, isinstance(request, AcceptedFolderMappingPolicy)
+            execution,
+            permit,
+            sequence,
+            page,
+            next_cursor,
+            isinstance(request, AcceptedFolderMappingPolicy),
+            feed,
+            capture,
         )
+
+    async def _expansion_page(self, execution, permit, adapter, feed, expansion, capture, confirm):
+        scope = feed.scope
+        binding = [scope.scope_sha256, feed.epoch, feed.cycle, expansion.receipt_id, expansion.ordinal]
+        key = (scope.tenant_id, scope.owner, scope.connection_id, PURPOSE)
+        position = None
+        if expansion.position:
+            sealed = expansion.resume_ciphertext
+            if sealed is None or len(sealed) > MAX_ENVELOPE:
+                raise lost()
+            saved = self.vault.decrypt(*key, sealed)
+            if (
+                saved.get("binding") != [*binding, expansion.position]
+                or saved.get("operation") != expansion.kind
+            ):
+                raise lost()
+            position = saved["position"]
+        proof = FeedScopeProof(adapter, scope)
+        absent = []
+        if expansion.kind == "walk_google_subtree":
+            try:
+                folder = await proof.current(expansion.folder_id)
+                membership, ancestors = await proof.membership(folder)
+            except SourceError as error:
+                if error.code != "access_denied" and not error.definitive_read_denial:
+                    raise
+                membership, ancestors = "unavailable", ()
+            if membership != "included" or folder.kind != "folder":
+                await confirm()
+                await self.operations.recover_feed(execution, permit, feed, capture)
+                return
+            walked = await walk_page(
+                adapter,
+                scope.source,
+                expansion.folder_id,
+                recursive=True,
+                excluded=scope.excluded_ids,
+                chosen_root=folder,
+                state=position,
+            )
+            items = tuple(WalkItem(entry.item, ancestors + entry.ancestry) for entry in walked.items)
+            raw, next_position = walked.raw_observed_count, walked.next_state
+        else:
+            members = await self.operations.expansion_members(
+                execution, permit, feed, expansion, position, capture
+            )
+            page, absent = await self._revalidate_members(adapter, scope, members[:100])
+            items, raw = page.items, page.raw_observed_count
+            next_position = members[99][0] if len(members) > 100 else None
+        continuation = None
+        if next_position is not None:
+            continuation = self.vault.encrypt(
+                *key,
+                {
+                    "binding": [*binding, expansion.position + 1],
+                    "operation": expansion.kind,
+                    "position": next_position,
+                },
+            )
+            if len(continuation) > MAX_ENVELOPE:
+                raise SourceError("size_exceeded")
+        await confirm()
+        await self.operations.advance_expansion(
+            execution,
+            permit,
+            feed,
+            expansion,
+            WalkPage(items, None, True, raw),
+            tuple(absent),
+            continuation,
+            capture,
+        )
+
+    async def _revalidate_members(self, adapter, scope, members):
+        proof = FeedScopeProof(adapter, scope)
+
+        async def check(object_id, item_id):
+            try:
+                async with self.metadata_slots:
+                    item = await proof.current(item_id)
+                    membership, ancestry = await proof.membership(item)
+            except SourceError as error:
+                if error.code != "access_denied" and not error.definitive_read_denial:
+                    raise
+                membership = "unavailable"
+            if membership == "included":
+                return WalkItem(item, ancestry), None
+            return None, object_id
+
+        included, absent = [], []
+        async with asyncio.timeout(self.settings.metadata_timeout_seconds):
+            for start in range(0, len(members), 4):
+                results = await asyncio.gather(
+                    *(check(*member) for member in members[start : start + 4]), return_exceptions=True
+                )
+                for result in results:
+                    if isinstance(result, BaseException):
+                        raise result
+                    item, object_id = result
+                    if item is not None:
+                        included.append(item)
+                    else:
+                        absent.append(object_id)
+        return WalkPage(tuple(included), None, True, len(members)), tuple(absent)
 
     async def _pending(self, execution):
         return await self.operations.pending(execution)
@@ -283,7 +459,12 @@ class SourceSyncWorker:
                         pending = await self._pending(execution)
                         if not pending and not execution.reconciliation_only:
                             await self.admit_scan(execution)
-                            await self._page(execution)
+                            try:
+                                await self._page(execution)
+                            except RateLimitException as error:
+                                if error.code != "SOURCE_FEED_CAPACITY":
+                                    raise
+                                await self.operations.feed_capacity(execution)
                             pending = await self._pending(execution)
                         waiting_for_capacity = False
                         for admission in pending:
@@ -300,7 +481,9 @@ class SourceSyncWorker:
                 except Exception as error:
                     self._lease = None
                     self.heartbeat.discard(slot)
-                    if isinstance(error, SourceAccountBusy):
+                    if isinstance(error, SourceError) and error.retry_after is not None:
+                        await self._defer(tenant, owner, run_id, execution, retry_after=error.retry_after)
+                    elif isinstance(error, SourceAccountBusy):
                         await self._defer(
                             tenant, owner, run_id, execution, retry_after=error.retry_after_seconds
                         )

@@ -52,6 +52,9 @@ class SourceCheckpoints(Repository[SourceSyncObservation, str]):
         *,
         cursor_ciphertext: bytes | None,
         processing_capabilities=None,
+        inventory_generation: int | None = None,
+        feed_page: bool = False,
+        charge_scan: bool = True,
         at=None,
     ):
         """Caller holds canonical destination authority and owns the transaction.
@@ -186,7 +189,7 @@ class SourceCheckpoints(Repository[SourceSyncObservation, str]):
             if (
                 run.cursor_ciphertext != cursor_ciphertext
                 or run.counters_json.get("checkpoint_sha256") != checkpoint
-                or run.enumeration_complete != page.complete
+                or run.enumeration_complete != (page.complete and not feed_page)
                 or len(rows) != len(events)
                 or any(row.event_sha256 != event[2] for row, event in zip(rows, events, strict=True))
             ):
@@ -195,7 +198,7 @@ class SourceCheckpoints(Repository[SourceSyncObservation, str]):
         if run.page_sequence != expected_page or run.enumeration_complete:
             raise lost()
         now = at or datetime.now(UTC)
-        if page.raw_observed_count:
+        if charge_scan and page.raw_observed_count:
             current.scan_observed_count += page.raw_observed_count
             current.revision += 1
             current.updated_at = now
@@ -313,6 +316,8 @@ class SourceCheckpoints(Repository[SourceSyncObservation, str]):
                     origin.remote_kind,
                     origin.remote_ancestry_json,
                 ) = structural
+            if inventory_generation is not None:
+                origin.last_complete_scan_generation = inventory_generation
             origin.updated_at = now
             await session.flush()
             work = await session.scalar(
@@ -332,6 +337,7 @@ class SourceCheckpoints(Repository[SourceSyncObservation, str]):
             resolution = None
             if folder_policy and item.kind == "file" and choice.reason is None:
                 resolution = await SourceFileProcessingRepository(session).admit(origin, policy, choice)
+            retained_work = work is not None
             if work is None:
                 work = SourceSyncWork(
                     id=str(uuid4()),
@@ -359,10 +365,14 @@ class SourceCheckpoints(Repository[SourceSyncObservation, str]):
             if choice.reason is not None:
                 work.status = "conflict" if choice.reason == "SOURCE_PROCESSING_KIND_CHANGED" else "skipped"
                 work.error_code = choice.reason
+            elif (
+                work.status == "removed" and work.error_code == "SOURCE_CANCELLED" and work.attempt_id is None
+            ):
+                work.status, work.error_code = "admitted", None
             elif metadata_pending:
                 work.status, work.error_code = "admitted", "SOURCE_METADATA_PENDING"
-            elif unchanged_committed:
-                work.status, work.error_code = "imported", None
+            elif unchanged_committed and retained_work and work.status == "imported":
+                work.error_code = None
             observation = SourceSyncObservation(
                 id=str(uuid4()),
                 tenant_id=lease.tenant_id,
@@ -385,7 +395,7 @@ class SourceCheckpoints(Repository[SourceSyncObservation, str]):
         run.page_sequence += 1
         run.cursor_ciphertext, run.enumeration_complete, run.updated_at = (
             cursor_ciphertext,
-            page.complete,
+            page.complete and not feed_page,
             now,
         )
         run.counters_json = {
