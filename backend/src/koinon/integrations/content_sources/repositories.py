@@ -49,6 +49,15 @@ class SourceConnectionRepository(Repository[PersonalSourceConnection, str]):
             statement = statement.with_for_update().execution_options(populate_existing=True)
         return await self._require_session().scalar(statement)
 
+    async def _lock_revision(self, tenant_id: str, owner: str, identifier: str, revision: int) -> bool:
+        # Serialize changes to one grant before its statement-level integrity trigger runs.
+        statement = (
+            select(PersonalSourceConnection.id)
+            .where(*self._owner(tenant_id, owner, identifier), PersonalSourceConnection.revision == revision)
+            .with_for_update()
+        )
+        return await self._require_session().scalar(statement) is not None
+
     async def complete_authorization(
         self,
         tenant,
@@ -61,6 +70,8 @@ class SourceConnectionRepository(Repository[PersonalSourceConnection, str]):
         scopes,
         ciphertext,
     ):
+        if not await self._lock_revision(tenant, owner, identifier, revision):
+            return False
         result = await self._require_session().execute(
             update(PersonalSourceConnection)
             .where(
@@ -84,9 +95,13 @@ class SourceConnectionRepository(Repository[PersonalSourceConnection, str]):
         return cast(CursorResult, result).rowcount == 1
 
     async def reserve_refresh(self, tenant_id, owner, identifier, revision, operation, expires_at):
-        now = datetime.now(UTC)
-        if expires_at <= now or not operation:
+        if expires_at <= datetime.now(UTC) or not operation:
             raise ValueError("A future refresh deadline and operation identity are required")
+        if not await self._lock_revision(tenant_id, owner, identifier, revision):
+            return False
+        now = datetime.now(UTC)
+        if expires_at <= now:
+            return False
         result = await self._require_session().execute(
             update(PersonalSourceConnection)
             .where(
@@ -101,6 +116,8 @@ class SourceConnectionRepository(Repository[PersonalSourceConnection, str]):
         return cast(CursorResult, result).rowcount == 1
 
     async def complete_refresh(self, tenant_id, owner, identifier, revision, operation, ciphertext, scopes):
+        if not await self._lock_revision(tenant_id, owner, identifier, revision):
+            return False
         now = datetime.now(UTC)
         result = await self._require_session().execute(
             update(PersonalSourceConnection)
@@ -123,6 +140,8 @@ class SourceConnectionRepository(Repository[PersonalSourceConnection, str]):
         return cast(CursorResult, result).rowcount == 1
 
     async def disconnect(self, tenant_id, owner, identifier, revision):
+        if not await self._lock_revision(tenant_id, owner, identifier, revision):
+            return False
         result = await self._require_session().execute(
             update(PersonalSourceConnection)
             .where(
