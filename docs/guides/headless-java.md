@@ -42,7 +42,7 @@ Add the locally installed artifact to your application:
 <dependency>
   <groupId>org.fireflyframework</groupId>
   <artifactId>koinon-sdk</artifactId>
-  <version>26.11.12</version>
+  <version>26.11.13</version>
 </dependency>
 ```
 
