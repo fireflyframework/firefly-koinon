@@ -269,7 +269,9 @@ def test_deployed_provider_feed_roles_isolate_checkpoints(source_database, tmp_p
             assert access(api) == (False, False, True)
             executor = urls["KOINON_CLAIMED_DATABASE_URL"]
             assert access(executor.username) == (False, False, False)
-            with psycopg.connect(executor.set(drivername="postgresql").render_as_string(hide_password=False)) as child:
+            with psycopg.connect(
+                executor.set(drivername="postgresql").render_as_string(hide_password=False)
+            ) as child:
                 assert child.execute(
                     "SELECT item_id FROM koinon_content_feed_resolutions "
                     "WHERE tenant_id=%s AND mapping_id=%s AND state='pending' AND blocks_publication "
