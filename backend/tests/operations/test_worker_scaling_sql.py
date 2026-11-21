@@ -12,15 +12,16 @@ def topology():
     }
 
 
-def test_generated_counts_only_function_uses_shared_ten_specs_and_live_database_clock():
+def test_generated_counts_only_function_uses_shared_queue_specs_and_live_database_clock():
     contract = render_demand_function(ScalingLimits())
-    assert len(contract.queues) == 10 and {"bulk_intake", "bulk_query"} <= set(contract.queues)
+    assert len(contract.queues) == 11 and {"source_sync", "bulk_intake", "bulk_query"} <= set(contract.queues)
     assert "CURRENT_TIMESTAMP" in contract.sql and "2026-" not in contract.sql
     assert "SECURITY DEFINER" in contract.sql and "SET search_path = pg_catalog" in contract.sql
     assert "public.flyquery_callback_outbox" in contract.sql
     assert (
         "public.flyquery_ingest_jobs" in contract.sql and "public.koinon_digest_subscriptions" in contract.sql
     )
+    assert "content.source.reconcile" in contract.sql
     assert "knowledge.bulk.intake" in contract.sql and "knowledge.bulk.query" in contract.sql
     assert "payload" not in str(contract.columns) and "question" not in str(contract.columns)
     assert contract.query == "SELECT koinon_operations.worker_demand_v1()"

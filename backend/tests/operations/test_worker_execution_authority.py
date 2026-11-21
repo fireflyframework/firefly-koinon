@@ -294,6 +294,7 @@ def test_complete_backlog_observation_executes_every_queue_on_its_named_datasour
             "communications",
             "bulk_intake",
             "bulk_query",
+            "source_sync",
         }
         assert all(row.available and row.ready == row.active == row.demand == 0 for row in result.queues)
         assert all(1 <= row.capacity <= 100 for row in result.queues)

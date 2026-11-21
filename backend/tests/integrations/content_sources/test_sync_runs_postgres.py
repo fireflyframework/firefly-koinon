@@ -21,8 +21,41 @@ from koinon.integrations.content_sources.sync_entities import (
 )
 from koinon.integrations.content_sources.sync_runs import SourceRunRepository
 from koinon.jobs.entities import Job
+from koinon.operations.settings import OperationalSettings
+from koinon.workers.observations import queue_specifications, queue_statement
 
 pytestmark = pytest.mark.integration
+
+
+async def test_sync_backlog_tracks_only_due_runs_and_live_leases(intake):
+    now = datetime.now(UTC)
+    specs = {spec.name: spec for spec in queue_specifications(now, OperationalSettings())}
+    spec = specs["source_sync"]
+    demand = queue_statement(spec.table, spec.ready, spec.active, spec.retry, spec.created, limit=10)
+    async with intake.sessions.begin() as session:
+        job = await session.get(Job, "source-run")
+        run = await session.get(SourceSyncRun, "run")
+        job.available_at = now - timedelta(seconds=1)
+        job.status, job.lease_until, job.attempts = "queued", None, 0
+
+        async def counts():
+            await session.flush()
+            row = (await session.execute(demand)).one()
+            return row.total, row.ready or 0, row.active or 0, row.retry or 0
+
+        assert await counts() == (1, 1, 0, 0)
+        job.available_at = now + timedelta(minutes=1)
+        assert await counts() == (0, 0, 0, 0)
+        job.available_at = now
+        job.status, job.worker_id, job.lease_until = "running", "worker", now + timedelta(seconds=30)
+        job.attempts = job.max_attempts
+        assert await counts() == (1, 0, 1, 0)
+        job.lease_until = now
+        assert await counts() == (0, 0, 0, 0)
+        job.attempts = 1
+        assert await counts() == (1, 1, 0, 1)
+        run.status = "succeeded"
+        assert await counts() == (0, 0, 0, 0)
 
 
 async def test_source_job_lease_takeover_fences_old_worker_and_keeps_run_identity(intake):

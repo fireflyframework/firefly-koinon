@@ -85,12 +85,23 @@ def test_native_function_counts_bulk_retries_active_and_due_schedules_without_ra
             "(true,CURRENT_TIMESTAMP-interval '1 second')"
         )
         assert connection.execute(contract.query).fetchone()[0] == 2
+        connection.execute("INSERT INTO public.koinon_content_mappings(id,tenant_id) VALUES ('m','t')")
+        connection.execute(
+            "INSERT INTO public.koinon_content_sync_runs(mapping_id,tenant_id,job_id,status) "
+            "VALUES ('m','t','sync','queued')"
+        )
+        connection.execute(
+            "INSERT INTO public.lattice_jobs(id,tenant_id,resource_id,kind,status,available_at,"
+            "attempts,max_attempts,created_at) VALUES ('sync','t','m','content.source.reconcile',"
+            "'queued',CURRENT_TIMESTAMP,0,3,CURRENT_TIMESTAMP)"
+        )
         # Idempotent install preserves grants, metadata and live counts.
         install(connection, contract, owner="test_demand_owner", reader="test_scaler")
         connection.execute("SET ROLE test_scaler")
-        assert connection.execute(contract.query).fetchone()[0] == 2
+        assert connection.execute(contract.query).fetchone()[0] == 3
         for statement in (
             "SELECT payload FROM public.lattice_jobs",
+            "SELECT mapping_id FROM public.koinon_content_sync_runs",
             "SELECT status FROM public.lattice_jobs",
             "SELECT * FROM public.koinon_digest_subscriptions",
             "CREATE TABLE koinon_operations.forbidden(id int)",
