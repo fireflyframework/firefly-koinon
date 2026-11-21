@@ -111,6 +111,14 @@ MCP clients authenticate at the API. Configure their scoped bearer tokens or OAu
 from database identities used by workers. See [MCP authentication](mcp-authentication.md) and the
 [client qualification results](qualification.md).
 
+### Follow a folder check across worker restarts
+
+Each approved mixed-folder synchronization has its own saved position in the provider's change history. Google Drive supplies a start token before the worker lists the selected folder. The worker then checks for changes made during that listing. For SharePoint and OneDrive, the worker begins with a Microsoft Graph delta inventory and applies the folder selection. After the initial inventory, later checks resume from the saved position. An unchanged folder can complete a check without another folder listing or file download.
+
+PostgreSQL stores encrypted checkpoints and records which changes still need processing. A replacement worker can continue from that state. If the provider expires the saved position, the worker starts a new inventory and reconciles it with the previous one. Let recovery finish before interpreting missing files. An incomplete page or a worker restart alone does not establish that a file left the folder.
+
+Use **Run history** to follow the active run. A completed check can find files that still need attention. Use **Last successful synchronization** to find the last successful outcome, then inspect individual file results. See [the folder synchronization guide](../guides/user-journeys.md#follow-later-changes-and-recover-a-file). The [qualification record](qualification.md) distinguishes Microsoft Graph simulator coverage from hosted Microsoft account and transport checks.
+
 ### Size bulk workers with a repeatable workload
 
 File intake and read-only queries share database limits across replicas. The defaults allow eight
@@ -151,7 +159,7 @@ In a subsequent run after separating index creation from document commits, two w
 With two workers and four successive arrivals of 20 files, each new group started uploading while
 19 earlier documents were outstanding. All 80 finished in one attempt with one version each.
 Extending the run to 50 groups produced 1,000 matching Canon receipts in 250 seconds
-(4.00 files/s). The 95th percentile from submission to completion was 8.63 seconds.
+(4.00 files/s). The p95 time from submission to completion was 8.63 seconds.
 The client retried batch admission 67 times. Each admitted file needed one processing attempt.
 
 The warm runs used a privileged PostgreSQL fixture login and prestarted executors on the same ARM64 Mac.
