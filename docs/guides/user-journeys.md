@@ -55,6 +55,8 @@ New matching files are picked up on the next manual or scheduled check. A change
 
 Open **View synchronization** to check **Last complete source check**, **Last successful synchronization**, and, for scheduled updates, **Next scheduled check**. Use **Sync now** to request a check. Under **Run history**, choose **View run** and locate the file by its relative path. A run marked **Completed with issues** can include successful files. Each row shows its own status and, when available, its processing type, format, and last update.
 
+When a replacement is processing, **Last published** shows when Koinon last published a copy of that file. Expand **Published file version** to see which provider revision it was. **Published version available in search** means that copy can still be found while the replacement is being processed. **Published version unavailable in search** means Koinon has a publication record but cannot currently confirm that it can serve the copy in search.
+
 | What you see | What to do |
 | --- | --- |
 | **Processing** or **Synchronized** | Check again for **Searchable** before using the file in an answer. Readers also need Koinon access and a source account that can verify their current access to the original. |
