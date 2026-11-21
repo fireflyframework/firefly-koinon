@@ -55,10 +55,16 @@ If an existing synchronization handles only documents or only tables, you can re
 
 1. Open **View synchronization**. Pause the synchronization and wait for any active run to finish.
 2. Choose **Review file processing**. Select the file types to include and review how Koinon will process each one. Check the existing destination and the update schedule.
-3. Choose **Apply changes and keep paused**. You can leave the synchronization paused while you review earlier runs.
-4. When you are ready, choose **Resume synchronization**. For a manual schedule, choose **Sync now** to start the next check. Open **Run history** to see what happened to each file.
+3. Choose **Review synchronization**, then **Verify existing imports**. Koinon finds the files already imported from this folder and checks whether the proposed settings can use them. Choose **Check verification** to refresh the progress.
+4. To inspect individual files, expand **Verification by file** and choose **Show file status**. Use **Next page of files** to see more. **File details unavailable** means Koinon could not confirm your access to that file.
+5. When verification is ready, choose **Review prepared selection**. Check the proposed settings and choose **Apply changes and keep paused**. You can leave the folder paused while you review earlier runs.
+6. When you are ready, choose **Resume synchronization**. For a manual schedule, choose **Sync now** to start the next check. Open **Run history** to see what happened to each file.
 
-If Koinon cannot verify an earlier import, open the file in the run details to see why it needs attention.
+If the connection drops, reload the same tab while signed in to the same session. If **Retry verification request** appears, choose it to recover the original request. If verification has expired, choose **Prepare folder again** and follow the action offered for the new preparation. To stop a verification already in progress, choose **Cancel verification** and confirm. The folder stays paused.
+
+For example, suppose the folder already contains a workbook that Koinon imported. If the workbook is unchanged at the first check after you resume, Koinon keeps its existing tables. If someone has updated values in the same worksheets, the check can publish the new values to those tables. In **Run history**, open that run and expand **Published file version** for the workbook to see which source version was published.
+
+If Koinon reports that earlier imports could not be verified, keep the folder paused and ask your administrator to check the affected imports.
 
 ### Follow later changes and recover a file
 
