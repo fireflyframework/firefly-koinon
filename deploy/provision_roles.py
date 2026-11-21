@@ -519,7 +519,106 @@ def grant_folder_execution_role(connection, role, *, worker=False, check=False):
             raise ValueError("Folder publication history requires a private API grant")
 
 
+_FEED_UPDATES = {
+    "koinon_content_feed_usage": ("reserved_bytes", "unresolved"),
+    "koinon_content_feed_states": (
+        "policy_id", "scope_sha256", "epoch", "cycle", "revision", "sequence", "mode", "resume_ciphertext",
+        "baseline_run_id", "baseline_generation", "committed_ciphertext", "terminal_page_id", "raw_count", "outstanding", "reserved_bytes", "retry_at",
+    ),
+    "koinon_content_feed_pages": (),
+    "koinon_content_feed_resolutions": (
+        "state", "outcome", "object_id", "generation", "blocks_publication", "blocks_read", "affects_descendants",
+        "attempts", "retry_at", "observation_id", "work_id",
+    ),
+    "koinon_content_feed_expansions": ("position", "resume_ciphertext", "complete"),
+}
+
+
+_FEED_RESOLUTIONS = "koinon_content_feed_resolutions"
+_FEED_API_READ = ("tenant_id", "mapping_id", "item_id", "object_id", "state",
+                  "blocks_publication", "blocks_read", "affects_descendants")
+
+
+def check_provider_feed_grants(connection, primary, publisher=None):
+    """Verify the exact non-owner ACL, including individual columns and delegation rights."""
+    rows = connection.execute(
+        """
+        SELECT c.relname, entries.column_name, role.rolname,
+               acl.privilege_type, acl.is_grantable
+        FROM pg_class c
+        CROSS JOIN LATERAL (
+            SELECT NULL::name AS column_name, c.relacl AS permissions
+            UNION ALL
+            SELECT a.attname, a.attacl FROM pg_attribute a
+            WHERE a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped AND a.attacl IS NOT NULL
+        ) entries
+        LEFT JOIN LATERAL aclexplode(entries.permissions) acl ON acl.grantee <> c.relowner
+        LEFT JOIN pg_roles role ON role.oid = acl.grantee
+        WHERE c.relnamespace='public'::regnamespace AND c.relname=ANY(%s)
+        """,
+        (list(_FEED_UPDATES),),
+    ).fetchall()
+    if not rows:
+        return  # Installations preceding the provider feed migration.
+    writer = publisher or primary
+    expected = set()
+    for table, columns in _FEED_UPDATES.items():
+        expected.add((table, None, writer, "SELECT"))
+        expected.add((table, None, writer, "INSERT"))
+        expected.update((table, column, writer, "UPDATE") for column in columns)
+    if primary != writer:
+        expected.update((_FEED_RESOLUTIONS, column, primary, "SELECT") for column in _FEED_API_READ)
+    actual = set()
+    for table, column, grantee, action, grantable in rows:
+        if action is None:
+            continue
+        if grantable or (table, column, grantee, action) not in expected:
+            raise RuntimeError(f"Unexpected provider feed grants on {table} for {grantee or 'PUBLIC'}")
+        actual.add((table, column, grantee, action))
+    if expected != actual:
+        raise RuntimeError("Provider feed grants differ from the required process privileges")
+
+
+def provision_provider_feed(connection, primary, publisher, *, configured_roles, check):
+    if not check:
+        tables = {row[0] for row in connection.execute(
+            "SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename=ANY(%s)",
+            (list(_FEED_UPDATES),),
+        )}
+        if not tables:
+            return
+        if tables != _FEED_UPDATES.keys():
+            raise RuntimeError("Incomplete provider feed schema")
+        # Structured's original migration grants rights across the shared schema.
+        # Limit this repair to known process roles and the five feed tables.
+        roles = connection.execute(
+            "SELECT rolname FROM pg_roles WHERE rolname=ANY(%s) AND rolname<>current_user",
+            (sorted(configured_roles | {"flyquery_app", "flyquery_admin"}),),
+        ).fetchall()
+        writer = publisher or primary
+        for table in sorted(tables):
+            for (role,) in roles:
+                if role != writer:
+                    _clear_folder_table(connection, table, role, clear_public=False)
+            grant_table(connection, table, writer)
+        if primary != writer:
+            connection.execute(sql.SQL("GRANT SELECT ({}) ON {} TO {}").format(
+                sql.SQL(", ").join(map(sql.Identifier, _FEED_API_READ)),
+                sql.Identifier("public", _FEED_RESOLUTIONS), sql.Identifier(primary),
+            ))
+    check_provider_feed_grants(connection, primary, publisher)
+
+
 def grant_table(connection, table, role, *, document_control=False):
+    if table in _FEED_UPDATES:
+        _clear_folder_table(connection, table, role)
+        relation, target = sql.Identifier("public", table), sql.Identifier(role)
+        connection.execute(sql.SQL("GRANT SELECT, INSERT ON {} TO {}").format(relation, target))
+        if columns := _FEED_UPDATES[table]:
+            connection.execute(sql.SQL("GRANT UPDATE ({}) ON {} TO {}").format(
+                sql.SQL(", ").join(map(sql.Identifier, columns)), relation, target,
+            ))
+        return
     if table in {"koinon_memory_attachment_attestations", "koinon_memory_origin_attestations"}:
         _clear_folder_table(connection, table, role)
         return
@@ -2258,7 +2357,7 @@ def provision(
                 for (name,) in connection.execute(
                     "SELECT tablename FROM pg_tables WHERE schemaname='public'"
                 ):
-                    if name.startswith(prefixes) and name not in {
+                    if name.startswith(prefixes) and name not in _FEED_UPDATES and name not in {
                         "koinon_native_version",
                         "koinon_canon_version",
                         "koinon_structured_version",
@@ -2324,6 +2423,10 @@ def provision(
                     raise ValueError("Use --grant or --check with answer proof roles")
                 grant_release_proof_role(connection, role, kind=kind, check=check)
         if grants or check:
+            provision_provider_feed(
+                connection, urls[0][0].username, answer_publisher_role,
+                configured_roles=(other_roles | {native_ack_role}) - {admin.username, None}, check=check,
+            )
             provision_intake_capacity(
                 connection, urls[0][0].username, answer_publisher_role, claimed_executor_role,
                 configured_roles=(other_roles | {native_ack_role}) - {admin.username, None}, check=check

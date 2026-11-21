@@ -72,7 +72,8 @@ def test_structured_product_extension_preserves_standalone_head():
     primary = ScriptDirectory.from_config(
         deploy.history_config("native", root / "deploy/migrations/native_versions", None)
     )
-    assert primary.get_heads() == ["koinon_0097_intake_capacity"]
+    assert primary.get_heads() == ["koinon_0098_provider_feed"]
+    assert primary.get_revision("koinon_0098_provider_feed").down_revision == "koinon_0097_intake_capacity"
     assert (
         primary.get_revision("koinon_0097_intake_capacity").down_revision == "koinon_0096_folder_generations"
     )

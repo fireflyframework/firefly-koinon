@@ -220,6 +220,59 @@ def test_runtime_grants_keep_origin_bindings_and_receipts_protected(source_datab
         ).fetchone() == (False, True)
 
 
+def test_provider_feed_writer_grants_preserve_receipts_and_detect_drift(source_database):
+    target, role, engine = source_database
+    upgrade_sources(engine)
+    roles = load("deploy/provision_roles.py")
+    uri = target.set(drivername="postgresql").render_as_string(hide_password=False)
+    with psycopg.connect(uri) as owner:
+        for suffix in ("states", "pages", "resolutions", "expansions", "usage"):
+            roles.grant_table(owner, "koinon_content_feed_" + suffix, role)
+        assert owner.execute(
+            "SELECT has_table_privilege(%s,'koinon_content_feed_pages','INSERT'),"
+            "has_table_privilege(%s,'koinon_content_feed_pages','DELETE'),"
+            "has_any_column_privilege(%s,'koinon_content_feed_pages','UPDATE'),"
+            "has_column_privilege(%s,'koinon_content_feed_states','revision','UPDATE'),"
+            "has_column_privilege(%s,'koinon_content_feed_states','mapping_id','UPDATE')",
+            (role,) * 5,
+        ).fetchone() == (True, False, False, True, False)
+        roles.check_provider_feed_grants(owner, role)
+        owner.execute("GRANT SELECT (resume_ciphertext) ON koinon_content_feed_states TO PUBLIC")
+        with pytest.raises(RuntimeError, match="feed grants"):
+            roles.check_provider_feed_grants(owner, role)
+        roles.grant_table(owner, "koinon_content_feed_states", role)
+        roles.check_provider_feed_grants(owner, role)
+        owner.execute(
+            sql.SQL("REVOKE UPDATE (revision) ON koinon_content_feed_states FROM {}").format(
+                sql.Identifier(role)
+            )
+        )
+        with pytest.raises(RuntimeError, match="feed grants"):
+            roles.check_provider_feed_grants(owner, role)
+
+
+def test_deployed_provider_feed_roles_isolate_checkpoints(source_database, tmp_path, monkeypatch):
+    target, _, _ = source_database
+    with process_role_urls(target, tmp_path, monkeypatch, native_ack=True) as urls:
+        publisher = urls["KOINON_ANSWER_PUBLISHER_DATABASE_URL"].username
+        api = urls["KOINON_DATABASE_URL"].username
+        maintenance = urls["KOINON_ANSWER_MAINTENANCE_DATABASE_URL"].username
+        with psycopg.connect(target.render_as_string(hide_password=False)) as owner:
+            def access(role):
+                return owner.execute(
+                    "SELECT has_table_privilege(%s,'koinon_content_feed_pages','INSERT'),"
+                    "has_column_privilege(%s,'koinon_content_feed_pages','events_ciphertext','SELECT'),"
+                    "has_column_privilege(%s,'koinon_content_feed_resolutions','blocks_read','SELECT')",
+                    (role,) * 3,
+                ).fetchone()
+            assert access(publisher) == (True, True, True)
+            assert access(api) == (False, False, True)
+            for role in (maintenance, "flyquery_admin", "flyquery_app"):
+                assert access(role) == (False, False, False)
+        # Run the same read-only capability verification that follows --grant at deployment.
+        load("deploy/provision_roles.py").provision(check=True)
+
+
 def test_owner_inventory_uses_index_with_ten_thousand_connections(source_database):
     _, _, engine = source_database
     upgrade_sources(engine)
