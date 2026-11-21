@@ -13,7 +13,7 @@ dependencies = []
 [project.optional-dependencies]
 azure = ["azure-storage-blob>=12.23,<13", "azure-identity>=1.19,<2"]
 gcs = ["google-cloud-storage>=3,<4"]
-dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.8", "pyright>=1.1"]
+dev = ["botocore>=1.43.116,<2", "pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.8", "pyright>=1.1"]
 
 [build-system]
 requires = ["hatchling"]
