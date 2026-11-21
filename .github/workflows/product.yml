@@ -96,6 +96,7 @@ jobs:
           bash ../tools/ci/run-bulk-private-linux.sh .venv/bin/python -m pytest -q \
             --junitxml="$RUNNER_TEMP/bulk-private.junit.xml" \
             tests/knowledge/bulk/test_bulk_pinned_postgres.py \
+            tests/knowledge/bulk/test_parallel_workers_postgres.py \
             tests/knowledge/bulk/test_bulk_postgres_processes.py \
             tests/knowledge/bulk/test_bulk_processing_recovery_postgres.py \
             tests/knowledge/bulk/test_document_lineage_roundtrip_postgres.py \
@@ -105,7 +106,7 @@ jobs:
           import sys
           from xml.etree import ElementTree
           cases = ElementTree.parse(sys.argv[1]).findall(".//testcase")
-          if len(cases) < 50 or any(case.find("skipped") is not None for case in cases):
+          if len(cases) < 53 or any(case.find("skipped") is not None for case in cases):
               raise SystemExit("Bulk qualification requires all private PostgreSQL and Blob cases to run")
           print(f"Verified {len(cases)} bulk ingestion cases")
           PYTEST
