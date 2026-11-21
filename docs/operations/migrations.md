@@ -12,7 +12,9 @@ backend/.venv/bin/python deploy/run.py --env-file /private/migration.env -- back
 backend/.venv/bin/python deploy/run.py --env-file /private/migration.env -- backend/.venv/bin/python deploy/provision_roles.py --check
 ```
 
-For folder-processing qualification on a shared PostgreSQL database, pass `--native-ack-role koinon_native_ack` to both post-migration `provision_roles.py --grant` and `provision_roles.py --check`. Use a dedicated role name for each deployment. The grant command creates a non-login role and assigns it ownership of the trigger that verifies a document or dataset receipt. The primary API and both native runtimes keep their separate roles. Qualified folder acknowledgements require this owner, the relevant native evidence, and the native root lock through commit.
+For folder synchronization, point the primary, Canon and Structured connections at the same database in the same PostgreSQL cluster. Keep each runtime and control credential separate. This lets the acknowledgement trigger verify the native file version in the transaction that records completion.
+
+Pass `--native-ack-role koinon_native_ack` to both post-migration `provision_roles.py --grant` and `provision_roles.py --check`. Use a dedicated role name for each deployment. The grant command creates a non-login role and assigns it ownership of the trigger that verifies a document or dataset receipt. The primary API and both native runtimes keep their separate roles. Qualified folder acknowledgements require this owner, the relevant native evidence, and the native root lock through commit.
 
 The initial operator must install vector/pgcrypto extensions and create roles. Restrict that authority to the migration job. Inherited role bootstrap now creates NOLOGIN roles without executable default passwords; generated runtime credentials are separate. The intentional patch and upstream hash are recorded in the Structured knowledge package provenance directory.
 
