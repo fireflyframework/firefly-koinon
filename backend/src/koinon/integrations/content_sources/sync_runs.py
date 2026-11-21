@@ -689,6 +689,7 @@ class SourceRunRepository(Repository[SourceSyncRun, str]):
             or job.lease_until <= now
         ):
             return None
-        expiry = now + timedelta(seconds=lease_seconds)
+        # A heartbeat may extend an existing grant, but cannot withdraw time already granted.
+        expiry = max(job.lease_until, now + timedelta(seconds=lease_seconds))
         await session.execute(update(Job).where(Job.id == lease.job_id).values(lease_until=expiry))
         return replace(lease, expires_at=expiry)

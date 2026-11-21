@@ -36,8 +36,15 @@ pytestmark = pytest.mark.integration
 
 
 @pytest.mark.parametrize("lifecycle", ["postgres"], indirect=True)
-async def test_repeated_owned_claim_preserves_fairness_and_attempt(worker):
-    lease = await worker.worker._claim("tenant", "issuer|alice", worker.run_id)
+@pytest.mark.parametrize("extra_granted_seconds", [0, 60])
+async def test_repeated_owned_claim_preserves_fairness_and_attempt(worker, extra_granted_seconds):
+    lease = await worker.worker.operations.claim(
+        "tenant",
+        "issuer|alice",
+        worker.run_id,
+        worker.worker.worker_id,
+        worker.worker.settings.sync_lease_seconds + extra_granted_seconds,
+    )
     assert lease is not None
     async with primary_authority(fresh=True):
         session = worker.mappings.controls._require_session()
@@ -51,7 +58,7 @@ async def test_repeated_owned_claim_preserves_fairness_and_attempt(worker):
         run = await session.get(SourceSyncRun, worker.run_id)
         job = await session.get(Job, run.job_id)
         assert (job.updated_at, run.updated_at, job.attempts, job.worker_id) == before
-        assert job.lease_until >= lease.expires_at
+        assert job.lease_until == retained.expires_at >= lease.expires_at
 
 
 @pytest.mark.parametrize("lifecycle", ["postgres"], indirect=True)
