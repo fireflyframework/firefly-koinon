@@ -767,7 +767,24 @@ class SourcePolicies:
             return None, "unavailable"
         return current, None
 
-    async def review_mapping(self, actor, tenant, review_id):
+    def _review_manifest(self, policy, selected, browser_session):
+        """Bind the durable operation to this review; each invocation checks the current transaction."""
+        operation = policy.policy_json.get("upgrade_operation_id")
+        validation = policy.policy_json.get("validation")
+        if (
+            not browser_session
+            or not operation
+            or validation is None
+            or policy.accepted_at is not None
+            or (policy.policy_json.get("adoption_review") or {}).get("version") != 2
+        ):
+            return None
+        return partial(
+            self.records.guarded_manifest, UUID(operation), policy.tenant_id, policy.owner, policy.mapping_id,
+            UUID(validation["id"]), validation_digest(browser_session), selected.model_dump_json(),
+        )
+
+    async def review_mapping(self, actor, tenant, review_id, *, browser_session=None):
         await self.reviews.authority.catalog._refresh_managed_memberships(actor)
         async with primary_authority(read_only=False):
             policy = await self.records._require_session().scalar(
@@ -780,7 +797,10 @@ class SourcePolicies:
             if policy is None:
                 raise SourceError("access_denied")
             selected = parse_mapping_policy(policy.policy_json["request"])
-            await self._scope(actor, tenant, selected, policy.mapping_id)
+            await self._scope(
+                actor, tenant, selected, policy.mapping_id,
+                guarded_manifest=self._review_manifest(policy, selected, browser_session),
+            )
             self._check_policy_family(policy)
             await self.records.require_current_upgrade(policy)
             return policy.mapping_id
@@ -862,7 +882,11 @@ class SourcePolicies:
                 if policy is None or (policy.tenant_id, policy.owner) != (tenant, actor):
                     raise SourceError("access_denied")
             selected = parse_mapping_policy(policy.policy_json["request"])
-            await self._scope(actor, tenant, selected, mapping_id)
+            guarded_manifest = self._review_manifest(policy, selected, browser_session) if review_id else None
+            await self._scope(
+                actor, tenant, selected, mapping_id,
+                guarded_manifest=guarded_manifest,
+            )
             if review_id is not None:
                 self._check_policy_family(policy)
                 await self.records.require_current_upgrade(policy)
@@ -1038,11 +1062,12 @@ class SourcePolicies:
         _no_remote_unit()
         if type(limit) is not int or not 1 <= limit <= 100:
             raise SourceError("invalid_cursor")
-        mapping_id = await self.review_mapping(actor, tenant, review_id)
+        mapping_id = await self.review_mapping(actor, tenant, review_id, browser_session=browser_session)
         async with primary_authority(read_only=False):
             policy = await self.records._require_session().get(SourceMappingPolicy, review_id)
             selected = parse_mapping_policy(policy.policy_json["request"])
-            await self._scope(actor, tenant, selected, mapping_id)
+            guarded_manifest = self._review_manifest(policy, selected, browser_session)
+            await self._scope(actor, tenant, selected, mapping_id, guarded_manifest=guarded_manifest)
             if policy.review_expires_at <= datetime.now(UTC):
                 raise _conflict("SOURCE_REVIEW_EXPIRED")
         if policy.policy_json.get("validation") is not None:
@@ -1054,6 +1079,7 @@ class SourcePolicies:
                 selected,
                 limit=limit,
                 cursor=cursor,
+                guarded_manifest=guarded_manifest,
             )
         offset = 0
         vault = self.reviews.connections.vault
@@ -1174,7 +1200,9 @@ class SourcePolicies:
                 and policy.review_expires_at > datetime.now(UTC),
             )
 
-    async def _sealed_items(self, actor, tenant, browser_session, policy, selected, *, limit, cursor):
+    async def _sealed_items(
+        self, actor, tenant, browser_session, policy, selected, *, limit, cursor, guarded_manifest
+    ):
         if (
             not browser_session
             or policy.policy_json.get("prepared_session_hash")
@@ -1209,6 +1237,7 @@ class SourcePolicies:
             UUID(reference["id"]),
             selected,
             mapping_id=reference["mapping_id"],
+            guarded_manifest=guarded_manifest,
         )
         if reference != validation_reference(sealed, reference["mapping_id"], validation_revision):
             raise _conflict("SOURCE_REVIEW_CHANGED")
@@ -1223,7 +1252,7 @@ class SourcePolicies:
         await self.sessions.require(actor, browser_session)
         await self.reviews.authority.catalog._refresh_managed_memberships(actor)
         async with primary_authority(read_only=False):
-            await self._scope(actor, tenant, selected, policy.mapping_id)
+            await self._scope(actor, tenant, selected, policy.mapping_id, guarded_manifest=guarded_manifest)
             current = await self.records._require_session().scalar(
                 select(SourceMappingPolicy)
                 .where(
@@ -1240,7 +1269,9 @@ class SourcePolicies:
                 or current.review_expires_at <= datetime.now(UTC)
             ):
                 raise _conflict("SOURCE_REVIEW_CHANGED")
-            row = await self.validations.locked_assert_eligible(actor, tenant, browser_session, sealed)
+            row = await self.validations.locked_assert_eligible(
+                actor, tenant, browser_session, sealed, guarded_manifest=guarded_manifest
+            )
             identities = [item.item_id for item in page.items]
             entries = {
                 item.item_id: item
@@ -1628,16 +1659,8 @@ class SourcePolicies:
             selected = parse_mapping_policy(policy.policy_json["request"])
             reference = policy.policy_json.get("validation")
             guarded_manifest = None
-            if (
-                upgrade_id is not None
-                and reference is not None
-                and policy.policy_json.get("upgrade_operation_id") == str(upgrade_id)
-                and (policy.policy_json.get("adoption_review") or {}).get("version") == 2
-            ):
-                guarded_manifest = partial(
-                    self.records.guarded_manifest, upgrade_id, tenant, actor, mapping_id,
-                    UUID(reference["id"]), validation_digest(browser_session), selected.model_dump_json(),
-                )
+            if upgrade_id is not None and policy.policy_json.get("upgrade_operation_id") == str(upgrade_id):
+                guarded_manifest = self._review_manifest(policy, selected, browser_session)
             upgrading = await self._scope(
                 actor, tenant, selected, mapping_id, guarded_manifest=guarded_manifest
             )

@@ -3,6 +3,7 @@
 """Check the member work done by a mounted durable upgrade after the worker verifies its folder."""
 
 import asyncio
+from dataclasses import replace
 
 import pytest
 from test_folder_activation_journey_postgres import activation_request, public_client
@@ -27,9 +28,11 @@ pytestmark = pytest.mark.integration
 
 
 @pytest.mark.parametrize("lifecycle", ["postgres"], indirect=True)
-@pytest.mark.parametrize("scenario", ["current", "renamed_destination", "older_validation"])
+@pytest.mark.parametrize(
+    "scenario", ["current", "renamed_destination", "rename_during_read", "older_validation"]
+)
 async def test_large_folder_apply_uses_the_verified_population_and_current_validation(
-    producer, folder_process, source_database, workbook_verifiers, monkeypatch, scenario
+    producer, folder_process, source_database, workbook_verifiers, provider_http, monkeypatch, scenario
 ):
     engine = source_database[2]
     with engine.begin() as db:
@@ -46,6 +49,8 @@ async def test_large_folder_apply_uses_the_verified_population_and_current_valid
         folder_process("api") as api,
         public_client(api) as client,
     ):
+        if scenario == "current":
+            provider_http.put(replace(producer.entry, id="sheet-2", name="Forecast.xlsx"))
         body = await validate_paused_folder(client, producer)
         operations = f"{mapping}/upgrade-operations"
         started = await request_json(client, "POST", operations, 202, json=body)
@@ -58,23 +63,28 @@ async def test_large_folder_apply_uses_the_verified_population_and_current_valid
                 await asyncio.sleep(0.1)
         assert (status["state"], status["total"], status["verified"]) == ("ready", 1, 1), status
         reviewed = await request_json(client, "POST", f"{operation}/review", 201, json=body)
-        if scenario == "renamed_destination":
+        def rename_destination():
             with engine.begin() as db:
                 edited = db.exec_driver_sql(
                     "UPDATE lattice_catalog SET name=%s WHERE tenant_id=%s AND id=%s",
                     ("Renamed folder", "tenant", producer.selected.destination.parent_id),
                 )
                 assert edited.rowcount == 1
-        elif scenario == "older_validation":
-            # Validations which reached checking_changes before the migration have no generation capture.
-            with engine.begin() as db:
-                removed = db.exec_driver_sql(
-                    "DELETE FROM koinon_adoption.folder_validation_seals WHERE validation_id=%s",
-                    (body["validation_id"],),
-                )
-                assert removed.rowcount == 1
-        scans = []
+
         policies = api.get_bean(FolderPolicies)
+        if scenario == "renamed_destination":
+            rename_destination()
+        elif scenario == "rename_during_read":
+            presentation = policies.reviews.connections.presentation
+            source_root = presentation.source_root
+
+            async def read_root_then_rename(*args, **kwargs):
+                root = await source_root(*args, **kwargs)
+                rename_destination()
+                return root
+
+            monkeypatch.setattr(presentation, "source_root", read_root_then_rename)
+        scans = []
 
         def track(instance, method):
             original = getattr(instance, method)
@@ -87,9 +97,42 @@ async def test_large_folder_apply_uses_the_verified_population_and_current_valid
 
         track(policies.records, "legacy_inputs_need_review")
         track(policies.validations, "_complete_digest")
+        path = f"mapping-reviews/{reviewed['policy_id']}/items"
+        if scenario == "older_validation":
+            guarded = await request_json(client, "GET", path, params={"limit": 1})
+            assert guarded["can_apply"] and scans == []
+            # Dropping the capture between requests reproduces a pre-migration validation and tests reuse.
+            with engine.begin() as db:
+                removed = db.exec_driver_sql(
+                    "DELETE FROM koinon_adoption.folder_validation_seals WHERE validation_id=%s",
+                    (body["validation_id"],),
+                )
+                assert removed.rowcount == 1
+        page = await client.get(path, params={"limit": 1})
+        stale_destination = scenario in {"renamed_destination", "rename_during_read"}
+        if stale_destination:
+            assert page.status_code == 409, page.text
+            assert page.json()["code"] == "SOURCE_PUBLICATION_REVIEW_REQUIRED"
+            assert "items" not in page.json()
+        else:
+            assert page.status_code == 200, page.text
+            assert page.json()["can_apply"]
+            first, = page.json()["items"]
+            if scenario == "current":
+                cursor = page.json()["next_cursor"]
+                assert cursor
+                last = await request_json(client, "GET", path, params={"limit": 1, "cursor": cursor})
+                second, = last["items"]
+                assert {first["item_id"], second["item_id"]} == {producer.entry.id, "sheet-2"}
+                assert last["next_cursor"] is None and last["can_apply"]
+                assert scans == [], scans
+            else:
+                assert first["item_id"] == producer.entry.id
+                assert set(scans) == {"legacy_inputs_need_review", "_complete_digest"}
+        scans.clear()
         result = await client.post(f"{operation}/apply", json=activation_request(reviewed))
         mapping_status = await request_json(client, "GET", mapping)
-        if scenario == "renamed_destination":
+        if stale_destination:
             assert result.status_code == 409, result.text
             assert (mapping_status["schema_version"], mapping_status["status"]) == (1, "paused")
         else:
