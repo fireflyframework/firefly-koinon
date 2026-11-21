@@ -1903,7 +1903,7 @@ def test_current_epoch_is_required_and_ordinary_roles_cannot_cut_over(coverage_d
 
 
 def test_two_hundred_release_comparison_is_set_based_and_index_bounded(proof_database):
-    from koinon.answers.release_proof_guards import BATCH_CONTEXT_SQL, CAPTURE_SQL
+    from koinon.answers.release_proof_guards import BATCH_CONTEXT_SQL
 
     db = proof_database
     cases = [seed(db) for _ in range(200)]
@@ -1951,6 +1951,9 @@ def test_two_hundred_release_comparison_is_set_based_and_index_bounded(proof_dat
             node for node in nodes(plan["Plan"]) if node.get("Relation Name") == "koinon_chat_tool_results"
         ]
         assert scans and all(node["Node Type"] != "Seq Scan" for node in scans)
+        installed_capture = owner.execute(
+            "SELECT pg_get_functiondef('public.koinon_capture_release_proof(text)'::regprocedure)"
+        ).fetchone()[0]
         owner.execute("""CREATE OR REPLACE FUNCTION public.koinon_capture_release_proof(release_id text)
           RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
           BEGIN RAISE EXCEPTION 'scalar capture must not run in batched comparison'; END $$""")
@@ -1966,7 +1969,7 @@ def test_two_hundred_release_comparison_is_set_based_and_index_bounded(proof_dat
         assert "padding" not in json.dumps(identities)
     finally:
         with psycopg.connect(str(db.url)) as owner:
-            owner.execute(CAPTURE_SQL)
+            owner.execute(installed_capture)
 
 
 @pytest.mark.asyncio
