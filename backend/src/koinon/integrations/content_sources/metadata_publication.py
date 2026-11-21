@@ -6,7 +6,6 @@ import asyncio
 import hashlib
 import hmac
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from typing import Literal, Protocol
 
 from pyfly.container import service
@@ -129,7 +128,7 @@ class SourceMetadata:
         )
         if grant.revision != admission.connection_revision:
             raise changed()
-        remaining = (execution.expires_at - datetime.now(UTC)).total_seconds() - 10
+        remaining = execution.seconds_remaining() - 10
         if remaining <= 0:
             raise changed()
         sink = _DigestSink(original.size)

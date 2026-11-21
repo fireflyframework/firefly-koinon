@@ -5,7 +5,7 @@
 import asyncio
 import logging
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 
 from pyfly.container import service
 from pyfly.context.conditions import conditional_on_property
@@ -119,9 +119,8 @@ class SourceSyncHeartbeat:
             entry.task.cancel()
 
     def _expire(self) -> None:
-        now = datetime.now(UTC) + timedelta(seconds=10)
         for entry in tuple(self._entries.values()):
-            if entry.lease is not None and entry.lease.expires_at <= now:
+            if entry.lease is not None and entry.lease.seconds_remaining() <= 10:
                 self._invalidate(entry)
 
     async def renew(self) -> None:

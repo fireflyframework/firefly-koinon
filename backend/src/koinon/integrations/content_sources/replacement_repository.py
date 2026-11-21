@@ -6,7 +6,6 @@ import asyncio
 import hashlib
 from contextlib import asynccontextmanager
 from dataclasses import asdict, dataclass
-from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import UUID, uuid4
@@ -232,7 +231,7 @@ class SqlReplacementAttempts:
             return mapping.connection_id, item, selected, choice, previous
 
     async def _download(self, admission, execution, connection, item, choice, files):
-        remaining = (execution.expires_at - datetime.now(UTC)).total_seconds() - 10
+        remaining = execution.seconds_remaining() - 10
         if remaining <= 0:
             raise changed()
         grant = await self.mappings.connections.read_grant(

@@ -3,7 +3,9 @@
 """Source-run leases use canonical Jobs and never discard unknown native effects."""
 
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
+from time import monotonic
+from typing import cast
 from uuid import uuid4
 
 from pyfly.container import repository
@@ -15,7 +17,7 @@ from koinon.integrations.content_sources.entities import PersonalSourceConnectio
 from koinon.integrations.content_sources.mapping_entities import SourceMapping, SourceObject
 from koinon.integrations.content_sources.mapping_v2_dtos import parse_mapping_policy
 from koinon.integrations.content_sources.read_authority import source_authority
-from koinon.integrations.content_sources.sync_controls import SyncAuthorityCapture
+from koinon.integrations.content_sources.sync_controls import SyncAuthorityCapture, source_job_time
 from koinon.integrations.content_sources.sync_entities import (
     SourceFolderPublication,
     SourceImportedVersion,
@@ -27,14 +29,15 @@ from koinon.integrations.content_sources.sync_entities import (
     SourceSyncWork,
 )
 from koinon.integrations.content_sources.sync_execution import (
+    LeaseClock,
+    SourceRunLease,
+    lost,
+)
+from koinon.integrations.content_sources.sync_execution import (
     SourceReplacementAcknowledgementExecution as SourceReplacementAcknowledgementExecution,
 )
 from koinon.integrations.content_sources.sync_execution import (
     SourceReplacementExecution as SourceReplacementExecution,
-)
-from koinon.integrations.content_sources.sync_execution import (
-    SourceRunLease,
-    lost,
 )
 from koinon.jobs.entities import Job
 
@@ -296,7 +299,6 @@ class SourceRunRepository(Repository[SourceSyncRun, str]):
         Caller owns canonical destination authority and the surrounding transaction.
         """
         session = self._require_session()
-        now = at or datetime.now(UTC)
         connection, mapping, run = await self.identity(lease.tenant_id, lease.owner, lease.run_id)
         current = await session.scalar(
             select(SourceSyncState)
@@ -314,7 +316,7 @@ class SourceRunRepository(Repository[SourceSyncRun, str]):
             SourceSyncWork.mapping_id == mapping.id,
             self._observed_work(run.id),
         )
-        await self.fenced(lease, at=now, lock_job=False)
+        _, _, _, now = await self._fence_with_time(lease, at=at, lock_job=False)
         if cancelled:
             await session.execute(
                 update(SourceSyncWork)
@@ -421,7 +423,7 @@ class SourceRunRepository(Repository[SourceSyncRun, str]):
             current.revision += 1
             current.updated_at = now
         # The canonical Job is last in the lock order and settles in the same commit.
-        _, run, job = await self.fenced(lease, at=now)
+        _, run, job, now = await self._fence_with_time(lease, at=at)
         run.status = (
             "cancelled"
             if cancelled
@@ -509,24 +511,22 @@ class SourceRunRepository(Repository[SourceSyncRun, str]):
             raise lost()
         return job
 
-    async def claim(self, tenant, owner, run_id, worker, *, at=None, lease_seconds=120):
+    async def claim(self, tenant, owner, run_id, worker, *, at=None, lease_seconds=120, retain_owned=False):
         if not isinstance(worker, str) or not 1 <= len(worker) <= 64 or not 30 <= lease_seconds <= 3600:
             raise ValueError("Use bounded source worker and lease")
-        now = at or datetime.now(UTC)
         connection, mapping, run = await self.identity(tenant, owner, run_id)
         if run.status not in {"queued", "running", "reconciling"}:
             return None
         job = await self._job(run)
-        if (
-            job.available_at > now
-            or job.attempts >= job.max_attempts
-            or job.status not in {"queued", "running"}
-            or job.status == "running"
-            and job.lease_until is not None
-            and job.lease_until > now
-        ):
+        started = monotonic()
+        now = at if at is not None else await source_job_time(self._require_session())
+        if job.available_at > now or job.status not in {"queued", "running"}:
             return None
-        recovery = job.attempts > 0 or job.status == "running" or run.status == "reconciling"
+        live = job.status == "running" and job.lease_until is not None and job.lease_until > now
+        if live and (not retain_owned or job.worker_id != worker):
+            return None
+        if not live and job.attempts >= job.max_attempts:
+            return None
         inspection_only = (
             run.cancel_requested_at is not None
             or mapping.status not in {"active", "paused"}
@@ -535,12 +535,18 @@ class SourceRunRepository(Repository[SourceSyncRun, str]):
             or connection.revision != run.connection_revision
             or connection.refresh_operation is not None
         )
-        job.status, job.worker_id, job.lease_until = "running", worker, now + timedelta(seconds=lease_seconds)
-        job.attempts += 1
-        job.updated_at = run.updated_at = now
-        run.status = "reconciling" if recovery or inspection_only else "running"
-        await self._require_session().flush()
-        return SourceRunLease(
+        if not live:
+            recovery = job.attempts > 0 or job.status == "running" or run.status == "reconciling"
+            job.status, job.worker_id, job.lease_until = (
+                "running",
+                worker,
+                now + timedelta(seconds=lease_seconds),
+            )
+            job.attempts += 1
+            job.updated_at = run.updated_at = now
+            run.status = "reconciling" if recovery or inspection_only else "running"
+            await self._require_session().flush()
+        lease = SourceRunLease(
             tenant,
             owner,
             mapping.id,
@@ -551,14 +557,28 @@ class SourceRunRepository(Repository[SourceSyncRun, str]):
             run.mapping_revision,
             run.connection_revision,
             run.policy_id,
-            job.lease_until,
+            cast(datetime, job.lease_until),
             inspection_only,
+            LeaseClock(now, started),
         )
 
+        if live and not inspection_only:
+            renewed = await self.renew_owned(lease, lease_seconds=lease_seconds)
+            if renewed is None:
+                raise lost()
+            return renewed
+        return lease
+
     async def fenced(self, lease: SourceRunLease, *, at=None, publication=False, lock_job=True):
-        now = at or datetime.now(UTC)
+        mapping, run, job, _ = await self._fence_with_time(
+            lease, at=at, publication=publication, lock_job=lock_job
+        )
+        return mapping, run, job
+
+    async def _fence_with_time(self, lease, *, at=None, publication=False, lock_job=True):
         connection, mapping, run = await self.identity(lease.tenant_id, lease.owner, lease.run_id)
         job = await self._job(run, lock=lock_job)
+        now = at if at is not None else await source_job_time(self._require_session())
         if (
             (run.mapping_id, run.job_id, run.mapping_revision, run.connection_revision, run.policy_id)
             != (
@@ -587,14 +607,13 @@ class SourceRunRepository(Repository[SourceSyncRun, str]):
             or connection.secret_ciphertext is None
         ):
             raise lost()
-        return mapping, run, job
+        return mapping, run, job, now
 
     async def renew(self, lease: SourceRunLease, *, at=None, lease_seconds=120):
         if not 30 <= lease_seconds <= 3600:
             raise ValueError("Use a bounded lease")
-        now = at or datetime.now(UTC)
-        _, run, job = await self.fenced(lease, at=now)
-        job.lease_until = now + timedelta(seconds=lease_seconds)
+        _, run, job, now = await self._fence_with_time(lease, at=at)
+        job.lease_until = max(cast(datetime, job.lease_until), now + timedelta(seconds=lease_seconds))
         job.updated_at = run.updated_at = now
         await self._require_session().flush()
 
@@ -678,9 +697,8 @@ class SourceRunRepository(Repository[SourceSyncRun, str]):
                 .with_for_update()
             )
         ).first()
-        now = await session.scalar(select(func.clock_timestamp()))
-        if now is None:
-            raise lost()
+        started = monotonic()
+        now = await source_job_time(session)
         if (
             job is None
             or job.worker_id != lease.worker_id
@@ -692,4 +710,4 @@ class SourceRunRepository(Repository[SourceSyncRun, str]):
         # A heartbeat may extend an existing grant, but cannot withdraw time already granted.
         expiry = max(job.lease_until, now + timedelta(seconds=lease_seconds))
         await session.execute(update(Job).where(Job.id == lease.job_id).values(lease_until=expiry))
-        return replace(lease, expires_at=expiry)
+        return replace(lease, expires_at=expiry, clock=LeaseClock(now, started))

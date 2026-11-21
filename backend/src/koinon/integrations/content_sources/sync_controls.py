@@ -44,6 +44,13 @@ ACTIVE_RUNS = ("queued", "running", "reconciling")
 RETRYABLE_RUNS = ("failed", "partial", "reconnect_required", "cancelled")
 
 
+async def source_job_time(session) -> datetime:
+    """Read current time after acquiring ownership locks; PostgreSQL transactions can wait."""
+    if session.get_bind().dialect.name == "postgresql":
+        return (await session.execute(select(func.clock_timestamp()))).scalar_one()
+    return datetime.now(UTC)
+
+
 def control_digest(
     mapping: str,
     action: str,
@@ -189,9 +196,9 @@ class SourceControlRepository(Repository[SourceSyncState, str]):
         )
         if current is None or current.revision != request.expected_revision or mapping.status == "retired":
             raise _conflict()
-        now = at or datetime.now(UTC)
+        now = at if at is not None else await source_job_time(session)
         if _occurrence is not None:
-            database_now = (await session.execute(select(func.clock_timestamp()))).scalar_one()
+            database_now = now if at is None else await source_job_time(session)
             if _claim is None or not matches_claim(current, _claim) or _claim.expires_at <= database_now:
                 raise _conflict("SOURCE_SCHEDULE_CLAIM_CHANGED")
         if _occurrence is not None and (current.next_run_at != _occurrence or _occurrence > now):
@@ -328,6 +335,8 @@ class SourceControlRepository(Repository[SourceSyncState, str]):
                     payload_hash=digest,
                     payload={"run_id": run_id, "mapping_id": mapping_id},
                     available_at=now,
+                    created_at=now,
+                    updated_at=now,
                 )
             )
             await session.flush()
@@ -408,6 +417,6 @@ class SourceControlRepository(Repository[SourceSyncState, str]):
         """Fence new effects after audit using the original admitted claim's expiry."""
         session = self._require_session()
         await session.flush()
-        database_now = (await session.execute(select(func.clock_timestamp()))).scalar_one()
+        database_now = await source_job_time(session)
         if claim.expires_at <= database_now:
             raise _conflict("SOURCE_SCHEDULE_CLAIM_CHANGED")

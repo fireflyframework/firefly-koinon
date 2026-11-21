@@ -6,7 +6,6 @@ import asyncio
 import hashlib
 import hmac
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -77,7 +76,7 @@ class SourceFiles:
             )
         capture = await self.records.capture(admission, execution)
         item = capture.item
-        remaining = (execution.expires_at - datetime.now(UTC)).total_seconds() - 10
+        remaining = execution.seconds_remaining() - 10
         if remaining <= 0:
             raise changed()
         timeout = min(self.settings.transport_options()["transfer_timeout"], remaining)

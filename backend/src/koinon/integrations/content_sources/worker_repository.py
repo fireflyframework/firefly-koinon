@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 
 from pyfly.container import repository
-from sqlalchemy import cast, exists, select, text, update
+from sqlalchemy import cast, exists, func, select, text, update
 from sqlalchemy.dialects.postgresql import JSONB
 
 from koinon.integrations.content_sources.account_operation_dtos import (
@@ -32,6 +32,7 @@ from koinon.integrations.content_sources.read_authority import source_authority
 from koinon.integrations.content_sources.settings import ContentSourceSettings
 from koinon.integrations.content_sources.structure_publication_repository import SourceStructurePublications
 from koinon.integrations.content_sources.sync_checkpoints import SourceCheckpoints
+from koinon.integrations.content_sources.sync_controls import source_job_time
 from koinon.integrations.content_sources.sync_entities import (
     SourceFolderBinding,
     SourceMappingPolicy,
@@ -40,7 +41,7 @@ from koinon.integrations.content_sources.sync_entities import (
     SourceSyncRun,
     SourceSyncWork,
 )
-from koinon.integrations.content_sources.sync_runs import SourceRunLease, SourceRunRepository, lost
+from koinon.integrations.content_sources.sync_runs import SourceRunRepository, lost
 from koinon.integrations.content_sources.sync_walk import WalkItem, WalkPage
 from koinon.integrations.content_sources.worker_ports import (
     FinishSnapshot,
@@ -117,43 +118,9 @@ class SqlWorkerOperations(SourceWorkerOperations):
     async def claim(self, tenant, owner, run_id, worker_id, lease_seconds):
         async with self._unit(tenant, owner, run_id) as values:
             _, _, _, _, records = values
-            connection, mapping, run = await records.identity(tenant, owner, run_id)
-            job = await records._job(run)
-            now = datetime.now(UTC)
-            if job.available_at > now:
-                return None
-            if (
-                job.worker_id == worker_id
-                and job.status == "running"
-                and job.lease_until is not None
-                and job.lease_until > now
-            ):
-                current = SourceRunLease(
-                    tenant,
-                    owner,
-                    mapping.id,
-                    run.id,
-                    job.id,
-                    worker_id,
-                    job.attempts,
-                    run.mapping_revision,
-                    run.connection_revision,
-                    run.policy_id,
-                    job.lease_until,
-                    run.cancel_requested_at is not None
-                    or mapping.status not in {"active", "paused"}
-                    or mapping.revision != run.mapping_revision
-                    or connection.status != "connected"
-                    or connection.revision != run.connection_revision
-                    or connection.refresh_operation is not None,
-                )
-                if not current.reconciliation_only:
-                    current = await records.renew_owned(current, lease_seconds=lease_seconds)
-                    if current is None:
-                        raise lost()
-                return current
-            current = await records.claim(tenant, owner, run_id, worker_id, lease_seconds=lease_seconds)
-            return current
+            return await records.claim(
+                tenant, owner, run_id, worker_id, lease_seconds=lease_seconds, retain_owned=True
+            )
 
     async def account_request(self, execution, worker_id):
         async with self._unit(execution.tenant_id, execution.owner, execution.run_id) as values:
@@ -825,7 +792,7 @@ class SqlWorkerOperations(SourceWorkerOperations):
             )
             if job is None:
                 return False
-            now = datetime.now(UTC)
+            now = await source_job_time(session)
             if (
                 run.cancel_requested_at is not None
                 or run.status not in {"queued", "running", "reconciling"}
@@ -833,9 +800,14 @@ class SqlWorkerOperations(SourceWorkerOperations):
                 or job.worker_id not in {None, worker_id}
                 and job.lease_until is not None
                 and job.lease_until > now
-                or execution is not None
-                and (job.id, job.worker_id, job.attempts)
+            ):
+                return False
+            if execution is not None and (
+                (job.id, job.worker_id, job.attempts)
                 != (execution.job_id, execution.worker_id, execution.attempt)
+                or job.status != "running"
+                or job.lease_until is None
+                or job.lease_until <= now
             ):
                 return False
             job.available_at = max(job.available_at, now + timedelta(seconds=delay))
@@ -1026,7 +998,7 @@ class SqlWorkerOperations(SourceWorkerOperations):
             if processing:
                 run.status = "reconciling"
                 # Fairness advances for a performed source slice, never for lease maintenance.
-                job.updated_at = datetime.now(UTC)
+                job.updated_at = await source_job_time(session)
                 return None
             return FinishSnapshot(_mapping(mapping), _policy(policy), blocked, cancelled, complete)
 
@@ -1094,13 +1066,18 @@ class SqlWorkerOperations(SourceWorkerOperations):
             if permit is not None:
                 await self.accounts.finish(permit, session)
             if run.status in {"running", "reconciling"}:
-                job.updated_at = datetime.now(UTC)
+                job.updated_at = await source_job_time(session)
             return run.status
 
     async def candidate(self, worker_id):
         async with primary_authority(fresh=True):
             session = self.mappings.controls._require_session()
-            now = datetime.now(UTC)
+            # A stable statement timestamp allows indexed range scans in this single advisory query.
+            now = (
+                func.statement_timestamp()
+                if session.get_bind().dialect.name == "postgresql"
+                else datetime.now(UTC)
+            )
             candidate = (
                 await session.execute(
                     select(SourceSyncRun.tenant_id, SourceMapping.owner, SourceSyncRun.id)

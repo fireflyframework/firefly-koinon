@@ -4,12 +4,16 @@
 
 import asyncio
 from contextlib import asynccontextmanager
+from contextvars import Context
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import delete, event, select
+from pyfly.kernel import ConflictException
+from sqlalchemy import delete, event, func, select, text
+from test_source_concurrency_postgres import wait_for_blocked_connection
+from test_sync_scheduler_service import scheduled_service as scheduled_service
 from test_sync_worker import empty_listing as empty_listing
 from test_sync_worker import lifecycle as lifecycle
 from test_sync_worker import review as review
@@ -18,6 +22,14 @@ from test_sync_worker import worker as worker
 
 from koinon.catalog.entities import Membership
 from koinon.catalog.errors import AccessDenied
+from koinon.integrations.content_sources import (
+    sync_controls,
+    sync_execution,
+    sync_heartbeat,
+    sync_runs,
+    sync_worker,
+    worker_repository,
+)
 from koinon.integrations.content_sources.mapping_policies import SourcePolicies
 from koinon.integrations.content_sources.sync_dtos import (
     SourceControlInput,
@@ -293,4 +305,166 @@ async def test_all_sixty_four_registrations_receive_committed_bounded_renewal(wo
     finally:
         if event.contains(engine, "commit", committed):
             event.remove(engine, "commit", committed)
+        await control.close()
+
+
+def skew_worker_clocks(monkeypatch, hours_ahead):
+    class SkewedClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime.now(tz) + timedelta(hours=hours_ahead)
+
+    for module in (sync_runs, worker_repository, sync_controls, sync_execution, sync_heartbeat, sync_worker):
+        monkeypatch.setattr(module, "datetime", SkewedClock, raising=False)
+
+
+@pytest.mark.parametrize("lifecycle", ["postgres"], indirect=True)
+@pytest.mark.parametrize("hours_ahead", [-12, 12])
+async def test_worker_clocks_cannot_change_database_lease_authority(worker, monkeypatch, hours_ahead):
+    scope = ("tenant", "issuer|alice", worker.run_id)
+    operations = worker.worker.operations
+    lease = await operations.claim(*scope, "original-worker", 360)
+    assert lease is not None
+
+    skew_worker_clocks(monkeypatch, hours_ahead)
+
+    assert await operations.candidate("other-worker") is None
+    assert await operations.claim(*scope, "other-worker", 360) is None
+    async with primary_authority(read_only=False, fresh=True):
+        session = worker.mappings.controls._require_session()
+        records = SourceRunRepository(session=session)
+        _, _, job = await records.fenced(lease, publication=True)
+        job.lease_until = await session.scalar(select(func.clock_timestamp())) - timedelta(seconds=1)
+
+    async with primary_authority(read_only=False, fresh=True):
+        session = worker.mappings.controls._require_session()
+        with pytest.raises(ConflictException, match="Source execution lease is unavailable"):
+            await SourceRunRepository(session=session).fenced(lease, publication=True)
+
+    assert not await operations.defer(*scope, lease, "original-worker", 60)
+    assert await operations.candidate("other-worker") == scope
+    takeover = await operations.claim(*scope, "other-worker", 360)
+    assert takeover is not None and takeover.attempt == lease.attempt + 1
+    assert await operations.defer(*scope, takeover, "other-worker", 60)
+    async with primary_authority(fresh=True):
+        session = worker.mappings.controls._require_session()
+        now = await session.scalar(select(func.clock_timestamp()))
+        job = await session.get(Job, takeover.job_id)
+        assert timedelta(seconds=350) < job.lease_until - now <= timedelta(seconds=360)
+        assert timedelta(seconds=50) < job.available_at - now <= timedelta(seconds=60)
+
+
+@pytest.mark.parametrize("lifecycle", ["postgres"], indirect=True)
+@pytest.mark.parametrize("trigger", ["manual", "scheduled"])
+async def test_new_runs_are_due_on_the_database_clock(scheduled_service, monkeypatch, trigger):
+    _, policies, scheduler, reviewed = scheduled_service
+    skew_worker_clocks(monkeypatch, -12 if trigger == "scheduled" else 12)
+    if trigger == "scheduled":
+        await scheduler.tick()
+    else:
+        await scheduler.mappings.execute(
+            "issuer|alice",
+            "tenant",
+            reviewed.mapping_id,
+            "sync",
+            SourceControlInput(expected_revision=2, operation_id=str(uuid4())),
+        )
+    async with primary_authority(fresh=True):
+        session = policies.records._require_session()
+        now = await session.scalar(select(func.clock_timestamp()))
+        job = (await session.scalars(select(Job))).one()
+        assert timedelta() <= now - job.available_at < timedelta(seconds=60)
+
+
+@pytest.mark.parametrize("lifecycle", ["postgres"], indirect=True)
+async def test_fence_rechecks_expiry_after_waiting_for_job_lock(worker, source_database, monkeypatch):
+    lease = await worker.worker._claim("tenant", "issuer|alice", worker.run_id)
+    url, _, _ = source_database
+    uri = url.set(drivername="postgresql").render_as_string(hide_password=False)
+
+    async def fence():
+        async with primary_authority(read_only=False, fresh=True):
+            session = worker.mappings.controls._require_session()
+            await session.execute(text("SET LOCAL application_name='sync_clock_lock_wait'"))
+            await SourceRunRepository(session=session).fenced(lease, publication=True)
+
+    checking = None
+    try:
+        async with primary_authority(read_only=False, fresh=True):
+            session = worker.mappings.controls._require_session()
+            job = await session.scalar(select(Job).where(Job.id == lease.job_id).with_for_update())
+            started = await session.scalar(select(func.clock_timestamp()))
+
+            class AdmissionClock(datetime):
+                @classmethod
+                def now(cls, tz=None):
+                    return started
+
+            monkeypatch.setattr(sync_runs, "datetime", AdmissionClock, raising=False)
+            checking = asyncio.create_task(fence(), context=Context())
+            await wait_for_blocked_connection(uri, "sync_clock_lock_wait")
+            job.lease_until = await session.scalar(select(func.clock_timestamp()))
+        with pytest.raises(ConflictException, match="Source execution lease is unavailable"):
+            await asyncio.wait_for(checking, 10)
+    finally:
+        if checking is not None:
+            checking.cancel()
+            await asyncio.gather(checking, return_exceptions=True)
+
+
+@pytest.mark.parametrize("lifecycle", ["postgres"], indirect=True)
+async def test_worker_renews_and_finishes_real_page_on_a_fast_host(worker, monkeypatch):
+    scope = ("tenant", "issuer|alice", worker.run_id)
+    current = await worker.worker._claim(*scope)
+    skew_worker_clocks(monkeypatch, 12)
+    control = worker.worker.heartbeat
+    slot = control.reserve(*scope)
+    control.register(slot, current)
+    try:
+        await control.renew()
+        assert control.reserve(*scope) is slot
+        worker.pages.append(worker.page(0, 0))
+        assert await worker.worker.run_once(*scope) == "succeeded"
+        async with primary_authority(fresh=True):
+            session = worker.mappings.controls._require_session()
+            run = await session.get(SourceSyncRun, worker.run_id)
+            assert run.enumeration_complete and run.page_sequence == 1
+            assert (await session.get(Job, current.job_id)).attempts == current.attempt
+    finally:
+        await control.close()
+
+
+@pytest.mark.parametrize("lifecycle", ["postgres"], indirect=True)
+@pytest.mark.parametrize("existing_owner", [False, True])
+async def test_local_budget_includes_database_round_trip(worker, monkeypatch, existing_owner):
+    scope = ("tenant", "issuer|alice", worker.run_id)
+    operations = worker.worker.operations
+    if existing_owner:
+        assert await operations.claim(*scope, "worker", 360)
+    elapsed = 1000.0
+    monkeypatch.setattr(sync_execution, "monotonic", lambda: elapsed, raising=False)
+    monkeypatch.setattr(sync_runs, "monotonic", lambda: elapsed, raising=False)
+
+    def delay_clock_reply(_conn, _cur, statement, _params, _ctx, _many):
+        nonlocal elapsed
+        if "clock_timestamp()" in statement:
+            elapsed += 20
+
+    async with primary_authority(fresh=True):
+        session = worker.mappings.controls._require_session()
+        engine = (await session.connection()).sync_connection.engine
+    event.listen(engine, "after_cursor_execute", delay_clock_reply)
+    try:
+        current = await operations.claim(*scope, "worker", 360)
+    finally:
+        event.remove(engine, "after_cursor_execute", delay_clock_reply)
+    assert current is not None
+    control = worker.worker.heartbeat
+    slot = control.reserve(*scope)
+    control.register(slot, current)
+    try:
+        elapsed += 335
+        # The 20s transfer and 335s elapsed leave 5s, inside the 10s cancellation margin.
+        assert control.reserve(*scope) is not slot
+    finally:
         await control.close()

@@ -73,23 +73,25 @@ async def test_shutdown_cancels_and_drains_source_slice_and_denies_new_claim():
 
 
 def test_expired_registration_is_not_adopted_by_another_attempt(monkeypatch):
-    import koinon.integrations.content_sources.sync_heartbeat as module
+    from koinon.integrations.content_sources import sync_execution, sync_heartbeat
 
+    # Wall time steps backward while monotonic elapsed time crosses the grant.
+    elapsed = 1000.0
+    monkeypatch.setattr(sync_execution, "monotonic", lambda: elapsed, raising=False)
     control, current = heartbeat(), lease()
     slot = control.reserve(current.tenant_id, current.owner, current.run_id)
     control.register(slot, current)
 
-    class Later(datetime):
+    class Earlier(datetime):
         @classmethod
         def now(cls, tz=None):
-            return current.expires_at + timedelta(seconds=1)
+            return datetime.now(UTC) - timedelta(hours=12)
 
-    monkeypatch.setattr(module, "datetime", Later)
+    monkeypatch.setattr(sync_heartbeat, "datetime", Earlier, raising=False)
+    elapsed += 361
     fresh = control.reserve(current.tenant_id, current.owner, current.run_id)
     assert fresh is not None and fresh is not slot
-    replacement = replace(
-        current, worker_id="new-worker", attempt=2, expires_at=Later.now() + timedelta(seconds=360)
-    )
+    replacement = replace(lease(), worker_id="new-worker", attempt=2)
     control.register(fresh, replacement)
     control.release(current)
     assert control.reserve(current.tenant_id, current.owner, current.run_id) is fresh

@@ -6,7 +6,7 @@ import asyncio
 import logging
 from contextlib import asynccontextmanager
 from dataclasses import asdict, replace
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from uuid import uuid4
 
 from pyfly.container import service
@@ -451,7 +451,7 @@ class SourceSyncWorker:
                         self.heartbeat.attach(execution)
                     timeout = min(
                         self.settings.transfer_timeout_seconds,
-                        (execution.expires_at - datetime.now(UTC)).total_seconds() - 10,
+                        execution.seconds_remaining() - 10,
                     )
                     if timeout <= 0:
                         raise lost()
