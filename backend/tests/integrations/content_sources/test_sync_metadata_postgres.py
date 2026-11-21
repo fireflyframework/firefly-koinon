@@ -5,13 +5,14 @@
 from contextlib import asynccontextmanager, contextmanager, nullcontext
 from copy import copy
 from dataclasses import replace
+from datetime import datetime, timedelta
 from uuid import uuid4
 
 import psycopg
 import pytest
 from psycopg import sql
 from pyfly.kernel import ConflictException
-from sqlalchemy import event, select, update
+from sqlalchemy import event, func, select, update
 from test_connection_lifecycle import lifecycle as lifecycle
 from test_folder_sync_execution_postgres import (
     claim_native,
@@ -74,6 +75,21 @@ pytestmark = pytest.mark.integration
 def configure_test_hierarchy(empty_listing, request):
     if request.node.callspec.params.get("case") == "flatten":
         empty_listing.request = empty_listing.request.model_copy(update={"hierarchy": "flatten"})
+
+
+@pytest.fixture(autouse=True)
+def skew_catalog_worker_clock(request, monkeypatch):
+    if request.node.callspec.params.get("case") != "move":
+        return
+
+    class AheadOfDatabase(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return super().now(tz) + timedelta(minutes=1)
+
+    for module in ("entities", "service", "hierarchy_service"):
+        monkeypatch.setattr(f"koinon.catalog.{module}.datetime", AheadOfDatabase)
+    monkeypatch.setattr("koinon.catalog.repositories.datetime", AheadOfDatabase, raising=False)
 
 
 @contextmanager
@@ -349,6 +365,9 @@ async def test_worker_reconciles_committed_file_rename_without_reimport(
             if case == "move":
                 assert source_row.parent_id == admission.destination[2]
                 assert asset.parent_id == source_row.id
+                database_now = await session.scalar(select(func.clock_timestamp()))
+                for entry in (source_row, asset):
+                    assert entry.created_at <= entry.updated_at <= database_now
             assert origin.generation == value.admission.items[0].generation
             assert origin.published_native_version_id == "native-version"
             assert origin.remote_name == item.name

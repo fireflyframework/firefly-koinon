@@ -511,6 +511,7 @@ class CatalogService:
             metadata=metadata,
             description=description,
             create_id=_source_create_id,
+            source_write=_source_create_id is not None,
         )
 
     async def _write_create(
@@ -524,6 +525,7 @@ class CatalogService:
         metadata: dict | None = None,
         description: str = "",
         create_id: str | None = None,
+        source_write: bool = False,
         installation_run_id: str | None = None,
         system_key: str | None = None,
     ) -> CatalogEntry:
@@ -573,6 +575,8 @@ class CatalogService:
             created_by=actor,
             updated_by=actor,
         )
+        if source_write:
+            entry.created_at = entry.updated_at = self.catalog_repository.source_write_timestamp()
         saved = await self.catalog_repository.save(entry)
         await self._audit(actor, tenant_id, "catalog.created", entry.id, {"kind": kind})
         return saved
@@ -650,6 +654,7 @@ class CatalogService:
         *,
         expected_updated_at: datetime | None = None,
         _source_expected_revision: int | None = None,
+        _source_write=None,
     ) -> CatalogEntry:
         await self._lock_tenant(tenant_id)
         entry = await self._scoped_entry(tenant_id, entry_id, lock=True)
@@ -683,7 +688,11 @@ class CatalogService:
                 key: value for key, value in entry.metadata_json.items() if key in INTERNAL_METADATA_KEYS
             }
             entry.metadata_json = {**changes["metadata"], **internal}
-        entry.updated_at = datetime.now(UTC)
+        entry.updated_at = (
+            self.catalog_repository.source_write_timestamp()
+            if _source_write is not None
+            else datetime.now(UTC)
+        )
         entry.updated_by = subject
         saved = await self.catalog_repository.save(entry)
         await self._audit(subject, tenant_id, "catalog.updated", entry.id, {"fields": sorted(changes)})
@@ -754,7 +763,7 @@ class CatalogService:
                 metadata_json=cast(CatalogEntry.metadata_json, JSONB).op("||")(
                     func.jsonb_build_object("latest_content_version_id", version_id)
                 ),
-                updated_at=datetime.now(UTC),
+                updated_at=self.catalog_repository.source_write_timestamp(),
                 updated_by=subject,
             )
             .returning(CatalogEntry.id)

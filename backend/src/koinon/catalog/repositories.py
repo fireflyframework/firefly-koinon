@@ -1,6 +1,7 @@
 # Copyright 2026 Firefly Software Foundation
 # SPDX-License-Identifier: Apache-2.0
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 from pyfly.container import repository
 from pyfly.data.relational.sqlalchemy import Repository, transactional
@@ -199,6 +200,12 @@ class MembershipRepository(Repository[Membership, str]):
 
 @repository
 class CatalogRepository(Repository[CatalogEntry, str]):
+    def source_write_timestamp(self) -> datetime | ColumnElement[datetime]:
+        # The structural publication guard bounds source writes against PostgreSQL's clock.
+        if self._require_session().get_bind().dialect.name == "postgresql":
+            return func.statement_timestamp()
+        return datetime.now(UTC)
+
     async def local_list(self, **filters):
         statement = select(CatalogEntry).where(
             *(getattr(CatalogEntry, key) == value for key, value in filters.items()),

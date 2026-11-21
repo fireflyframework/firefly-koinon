@@ -89,7 +89,12 @@ class CatalogHierarchyService:
         if entry.parent_id == parent_id:
             return entry
         previous = entry.parent_id
-        entry.parent_id, entry.updated_at, entry.updated_by = parent_id, datetime.now(UTC), subject
+        entry.parent_id, entry.updated_by = parent_id, subject
+        entry.updated_at = (
+            catalog.catalog_repository.source_write_timestamp()
+            if _source_write is not None
+            else datetime.now(UTC)
+        )
         await catalog.catalog_repository.save(entry)
         await catalog._audit(
             subject,
