@@ -28,6 +28,7 @@ class Entry:
     mime: str = ""
     content: bytes | None = None
     version: str = "v1"
+    drive_id: str | None = "drive"
 
     def metadata(self, google):
         row = {"id": self.id, "name": self.name}
@@ -35,7 +36,7 @@ class Entry:
             return {
                 **row,
                 "version": self.version,
-                "driveId": "drive",
+                **({"driveId": self.drive_id} if self.drive_id is not None else {}),
                 "parents": [self.parent] if self.parent else [],
                 "mimeType": self.mime if self.content is not None else "application/vnd.google-apps.folder",
                 "capabilities": {"canDownload": self.content is not None},
@@ -82,11 +83,11 @@ class Provider:
 
     def put(self, entry):
         self.entries[entry.id] = entry
-        self.history.append((entry.id, entry))
+        self.history.append((entry.id, entry, entry.drive_id))
 
     def remove(self, identifier):
-        del self.entries[identifier]
-        self.history.append((identifier, None))
+        entry = self.entries.pop(identifier)
+        self.history.append((identifier, None, entry.drive_id))
 
     @asynccontextmanager
     async def source(self, scope, tokens):
@@ -116,7 +117,7 @@ class Provider:
             return self.changes(google, query)
         if google and tail == "files":
             parent = re.fullmatch(r"'([^']+)' in parents and trashed = false", query.get("q", ""))
-            if not parent or query.get("driveId") != "drive":
+            if not parent or query.get("corpora") != ("drive" if query.get("driveId") else "user"):
                 raise web.HTTPBadRequest()
             return self.children(parent[1], google, query)
         match = re.fullmatch(r"items/([^/]+)/children", tail)
@@ -124,6 +125,14 @@ class Provider:
             return self.children(match[1], google, query)
         if tail == "root" and not google:
             return web.json_response(self.entries["drive"].metadata(False))
+        if google and tail == "files/root":
+            root = next(
+                (entry for entry in self.entries.values() if entry.drive_id is None and entry.parent is None),
+                None,
+            )
+            if root is None:
+                raise web.HTTPNotFound()
+            return web.json_response(root.metadata(True))
         match = re.fullmatch(r"files/([^/]+)" if google else r"items/([^/]+)(/content)?", tail)
         if not match or match[1] not in self.entries:
             raise web.HTTPNotFound()
@@ -191,13 +200,18 @@ class Provider:
         if not google and offset < self.graph_history_start:
             return self.expired_graph_cursor()
         rows = []
-        for identifier, entry in self.history[offset : offset + self.page_limit]:
+        window = self.history[offset : offset + self.page_limit]
+        for identifier, entry, drive_id in window:
             if google:
+                if query.get("driveId") and drive_id != query["driveId"]:
+                    continue
+                if query.get("restrictToMyDrive") == "true" and drive_id is not None:
+                    continue
                 change = {"file": entry.metadata(True)} if entry else {"removed": True}
                 rows.append({"fileId": identifier, "changeType": "file", **change})
             else:
                 rows.append(entry.metadata(False) if entry else {"id": identifier, "deleted": {}})
-        end = offset + len(rows)
+        end = offset + len(window)
         complete = end == len(self.history)
         if google:
             return web.json_response(

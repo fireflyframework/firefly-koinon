@@ -52,6 +52,34 @@ class Buffer:
         self.data.extend(chunk)
 
 
+async def test_personal_drive_lists_its_root_and_resumes_its_own_changes(provider_http):
+    account = Account("google_drive", "reader")
+    grant = OperationToken(account, "access-one")
+    provider_http.put(Entry("personal-root", "My Drive", None, drive_id=None))
+    personal = SourceScope(account, "my-drive")
+    shared = SourceScope(account, "drive")
+    async with provider_http.source(personal, grant) as mine, provider_http.source(shared, grant) as team:
+        home = await mine.root()
+        library = await team.root()
+        assert home.item_id != library.item_id
+        mine_before = await mine.start_cursor()
+        team_before = await team.start_cursor()
+        provider_http.put(Entry("diary", "Diary.pdf", home.item_id, PDF, b"notes", drive_id=None))
+        provider_http.put(Entry("memo", "Memo.pdf", library.item_id, PDF, b"team"))
+        assert [item.item_id for item in (await mine.children(home.item_id)).items] == ["diary"]
+        assert {item.item_id for item in (await team.children(library.item_id)).items} == {"selected", "memo"}
+        provider_http.remove("diary")
+        provider_http.remove("memo")
+        for adapter, before, identifier in ((mine, mine_before, "diary"), (team, team_before, "memo")):
+            page = await adapter.changes(before)
+            assert [(change.item_id, change.kind) for change in page.changes] == [
+                (identifier, "upsert"),
+                (identifier, "removed"),
+            ]
+            assert page.checkpoint is not None
+            assert not (await adapter.changes(page.checkpoint)).changes
+
+
 async def test_graph_initial_delta_pages_do_not_lose_intervening_edits(provider_http):
     scope = SourceScope(Account("sharepoint", "reader"), "drive")
     grant = OperationToken(scope.account, "access-one")
@@ -308,8 +336,18 @@ async def test_google_folder_worker_publishes_each_download_and_retains_exact_mi
     args = ("tenant", "issuer|alice", producer.run_id)
     try:
         for mode, item_id in (("document", "file"), ("dataset", "sheet")):
-            status = await worker.run_once(*args)
-            assert status in {"running", "reconciling"}
+            for _ in range(16):
+                status = await worker.run_once(*args)
+                assert status in {"running", "reconciling"}
+                with source_database[2].connect() as db:
+                    queued = db.exec_driver_sql(
+                        "SELECT EXISTS (SELECT 1 FROM lattice_jobs WHERE kind='knowledge.bulk.intake' "
+                        "AND status='queued')"
+                    ).scalar_one()
+                if queued:
+                    break
+            else:
+                pytest.fail(f"The sync worker never queued {item_id}")
             current = await claim_native(aggregate)
             assert current.lease.mode == mode
             if mode == "document":
@@ -334,7 +372,11 @@ async def test_google_folder_worker_publishes_each_download_and_retains_exact_mi
             response = minio[0].get_object(Bucket="retained-bucket", Key=key, VersionId=version)
             with closing(response["Body"]) as body:
                 assert body.read() == producer.contents[item_id]
-        assert await worker.run_once(*args) == "succeeded"
+        for _ in range(16):
+            status = await worker.run_once(*args)
+            if status not in {"running", "reconciling"}:
+                break
+        assert status == "succeeded"
         with source_database[2].connect() as db:
             assert (
                 db.exec_driver_sql(
