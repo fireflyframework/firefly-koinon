@@ -165,6 +165,9 @@ async def test_observation_rejects_the_wrong_peer_or_target(socket_dir, failure)
         assert not observer.reached
 
 
+SHARED_FOLDER_ID = "shared-reports"
+
+
 @pytest.fixture
 def connection_installation(monkeypatch):
     """Save the registration and encrypted credential before the first publication."""
@@ -204,13 +207,14 @@ def connection_installation(monkeypatch):
             **{
                 **values,
                 "config_fingerprint": registration,
+                "root_id": SHARED_FOLDER_ID,
             }
         ),
     )
     old_policy, new_request = legacy.policy, policies.accepted_request
 
     def saved_policy(connection, mapping="mapping", **values):
-        values.update(ancestry=["root", "drive"])
+        values.update(ancestry=[SHARED_FOLDER_ID, "drive"])
         return old_policy(connection, mapping, **values)
 
     monkeypatch.setattr(legacy, "policy", saved_policy)
@@ -273,8 +277,8 @@ async def test_observer_login_reads_one_leased_file_and_loses_access_on_revocati
                 " VALUES('observer-test','retained','issuer|alice','workspace','editor',true,now())"
             )
             db.commit()
-            provider_http.put(Entry("root", "Folder", "drive"))
-            provider_http.put(Entry("remote-file", "Report.pdf", "root", PDF, b"abc"))
+            provider_http.put(Entry(SHARED_FOLDER_ID, "Folder", "drive"))
+            provider_http.put(Entry("remote-file", "Report.pdf", SHARED_FOLDER_ID, PDF, b"abc"))
             observer = DelegatedProviderObservation(records, provider_http, connection_installation)
             observed = await observer.observe(work)
             assert (observed.item_id, observed.sha256, observed.subject) == (

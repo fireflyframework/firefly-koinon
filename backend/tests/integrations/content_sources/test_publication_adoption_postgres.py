@@ -184,7 +184,7 @@ def retained_pdf(source_sessions, source_database, monkeypatch, request):
             "request": {
                 "connection_id": "connection",
                 "drive_id": "drive",
-                "root_id": "root",
+                "root_id": root_id,
                 "destination": {"workspace_id": "workspace", "project_id": "project", "parent_id": "folder"},
             },
             "processing_revision": processor,
@@ -192,22 +192,25 @@ def retained_pdf(source_sessions, source_database, monkeypatch, request):
         return seed_policy(connection, mapping, **values)
 
     monkeypatch.setattr(publication_fixture, "policy", policy_with_processor)
-    observation = {
-        "ancestry": ["root"],
-        "item": {
-            "kind": "file",
-            "item_id": "remote-file",
-            "version": "v1",
-            "parents": ["root"],
-            "name": "Report.pdf",
-            "mime_type": "application/pdf",
-            "scope": {
-                "account": {"provider": "google_drive", "subject": "provider-alice", "tenant_id": None},
-                "drive_id": "drive",
-            },
-        },
-    }
     with psycopg.connect(uri) as connection:
+        root_id = connection.execute(
+            "SELECT root_id FROM koinon_content_mappings WHERE id='mapping'"
+        ).fetchone()[0]
+        observation = {
+            "ancestry": [root_id],
+            "item": {
+                "kind": "file",
+                "item_id": "remote-file",
+                "version": "v1",
+                "parents": [root_id],
+                "name": "Report.pdf",
+                "mime_type": "application/pdf",
+                "scope": {
+                    "account": {"provider": "google_drive", "subject": "provider-alice", "tenant_id": None},
+                    "drive_id": "drive",
+                },
+            },
+        }
         connection.execute("UPDATE koinon_content_objects SET remote_kind='file' WHERE id='origin'")
         current = {**observation, "item": {**observation["item"], "name": next_name}}
         acknowledgement = prepare(connection, initial=observation, current=current)

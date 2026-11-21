@@ -23,6 +23,7 @@ from koinon_storage.retention import OriginalIdentity
 from provider_http_fixture import PDF, Entry
 from provider_http_fixture import provider_http as provider_http
 from psycopg import sql
+from psycopg.types.json import Jsonb
 from pyfly.core import Config
 from pyfly.data.relational.datasource_registry import DataSourceRegistry
 from test_adoption_verifier_native import verification_logins
@@ -32,6 +33,7 @@ from test_folder_sync_execution_postgres import document_pipeline
 from test_legacy_source_boundary_postgres import deployed_roles as deployed_roles
 from test_mapping_policy_service import empty_listing as empty_listing
 from test_mapping_review import review as review
+from test_provider_observation import SHARED_FOLDER_ID
 from test_provider_observation import connection_installation as connection_installation
 from test_provider_observation import socket_dir as socket_dir
 from test_source_concurrency_postgres import source_sessions as source_sessions
@@ -70,12 +72,12 @@ async def publish_file(value, roles, source_sessions, tmp_path, monkeypatch, con
         scoped, canon, tmp_path, create_schema=False, workspace_id="native-space"
     )
     observation = {
-        "ancestry": ["root"],
+        "ancestry": [SHARED_FOLDER_ID],
         "item": dict(
             kind="file",
             item_id="remote-file",
             version="v1",
-            parents=["root"],
+            parents=[SHARED_FOLDER_ID],
             name="Report.pdf",
             mime_type=PDF,
             scope=dict(
@@ -87,7 +89,7 @@ async def publish_file(value, roles, source_sessions, tmp_path, monkeypatch, con
     request = dict(
         connection_id="connection",
         drive_id="drive",
-        root_id="root",
+        root_id=SHARED_FOLDER_ID,
         destination=dict(workspace_id="workspace", project_id="project", parent_id="folder"),
         recursive=True,
     )
@@ -144,7 +146,8 @@ async def publish_file(value, roles, source_sessions, tmp_path, monkeypatch, con
         primary.execute("UPDATE lattice_catalog SET kind='collection' WHERE id='folder'")
         primary.execute(
             "UPDATE koinon_content_objects SET remote_kind='file',remote_name='Report.pdf',"
-            "remote_parent_id='root',remote_ancestry_json='[\"root\"]' WHERE id='origin'"
+            "remote_parent_id=%s,remote_ancestry_json=%s WHERE id='origin'",
+            (SHARED_FOLDER_ID, Jsonb([SHARED_FOLDER_ID])),
         )
         source, asset, _ = legacy.reserve_document(
             primary,
@@ -223,8 +226,8 @@ async def test_resumed_folder_accepts_exact_provider_and_held_pdf(
     )
     target, _, _ = source_database
     _, uri = source_sessions
-    provider_http.put(Entry("root", "Folder", "drive"))
-    provider_http.put(Entry("remote-file", "Report.pdf", "root", PDF, content))
+    provider_http.put(Entry(SHARED_FOLDER_ID, "Folder", "drive"))
+    provider_http.put(Entry("remote-file", "Report.pdf", SHARED_FOLDER_ID, PDF, content))
     configure_reader(minio[1], reference.namespace, reference.key, monkeypatch)
     with verification_logins(target) as records:
         try:
@@ -483,9 +486,9 @@ async def reconcile_pdf(
             assert db.execute(
                 "SELECT count(*) FROM koinon_content_imports WHERE mapping_id='mapping'"
             ).fetchone() == (1,)
-        provider_http.put(Entry("remote-file", "Report.pdf", "root", PDF, content + b"changed"))
+        provider_http.put(Entry("remote-file", "Report.pdf", SHARED_FOLDER_ID, PDF, content + b"changed"))
         assert await worker.dispatch(admission, lease) == "unresolved"
-        provider_http.put(Entry("remote-file", "Report.pdf", "root", PDF, content))
+        provider_http.put(Entry("remote-file", "Report.pdf", SHARED_FOLDER_ID, PDF, content))
         minio[0].put_object_legal_hold(
             Bucket=reference.namespace,
             Key=reference.key,

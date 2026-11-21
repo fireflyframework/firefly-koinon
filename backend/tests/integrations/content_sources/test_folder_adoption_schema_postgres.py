@@ -146,14 +146,16 @@ def pause_legacy_folder(db, *, selected=None):
         request["processing_policy"]["processor_revisions"]["document"] = processor
         request["processing_policy"]["routes"][0]["processor_revision"] = processor
     db.execute("UPDATE koinon_content_sync_runs SET status='succeeded' WHERE id='structure'")
+    root_id = db.execute(
+        "UPDATE koinon_content_mappings SET status='paused' WHERE id='mapping' RETURNING root_id"
+    ).fetchone()[0]
     request.update(
         connection_id="connection",
         drive_id="drive",
-        root_id="root",
+        root_id=root_id,
         destination=dict(workspace_id="workspace", project_id="project", parent_id="folder"),
         excluded_ids=[],
     )
-    db.execute("UPDATE koinon_content_mappings SET status='paused' WHERE id='mapping'")
     db.execute(
         "UPDATE koinon_content_sync_states SET revision=revision+1,"
         "enabled=false,next_run_at=NULL WHERE mapping_id='mapping'"
@@ -176,7 +178,11 @@ def upgrade_and_resume(db, *, selected=None):
     population = "SELECT koinon_adoption.population('retained','issuer|alice','mapping',%s,100)"
     review = db.execute(population, (Jsonb(request),)).fetchone()[0]
     assert review["retained_count"] == 1
-    for changes in ({"root_id": "other"}, {"excluded_ids": ["remote-file"]}, {"excluded_ids": ["root"]}):
+    for changes in (
+        {"root_id": "other"},
+        {"excluded_ids": ["remote-file"]},
+        {"excluded_ids": [request["root_id"]]},
+    ):
         with pytest.raises(psycopg.errors.CheckViolation), db.transaction():
             db.execute(population, (Jsonb({**request, **changes}),))
     db.execute(
