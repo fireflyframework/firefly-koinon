@@ -16,7 +16,9 @@ For a Google Drive or SharePoint folder, start with [Synchronize a Google Drive 
 
 Content sources and synchronization are opt-in. The worker retains synchronized originals in separately configured storage. Local PostgreSQL and MinIO tests exercise retention and recovery. Local HTTP simulators exercise two-page folder listings, downloads, and incremental changes for Google Drive, OneDrive, and SharePoint. The Google Drive worker test publishes a PDF and a workbook and checks their bytes against the recorded MinIO versions. The public API checks worker readiness before applying the folder policy. An update to an existing paused folder requires a separate resume action.
 
-A live Google Drive adapter check listed a folder and its subfolder, verified four downloaded files, and observed a changed workbook in the Drive change feed. Qualify SharePoint sign-in, site discovery, reading, and updates against the intended Microsoft tenant before relying on them there. See [retained-original storage and local tests](storage-configuration.md#test-synchronized-originals-with-local-minio).
+Each scheduled check currently lists the selected folder in pages and compares the files it finds with their recorded versions. The worker includes subfolders when the mapping enables recursion and skips excluded entries. When estimating provider traffic, account for the size of the selected tree even if few files change.
+
+A live Google Drive adapter check listed a folder and its subfolder, verified four downloads, and observed a workbook edit in the Drive change feed. A deployed worker also picked up an edited workbook on its next scheduled check. Separate SharePoint and OneDrive simulator tests verified that scheduled edits updated the existing table and preserved both original files. Qualify SharePoint sign-in, site discovery, reading, and updates against the intended Microsoft tenant before relying on them there. See [retained-original storage and local tests](storage-configuration.md#test-synchronized-originals-with-local-minio).
 
 ## Verify an existing paused folder
 
