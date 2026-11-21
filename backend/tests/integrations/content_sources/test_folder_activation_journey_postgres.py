@@ -3,7 +3,7 @@
 """Public mixed-folder activation over a provider HTTP feed, PostgreSQL and MinIO.
 
 With the product test environment, Docker and KOINON_CONTENT_SOURCES_TEST_PG_URL,
-run both public activation tests from the repository root with::
+run the folder activation and scheduling tests from the repository root with::
 
     python -m pytest \
         backend/tests/integrations/content_sources/test_folder_activation_journey_postgres.py
@@ -14,13 +14,14 @@ The release gate exercises both enforced and unenforced native writers.
 import asyncio
 from contextlib import asynccontextmanager
 from dataclasses import asdict
+from datetime import datetime
 from io import BytesIO
 from multiprocessing import get_context
 from uuid import uuid4
 
 import httpx
 import pytest
-from provider_http_fixture import PDF, WORKBOOK, Entry
+from provider_http_fixture import PDF, WORKBOOK, Entry, Provider
 from provider_http_fixture import provider_http as provider_http
 from pyfly.kernel import PyFlyException
 from pyfly.security.oauth2.session_security_filter import OAuth2SessionSecurityFilter
@@ -35,8 +36,10 @@ from test_source_migration_postgres import process_role_urls
 from test_source_migration_postgres import source_database as source_database
 
 from koinon.app import create_application
+from koinon.integrations.content_sources.mapping_dtos import CalendarSchedule
 from koinon.integrations.content_sources.provider_ports import ContentSourceFactory
 from koinon.integrations.content_sources.settings import ContentSourceSettings
+from koinon.integrations.content_sources.sync_scheduler import SourceScheduler
 
 
 @asynccontextmanager
@@ -120,11 +123,20 @@ async def review_folder(client, selection):
     return response.json()
 
 
-def serve_folder_worker(config, control, verifier_socket):
+def folder_worker_context(config, provider_port):
+    context = create_application(config, role="worker").state.context
+    if provider_port is not None:
+        provider = Provider()
+        provider.port = provider_port
+        context.get_bean(ContentSourceFactory).source = provider.source
+    return context
+
+
+def serve_folder_worker(config, control, verifier_socket, provider_port=None):
     """Run the production worker with its own transaction registry and process lifecycle."""
 
     async def serve():
-        context = create_application(config, role="worker").state.context
+        context = folder_worker_context(config, provider_port)
         if verifier_socket is not None:
             import os
 
@@ -151,10 +163,12 @@ def serve_folder_worker(config, control, verifier_socket):
 
 
 @asynccontextmanager
-async def running_folder_worker(config, verifier_socket=None):
+async def running_folder_worker(config, verifier_socket, provider_port):
     processes = get_context("spawn")
     parent, child = processes.Pipe()
-    process = processes.Process(target=serve_folder_worker, args=(config, child, verifier_socket))
+    process = processes.Process(
+        target=serve_folder_worker, args=(config, child, verifier_socket, provider_port)
+    )
     process.start()
     child.close()
     try:
@@ -244,7 +258,7 @@ def folder_process(folder_roles, review, provider_http, managed_originals, monke
         config["koinon"]["storage"] = {"retained-originals": asdict(managed_originals().resource.settings)}
         config["koinon"]["mcp"] = {"enabled": False}
         if role == "worker":
-            async with running_folder_worker(config, verifier_socket):
+            async with running_folder_worker(config, verifier_socket, provider_http.port):
                 yield
             return
         context = create_application(config, role="api").state.context
@@ -365,3 +379,49 @@ async def test_new_folder_activation_survives_worker_shutdown(
         history = await reopened.get(f"{mapping}/runs")
         assert history.status_code == 200, history.text
         assert [run["id"] for run in history.json()["items"]] == [run_id]
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("lifecycle", ["postgres"], indirect=True)
+async def test_worker_dispatches_existing_due_folder_calendar_on_startup(
+    folder_process, source_database, review, provider_http
+):
+    engine = source_database[2]
+    with engine.begin() as migration:
+        migration.exec_driver_sql("SELECT canon_revision.enforce_writers(true)")
+        migration.exec_driver_sql("SELECT structured_revision.enforce_writers(true)")
+    mixed_folder(provider_http)
+    selection = review.request.model_copy(
+        update={"schedule": CalendarSchedule(kind="calendar", timezone="UTC", time="00:00")}
+    )
+    async with folder_process("api") as api, public_client(api) as browser:
+        assert not api.container.contains_type(SourceScheduler)
+        async with folder_process("worker"):
+            receipt = await review_folder(browser, selection)
+            mapping = f"mappings/{receipt['mapping_id']}"
+            applied = await browser.post(f"{mapping}/apply", json=activation_request(receipt))
+            assert applied.status_code == 200, applied.text
+
+        # Restore a calendar occurrence missed while workers were offline.
+        with engine.begin() as connection:
+            due = connection.exec_driver_sql(
+                "UPDATE koinon_content_sync_states SET next_run_at = next_run_at - interval '1 day', "
+                "revision = revision + 1 WHERE mapping_id = %s RETURNING next_run_at",
+                (receipt["mapping_id"],),
+            ).scalar_one()
+        assert due is not None
+        async with folder_process("worker"):
+            async with asyncio.timeout(45):
+                while True:
+                    history = await browser.get(f"{mapping}/runs")
+                    assert history.status_code == 200, history.text
+                    runs = history.json()["items"]
+                    if runs:
+                        break
+                    await asyncio.sleep(0.2)
+            assert [(run["mapping_id"], run["trigger_kind"]) for run in runs] == [
+                (receipt["mapping_id"], "calendar")
+            ]
+            details = await browser.get(mapping)
+            assert details.status_code == 200, details.text
+            assert datetime.fromisoformat(details.json()["next_run_at"]) > due

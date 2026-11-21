@@ -190,6 +190,7 @@ def register_source_synchronization(context: ApplicationContext, *, controllers:
     from koinon.integrations.content_sources.sync_heartbeat import SourceSyncHeartbeat
     from koinon.integrations.content_sources.sync_replacement import SourceReplacements
     from koinon.integrations.content_sources.sync_runs import SourceRunRepository
+    from koinon.integrations.content_sources.sync_scheduler import SourceScheduler
     from koinon.integrations.content_sources.sync_worker import SourceSyncWorker
     from koinon.integrations.content_sources.worker_ports import (
         SourceWorkerOperations,
@@ -290,6 +291,7 @@ def register_source_synchronization(context: ApplicationContext, *, controllers:
         _bind_default(context, ReplacementOperations, SourceReplacements)
         for cls in (
             SourceRunRepository,
+            SourceScheduler,
             SourceSyncWorker,
             FolderReadinessObserver,
         ):
