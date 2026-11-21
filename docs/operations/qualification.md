@@ -4,6 +4,16 @@ The [26.11.12 release notes](../releases/26.11.12.md) describe the current packa
 
 ## Integration candidate, November 21, 2026
 
+The installed Codex client retrieved a PDF published by a folder sync and cited the version
+that Canon indexed. The same session returned zero hits and citations when the provider
+withdrew access and recovered the PDF when access returned. These checks used local
+Google Drive and Microsoft Graph API fixtures for Drive, SharePoint, and OneDrive.
+
+A separate Drive fixture exercised the API and file executor with distinct credentials against
+the same versioned MinIO document store. The test verified four Canon object versions under
+compliance retention, checked the separately retained source PDF against its digest, and
+repeated the permission change through Codex.
+
 | Component | Verified locally | Production status |
 | --- | --- | --- |
 | Folder synchronization | With restricted PostgreSQL roles and versioned MinIO, the public API accepted a folder containing a PDF and a workbook and queued a single sync. After a worker shutdown and API restart, replaying the operations returned the same receipts and run ID. Without a ready worker, the review remained available and no run started. When the worker clock was one minute ahead of PostgreSQL, renaming a source file preserved its catalog identity. The synchronization wizard and run history passed 47 Chromium journeys. | The same folder also published and replaced a document in a TLS-protected Chroma index on local Linux ARM64. Both the provider revision and the processing revision matched the stored generation after restart. The separate 1,025-file conversion is documented below. Native GitHub reference runs remain pending. |

@@ -64,7 +64,7 @@ S3 admission adds content digest/size metadata and a SHA-256 checksum, then veri
 Explicit environment aliases override matching file fields:
 
 | Alias | Profile field |
-|---|---|
+| --- | --- |
 | `KOINON_ATTACHMENT_STORAGE_BACKEND` | `backend` |
 | `KOINON_ATTACHMENT_STORAGE_ROOT` | `root` |
 | `KOINON_ATTACHMENT_STORAGE_S3_BUCKET` | `s3_bucket` |
@@ -138,7 +138,7 @@ GCS uses application-default credentials, including workload identity and extern
 Environment aliases use `KOINON_DOCUMENT_STORAGE_`, `KOINON_STRUCTURED_STORAGE_` or `KOINON_ATTACHMENT_STORAGE_` followed by:
 
 | Suffix | Profile field |
-|---|---|
+| --- | --- |
 | `BACKEND` | `backend` (`azure` or `gcs`) |
 | `AZURE_ACCOUNT_URL` | `azure_account_url` |
 | `AZURE_CONTAINER` | `azure_container` |
@@ -158,7 +158,7 @@ Reads check provider-reported size before requesting a bounded range and enforce
 
 Structured input iterators stop before exceeding the configured object bound and have a bounded collection deadline. This is a bounded whole-object implementation, not an unlimited streaming ingestion API. Metadata listings cap results at 10,000. Signed downloads remain subject to the configured TTL and require a deployment identity capable of signing (Azure user delegation or GCS signing credentials); signing failures do not fall back to public URLs. Private attachment operations do not sign or list objects.
 
-For governed structured queries, only registered pinned snapshot URIs under the configured Azure/GCS binding are downloaded through the native store. Each execution uses a fresh private temporary directory and 0600 snapshot files; table count is capped at 128 and aggregate scratch bytes are capped by `max_object_bytes`. DuckDB keeps external access disabled and reads only those temporary paths. Scratch files are removed after success, failure or cancellation. There is no shared cache: repeated query attempts reread their pinned cloud objects. Existing local and S3 execution paths retain their prior behavior.
+For governed structured queries, only registered pinned snapshot URIs under the configured Azure/GCS binding are downloaded through the native store. Each execution uses a fresh private temporary directory and 0600 snapshot files; table count is capped at 128 and aggregate scratch bytes are capped by `max_object_bytes`. DuckDB keeps external access disabled and reads only those temporary paths. Scratch files are removed after success, failure or cancellation. Each query attempt rereads its pinned cloud objects. Existing local and S3 execution paths retain their prior behavior.
 
 Capability observations report a valid profile and installed SDK as `configured=true`, with cloud `available=null` until provider access has been independently observed. Missing SDKs are unavailable. These states do not establish live credentials, private access policy, replication, availability or restoration. Grant only required object permissions for the configured prefixes; signed structured downloads may require additional signing/delegation permissions. Back up registered blobs together with their database bindings and encryption keys.
 
@@ -180,10 +180,10 @@ These lifecycle changes have source regression coverage. Their inclusion in the 
 
 The synchronous Library endpoint remains bounded to 32 MiB. [Durable source batches](../guides/bulk-intake.md) separately provide scoped manifests, writer generations, queued native execution and immutable per-item receipts for originals up to 128 MiB. [The installation file profile](../reference/library-file-ingestion.md) also bounds 512 MiB batches, 256 MiB expansion, parser resources and 16 GiB of lifetime staging admissions. Object SDK transport does not add these product semantics by itself.
 
-Large originals spool through owned files and pinned provider versions. Azure/GCS file transfer uses bounded chunks with create-only and read-version conditions. Legacy byte-oriented paths remain independently bounded; queued S3 document transport is unsupported until its exact file contract is implemented. A timeout, missing receipt or cancelled caller never authorizes automatic parse/model replay.
+Large originals spool through owned files and pinned provider versions. Azure/GCS file transfer uses bounded chunks with create-only and read-version conditions. In an identified S3 document store, Canon creates the file conditionally and records its immutable version. A retry verifies the size and SHA-256 of an existing object before using it. Legacy byte-oriented paths keep their own limits. A timeout, missing receipt or cancelled caller never authorizes automatic parse/model replay.
 
 Provider behavior follows the [official S3 GetObject contract](https://docs.aws.amazon.com/boto3/latest/reference/services/s3/client/get_object.html). No cloud operation is performed by reading this guide or loading configuration.
 
-The retained structured S3 streaming writer aggregates input into 5 MiB parts, permits a smaller final part and stops before the 10,001st part. It attempts multipart abort on stream, upload, completion or cancellation failure while preserving the original error; provider lifecycle cleanup remains necessary if abort itself fails. Empty streams use a normal empty-object write. Protocol tests cover small and large chunks, failure and cancellation. These rules follow the [official multipart limits](https://docs.aws.amazon.com/AmazonS3/latest/userguide/qfacts.html) and [abort contract](https://docs.aws.amazon.com/boto3/latest/reference/services/s3/client/abort_multipart_upload.html); they do not establish live cloud acceptance. Azure/GCS queued file transport uses bounded file-backed transfers; legacy byte paths and their limits remain separate.
+The retained structured S3 streaming writer aggregates input into 5 MiB parts, permits a smaller final part and limits each upload to 10,000 parts. It attempts multipart abort on stream, upload, completion or cancellation failure while preserving the original error; provider lifecycle cleanup remains necessary if abort itself fails. Empty streams use a normal empty-object write. Protocol tests cover small and large chunks, failure and cancellation. These rules follow the [official multipart limits](https://docs.aws.amazon.com/AmazonS3/latest/userguide/qfacts.html) and [abort contract](https://docs.aws.amazon.com/boto3/latest/reference/services/s3/client/abort_multipart_upload.html); they do not establish live cloud acceptance. Azure/GCS queued file transport uses bounded file-backed transfers; legacy byte paths and their limits remain separate.
 
 Copyright 2026 Firefly Software Foundation. Licensed under Apache-2.0. Made with <3.

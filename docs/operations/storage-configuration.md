@@ -83,7 +83,7 @@ A bound attachment profile cannot change in a running instance. A restart with a
 
 ## S3
 
-The retained synchronous adapter remains available. The new queued document file-reference transport is qualified for local development, Azure and GCS; S3 does not yet implement that pinned file port. Do not advertise queued 128 MiB support from this legacy profile.
+Canon can ingest queued documents into a versioned S3 bucket. Each file reference identifies the exact object version that Canon wrote. On retry, Canon reuses an existing object only after verifying its bytes and retention. Set up the installation marker and retention policy before enabling folder ingestion. See [Historical reads of synchronized documents](#historical-reads-of-synchronized-documents).
 
 ```yaml
 koinon:
@@ -156,6 +156,11 @@ prefix for ingestion and reads. Koinon includes all four in the storage identity
    on the document prefix. Restrict marker writes to provisioning. Configure compliance
    retention for the marker, originals and derived artifacts for as long as those publications
    must remain readable, with enough time left to finish verification.
+4. Set the same document storage profile on the API and on the process that executes claimed
+   files. If the supervisor uses a configuration file, set `KOINON_CLAIMED_CONFIG_FILE` to the
+   executor's own file. Give the executor the reader permissions above and `s3:PutObject` on
+   the document data keys. Use a read-only identity for the API. Provision the separate
+   retained-original store for folder sync as described above. See [Worker configuration](workers.md).
 
 Replacing the marker changes the storage identity. Keep it stable across restarts. A missing
 version, changed marker or insufficient retention prevents the historical read. To check a
