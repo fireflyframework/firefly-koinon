@@ -49,6 +49,17 @@ Use one synchronization for a client folder containing reports, presentations, a
 5. Under **Updates**, choose **Only when I start a sync**, **Every…** for an interval in minutes, or **Daily** or **Weekly** for a local time and time zone. Weekly also takes weekdays. This sets when the worker checks for changes. Processing and indexing can finish later. Under **When a file leaves the selection**, choose **Pause for review** or **Retire its imported copy**.
 6. Choose **Review synchronization**. If preparation is still running, use **Check status**, then **Review prepared selection** when available. Inspect the destination paths, formats, exclusions, conflicts, and **Next scheduled check**. Resolve any blocking conflicts and choose **Approve and start sync**. If the rules were approved and the page offers **Start sync**, use it to start the first run. If processing is temporarily unavailable, leave the review open and choose **Try again** when the worker is available. This refreshes the review. Starting the synchronization still requires your approval.
 
+### Change how an existing folder processes files
+
+If an existing synchronization handles only documents or only tables, you can review how it will handle both. The review keeps the same source folder, Library destination, and run history.
+
+1. Open **View synchronization**. Pause the synchronization and wait for any active run to finish.
+2. Choose **Review file processing**. Select the file types to include and review how Koinon will process each one. Check the existing destination and the update schedule.
+3. Choose **Apply changes and keep paused**. You can leave the synchronization paused while you review earlier runs.
+4. When you are ready, choose **Resume synchronization**. For a manual schedule, choose **Sync now** to start the next check. Open **Run history** to see what happened to each file.
+
+If Koinon cannot verify an earlier import, open the file in the run details to see why it needs attention.
+
 ### Follow later changes and recover a file
 
 New matching files are picked up on the next manual or scheduled check. A changed source file can update its imported copy. If Koinon detects a local edit or needs to match changed workbook tables to existing ones, it keeps the previous content for review. To change the selection, schedule, or handling of removals, open **View synchronization**, then **Edit rules** and review the new settings.

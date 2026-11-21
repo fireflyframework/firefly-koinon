@@ -8,13 +8,13 @@ For a Google Drive or SharePoint folder, start with [Synchronize a Google Drive 
 
 | Product surface | What it supplies |
 | --- | --- |
-| Connected content sources | Delegated Google Drive, OneDrive, and SharePoint adapters. The folder API accepts a provider folder and a writable Koinon Library folder for preview. In this candidate, the application disables **New synchronization** and the API declines activation. Reading imported content requires current Koinon and source access. |
+| Connected content sources | Delegated Google Drive, OneDrive, and SharePoint adapters. The folder API accepts a provider folder and a writable Koinon Library folder for preview. The application offers **New synchronization** when the installation reports that folder execution is available. Reading imported content requires current Koinon and source access. |
 | Canonical file upload and document/dataset content APIs | Authorized byte ingestion, source identities, historical versions/snapshots and guarded replacement for custom imports. |
 | Local, S3, Azure Blob and GCS stores | Deployment-owned persistence for the storage roles that support each backend. The Library destination picker selects a folder in Koinon. |
 | Entra/Google Workspace corporate adapters | Identity, group and supported personal-profile synchronization. |
 | Connected MCP applications and external review APIs | Explicit external read receipts and bounded reviewed text/file handoff, under the existing client and consent boundary. |
 
-Content sources and synchronization are opt-in. The worker retains synchronized originals in separately configured storage. Local PostgreSQL and MinIO tests exercise retention and recovery. Local HTTP simulators exercise two-page folder listings, downloads, and incremental changes for Google Drive, OneDrive, and SharePoint. The Google Drive worker test publishes a PDF and a workbook and checks their bytes against the recorded MinIO versions. Applying or starting a mixed-folder synchronization through the public API remains disabled in this version.
+Content sources and synchronization are opt-in. The worker retains synchronized originals in separately configured storage. Local PostgreSQL and MinIO tests exercise retention and recovery. Local HTTP simulators exercise two-page folder listings, downloads, and incremental changes for Google Drive, OneDrive, and SharePoint. The Google Drive worker test publishes a PDF and a workbook and checks their bytes against the recorded MinIO versions. The public API checks worker readiness before applying the folder policy. An update to an existing paused folder requires a separate resume action.
 
 A live Google Drive adapter check listed a folder and its subfolder, verified four downloaded files, and observed a changed workbook in the Drive change feed. Qualify SharePoint sign-in, site discovery, reading, and updates against the intended Microsoft tenant before relying on them there. See [retained-original storage and local tests](storage-configuration.md#test-synchronized-originals-with-local-minio).
 
