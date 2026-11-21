@@ -27,10 +27,12 @@ configured here.
 from __future__ import annotations
 
 from functools import partial
+from pathlib import Path
 from typing import Any
 
 from koinon_storage.client_lifecycle import ClientLifecycle
 from koinon_storage.cloud import ObjectIntegrityError
+from koinon_storage.files import MAX_OBJECT_BYTES, StoredObjectReference, source_file
 from koinon_storage.retained_s3 import RetainedS3Originals
 from koinon_storage.retention import RetainedOriginals
 from pyfly.context.lifecycle import pre_destroy
@@ -70,11 +72,15 @@ class S3ObjectStore(ObjectStore):
         *,
         client: Any = None,
         owns_client: bool = True,
+        max_object_bytes: int = MAX_OBJECT_BYTES,
         installation_version: str = "",
         installation_sha256: str = "",
     ) -> None:
         if client is None and not _HAS_BOTO3:
             raise RuntimeError("S3ObjectStore requires the 's3' extra; run: uv sync --extra s3")
+        if type(max_object_bytes) is not int or not 1 <= max_object_bytes <= MAX_OBJECT_BYTES:
+            raise ValueError("Invalid S3 file byte limit")
+        self._max_object_bytes = max_object_bytes
         self._bucket = bucket
         self._prefix = prefix.strip("/")
         self._lifecycle = ClientLifecycle()
@@ -133,6 +139,21 @@ class S3ObjectStore(ObjectStore):
             return route.write_receipt(key, data, result)
 
         return await self._lifecycle.run(write)
+
+    async def create_file(
+        self, key: str, path: str | Path, content_type: str | None = None
+    ) -> StoredObjectReference:
+        """Write once on the identified route and verify retention for the exact version."""
+        route = self._recorded_route
+        if route is None:
+            raise ObjectIntegrityError("Pinned file creates require an identified storage installation")
+        full = self._full_key(key)
+
+        def create():
+            with source_file(path, self._max_object_bytes) as (source, size, digest):
+                return route.create_file(key, full, source, size, digest, content_type)
+
+        return await self._lifecycle.run(create)
 
     async def verify_recorded_version(self, reference, *, until):
         if self._recorded_route is None:

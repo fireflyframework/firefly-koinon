@@ -30,8 +30,10 @@ port and its backends.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from pathlib import Path
 
 from koinon_storage.cloud import ObjectIntegrityError
+from koinon_storage.files import StoredObjectReference
 
 
 class ObjectTooLargeError(ValueError):
@@ -64,8 +66,10 @@ class ObjectStore(ABC):
         """Check access, installation, exact version and immutable retention for the release horizon."""
         raise ObjectIntegrityError("This store cannot qualify historical reads")
 
-    async def create_file(self, key: str, path, content_type: str | None = None):
-        """Create an immutable original from a file and return its pinned provider receipt."""
+    async def create_file(
+        self, key: str, path: str | Path, content_type: str | None = None
+    ) -> StoredObjectReference:
+        """Create a pinned original. Replaying the same key requires identical bytes."""
         raise NotImplementedError("This object store does not support pinned file creates")
 
     async def download_file(self, reference, path, *, max_bytes: int) -> None:

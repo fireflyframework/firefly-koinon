@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """S3 provider receipts for Canon artifacts on operator-identified storage."""
 
+import base64
 import json
 import re
 from datetime import UTC, datetime
@@ -9,7 +10,7 @@ from hashlib import sha256
 from pathlib import Path
 from uuid import UUID
 
-from koinon_storage.cloud import ObjectIntegrityError
+from koinon_storage.cloud import ObjectCollisionError, ObjectIntegrityError, validate_key
 from koinon_storage.files import FILE_CHUNK_BYTES, StoredObjectReference, VerifiedSink
 
 
@@ -127,10 +128,52 @@ class RecordedS3Route:
                     path.unlink(missing_ok=True)
                     raise
 
+    def create_file(self, key, full_key, source, size, digest, content_type):
+        from botocore.exceptions import ClientError
+
+        validate_key(key)
+        self.check_installation()
+        args = {"Bucket": self.bucket, "Key": full_key}
+        try:
+            result = self.client.put_object(
+                **args,
+                Body=source,
+                ContentLength=size,
+                ContentType=content_type or "application/octet-stream",
+                ChecksumSHA256=base64.b64encode(bytes.fromhex(digest)).decode("ascii"),
+                IfNoneMatch="*",
+            )
+        except ClientError as error:
+            if error.response.get("ResponseMetadata", {}).get("HTTPStatusCode") != 412:
+                raise
+            result = self.match_existing(args, size, digest)
+        reference = self.reference(key, size, digest, result)
+        self.verify(full_key, reference, until=None)
+        return reference
+
+    def match_existing(self, args, size, digest):
+        # Recover the version from the same response whose bytes we verify.
+        result = self.client.get_object(**args)
+        with result["Body"] as body:
+            if result["ContentLength"] != size:
+                raise ObjectCollisionError("Existing original has a different size")
+            observed = sha256()
+            remaining = size
+            while remaining:
+                chunk = body.read(min(remaining, FILE_CHUNK_BYTES))
+                if not chunk:
+                    raise ObjectIntegrityError("Existing original download ended early")
+                observed.update(chunk)
+                remaining -= len(chunk)
+            if body.read(1) or observed.hexdigest() != digest:
+                raise ObjectCollisionError("Existing original has different content")
+        return result
+
     def write_receipt(self, key, data, result):
+        return self.reference(key, len(data), sha256(data).hexdigest(), result)
+
+    def reference(self, key, size, digest, result):
         version = result.get("VersionId")
         if not concrete_version(version):
             raise ObjectIntegrityError("Storage did not return a concrete version for this artifact")
-        return StoredObjectReference(
-            key, len(data), sha256(data).hexdigest(), self.identity, "s3_version", version
-        )
+        return StoredObjectReference(key, size, digest, self.identity, "s3_version", version)
