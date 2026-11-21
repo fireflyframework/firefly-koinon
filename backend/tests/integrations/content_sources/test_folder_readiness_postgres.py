@@ -132,9 +132,7 @@ async def installed_readiness(source_database, tmp_path, monkeypatch):
                 )
                 ref = RetainedVersion(original, "https://fixture.example", "bucket", "key", "v")
                 await bind_probe(session, route, probe.operation_id, ref, created_now=True)
-                await record_observation(
-                    session,
-                    instance,
+                heartbeat = dict(
                     route=route,
                     routing=routing,
                     processors=processors,
@@ -144,7 +142,9 @@ async def installed_readiness(source_database, tmp_path, monkeypatch):
                         "dataset": urls["KOINON_STRUCTURED_DATABASE_URL"].username,
                     },
                 )
+                await record_observation(session, instance, **heartbeat)
             yield SimpleNamespace(
+                heartbeat=heartbeat,
                 api=api,
                 worker=worker,
                 roles=urls,
@@ -157,6 +157,104 @@ async def installed_readiness(source_database, tmp_path, monkeypatch):
         finally:
             await api.dispose()
             await worker.dispose()
+
+
+async def test_identical_healthy_heartbeat_renews_the_observed_worker(installed_readiness):
+    from sqlalchemy.exc import IntegrityError
+
+    from koinon.integrations.content_sources.folder_readiness_repository import (
+        latest_status,
+        record_observation,
+    )
+
+    value = installed_readiness
+    times = text(
+        "SELECT observed_at,expires_at FROM koinon_folder_worker_readiness WHERE instance_id=:instance"
+    )
+    async with value.api.connect() as session:
+        _, observed = await latest_status(session, value.requirements, value.login)
+        before = (await session.execute(times, {"instance": value.instance})).one()
+    assert observed.available
+    async with value.worker.begin() as session:
+        await record_observation(session, value.instance, **value.heartbeat)
+    async with value.api.connect() as session:
+        _, renewed = await latest_status(session, value.requirements, value.login, observed.observation_id)
+        after = (await session.execute(times, {"instance": value.instance})).one()
+    assert renewed == observed
+    assert after.observed_at > before.observed_at and after.expires_at > before.expires_at
+
+    with value.admin.transaction():
+        value.admin.execute("ALTER TABLE koinon_folder_retention_probes DISABLE TRIGGER guard_folder_probe")
+        value.admin.execute(
+            "UPDATE koinon_folder_retention_probes SET verified_at=clock_timestamp()-interval '91 seconds' "
+            "WHERE route_sha256=%s",
+            (value.heartbeat["route"],),
+        )
+        value.admin.execute("ALTER TABLE koinon_folder_retention_probes ENABLE TRIGGER guard_folder_probe")
+    async with value.worker.begin() as session:
+        with pytest.raises(IntegrityError, match="Retained probe has no fresh read verification") as rejected:
+            await record_observation(session, value.instance, **value.heartbeat)
+        assert rejected.value.orig.sqlstate == "23514"
+
+
+async def test_changed_or_removed_worker_evidence_cannot_revive_an_observation(installed_readiness):
+    from dataclasses import replace
+
+    from koinon.integrations.content_sources.folder_readiness_repository import (
+        bind_probe,
+        record_observation,
+        reserve_probe,
+    )
+
+    value = installed_readiness
+    identity = text("SELECT observation_id FROM koinon_folder_worker_readiness WHERE instance_id=:instance")
+    params = {"instance": value.instance}
+    other_route = "f" * 64
+    async with value.worker.begin() as session:
+        current = await session.scalar(identity, params)
+        original = (await reserve_probe(session, value.heartbeat["route"])).reference
+        other_probe = await reserve_probe(session, other_route)
+        other_ref = replace(
+            original, original=replace(original.original, operation_id=other_probe.operation_id)
+        )
+        await bind_probe(session, other_route, other_probe.operation_id, other_ref, created_now=True)
+
+    changes = (
+        {"route": other_route},
+        {"routing": "0" * 64},
+        {"processors": {"document": "d" * 64}},
+        {"epochs": {**value.heartbeat["epochs"], "document": str(uuid4())}},
+        {"logins": {**value.heartbeat["logins"], "document": "changed_writer"}},
+        {"worker_projection": {"route_revision": 1, "collection_incarnation": "collection"}},
+        {"reason": "retention_unavailable"},
+    )
+    for change in changes:
+        async with value.worker.begin() as session:
+            await record_observation(session, value.instance, **(value.heartbeat | change))
+            changed = await session.scalar(identity, params)
+            await record_observation(session, value.instance, **value.heartbeat)
+            restored = await session.scalar(identity, params)
+        assert len({current, changed, restored}) == 3, change.keys()
+        current = restored
+
+    # Changing the authenticated writer also changes the evidence, even if it supplies the old login and ID.
+    different_login = value.admin.execute(
+        "UPDATE koinon_folder_worker_readiness SET worker_login=%s, observation_id=%s "
+        "WHERE instance_id=%s RETURNING observation_id",
+        (value.login, current, value.instance),
+    ).fetchone()[0]
+    async with value.worker.begin() as session:
+        await record_observation(session, value.instance, **value.heartbeat)
+        restored = await session.scalar(identity, params)
+        assert len({current, different_login, restored}) == 3
+        await session.execute(
+            text("DELETE FROM koinon_folder_worker_readiness WHERE instance_id=:instance"), params
+        )
+        await record_observation(session, value.instance, **value.heartbeat)
+        recreated = await session.scalar(identity, params)
+        assert recreated != restored
+        await record_observation(session, value.instance, **value.heartbeat)
+        assert await session.scalar(identity, params) == recreated
 
 
 async def test_catalog_reader_cannot_inspect_object_reference_or_write_worker_state(installed_readiness):
@@ -263,11 +361,15 @@ async def test_activation_holds_exact_observation_and_policy_until_commit(instal
 
 
 async def test_database_expiry_invalidates_an_otherwise_healthy_observation(installed_readiness):
-    from koinon.integrations.content_sources.folder_readiness_repository import latest_status
+    from koinon.integrations.content_sources.folder_readiness_repository import (
+        latest_status,
+        record_observation,
+    )
 
     value = installed_readiness
     async with value.api.connect() as session:
-        assert (await latest_status(session, value.requirements, value.login))[1].available
+        _, before = await latest_status(session, value.requirements, value.login)
+        assert before.available
     # Age this disposable observation without waiting for 90 seconds of wall time.
     with value.admin.transaction():
         value.admin.execute(
@@ -284,6 +386,20 @@ async def test_database_expiry_invalidates_an_otherwise_healthy_observation(inst
     async with value.api.connect() as session:
         status = (await latest_status(session, value.requirements, value.login))[1]
         assert not status.available and status.reason == "worker_unavailable"
+    async with value.worker.begin() as session:
+        await record_observation(session, value.instance, **value.heartbeat)
+    async with value.api.connect() as session:
+        _, after = await latest_status(session, value.requirements, value.login)
+        assert after.available and after.observation_id != before.observation_id
+        _, expired = await latest_status(session, value.requirements, value.login, before.observation_id)
+        assert not expired.available
+
+    async with value.worker.begin() as session:
+        await record_observation(session, value.instance, **value.heartbeat)
+    async with value.api.connect() as session:
+        assert (await latest_status(session, value.requirements, value.login, after.observation_id))[
+            1
+        ] == after
 
 
 async def test_missing_and_negative_workers_explain_why_activation_is_unavailable(
