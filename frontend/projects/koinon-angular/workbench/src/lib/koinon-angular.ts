@@ -1,13 +1,14 @@
 import {KoinonTextPipe} from '@fireflyframework/koinon-angular/workbench/core';
 // Copyright 2026 Firefly Software Foundation SPDX-License-Identifier: Apache-2.0
 import {CdkTrapFocus} from '@angular/cdk/a11y';
+import type {ReaderSourceSelection} from '@fireflyframework/koinon-sdk/content-sources';
 import type {OverlayRef} from '@angular/cdk/overlay';
 import type {createDialogOverlay} from './services/dialog-overlay';
 import {NgComponentOutlet,NgTemplateOutlet} from '@angular/common';
 import {KoinonReaderSourceSelector,KoinonSynchronizationPage} from '@fireflyframework/koinon-angular/workbench/sources';
 import {KoinonAccountPage} from './organisms/account-page';
 import {KoinonWorkbenchDialogs} from './organisms/workbench-dialogs';
-import {ChangeDetectionStrategy,Component,HostListener,Input,Output,EventEmitter,OnInit,OnChanges,OnDestroy,PendingTasks,ViewChild,TemplateRef,ViewContainerRef,ElementRef,ViewEncapsulation,booleanAttribute,computed,effect,inject,signal,type SimpleChanges,type Type,Injector,afterNextRender} from '@angular/core';
+import {ChangeDetectionStrategy,Component,HostListener,Input,Output,EventEmitter,OnInit,OnChanges,OnDestroy,PendingTasks,ViewChild,TemplateRef,ViewContainerRef,ElementRef,ViewEncapsulation,booleanAttribute,computed,effect,inject,signal,type SimpleChanges,type Type,type WritableSignal,Injector,afterNextRender} from '@angular/core';
 import type {BrandingValues,CatalogEntry,Citation,KoinonClient,KoinonTransport,QueryResponse,ResourceKind,Membership} from '@fireflyframework/koinon-sdk';
 import {KoinonI18n} from '@fireflyframework/koinon-angular/workbench/core';
 import {KoinonAccount} from './services/account';
@@ -36,7 +37,7 @@ type Dialog='uploads'|'move'|'sign-out'|'account'|'archived'|'tree'|'add'|'creat
 @Component({selector:'ffk-workbench',imports:[KoinonReaderSourceSelector,KoinonSynchronizationPage,NgTemplateOutlet,KoinonDocumentViewerPanel,KoinonSignIn,KoinonAccountPage,CdkTrapFocus,KoinonTableLineagePanel,KoinonTextPipe,KoinonCommandPalette,NgComponentOutlet,KoinonWorkbenchDialogs,KoinonShell,KoinonLibraryTemplate,KoinonInspector,KoinonButton,KoinonIcon,KoinonSkeleton],providers:[KoinonBranding,KoinonTableLineage,KoinonFontLoader,KoinonI18n,KoinonAccount,KoinonClientContext,KoinonFacade,KoinonAssistant],templateUrl:'./workbench.html',styleUrl:'./workbench.scss',host:{'[class.koinon-dark]':"theme==='dark'",'[attr.lang]':'i18n.preferences().locale'},encapsulation:ViewEncapsulation.ShadowDom,changeDetection:ChangeDetectionStrategy.OnPush})
 export class KoinonWorkbench implements OnInit,OnChanges,OnDestroy{
  private readonly synchronizationClients=inject(KoinonClientContext);
- readonly synchronizationDraft: import('@angular/core').WritableSignal<KoinonSynchronizationPage['returnDraft']>=signal(null);
+ readonly synchronizationDraft: WritableSignal<KoinonSynchronizationPage['returnDraft']> = signal(null);
  readonly synchronizationReturn=computed(()=>{
   const draft=this.synchronizationDraft();
   return draft&&draft.authority===JSON.stringify([organizationContextKey(this.f,this.synchronizationClients),this.f.authRequired()])&&!this.f.authRequired()
@@ -61,7 +62,7 @@ export class KoinonWorkbench implements OnInit,OnChanges,OnDestroy{
   const selection=this.f.readerSources();
   return selection===null?this.i18n.text('Saved source accounts'):selection.length===0?this.i18n.text('Local knowledge only'):this.i18n.text(selection.length===1?'1 source account selected':'{n} source accounts selected').replace('{n}',String(selection.length));
  }
- async selectLibrarySources(selection:import('@fireflyframework/koinon-sdk/content-sources').ReaderSourceSelection[]|null){
+ async selectLibrarySources(selection:ReaderSourceSelection[]|null){
   this.viewerEntry.set(null);this.tableLineage.close();this.clearSearch();
   if(this.dialog())this.closeDialog();
   this.readerSelectorOpen.set(false);
