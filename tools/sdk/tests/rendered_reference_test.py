@@ -2,12 +2,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """Run with documentation requirements installed: verify actual rendered text."""
 
+import json
 import string
 import sys
 import unittest
 from html.parser import HTMLParser
 from importlib import import_module
 from pathlib import Path
+from xml.etree import ElementTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from reference.schema import code, literal
@@ -73,10 +75,22 @@ class RenderedReferenceTests(unittest.TestCase):
                 self.assertNotIn("<code>", source)
                 self.assertEqual(parsed.cells, 2)
 
+    def test_table_literal_preserves_significant_spaces_in_preformatted_text(self):
+        markdown = import_module("markdown")
+        value = "  `a`  |  <b> &amp;  ||  *end*  "
+        cells = ((code(value, table=True), value), (literal(value, table=True), json.dumps(value)))
+        for cell, expected in cells:
+            with self.subTest(cell=cell):
+                source = f"| Value | Detail |\n| --- | --- |\n| {cell} | unchanged |"
+                table = ElementTree.fromstring(markdown.markdown(source, extensions=["tables"]))
+                first, second = table.findall(".//td")
+                self.assertEqual(first.findtext("pre"), expected)
+                self.assertEqual("".join(first.itertext()), expected)
+                self.assertEqual(second.text, "unchanged")
+
     def test_enum_pattern_and_linked_types_render_exactly_outside_tables(self):
         markdown = import_module("markdown")
         values = ["a|b", "`<item>`", "[A-Z]+|<none>", "&copy;", r"^\w+\.\w+|<none>$"]
-        import json
 
         for value in values:
             with self.subTest(value=value):

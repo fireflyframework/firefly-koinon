@@ -21,6 +21,11 @@ def code(value: object, *, table: bool = False) -> str:
     """
     text = str(value).replace("\n", " ")
     if table and "|" in text:
+        if "  " in text or text != text.strip(" ") or "\t" in text:
+            # Preformatted text preserves both selection and display. Character
+            # references keep Markdown punctuation and table delimiters inert.
+            content = "".join(c if c.isalnum() else f"&#{ord(c)};" for c in text)
+            return f"<pre>{content}</pre>"
         parts = []
         for part in text.split("|"):
             stripped = part.strip(" ")
