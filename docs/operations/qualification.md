@@ -14,6 +14,34 @@ the same versioned MinIO document store. The test verified four Canon object ver
 compliance retention, checked the separately retained source PDF against its digest, and
 repeated the permission change through Codex.
 
+On candidate `9fc55e56`, a read-only Google Drive connection supplied a PDF from
+a designated folder in the user's personal Drive. The worker retained the original in versioned MinIO
+and the installed Codex client retrieved a citation for the same Canon version.
+This live check covered the account's existing grant and a successful read.
+
+Two additional clients exercised the permission change against a local SharePoint
+API simulator. Claude Code 2.1.329 used its native HTTP transport. Gemini CLI
+0.70.0 used the MCP client from its installed bundle. Each retrieved the synchronized
+PDF, returned zero hits and citations after access was withdrawn, and retrieved the
+same version after access was restored. Model responses were controlled locally.
+Hosted model sessions and permission changes on a live Microsoft tenant still
+require separate qualification.
+
+A local storage recovery test wrote a version through Canon, wrote a newer version
+at the same key, and replaced the MinIO container. A fresh Canon adapter using the
+same persistent volume and installation identity retrieved the original bytes by
+version and verified their compliance retention. The newer version remained current.
+
+A scheduler test on PostgreSQL measured how long a healthy folder waited behind
+ten handlers that timed out. With four concurrent handlers and the configured
+30-second delay between ticks, the eleventh folder started after 375 seconds.
+Its simulated 110-second handler finished after 485 seconds. These timings cover
+scheduling and timeouts with a controlled handler.
+
+A repeat of the 1,025-file test on candidate `9fc55e56` reached the fixture's
+limit of 2,060 worker iterations while the folder was still reconciling.
+Qualification of that candidate remains open. Earlier completed runs appear below.
+
 | Component | Verified locally | Production status |
 | --- | --- | --- |
 | Folder synchronization | With restricted PostgreSQL roles and versioned MinIO, the public API accepted a folder containing a PDF and a workbook and queued a single sync. After a worker shutdown and API restart, replaying the operations returned the same receipts and run ID. Without a ready worker, the review remained available and no run started. When the worker clock was one minute ahead of PostgreSQL, renaming a source file preserved its catalog identity. The synchronization wizard and run history passed 47 Chromium journeys. | The same folder also published and replaced a document in a TLS-protected Chroma index on local Linux ARM64. Both the provider revision and the processing revision matched the stored generation after restart. The separate 1,025-file conversion is documented below. Native GitHub reference runs remain pending. |
