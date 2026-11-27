@@ -6206,7 +6206,7 @@
       "url": "https://github.com/fireflyframework/flyquery/blob/main/LICENSE"
     },
     "title": "flyquery",
-    "version": "26.10.4"
+    "version": "26.11.13"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -7535,7 +7535,7 @@
     },
     "/api/v1/agent/query:batch": {
       "post": {
-        "description": "Delegates to the user-tier ``QueryController.batch`` by\ninstantiating it inline (same pattern as :meth:`stream`).\nReplay-dedup'd via ``Idempotency-Key`` (required) -- a batch\nis N parallel multi-LLM pipelines, the costliest single\nrequest shape in the API.",
+        "description": "Shares the managed query runtime with the user-tier batch route.\nReplay-dedup'd via ``Idempotency-Key`` (required) -- a batch\nis N parallel multi-LLM pipelines, the costliest single\nrequest shape in the API.",
         "operationId": "batch",
         "parameters": [
           {
@@ -7980,7 +7980,6 @@
     },
     "/api/v1/agent/semantic/dimensions/{dimension_id}/history": {
       "get": {
-        "description": "Returns versions in chronological order. Supply limit and offset to request a page.",
         "operationId": "history",
         "parameters": [
           {
@@ -8361,7 +8360,6 @@
     },
     "/api/v1/agent/semantic/metrics/{metric_id}/history": {
       "get": {
-        "description": "Returns versions in chronological order. Supply limit and offset to request a page.",
         "operationId": "history",
         "parameters": [
           {
@@ -8952,6 +8950,14 @@
         ],
         "responses": {
           "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object"
+                }
+              }
+            },
             "description": "Successful response"
           }
         },
@@ -12079,7 +12085,6 @@
     },
     "/api/v1/semantic/dimensions/{dimension_id}/history": {
       "get": {
-        "description": "Returns versions in chronological order. Supply limit and offset to request a page.",
         "operationId": "history",
         "parameters": [
           {
@@ -12488,7 +12493,6 @@
     },
     "/api/v1/semantic/metrics/{metric_id}/history": {
       "get": {
-        "description": "Returns versions in chronological order. Supply limit and offset to request a page.",
         "operationId": "history",
         "parameters": [
           {
@@ -13230,6 +13234,14 @@
         ],
         "responses": {
           "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object"
+                }
+              }
+            },
             "description": "Successful response"
           }
         },
@@ -13576,6 +13588,14 @@
         ],
         "responses": {
           "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object"
+                }
+              }
+            },
             "description": "Successful response"
           }
         },
@@ -13634,6 +13654,9 @@
     },
     {
       "name": "AgentTokens"
+    },
+    {
+      "name": "AgentVersion"
     },
     {
       "name": "AuditEvents"
@@ -13695,9 +13718,6 @@
     },
     {
       "name": "TablesDerive"
-    },
-    {
-      "name": "AgentVersion"
     },
     {
       "description": "Service identity, model selection, and backend choices. Surfaces the deployed CalVer, the embedding + answer model ids actually in use, the vector backend (pgvector by default), and the EDA adapter. Used by smoke tests and operations dashboards.",
