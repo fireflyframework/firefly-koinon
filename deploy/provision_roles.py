@@ -618,7 +618,40 @@ def provision_provider_feed(connection, primary, publisher, executor, *, configu
     check_provider_feed_grants(connection, primary, publisher, executor)
 
 
-def grant_table(connection, table, role, *, document_control=False):
+def check_metadata_delete_grants(connection, role, writer):
+    table = "public.flyquery_metadata_delete_receipts"
+    if not connection.execute("SELECT to_regclass(%s)", (table,)).fetchone()[0]:
+        return
+    privileges = connection.execute(
+        """SELECT has_function_privilege(role, 'public.koinon_delete_metadata(jsonb)', 'EXECUTE'),
+            has_table_privilege(role, relation, 'SELECT') AND has_table_privilege(role, relation, 'INSERT'),
+            has_any_column_privilege(role, relation, 'SELECT, INSERT'),
+            has_any_column_privilege(role, relation, 'UPDATE, REFERENCES')
+                OR has_table_privilege(role, relation, 'DELETE, TRUNCATE, TRIGGER')
+                OR has_any_column_privilege(role, relation, 'SELECT WITH GRANT OPTION, INSERT WITH GRANT OPTION')
+                OR has_function_privilege(role,'public.koinon_delete_metadata(jsonb)','EXECUTE WITH GRANT OPTION')
+            FROM (SELECT %s::name role, %s::text relation) privileges""",
+        (role, table),
+    ).fetchone()
+    if privileges != (writer, writer, writer, False):
+        raise RuntimeError("Structured metadata deletion privileges differ from the configured boundary")
+
+
+def grant_table(connection, table, role, *, document_control=False, structured_writer=False):
+    if table == "flyquery_metadata_delete_receipts":
+        _clear_folder_table(connection, table, role)
+        target = sql.Identifier(role)
+        connection.execute(sql.SQL(
+            "REVOKE ALL ON FUNCTION public.koinon_delete_metadata(jsonb) FROM {}, PUBLIC"
+        ).format(target))
+        if structured_writer:
+            connection.execute(sql.SQL(
+                "GRANT SELECT, INSERT ON public.flyquery_metadata_delete_receipts TO {}"
+            ).format(target))
+            connection.execute(sql.SQL(
+                "GRANT EXECUTE ON FUNCTION public.koinon_delete_metadata(jsonb) TO {}"
+            ).format(target))
+        return
     if table in _FEED_UPDATES:
         _clear_folder_table(connection, table, role)
         relation, target = sql.Identifier("public", table), sql.Identifier(role)
@@ -2342,6 +2375,8 @@ def provision(
                 raise RuntimeError(
                     "Existing role privileges differ; review explicitly rather than altering them"
                 )
+            if check:
+                check_metadata_delete_grants(connection, url.username, not bypass and prefixes == ("flyquery_",))
             if chroma_projection and not bypass and prefixes == ("canon_",):
                 provision_chroma_projection(connection, url.username, check=check)
             if (grants or check) and not bypass and prefixes in {("canon_",), ("flyquery_",)}:
@@ -2380,6 +2415,7 @@ def provision(
                             name,
                             url.username,
                             document_control=bypass and prefixes == ("canon_",),
+                            structured_writer=not bypass and prefixes == ("flyquery_",),
                         )
                 for (name,) in connection.execute(
                     "SELECT sequence_name FROM information_schema.sequences WHERE sequence_schema='public'"
