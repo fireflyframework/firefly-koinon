@@ -4,6 +4,7 @@
 
 from dataclasses import asdict
 from hashlib import sha256
+from secrets import token_urlsafe
 from types import SimpleNamespace
 
 import psycopg
@@ -51,7 +52,11 @@ async def test_canon_predicates_recheck_exact_original_in_a_scoped_native_batch(
                 content=content,
             )
         )
+    role_password = token_urlsafe(32)
     with psycopg.connect(target.render_as_string(hide_password=False)) as admin:
+        admin.execute(
+            sql.SQL("ALTER ROLE {} PASSWORD {}").format(sql.Identifier(role), sql.Literal(role_password))
+        )
         for name in ("capture", "compare"):
             signature = f"public.canon_{name}_recorded_predicates(text,text,jsonb)"
             assert admin.execute("SELECT to_regprocedure(%s)", (signature,)).fetchone()[0], (
@@ -63,7 +68,9 @@ async def test_canon_predicates_recheck_exact_original_in_a_scoped_native_batch(
         assert not admin.execute(
             "SELECT has_table_privilege(%s,'public.canon_chunks','SELECT')", (role,)
         ).fetchone()[0]
-    native = create_async_engine(target.set(drivername="postgresql+asyncpg", username=role))
+    native = create_async_engine(
+        target.set(drivername="postgresql+asyncpg", username=role, password=role_password)
+    )
     refs = [
         dict(
             id="chunk-ref",

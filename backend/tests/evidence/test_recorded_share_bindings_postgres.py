@@ -209,7 +209,7 @@ async def saved_answer(database, context, request, *, with_manifest=True):
         conn.execute(
             ToolResult.__table__.update().where(ToolResult.id == ids["pin"]).values(payload=case.payload)
         )
-    with psycopg.connect(str(db.url)) as conn:
+    with psycopg.connect(db.url.render_as_string(hide_password=False)) as conn:
         insert_release(conn, case)
     return case
 
