@@ -88,7 +88,29 @@ def population(first, count):
     return entries
 
 
-async def publish(producer, worker, port, source_files, roles, provider, entries):
+def publication_states(database, run_id):
+    """Summarize each observed file once, including its native queue state."""
+    with database.connect() as connection:
+        rows = connection.exec_driver_sql(
+            """
+            SELECT w.status AS source_status, w.error_code AS source_error,
+                   i.status AS bulk_status, i.error_code AS bulk_error, count(*) AS files
+            FROM koinon_content_sync_work w
+            LEFT JOIN koinon_content_imports a ON a.id = w.attempt_id
+            LEFT JOIN koinon_bulk_items i ON i.id = a.intake_item_id
+            WHERE EXISTS (
+                SELECT 1 FROM koinon_content_sync_observations o
+                WHERE o.run_id = %s AND o.work_id = w.id
+            )
+            GROUP BY w.status, w.error_code, i.status, i.error_code
+            ORDER BY w.status, w.error_code, i.status, i.error_code
+            """,
+            (run_id,),
+        ).mappings()
+        return [dict(row) for row in rows]
+
+
+async def publish(producer, worker, port, source_files, roles, provider, entries, database):
     """Admit the whole drive listing, draining only leases the queue actually grants."""
     mappings = producer.review.context.get_bean(SourceMappings)
     for entry in entries.values():
@@ -116,7 +138,10 @@ async def publish(producer, worker, port, source_files, roles, provider, entries
             async with asyncio.TaskGroup() as group:
                 for number in range(port.queue.settings.max_workers_per_tenant):
                     group.create_task(consume(f"retained-load-{number}"))
-        assert state == "succeeded" and dispatches >= 2, (state, dispatches)
+        else:
+            counts = publication_states(database, run.run_id)
+            pytest.fail(f"Folder still {state} after {dispatches} dispatches. File states: {counts}")
+        assert dispatches >= 2, dispatches
     return producer.selected
 
 
@@ -236,7 +261,7 @@ async def test_retained_folder_load(
     started = monotonic()
     async with asyncio.timeout(6 * 3600 if count == 1025 else 600):
         selected = await publish(
-            producer, worker, historical[0], source_files, folder_roles, provider_http, entries
+            producer, worker, historical[0], source_files, folder_roles, provider_http, entries, engine
         )
     record_property("publication_seconds", round(monotonic() - started, 2))
     identifiers = retained_objects(engine, minio[0], producer.mapping_id, entries)
