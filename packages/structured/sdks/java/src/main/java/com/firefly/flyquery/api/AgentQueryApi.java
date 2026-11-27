@@ -57,7 +57,7 @@ public class AgentQueryApi {
 
     /**
      * Agent-tier mirror of POST /api/v1/query:batch.
-     * Delegates to the user-tier &#x60;&#x60;QueryController.batch&#x60;&#x60; by instantiating it inline (same pattern as :meth:&#x60;stream&#x60;). Replay-dedup&#39;d via &#x60;&#x60;Idempotency-Key&#x60;&#x60; (required) -- a batch is N parallel multi-LLM pipelines, the costliest single request shape in the API.
+     * Shares the managed query runtime with the user-tier batch route. Replay-dedup&#39;d via &#x60;&#x60;Idempotency-Key&#x60;&#x60; (required) -- a batch is N parallel multi-LLM pipelines, the costliest single request shape in the API.
      * <p><b>200</b> - Successful response
      * <p><b>422</b> - Validation Error
      * @param xAgentToken Machine-to-machine bearer token. Replaces X-Tenant-Id and X-Workspace-Id on agent-tier endpoints -- the token&#39;s claims encode the tenant + workspace + scopes. Issue via &#x60;&#x60;POST /api/v1/agent-tokens&#x60;&#x60;.
@@ -108,7 +108,7 @@ public class AgentQueryApi {
 
     /**
      * Agent-tier mirror of POST /api/v1/query:batch.
-     * Delegates to the user-tier &#x60;&#x60;QueryController.batch&#x60;&#x60; by instantiating it inline (same pattern as :meth:&#x60;stream&#x60;). Replay-dedup&#39;d via &#x60;&#x60;Idempotency-Key&#x60;&#x60; (required) -- a batch is N parallel multi-LLM pipelines, the costliest single request shape in the API.
+     * Shares the managed query runtime with the user-tier batch route. Replay-dedup&#39;d via &#x60;&#x60;Idempotency-Key&#x60;&#x60; (required) -- a batch is N parallel multi-LLM pipelines, the costliest single request shape in the API.
      * <p><b>200</b> - Successful response
      * <p><b>422</b> - Validation Error
      * @param xAgentToken Machine-to-machine bearer token. Replaces X-Tenant-Id and X-Workspace-Id on agent-tier endpoints -- the token&#39;s claims encode the tenant + workspace + scopes. Issue via &#x60;&#x60;POST /api/v1/agent-tokens&#x60;&#x60;.
@@ -125,7 +125,7 @@ public class AgentQueryApi {
 
     /**
      * Agent-tier mirror of POST /api/v1/query:batch.
-     * Delegates to the user-tier &#x60;&#x60;QueryController.batch&#x60;&#x60; by instantiating it inline (same pattern as :meth:&#x60;stream&#x60;). Replay-dedup&#39;d via &#x60;&#x60;Idempotency-Key&#x60;&#x60; (required) -- a batch is N parallel multi-LLM pipelines, the costliest single request shape in the API.
+     * Shares the managed query runtime with the user-tier batch route. Replay-dedup&#39;d via &#x60;&#x60;Idempotency-Key&#x60;&#x60; (required) -- a batch is N parallel multi-LLM pipelines, the costliest single request shape in the API.
      * <p><b>200</b> - Successful response
      * <p><b>422</b> - Validation Error
      * @param xAgentToken Machine-to-machine bearer token. Replaces X-Tenant-Id and X-Workspace-Id on agent-tier endpoints -- the token&#39;s claims encode the tenant + workspace + scopes. Issue via &#x60;&#x60;POST /api/v1/agent-tokens&#x60;&#x60;.
@@ -142,7 +142,7 @@ public class AgentQueryApi {
 
     /**
      * Agent-tier mirror of POST /api/v1/query:batch.
-     * Delegates to the user-tier &#x60;&#x60;QueryController.batch&#x60;&#x60; by instantiating it inline (same pattern as :meth:&#x60;stream&#x60;). Replay-dedup&#39;d via &#x60;&#x60;Idempotency-Key&#x60;&#x60; (required) -- a batch is N parallel multi-LLM pipelines, the costliest single request shape in the API.
+     * Shares the managed query runtime with the user-tier batch route. Replay-dedup&#39;d via &#x60;&#x60;Idempotency-Key&#x60;&#x60; (required) -- a batch is N parallel multi-LLM pipelines, the costliest single request shape in the API.
      * <p><b>200</b> - Successful response
      * <p><b>422</b> - Validation Error
      * @param xAgentToken Machine-to-machine bearer token. Replaces X-Tenant-Id and X-Workspace-Id on agent-tier endpoints -- the token&#39;s claims encode the tenant + workspace + scopes. Issue via &#x60;&#x60;POST /api/v1/agent-tokens&#x60;&#x60;.

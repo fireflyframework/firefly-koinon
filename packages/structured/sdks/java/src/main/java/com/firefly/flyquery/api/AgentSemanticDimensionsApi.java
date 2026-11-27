@@ -248,7 +248,7 @@ public class AgentSemanticDimensionsApi {
 
     /**
      * Return dimension versions in chronological order.
-     * Returns versions in chronological order. Supply limit and offset to request a page.
+     *
      * <p><b>200</b> - Successful response
      * @param dimensionId The dimensionId parameter
      * @param xAgentToken Machine-to-machine bearer token. Replaces X-Tenant-Id and X-Workspace-Id on agent-tier endpoints -- the token&#39;s claims encode the tenant + workspace + scopes. Issue via &#x60;&#x60;POST /api/v1/agent-tokens&#x60;&#x60;.
@@ -300,7 +300,7 @@ public class AgentSemanticDimensionsApi {
 
     /**
      * Return dimension versions in chronological order.
-     * Returns versions in chronological order. Supply limit and offset to request a page.
+     *
      * <p><b>200</b> - Successful response
      * @param dimensionId The dimensionId parameter
      * @param xAgentToken Machine-to-machine bearer token. Replaces X-Tenant-Id and X-Workspace-Id on agent-tier endpoints -- the token&#39;s claims encode the tenant + workspace + scopes. Issue via &#x60;&#x60;POST /api/v1/agent-tokens&#x60;&#x60;.
@@ -317,7 +317,7 @@ public class AgentSemanticDimensionsApi {
 
     /**
      * Return dimension versions in chronological order.
-     * Returns versions in chronological order. Supply limit and offset to request a page.
+     *
      * <p><b>200</b> - Successful response
      * @param dimensionId The dimensionId parameter
      * @param xAgentToken Machine-to-machine bearer token. Replaces X-Tenant-Id and X-Workspace-Id on agent-tier endpoints -- the token&#39;s claims encode the tenant + workspace + scopes. Issue via &#x60;&#x60;POST /api/v1/agent-tokens&#x60;&#x60;.
@@ -334,7 +334,7 @@ public class AgentSemanticDimensionsApi {
 
     /**
      * Return dimension versions in chronological order.
-     * Returns versions in chronological order. Supply limit and offset to request a page.
+     *
      * <p><b>200</b> - Successful response
      * @param dimensionId The dimensionId parameter
      * @param xAgentToken Machine-to-machine bearer token. Replaces X-Tenant-Id and X-Workspace-Id on agent-tier endpoints -- the token&#39;s claims encode the tenant + workspace + scopes. Issue via &#x60;&#x60;POST /api/v1/agent-tokens&#x60;&#x60;.

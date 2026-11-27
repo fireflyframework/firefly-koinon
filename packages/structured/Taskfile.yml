@@ -112,7 +112,7 @@ tasks:
       # hand-curated README + pyproject + LICENSE + examples/.
       - rm -rf sdks/python/flyquery_sdk/api
       - rm -rf sdks/python/flyquery_sdk/models
-      - rm -rf sdks/python/docs
+      - python3 scripts/preserve_history_clients.py python sdks/python --prune-docs
       - java -jar target/sdk-tools/openapi-generator-cli-7.22.0.jar generate
           -i openapi.json
           -g python
@@ -142,9 +142,8 @@ tasks:
       - rm -rf sdks/java/src/main/java/org sdks/java/src/main/java/io
       - rm -rf sdks/java/src/main/java/com/firefly/flyquery/api
       - rm -rf sdks/java/src/main/java/com/firefly/flyquery/model
-      - rm -rf sdks/java/src/test/java/com/firefly/flyquery/api
-      - rm -rf sdks/java/src/test/java/com/firefly/flyquery/model
-      - rm -rf sdks/java/docs sdks/java/api
+      - python3 scripts/preserve_history_clients.py java sdks/java --prune-docs
+      - rm -rf sdks/java/api
       - java -jar target/sdk-tools/openapi-generator-cli-7.22.0.jar generate
           -i openapi.json
           -g java

@@ -268,7 +268,7 @@ public class SemanticDimensionsApi {
 
     /**
      * Return dimension versions in chronological order.
-     * Returns versions in chronological order. Supply limit and offset to request a page.
+     *
      * <p><b>200</b> - Successful response
      * @param dimensionId The dimensionId parameter
      * @param xTenantId Tenant slug. Required on every non-agent endpoint -- bounds the row-level security policy and appears in every audit event. Must match the JWT tenant claim if Authorization is also present.
@@ -327,7 +327,7 @@ public class SemanticDimensionsApi {
 
     /**
      * Return dimension versions in chronological order.
-     * Returns versions in chronological order. Supply limit and offset to request a page.
+     *
      * <p><b>200</b> - Successful response
      * @param dimensionId The dimensionId parameter
      * @param xTenantId Tenant slug. Required on every non-agent endpoint -- bounds the row-level security policy and appears in every audit event. Must match the JWT tenant claim if Authorization is also present.
@@ -345,7 +345,7 @@ public class SemanticDimensionsApi {
 
     /**
      * Return dimension versions in chronological order.
-     * Returns versions in chronological order. Supply limit and offset to request a page.
+     *
      * <p><b>200</b> - Successful response
      * @param dimensionId The dimensionId parameter
      * @param xTenantId Tenant slug. Required on every non-agent endpoint -- bounds the row-level security policy and appears in every audit event. Must match the JWT tenant claim if Authorization is also present.
@@ -363,7 +363,7 @@ public class SemanticDimensionsApi {
 
     /**
      * Return dimension versions in chronological order.
-     * Returns versions in chronological order. Supply limit and offset to request a page.
+     *
      * <p><b>200</b> - Successful response
      * @param dimensionId The dimensionId parameter
      * @param xTenantId Tenant slug. Required on every non-agent endpoint -- bounds the row-level security policy and appears in every audit event. Must match the JWT tenant claim if Authorization is also present.

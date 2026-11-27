@@ -202,8 +202,6 @@ Name | Type | Description  | Notes
 
 Return dimension versions in chronological order.
 
-Returns versions in chronological order. Supply limit and offset to request a page.
-
 ### Example
 
 * Api Key Authentication (WorkspaceContext):

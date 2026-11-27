@@ -6,7 +6,7 @@ Method | HTTP request | Description
 ------------- | ------------- | -------------
 [**create**](WorkspacesApi.md#create) | **POST** /api/v1/workspaces | Create a workspace; tenant comes from &#x60;&#x60;X-Tenant-Id&#x60;&#x60; header.
 [**list_workspaces**](WorkspacesApi.md#list_workspaces) | **GET** /api/v1/workspaces | Search/filter workspaces for the caller&#39;s tenant.
-[**purge**](WorkspacesApi.md#purge) | **DELETE** /api/v1/workspaces/{workspace_id}:purge | Purge a workspace: mark PURGING + walk + delete all blobs.
+[**purge_accepted**](WorkspacesApi.md#purge_accepted) | **DELETE** /api/v1/workspaces/{workspace_id}:purge | Purge a workspace: mark PURGING + walk + delete all blobs.
 [**read**](WorkspacesApi.md#read) | **GET** /api/v1/workspaces/{workspace_id} | Fetch a single workspace by id. Returns 404 if not found.
 [**read_by_slug**](WorkspacesApi.md#read_by_slug) | **GET** /api/v1/workspaces/by-slug/{slug} | Fetch a workspace by its &#x60;&#x60;(tenant_id, slug)&#x60;&#x60; natural key.
 [**update**](WorkspacesApi.md#update) | **PUT** /api/v1/workspaces/{workspace_id} | Sparse-update a workspace. Only fields present in body are changed.
@@ -217,8 +217,8 @@ Name | Type | Description  | Notes
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
-# **purge**
-> purge(workspace_id, x_tenant_id, x_workspace_id, x_correlation_id=x_correlation_id, idempotency_key=idempotency_key)
+# **purge_accepted**
+> Dict[str, object] purge_accepted(workspace_id, x_tenant_id, x_workspace_id, x_correlation_id=x_correlation_id, idempotency_key=idempotency_key)
 
 Purge a workspace: mark PURGING + walk + delete all blobs.
 
@@ -230,48 +230,21 @@ Returns 202 Accepted with a tombstone placeholder.
 * Api Key Authentication (TenantContext):
 
 ```python
-import flyquery_sdk
-from flyquery_sdk.rest import ApiException
-from pprint import pprint
+import asyncio
+import os
 
-# Defining the host is optional and defaults to http://localhost
-# See configuration.py for a list of all supported configuration parameters.
-configuration = flyquery_sdk.Configuration(
-    host = "http://localhost"
-)
+from flyquery_sdk import ApiClient, Configuration
+from flyquery_sdk.api import WorkspacesApi
 
-# The client must configure the authentication and authorization parameters
-# in accordance with the API server security policy.
-# Examples for each auth method are provided below, use the example that
-# satisfies your auth use case.
 
-# Configure API key authorization: WorkspaceContext
-configuration.api_key['WorkspaceContext'] = os.environ["API_KEY"]
+async def main():
+    async with ApiClient(Configuration(host=os.environ["FLYQUERY_URL"])) as client:
+        api = WorkspacesApi(client)
+        result = await api.purge_accepted(os.environ["FLYQUERY_WORKSPACE_ID"], os.environ["FLYQUERY_TENANT_ID"], os.environ["FLYQUERY_WORKSPACE_ID"], _request_timeout=15.0)
+        print(result)
 
-# Uncomment below to setup prefix (e.g. Bearer) for API key, if needed
-# configuration.api_key_prefix['WorkspaceContext'] = 'Bearer'
 
-# Configure API key authorization: TenantContext
-configuration.api_key['TenantContext'] = os.environ["API_KEY"]
-
-# Uncomment below to setup prefix (e.g. Bearer) for API key, if needed
-# configuration.api_key_prefix['TenantContext'] = 'Bearer'
-
-# Enter a context with an instance of the API client
-async with flyquery_sdk.ApiClient(configuration) as api_client:
-    # Create an instance of the API class
-    api_instance = flyquery_sdk.WorkspacesApi(api_client)
-    workspace_id = 'workspace_id_example' # str | 
-    x_tenant_id = 'acme-corp' # str | Tenant slug. Required on every non-agent endpoint -- bounds the row-level security policy and appears in every audit event. Must match the JWT tenant claim if Authorization is also present.
-    x_workspace_id = '00000000-0000-0000-0000-000000000001' # str | Workspace identifier. Accepts either the workspace UUID or its slug -- the slug form lets SDKs avoid carrying UUIDs around. Used to scope every query, ingest, and schema KB operation.
-    x_correlation_id = UUID('550e8400-e29b-41d4-a716-446655440000') # UUID | Optional client-supplied correlation id. The service uses this in every log line and downstream call. If absent the service mints a new UUID and echoes it in the response header. (optional)
-    idempotency_key = 'ingest-2026-05-23-abc123' # str | Optional client-supplied idempotency key for mutating operations. The first request with a key persists its result; subsequent requests with the same key + same tenant return the cached response. Keys expire after 24h. (optional)
-
-    try:
-        # Purge a workspace: mark PURGING + walk + delete all blobs.
-        await api_instance.purge(workspace_id, x_tenant_id, x_workspace_id, x_correlation_id=x_correlation_id, idempotency_key=idempotency_key)
-    except Exception as e:
-        print("Exception when calling WorkspacesApi->purge: %s\n" % e)
+asyncio.run(main())
 ```
 
 
@@ -289,7 +262,7 @@ Name | Type | Description  | Notes
 
 ### Return type
 
-void (empty response body)
+**Dict[str, object]**
 
 ### Authorization
 
@@ -298,7 +271,7 @@ void (empty response body)
 ### HTTP request headers
 
  - **Content-Type**: Not defined
- - **Accept**: Not defined
+ - **Accept**: application/json
 
 ### HTTP response details
 
@@ -587,3 +560,9 @@ Name | Type | Description  | Notes
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
+
+## Compatible response accessors
+
+### purge
+
+Use `purge_accepted` to read the JSON object, or `purge_accepted_with_http_info` to read its body, status, and headers. Existing `purge` and `purge_with_http_info` calls retain their `None` body contract and original parameters. The HTTP-info method preserves status and headers. `purge_without_preload_content` still exposes the raw response.

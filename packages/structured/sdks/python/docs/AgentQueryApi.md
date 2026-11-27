@@ -16,8 +16,7 @@ Method | HTTP request | Description
 
 Agent-tier mirror of POST /api/v1/query:batch.
 
-Delegates to the user-tier ``QueryController.batch`` by
-instantiating it inline (same pattern as :meth:`stream`).
+Shares the managed query runtime with the user-tier batch route.
 Replay-dedup'd via ``Idempotency-Key`` (required) -- a batch
 is N parallel multi-LLM pipelines, the costliest single
 request shape in the API.

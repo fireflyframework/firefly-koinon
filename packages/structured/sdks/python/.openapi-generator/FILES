@@ -1,9 +1,6 @@
-.github/workflows/python.yml
 .gitignore
 .gitlab-ci.yml
 .travis.yml
-docs/AgentConversationsApi.md
-docs/AgentDatasetsApi.md
 docs/AgentExamplesApi.md
 docs/AgentGlossaryApi.md
 docs/AgentIngestJobsApi.md
@@ -12,7 +9,6 @@ docs/AgentRelationsApi.md
 docs/AgentSemanticDimensionsApi.md
 docs/AgentSemanticMetricsApi.md
 docs/AgentSqlExecuteApi.md
-docs/AgentTablesApi.md
 docs/AgentTokenCreated.md
 docs/AgentTokenMintRequest.md
 docs/AgentTokenSummaryDto.md
@@ -278,8 +274,5 @@ flyquery_sdk/models/workspace_update.py
 flyquery_sdk/py.typed
 flyquery_sdk/rest.py
 git_push.sh
-requirements.txt
 setup.cfg
-setup.py
-test-requirements.txt
 tox.ini
