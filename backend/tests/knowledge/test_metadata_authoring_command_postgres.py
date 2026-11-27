@@ -327,3 +327,230 @@ def test_replay_uses_scoped_index_on_populated_delete_ledger(database, source_da
         nodes.extend(node.get("Plans", []))
     assert all(node["Node Type"] != "Seq Scan" for node in nodes), plan
     assert any(node.get("Index Name") == "flyquery_metadata_delete_receipts_pkey" for node in nodes), plan
+
+
+def test_command_result_records_exact_native_effect_and_rolls_back(database):
+    connection, workspace, _, _ = database
+    entity, _ = ledger.glossary(connection, workspace=workspace, term="Qualified")
+    request = descriptor(workspace, changes={"term": "Qualified"})
+    with connection.transaction():
+        receipt = publish(connection, workspace, entity, request)
+        saved = connection.execute(
+            "SELECT public.koinon_record_metadata_result(%s,0,%s)", (Jsonb(request), receipt)
+        ).fetchone()[0]
+    assert saved["id"] == str(entity) and saved["term"] == "Qualified"
+    unchanged = descriptor(
+        workspace,
+        action="update",
+        target=str(entity),
+        prior_provenance=str(receipt),
+        prior_revision=saved["updated_at"],
+        changes={"definition": saved["definition"]},
+    )
+    unchanged["manifest"]["provenance_ids"] = [str(receipt)]
+
+    def record(command):
+        return connection.execute(
+            "SELECT public.koinon_record_metadata_result(%s,0,%s)", (Jsonb(command), receipt)
+        ).fetchone()[0]
+
+    with pytest.raises(RuntimeError), connection.transaction():
+        assert record(unchanged) == saved
+        raise RuntimeError("roll back")
+    assert connection.execute(
+        "SELECT count(*) FROM flyquery_metadata_command_results WHERE producer_operation_id=%s",
+        (unchanged["operation"],),
+    ).fetchone() == (0,)
+    with connection.transaction():
+        assert record(unchanged) == saved
+    assert record(unchanged) == saved
+    with pytest.raises(psycopg.IntegrityError):
+        record({**unchanged, "members": [{**unchanged["members"][0], "changes": {"definition": "other"}}]})
+    with pytest.raises(psycopg.IntegrityError):
+        record(
+            {
+                **unchanged,
+                "operation": str(uuid4()),
+                "members": [{**unchanged["members"][0], "changes": {"definition": "wrong observable field"}}],
+            }
+        )
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        connection.execute("DELETE FROM flyquery_metadata_command_results")
+    assert connection.execute(
+        "SELECT is_noop,result_json FROM flyquery_metadata_command_results WHERE producer_operation_id=%s",
+        (unchanged["operation"],),
+    ).fetchone() == (True, saved)
+    connection.execute("SELECT set_config('app.workspace_id',%s,false)", (str(uuid4()),))
+    assert connection.execute("SELECT result_json FROM flyquery_metadata_command_results").fetchall() == []
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        record(unchanged)
+
+
+def test_simultaneous_unchanged_command_converges_on_one_result(database):
+    connection, workspace, _, _ = database
+    entity, _ = ledger.glossary(connection, workspace=workspace)
+    with connection.transaction():
+        receipt = publish(connection, workspace, entity, descriptor(workspace))
+    revision = connection.execute(
+        "SELECT updated_at FROM flyquery_glossary_terms WHERE id=%s", (entity,)
+    ).fetchone()[0]
+    request = descriptor(
+        workspace,
+        action="update",
+        target=str(entity),
+        prior_provenance=str(receipt),
+        prior_revision=revision.isoformat(),
+        changes={"definition": "Definition"},
+    )
+    request["manifest"]["provenance_ids"] = [str(receipt)]
+    statement = "SELECT public.koinon_record_metadata_result(%s,0,%s)"
+    parameters = (Jsonb(request), receipt)
+    pid = Queue(maxsize=1)
+
+    def replay():
+        with psycopg.connect(connection.info.dsn, password=connection.info.password) as contender:
+            contender.execute("SET LOCAL lock_timeout='6s'")
+            contender.execute(
+                "SELECT set_config('app.tenant_id','tenant',true),set_config('app.workspace_id',%s,true)",
+                (str(workspace),),
+            )
+            pid.put(contender.info.backend_pid)
+            return contender.execute(statement, parameters).fetchone()[0]
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with connection.transaction():
+            first = connection.execute(statement, parameters).fetchone()[0]
+            other = pool.submit(replay)
+            backend = pid.get(timeout=5)
+            deadline = monotonic() + 5
+            while monotonic() < deadline:
+                if connection.execute("SELECT pg_blocking_pids(%s)", (backend,)).fetchone()[0]:
+                    break
+            else:
+                pytest.fail("Competing command never waited for the first transaction")
+        assert other.result(timeout=6) == first
+    assert connection.execute(
+        "SELECT count(*) FROM flyquery_metadata_command_results WHERE producer_operation_id=%s",
+        (request["operation"],),
+    ).fetchone() == (1,)
+
+
+def test_original_result_lookup_uses_scoped_index_with_populated_command_history(database, source_database):
+    connection, workspace, entity, origin = database
+    revision = connection.execute(
+        "SELECT updated_at FROM flyquery_glossary_terms WHERE id=%s", (entity,)
+    ).fetchone()[0]
+    request = descriptor(
+        workspace,
+        action="update",
+        target=str(entity),
+        prior_provenance=str(origin),
+        prior_revision=revision.isoformat(),
+        changes={"definition": "Definition"},
+    )
+    request["manifest"]["provenance_ids"] = [str(origin)]
+    assert connection.execute(
+        """SELECT count(public.koinon_record_metadata_result(
+                 jsonb_set(%s::jsonb,'{operation}',to_jsonb(gen_random_uuid())),0,%s))
+             FROM generate_series(1,1024)""",
+        (Jsonb(request), origin),
+    ).fetchone() == (1024,)
+    target, _, _ = source_database
+    with psycopg.connect(target.set(drivername="postgresql").render_as_string(hide_password=False)) as owner:
+        owner.execute("ANALYZE structured_revision.metadata_command_results")
+    operation = connection.execute(
+        "SELECT producer_operation_id FROM flyquery_metadata_command_results LIMIT 1"
+    ).fetchone()[0]
+    plan = connection.execute(
+        """EXPLAIN (ANALYZE, FORMAT JSON)
+           SELECT request_sha256,result_json FROM public.flyquery_metadata_command_results
+           WHERE tenant_id='tenant' AND workspace_id=%s AND created_by='reader'
+             AND producer_kind='manual' AND producer_operation_id=%s AND producer_ordinal=0""",
+        (workspace, operation),
+    ).fetchone()[0][0]["Plan"]
+    nodes = [plan]
+    for node in nodes:
+        nodes.extend(node.get("Plans", []))
+    assert plan["Actual Rows"] == 1
+    assert all(node["Node Type"] != "Seq Scan" for node in nodes), plan
+    assert any(node.get("Index Name") == "metadata_command_results_pkey" for node in nodes), plan
+
+
+def test_unchanged_command_requires_original_result_fields_to_remain_bound(database):
+    connection, workspace, _, _ = database
+    entity, _ = ledger.glossary(connection, workspace=workspace)
+    with connection.transaction():
+        receipt = publish(connection, workspace, entity, descriptor(workspace))
+    altered_revision = connection.execute(
+        """UPDATE flyquery_glossary_terms SET updated_at=updated_at+interval '1 minute'
+           WHERE id=%s RETURNING updated_at""",
+        (entity,),
+    ).fetchone()[0]
+    request = descriptor(
+        workspace,
+        action="update",
+        target=str(entity),
+        prior_provenance=str(receipt),
+        prior_revision=altered_revision.isoformat(),
+        changes={"definition": "Definition"},
+    )
+    request["manifest"]["provenance_ids"] = [str(receipt)]
+    with pytest.raises(psycopg.errors.CheckViolation, match="result"):
+        connection.execute("SELECT public.koinon_record_metadata_result(%s,0,%s)", (Jsonb(request), receipt))
+
+
+def test_group_reuses_immutable_requests_and_supports_out_of_order_binding(database, source_database):
+    connection, workspace, _, _ = database
+    entities = [ledger.glossary(connection, workspace=workspace, term=term)[0] for term in ("One", "Two")]
+    group = descriptor(workspace, changes={"term": "One"})
+    group["members"].append({**group["members"][0], "changes": {"term": "Two"}})
+    receipts = {}
+    with connection.transaction():
+        for ordinal in (1, 0):
+            receipts[ordinal] = publish(connection, workspace, entities[ordinal], group, ordinal=ordinal)
+            result = connection.execute(
+                "SELECT public.koinon_record_metadata_result(%s,%s,%s)",
+                (Jsonb(group), ordinal, receipts[ordinal]),
+            ).fetchone()[0]
+            assert result["id"] == str(entities[ordinal])
+
+    assert connection.execute(
+        """SELECT producer_ordinal,request_json FROM public.flyquery_metadata_command_results
+           WHERE producer_operation_id=%s ORDER BY producer_ordinal""",
+        (group["operation"],),
+    ).fetchall() == [(0, group), (1, group)]
+    target, _, _ = source_database
+    with psycopg.connect(target.set(drivername="postgresql").render_as_string(hide_password=False)) as owner:
+        assert owner.execute(
+            """SELECT count(*),count(noop_request) FROM structured_revision.metadata_command_results
+                WHERE producer_operation_id=%s""",
+            (group["operation"],),
+        ).fetchone() == (2, 0)
+    changed = {**group, "members": list(reversed(group["members"]))}
+    with pytest.raises(psycopg.errors.UniqueViolation):
+        connection.execute(
+            "SELECT public.koinon_record_metadata_result(%s,1,%s)", (Jsonb(changed), receipts[1])
+        )
+
+
+def test_upgrade_preserves_normalized_commands_without_fabricating_original_results(source_database):
+    target, _, engine = source_database
+    uri = target.set(drivername="postgresql").render_as_string(hide_password=False)
+    migrate(engine, "0032_metadata_authoring_commands")
+    with psycopg.connect(uri) as owner:
+        entity, workspace = ledger.glossary(owner, term="Existing")
+        request = descriptor(workspace, changes={"term": "Existing"})
+        origin = publish(owner, workspace, entity, request)
+    migrate(engine, "head")
+    with psycopg.connect(uri, autocommit=True) as owner:
+        owner.execute(
+            "SELECT set_config('app.tenant_id','tenant',false),set_config('app.workspace_id',%s,false)",
+            (str(workspace),),
+        )
+        assert owner.execute(
+            """SELECT p.request_json,r.result_json FROM flyquery_metadata_provenance p
+               LEFT JOIN flyquery_metadata_command_results r ON r.provenance_id=p.id WHERE p.id=%s""",
+            (origin,),
+        ).fetchone() == (request, None)
+        with pytest.raises(psycopg.errors.CheckViolation):
+            owner.execute("SELECT public.koinon_record_metadata_result(%s,0,%s)", (Jsonb(request), origin))

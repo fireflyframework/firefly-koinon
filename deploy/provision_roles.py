@@ -637,6 +637,42 @@ def check_metadata_delete_grants(connection, role, writer):
         raise RuntimeError("Structured metadata deletion privileges differ from the configured boundary")
 
 
+_METADATA_RESULT_TABLE = "public.flyquery_metadata_command_results"
+_METADATA_RESULT_FUNCTION = "public.koinon_record_metadata_result(jsonb,integer,uuid)"
+
+
+def check_metadata_result_grants(connection, role, writer):
+    if not connection.execute("SELECT to_regclass(%s)", (_METADATA_RESULT_TABLE,)).fetchone()[0]:
+        return
+    rights = connection.execute(
+        """SELECT has_function_privilege(role, signature, 'EXECUTE'),
+                  has_table_privilege(role, relation, 'SELECT'),
+                  has_any_column_privilege(role, relation, 'SELECT'),
+                  has_any_column_privilege(role, relation, 'INSERT, UPDATE, REFERENCES, SELECT WITH GRANT OPTION')
+                    OR has_table_privilege(role, relation, 'DELETE, TRUNCATE, TRIGGER')
+                    OR has_function_privilege(role, signature, 'EXECUTE WITH GRANT OPTION')
+                    OR has_table_privilege(role, storage, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER')
+                    OR has_any_column_privilege(role, storage, 'SELECT, INSERT, UPDATE, REFERENCES')
+             FROM (SELECT %s::name role, %s::text relation, %s::text signature,
+                          'structured_revision.metadata_command_results'::regclass storage) scope""",
+        (role, _METADATA_RESULT_TABLE, _METADATA_RESULT_FUNCTION),
+    ).fetchone()
+    if rights != (writer, writer, writer, False):
+        raise RuntimeError("Structured command result privileges differ from the configured boundary")
+
+
+def grant_metadata_result_access(connection, role, writer):
+    if not connection.execute("SELECT to_regclass(%s)", (_METADATA_RESULT_TABLE,)).fetchone()[0]:
+        return
+    _clear_folder_table(connection, "flyquery_metadata_command_results", role)
+    function = sql.SQL(_METADATA_RESULT_FUNCTION)
+    target = sql.Identifier(role)
+    connection.execute(sql.SQL("REVOKE ALL ON FUNCTION {} FROM {}, PUBLIC").format(function, target))
+    if writer:
+        connection.execute(sql.SQL("GRANT SELECT ON public.flyquery_metadata_command_results TO {}").format(target))
+        connection.execute(sql.SQL("GRANT EXECUTE ON FUNCTION {} TO {}").format(function, target))
+
+
 def grant_table(connection, table, role, *, document_control=False, structured_writer=False):
     if table == "flyquery_metadata_delete_receipts":
         _clear_folder_table(connection, table, role)
@@ -2375,8 +2411,11 @@ def provision(
                 raise RuntimeError(
                     "Existing role privileges differ; review explicitly rather than altering them"
                 )
+            if grants and not check:
+                grant_metadata_result_access(connection, url.username, not bypass and prefixes == ("flyquery_",))
             if check:
                 check_metadata_delete_grants(connection, url.username, not bypass and prefixes == ("flyquery_",))
+                check_metadata_result_grants(connection, url.username, not bypass and prefixes == ("flyquery_",))
             if chroma_projection and not bypass and prefixes == ("canon_",):
                 provision_chroma_projection(connection, url.username, check=check)
             if (grants or check) and not bypass and prefixes in {("canon_",), ("flyquery_",)}:
