@@ -76,6 +76,23 @@ installed version. Keep the three CycloneDX inventories with this evidence to
 cover Maven profiles, including the reactive Canon consumer. The default
 public-registry scan still reports extraction errors for the unpublished SDKs.
 
+### Review incomplete source scans
+
+Keep the repository scan report with the candidate commit and scanner versions.
+If a scanner reports a parse error or a timeout, record the affected file even
+when the findings list is empty. The November 27 review used these additional
+checks for six inputs.
+
+| Affected input | Additional check | Result |
+| --- | --- | --- |
+| Three Angular templates | Build the workbench and viewer, use the source maps to identify the emitted modules, and scan those modules. | Semgrep completed on both modules with zero findings. |
+| Chroma Dockerfile and Structured Gradle wrapper | Check shell syntax and run ShellCheck on the wrapper, the Dockerfile shell commands, and the four scripts the image build uses. | All 14 inputs parsed. ShellCheck reported only informational and style diagnostics. |
+| Java SDK generator | Run the rules against `tools/sdk/generate_java_api.py` in isolation. | Semgrep completed with zero findings. |
+
+Keep the original errors alongside these results so the release reviewer can
+assess the remaining coverage. For Gitleaks, retain the repository configuration
+with the report. Its fixture exceptions match a specific path and literal.
+
 ## Integration candidate, November 21, 2026
 
 The installed Codex client retrieved a PDF published by a folder sync and cited the version
