@@ -78,6 +78,15 @@ export class KoinonSharedConversation implements OnChanges, OnDestroy {
     this.resourceRequested.emit(source);
     this.actions?.resourceRequested(source);
   }
+  readonly shareOrigin = computed(() => {
+    const value = this.state.sharedConversation();
+    return value ? {
+      kind: 'share' as const,
+      share_id: value.share.id,
+      expected_revision: value.share.revision,
+      message_ids: value.messages.map(message => message.id),
+    } : null;
+  });
   readonly manifest = computed(() => {
     const value = this.state.sharedConversation();
     return value

@@ -5,8 +5,19 @@ import { KoinonClientContext, KoinonFacade } from '@fireflyframework/koinon-angu
 import {
   KoinonError,
   type DocumentPartContent,
+  type RecordedDocumentReadInput,
+  type RecordedShareContext,
   type SourceReference,
 } from '@fireflyframework/koinon-sdk';
+
+type RecordedContext = RecordedDocumentReadInput['context'];
+export type RecordedSourceOrigin =
+  | Exclude<RecordedContext, RecordedShareContext>
+  | Omit<RecordedShareContext, 'reader_source_connections'>;
+export interface RecordedSourceSelection {
+  source: SourceReference;
+  origin: RecordedSourceOrigin | null;
+}
 
 export function hasRecordedDocumentIdentity(source: SourceReference) {
   return (
@@ -67,11 +78,13 @@ export class KoinonRecordedDocumentSourceState implements OnDestroy {
     this.clear();
   }
 
-  async open(reference: SourceReference) {
+  async open(reference: SourceReference, context: RecordedContext | null) {
     this.clear();
     const source = Object.freeze({ ...reference });
     this.source.set(source);
     if (
+      !context ||
+      !source.id ||
       source.kind !== 'document' ||
       !source.asset_id ||
       !source.source_version_id ||
@@ -92,8 +105,11 @@ export class KoinonRecordedDocumentSourceState implements OnDestroy {
     }
     const controller = new AbortController(),
       epoch = this.epoch;
+    const readerKey =
+      context.kind === 'share' ? JSON.stringify(context.reader_source_connections) : null;
     const current = () =>
       epoch === this.epoch &&
+      (readerKey === null || readerKey === JSON.stringify(this.facade.readerSources())) &&
       !controller.signal.aborted &&
       this.context === this.facade.context() &&
       this.key === this.scopeKey();
@@ -102,12 +118,9 @@ export class KoinonRecordedDocumentSourceState implements OnDestroy {
     try {
       const value = await this.clients
         .get()
-        .documents.part(
+        .evidence.readRecordedDocument(
           tenant,
-          source.asset_id,
-          source.source_version_id,
-          source.extraction_id,
-          source.source_part_id,
+          { source_reference_id: source.id, context },
           { signal: controller.signal },
         );
       if (!current()) return;
@@ -137,16 +150,24 @@ export class KoinonRecordedDocumentSourceState implements OnDestroy {
     } catch (error) {
       if (!current()) return;
       if (error instanceof KoinonError && error.status === 401) this.facade.authRequired.set(true);
-      this.error.set(
-        error instanceof KoinonError && error.status === 403
-          ? 'Your current access does not allow opening this source.'
-          : error instanceof KoinonError && error.status === 404
-            ? 'The recorded source is no longer available.'
-            : error instanceof Error &&
-                error.message === 'The source does not match the recorded answer.'
-              ? error.message
-              : 'The recorded source could not be loaded. Try again.',
-      );
+      if (error instanceof KoinonError) {
+        if (context.kind === 'share' && error.code === 'SHARE_EXPIRED')
+          this.error.set('This share has expired.');
+        else if (context.kind === 'share' && error.code === 'SHARE_REVOKED')
+          this.error.set('This share was revoked.');
+        else if (error.status === 403)
+          this.error.set('Your current access does not allow opening this source.');
+        else if (error.status === 404 || error.status === 410)
+          this.error.set('The recorded source is no longer available.');
+        else this.error.set('The recorded source could not be loaded. Try again.');
+      } else {
+        this.error.set(
+          error instanceof Error &&
+            error.message === 'The source does not match the recorded answer.'
+            ? error.message
+            : 'The recorded source could not be loaded. Try again.',
+        );
+      }
     } finally {
       if (current()) this.pending.set(false);
     }

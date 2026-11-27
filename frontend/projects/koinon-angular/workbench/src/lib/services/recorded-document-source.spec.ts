@@ -4,6 +4,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
   KoinonClient,
+  KoinonError,
   type HttpMethod,
   type KoinonTransport,
   type RequestOptions,
@@ -12,6 +13,11 @@ import {
 import { KoinonClientContext, KoinonFacade } from '@fireflyframework/koinon-angular';
 import { KoinonAnswerAudit } from '../../../../chat/page/src/artifacts/answer-audit';
 
+import { KoinonSharedConversation } from '../../../../chat/page/src/artifacts/shared-conversation';
+
+const endpoint = '/tenants/north/evidence/recorded-document/read';
+const revision = 'a'.repeat(64);
+const reader = { provider: 'onedrive', connection_id: 'recipient-account' } as const;
 const text = 'The service review owner is Ava Chen.';
 const digest = 'b1a4d0793cc70b1c41102f5b0b6ed7cb66d29873fe1c175754af8a36287d8e9b';
 const source: SourceReference = {
@@ -47,11 +53,26 @@ const part = {
   input_sha256: 'b'.repeat(64),
 };
 
-async function setup(read: () => Promise<unknown> = async () => part, reference = source) {
-  const requests: { path: string; signal?: AbortSignal }[] = [];
+function configure(read: () => Promise<unknown>, reference: SourceReference) {
+  const requests: { path: string; method: HttpMethod; body?: unknown; signal?: AbortSignal }[] = [];
   const transport: KoinonTransport = {
-    request: async <T>(_method: HttpMethod, path: string, options?: RequestOptions) => {
-      requests.push({ path, signal: options?.signal });
+    request: async <T>(method: HttpMethod, path: string, options?: RequestOptions) => {
+      requests.push({ method, path, body: options?.body, signal: options?.signal });
+      if (path === endpoint) return (await read()) as T;
+      if (path.endsWith('/evidence/conversations'))
+        return { revision, sources: [reference], complete: true, omissions: [] } as T;
+      if (path.endsWith('/shares/shared-review'))
+        return {
+          share: { id: 'shared-review', title: 'Shared review', revision, status: 'active' },
+          messages: ['question', 'answer'].map((id) => ({
+            id,
+            text: id,
+            status: 'completed',
+            role: 'assistant',
+          })),
+          sources: [reference],
+          source_manifest_complete: true,
+        } as T;
       return (
         path.endsWith('/audit')
           ? {
@@ -62,9 +83,7 @@ async function setup(read: () => Promise<unknown> = async () => part, reference 
               native_reads: [],
               sql_attempts: [],
             }
-          : path.includes('/versions/')
-            ? await read()
-            : { items: [], total: 0, page: 1, page_size: 25, pages: 0 }
+          : { items: [], total: 0, page: 1, page_size: 25, pages: 0 }
       ) as T;
     },
     stream: () => {
@@ -77,10 +96,11 @@ async function setup(read: () => Promise<unknown> = async () => part, reference 
     workspaceId: signal('workspace'),
     projectId: signal('project'),
     authRequired: signal(false),
-    permissions: signal(new Set(['evidence:read', 'catalog:read'])),
+    permissions: signal(new Set(['evidence:read', 'catalog:read', 'shares:read'])),
+    readerSources: signal<(typeof reader)[] | null>([reader]),
   };
   TestBed.configureTestingModule({
-    imports: [KoinonAnswerAudit],
+    imports: [KoinonAnswerAudit, KoinonSharedConversation],
     providers: [
       { provide: KoinonFacade, useValue: facade },
       {
@@ -92,6 +112,15 @@ async function setup(read: () => Promise<unknown> = async () => part, reference 
       },
     ],
   });
+  return { facade, requests };
+}
+
+async function setup(
+  read: () => Promise<unknown> = async () => part,
+  reference = source,
+  runId: string | null = 'run',
+) {
+  const { facade, requests } = configure(read, reference);
   const fixture = TestBed.createComponent(KoinonAnswerAudit);
   fixture.componentRef.setInput('threadId', 'thread');
   fixture.componentRef.setInput('message', {
@@ -100,7 +129,7 @@ async function setup(read: () => Promise<unknown> = async () => part, reference 
     text: 'Ava owns the review.',
     status: 'completed',
     created_at: '2026-10-30T10:00:00Z',
-    run_id: 'run',
+    run_id: runId,
     citations: [],
     artifacts: [],
   });
@@ -126,13 +155,16 @@ it('opens the exact historical document part without navigating to the current s
   await fixture.whenStable();
   fixture.detectChanges();
   expect(navigate).not.toHaveBeenCalled();
-  expect(
-    requests.some(
-      (request) =>
-        request.path ===
-        '/tenants/north/documents/document/versions/used-version/extractions/used-extraction/parts/used-part',
-    ),
-  ).toBe(true);
+  expect(requests.filter((request) => request.path === endpoint)).toMatchObject([
+    {
+      method: 'POST',
+      body: {
+        source_reference_id: source.id,
+        context: { kind: 'run', run_id: 'run', message_id: 'answer' },
+      },
+    },
+  ]);
+  expect(requests.some((request) => request.path.includes('/documents/'))).toBe(false);
   const panel = fixture.nativeElement.querySelector('ffk-recorded-document-source');
   expect(panel?.textContent).toContain('Source used in this answer');
   expect(panel?.textContent).toContain(text);
@@ -183,7 +215,9 @@ it('does not fall back to the current document for an incomplete immutable ident
   await fixture.whenStable();
   fixture.detectChanges();
   expect(navigate).not.toHaveBeenCalled();
-  expect(requests.filter((request) => request.path.includes('/documents/'))).toHaveLength(0);
+  expect(
+    requests.filter((request) => request.path === endpoint || request.path.includes('/documents/')),
+  ).toHaveLength(0);
   expect(
     fixture.nativeElement.querySelector('ffk-recorded-document-source')?.textContent,
   ).toContain('The recorded source identity is incomplete.');
@@ -214,7 +248,9 @@ it('does not navigate to a current document when only an immutable revision clai
   await fixture.whenStable();
   fixture.detectChanges();
   expect(navigate).not.toHaveBeenCalled();
-  expect(requests.filter((request) => request.path.includes('/documents/'))).toHaveLength(0);
+  expect(
+    requests.filter((request) => request.path === endpoint || request.path.includes('/documents/')),
+  ).toHaveLength(0);
   expect(
     fixture.nativeElement.querySelector('ffk-recorded-document-source')?.textContent,
   ).toContain('The recorded source identity is incomplete.');
@@ -236,7 +272,7 @@ it('returns to the selected audit source without opening a current document or r
     fixture.nativeElement.querySelector('ffk-recorded-document-source .recorded-content'),
   ).toBeNull();
   expect(navigate).not.toHaveBeenCalled();
-  expect(requests.filter((request) => request.path.includes('/versions/'))).toHaveLength(1);
+  expect(requests.filter((request) => request.path === endpoint)).toHaveLength(1);
 });
 
 it('discards a late historical read when the signed-in context changes', async () => {
@@ -246,15 +282,138 @@ it('discards a late historical read when the signed-in context changes', async (
   });
   const { fixture, facade, requests } = await setup(() => pending);
   await Promise.resolve();
-  const read = requests.find((request) => request.path.includes('/versions/'));
+  fixture.detectChanges();
+  const pendingPanel = fixture.nativeElement.querySelector('ffk-recorded-document-source');
+  const showedPending = !!pendingPanel?.querySelector('ffk-skeleton');
+  const pendingText = pendingPanel?.textContent;
+  const read = requests.find((request) => request.path === endpoint);
   expect(read).toBeTruthy();
   facade.context.set({ subject: 'other-owner' });
   fixture.detectChanges();
   release(part);
   await fixture.whenStable();
   fixture.detectChanges();
+  expect(showedPending).toBe(true);
+  expect(pendingText).not.toContain(text);
   expect(read?.signal?.aborted).toBe(true);
   expect(
     fixture.nativeElement.querySelector('ffk-recorded-document-source .recorded-content'),
   ).toBeNull();
+});
+
+it('binds an answer without a run to the reviewed manifest revision and exact message selection', async () => {
+  const { fixture, requests } = await setup(async () => part, source, null);
+  await fixture.whenStable();
+  fixture.detectChanges();
+  expect(requests.filter((request) => request.path === endpoint)).toMatchObject([
+    {
+      method: 'POST',
+      body: {
+        source_reference_id: source.id,
+        context: {
+          kind: 'conversation',
+          thread_id: 'thread',
+          message_ids: ['answer'],
+          expected_manifest_revision: revision,
+        },
+      },
+    },
+  ]);
+  expect(fixture.nativeElement.querySelector('.recorded-content')?.textContent).toContain(text);
+});
+
+async function openShared(read: () => Promise<unknown>) {
+  const { facade, requests } = configure(read, source);
+  const fixture = TestBed.createComponent(KoinonSharedConversation);
+  fixture.componentRef.setInput('shareId', 'shared-review');
+  fixture.detectChanges();
+  await fixture.whenStable();
+  for (const label of ['View sources', 'Open source']) {
+    fixture.detectChanges();
+    const button = [...fixture.nativeElement.querySelectorAll('button')].find(
+      (button) => button.textContent.trim() === label,
+    );
+    expect(button).toBeTruthy();
+    button.click();
+    fixture.detectChanges();
+  }
+  return { fixture, requests, facade };
+}
+
+it('opens the reviewed share with its full message selection and the recipient’s reader connection', async () => {
+  const { fixture, requests } = await openShared(async () => part);
+  await fixture.whenStable();
+  fixture.detectChanges();
+  expect(requests.map(({ method, path, body }) => ({ method, path, body }))).toEqual([
+    { method: 'GET', path: '/tenants/north/shares/shared-review', body: undefined },
+    {
+      method: 'POST',
+      path: endpoint,
+      body: {
+        source_reference_id: source.id,
+        context: {
+          kind: 'share',
+          share_id: 'shared-review',
+          message_ids: ['question', 'answer'],
+          expected_revision: revision,
+          reader_source_connections: [reader],
+        },
+      },
+    },
+  ]);
+  expect(fixture.nativeElement.querySelector('.recorded-content')?.textContent).toContain(text);
+});
+
+for (const [status, code, message] of [
+  [403, 'EVIDENCE_UNAVAILABLE', 'Your current access does not allow opening this source.'],
+  [410, 'SHARE_EXPIRED', 'This share has expired.'],
+  [410, 'SHARE_REVOKED', 'This share was revoked.'],
+] as const) {
+  it('displays the shared source denial for ' + code + ' without reading the catalog', async () => {
+    const { fixture, requests } = await openShared(async () => {
+      throw new KoinonError(status, code, 'Unavailable');
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(
+      fixture.nativeElement.querySelector('ffk-recorded-document-source [role=alert]')?.textContent,
+    ).toContain(message);
+    expect(fixture.nativeElement.querySelector('.recorded-content')).toBeNull();
+    expect(fixture.nativeElement.querySelector('ffk-recorded-document-source')?.textContent).not.toContain(text);
+    expect(requests.some((request) => request.path.includes('/documents/'))).toBe(false);
+  });
+}
+
+it('removes content authorized for a previous share reader selection and rechecks the new selection', async () => {
+  let reads = 0;
+  const { fixture, facade, requests } = await openShared(async () => {
+    if (++reads === 1) return part;
+    throw new KoinonError(403, 'EVIDENCE_UNAVAILABLE', 'Unavailable');
+  });
+  await fixture.whenStable();
+  fixture.detectChanges();
+  expect(fixture.nativeElement.querySelector('.recorded-content')?.textContent).toContain(text);
+  facade.readerSources.set([]);
+  fixture.detectChanges();
+  await fixture.whenStable();
+  fixture.detectChanges();
+  expect(requests.filter((request) => request.path === endpoint)).toHaveLength(2);
+  expect(requests.at(-1)?.body).toMatchObject({ context: { reader_source_connections: [] } });
+  expect(fixture.nativeElement.querySelector('.recorded-content')).toBeNull();
+  expect(
+    fixture.nativeElement.querySelector('ffk-recorded-document-source [role=alert]')?.textContent,
+  ).toContain('Your current access does not allow opening this source.');
+});
+
+it('keeps ordinary catalog references on the resource navigation path', async () => {
+  const ordinary: SourceReference = {
+    id: 'ordinary',
+    asset_id: 'document',
+    kind: 'document',
+    title: 'Document',
+  };
+  const { fixture, navigate, requests } = await setup(async () => part, ordinary);
+  await fixture.whenStable();
+  expect(navigate).toHaveBeenCalledExactlyOnceWith('document');
+  expect(requests.some((request) => request.path === endpoint)).toBe(false);
 });

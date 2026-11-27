@@ -26,7 +26,7 @@ const source = {
   availability: 'changed',
 };
 
-async function open(page: Page, spanish: boolean, mismatch = false) {
+async function open(page: Page, spanish: boolean, response: 'verified' | 'altered' | 'denied' = 'verified') {
   await mockService(page, { organizationAgent: 'agent' });
   const requests: string[] = [];
   const stamp = '2026-10-30T10:00:00Z';
@@ -140,7 +140,14 @@ async function open(page: Page, spanish: boolean, mismatch = false) {
         sources: [source],
         private_files: [],
       });
-    if (path.endsWith('/versions/version-used/extractions/extraction-used/parts/part-used'))
+    if (path.endsWith('/evidence/recorded-document/read')) {
+      expect(route.request().method()).toBe('POST');
+      expect(route.request().postDataJSON()).toEqual({
+        source_reference_id: source.id,
+        context: { kind: 'run', run_id: 'saved-run', message_id: 'saved-answer' },
+      });
+      if (response === 'denied')
+        return route.fulfill({ status: 403, json: { code: 'EVIDENCE_UNAVAILABLE', detail: 'Unavailable' } });
       return json({
         document_id: 'document-one',
         catalog_source_id: 'source-one',
@@ -150,13 +157,14 @@ async function open(page: Page, spanish: boolean, mismatch = false) {
         source_part_id: 'part-used',
         kind: 'chunk',
         sha256,
-        text: mismatch ? text + '\nUnrecorded replacement.' : text,
+        text: response === 'altered' ? text + '\nUnrecorded replacement.' : text,
         recorded_page: 3,
         page_basis: 'recorded_loader',
         raw_sha256: 'a'.repeat(64),
         normalized_sha256: 'b'.repeat(64),
         input_sha256: 'b'.repeat(64),
       });
+    }
     return route.fallback();
   });
   await page.goto('/library');
@@ -172,9 +180,9 @@ async function open(page: Page, spanish: boolean, mismatch = false) {
     exact: true,
   });
   await audit.getByRole('tab', { name: spanish ? 'Fuentes' : 'Sources', exact: true }).click();
-  await audit
-    .getByRole('button', { name: spanish ? 'Abrir fuente' : 'Open source', exact: true })
-    .click();
+  const openSource = audit.getByRole('button', { name: spanish ? 'Abrir fuente' : 'Open source', exact: true });
+  await openSource.focus();
+  await openSource.press('Enter');
   return requests;
 }
 
@@ -184,6 +192,11 @@ for (const width of [1440, 390])
       page,
     }) => {
       await page.setViewportSize({ width, height: 1000 });
+      const errors: string[] = [];
+      page.on('pageerror', error => errors.push(error.message));
+      page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+      const theme = spanish ? 'dark' : 'light';
+      await page.addInitScript(theme => localStorage.setItem('koinon-theme', theme), theme);
       const requests = await open(page, spanish);
       const panel = page.getByRole('dialog', {
         name: spanish ? 'Fuente utilizada en esta respuesta' : 'Source used in this answer',
@@ -234,14 +247,16 @@ for (const width of [1440, 390])
           name: spanish ? 'Volver a las fuentes' : 'Back to sources',
           exact: true,
         })
-        .click();
+        .press('Enter');
+      expect(errors).toEqual([]);
       await expect(
         page.getByRole('dialog', {
           name: spanish ? 'Auditoría de la respuesta' : 'Answer audit',
           exact: true,
         }),
       ).toBeVisible();
-      expect(requests.filter((path) => path.includes('/versions/'))).toHaveLength(1);
+      expect(requests.filter((path) => path.endsWith('/evidence/recorded-document/read'))).toHaveLength(1);
+      expect(requests.some((path) => path.includes('/versions/'))).toBe(false);
       expect(
         requests.some((path) => /\/documents\/document-one\/(chunks|original)$/.test(path)),
       ).toBe(false);
@@ -251,7 +266,7 @@ for (const width of [1440, 390])
 test('does not render altered historical text or navigate to a current replacement', async ({
   page,
 }) => {
-  const requests = await open(page, false, true);
+  const requests = await open(page, false, 'altered');
   const panel = page.getByRole('dialog', { name: 'Source used in this answer', exact: true });
   await expect(panel.getByRole('alert')).toContainText(
     'The source does not match the recorded answer.',
@@ -268,5 +283,22 @@ test('does not render altered historical text or navigate to a current replaceme
   expect(retryAlignment.gap).toBeGreaterThanOrEqual(7);
   expect(retryAlignment.gap).toBeLessThanOrEqual(9);
   expect(retryAlignment.centerDifference).toBeLessThanOrEqual(1.5);
-  expect(requests.filter((path) => path.includes('/versions/'))).toHaveLength(1);
+  expect(requests.filter((path) => path.endsWith('/evidence/recorded-document/read'))).toHaveLength(1);
+  expect(requests.some((path) => path.includes('/versions/'))).toBe(false);
 });
+
+for (const spanish of [false, true]) {
+  test(`explains denied recorded access without displaying the saved quotation ${spanish ? 'es' : 'en'}`, async ({ page }) => {
+    const requests = await open(page, spanish, 'denied');
+    const panel = page.getByRole('dialog', {
+      name: spanish ? 'Fuente utilizada en esta respuesta' : 'Source used in this answer', exact: true,
+    });
+    await expect(panel.getByRole('alert')).toContainText(spanish
+      ? 'Tus permisos actuales no permiten abrir esta fuente.'
+      : 'Your current access does not allow opening this source.');
+    await expect(panel.locator('.recorded-content')).toHaveCount(0);
+    await expect(panel).not.toContainText(source.quote);
+    expect(requests.filter(path => path.endsWith('/evidence/recorded-document/read'))).toHaveLength(1);
+    expect(requests.some(path => path.includes('/documents/'))).toBe(false);
+  });
+}
