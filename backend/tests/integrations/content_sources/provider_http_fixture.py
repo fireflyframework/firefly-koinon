@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """Read-only, stateful Drive and Graph HTTP fixtures for synthetic folder journeys."""
 
+import asyncio
 import re
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass
 
 import httpx
@@ -27,7 +28,7 @@ class Entry:
     parent: str | None
     mime: str = ""
     content: bytes | None = None
-    version: str = "v1"
+    version: str | None = "v1"
     drive_id: str | None = "drive"
 
     def metadata(self, google):
@@ -44,7 +45,7 @@ class Entry:
             }
         return {
             **row,
-            "eTag": self.version,
+            **({"eTag": self.version} if self.version is not None else {}),
             "parentReference": {"driveId": "drive", **({"id": self.parent} if self.parent else {})},
             "size": len(self.content or b""),
             **({"file": {"mimeType": self.mime}} if self.content is not None else {"folder": {}}),
@@ -80,6 +81,17 @@ class Provider:
         self.graph_snapshots = {}
         self.requests = []
         self.page_limit = 1000
+        self.content_barriers = {}
+
+    @contextmanager
+    def pause_download(self, identifier):
+        requested, release = asyncio.Event(), asyncio.Event()
+        self.content_barriers[identifier] = (requested, release)
+        try:
+            yield requested
+        finally:
+            release.set()
+            del self.content_barriers[identifier]
 
     def put(self, entry):
         self.entries[entry.id] = entry
@@ -140,6 +152,10 @@ class Provider:
         if query.get("alt") == "media" or tail.endswith("/content"):
             if entry.content is None:
                 raise web.HTTPBadRequest()
+            if barrier := self.content_barriers.get(entry.id):
+                requested, release = barrier
+                requested.set()
+                await release.wait()
             return web.Response(body=entry.content, content_type=entry.mime)
         return web.json_response(entry.metadata(google))
 

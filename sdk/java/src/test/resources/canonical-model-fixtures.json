@@ -5566,6 +5566,9 @@
         }
       ],
       "processing_unavailable_reason": "not_configured",
+      "missing_processing_roles": [
+        "documents.embedding"
+      ],
       "source_root": {
         "name": "name-value",
         "relative_path": [

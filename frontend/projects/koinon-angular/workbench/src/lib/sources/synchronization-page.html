@@ -1225,17 +1225,39 @@
                 !state.loading() &&
                 !state.uncertain()
               ) {
-                <p role="status">
-                  {{
-                    (review.processing_unavailable_reason === 'not_configured'
-                      ? 'Folder synchronization is not available. Contact your administrator.'
-                      : 'You can review the files. Processing for this folder is temporarily unavailable.'
-                    ) | ffkText
-                  }}
-                </p>
-                <button type="button" (click)="state.loadReview()">
-                  {{ 'Try again' | ffkText }}
-                </button>
+                @let message = missingModelMessage();
+                @if (message) {
+                  <div role="status">
+                    <p>{{ message | ffkText }}</p>
+                    <p>
+                      {{
+                        (canOpenModelAssignments
+                          ? 'In Model assignments, choose the destination workspace and assign the missing models.'
+                          : 'Ask an administrator to set up model assignments for the destination workspace.'
+                        ) | ffkText
+                      }}
+                    </p>
+                  </div>
+                } @else {
+                  <p role="status">
+                    {{
+                      (review.processing_unavailable_reason === 'not_configured'
+                        ? 'Folder synchronization is not available. Contact your administrator.'
+                        : 'You can review the files. Processing for this folder is temporarily unavailable.'
+                      ) | ffkText
+                    }}
+                  </p>
+                }
+                <div [class.actions]="message">
+                  @if (message && canOpenModelAssignments) {
+                    <button type="button" (click)="modelAssignmentsRequested.emit()">
+                      {{ 'Open model assignments' | ffkText }}
+                    </button>
+                  }
+                  <button type="button" (click)="state.loadReview()">
+                    {{ 'Try again' | ffkText }}
+                  </button>
+                </div>
               } @else if (!state.canApprove() && !state.loading() && !state.uncertain()) {
                 <p>
                   {{

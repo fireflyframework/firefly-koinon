@@ -51,7 +51,8 @@ async def prepare_folder_execution(
         raise folder_execution_unavailable()
     required = policy_requirements(selected, tenant)
     observed = await inspect_folder(readiness, required)
-    if not observed.available or not observed.observation_id:
+    require_folder_execution(observed)
+    if not observed.observation_id:
         raise folder_execution_unavailable()
 
     async def hold() -> None:

@@ -196,8 +196,52 @@ def folder_roles(source_database, tmp_path, monkeypatch):
         yield roles
 
 
+async def configure_folder_ingestion(review, address):
+    from koinon.assistants.entities import Provider as ModelProvider
+    from koinon.knowledge.connections.entities import KnowledgeConnection
+    from koinon.knowledge.connections.service import embedding_fingerprint
+    from koinon.security.authority import primary_authority
+
+    provider = ModelProvider(
+        id="folder-embedding",
+        tenant_id="tenant",
+        name="Folder ingestion",
+        kind="ollama",
+        base_url=address,
+        model_ids=["embedding"],
+        enabled=True,
+        revision=1,
+        validated_revision=1,
+    )
+    async with primary_authority(read_only=False):
+        session = review.records._require_session()
+        session.add(provider)
+        await session.flush()
+        for domain in ("documents", "structured"):
+            role = f"{domain}.embedding"
+            session.add(
+                KnowledgeConnection(
+                    id=f"folder-{domain}",
+                    tenant_id="tenant",
+                    workspace_id=None,
+                    scope_key="",
+                    domain=domain,
+                    role=role,
+                    mode="provider",
+                    provider_id=provider.id,
+                    model_id="embedding",
+                    dimensions=64,
+                    storage_dimensions=64,
+                    space_id="folder-embedding",
+                    embedding_fingerprint=embedding_fingerprint(provider, "embedding", 64, 64),
+                    created_by="operator",
+                    updated_by="operator",
+                )
+            )
+
+
 @pytest.fixture
-def folder_process(folder_roles, review, provider_http, managed_originals, monkeypatch, tmp_path):
+async def folder_process(folder_roles, review, provider_http, managed_originals, monkeypatch, tmp_path):
     """Build fresh source processes over shared deployment roles and retained originals."""
     monkeypatch.setenv("FLYQUERY_OBJECT_STORE_BASE", str(tmp_path / "structured"))
     roles = folder_roles
@@ -208,7 +252,7 @@ def folder_process(folder_roles, review, provider_http, managed_originals, monke
         return roles[key].set(drivername="postgresql+asyncpg").render_as_string(hide_password=False)
 
     @asynccontextmanager
-    async def start(role, *, verifier_socket=None):
+    async def start(role, *, verifier_socket=None, configure=None):
         primary = "KOINON_DATABASE_URL" if role == "api" else "KOINON_ANSWER_PUBLISHER_DATABASE_URL"
         config = {
             "pyfly": {
@@ -257,6 +301,8 @@ def folder_process(folder_roles, review, provider_http, managed_originals, monke
         }
         config["koinon"]["storage"] = {"retained-originals": asdict(managed_originals().resource.settings)}
         config["koinon"]["mcp"] = {"enabled": False}
+        if configure is not None:
+            configure(config)
         if role == "worker":
             async with running_folder_worker(config, verifier_socket, provider_http.port):
                 yield
@@ -270,7 +316,19 @@ def folder_process(folder_roles, review, provider_http, managed_originals, monke
         finally:
             await context.stop()
 
-    return start
+    from aiohttp import web
+    from aiohttp.test_utils import TestServer
+
+    async def embed(request):
+        payload = await request.json()
+        assert payload["model"] == "embedding"
+        return web.json_response({"embeddings": [[1.0] * 64 for _ in payload["input"]]})
+
+    embedding = web.Application()
+    embedding.router.add_post("/api/embed", embed)
+    async with TestServer(embedding) as server:
+        await configure_folder_ingestion(review, str(server.make_url("/")).rstrip("/"))
+        yield start
 
 
 @pytest.fixture

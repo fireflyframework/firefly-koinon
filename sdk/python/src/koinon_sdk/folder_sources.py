@@ -3,7 +3,7 @@
 """Generated wire fields.
 
 Source: backend/src/koinon/integrations/content_sources/mapping_v2_dtos.py
-SHA256: d2baf91c65258e7c613f416268ae628302684c70b5cbf00fa4cfbf1b89439075
+SHA256: f5671f1bd0c3f22bb4ee14a8e37adf4a255a14f576e268e5c6f2b91935989cdc
 
 Source dependency: backend/src/koinon/integrations/content_sources/export_formats.py
 SHA256: b00ca302de53dbb3d92421930c13dc055d3b8582b9554a1bd1f225fce55bbd71
@@ -200,6 +200,9 @@ class FolderReviewPage(ResponseModel):
     destination: SourceDestinationPresentation
     processing: list[SourceProcessingPresentation] | None = None
     processing_unavailable_reason: Literal["not_configured", "unavailable"] | None = None
+    missing_processing_roles: list[Literal["documents.embedding", "structured.embedding"]] = Field(
+        default_factory=list[Literal["documents.embedding", "structured.embedding"]], max_length=2
+    )
     source_root: SourceReviewRootPresentation | None = None
 
 

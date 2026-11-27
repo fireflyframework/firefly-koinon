@@ -12914,6 +12914,18 @@
           "default": null,
           "title": "Processing Unavailable Reason"
         },
+        "missing_processing_roles": {
+          "items": {
+            "enum": [
+              "documents.embedding",
+              "structured.embedding"
+            ],
+            "type": "string"
+          },
+          "maxItems": 2,
+          "title": "Missing Processing Roles",
+          "type": "array"
+        },
         "source_root": {
           "anyOf": [
             {

@@ -11,6 +11,7 @@ from types import SimpleNamespace
 
 import psycopg
 import pytest
+from folder_processing_fixture import configure_claimed_source
 from psycopg import sql
 from psycopg.types.json import Json
 from sqlalchemy import text
@@ -58,25 +59,9 @@ async def review(mapping_review):  # noqa: F811
 @contextmanager
 def child_profile(source_database, tmp_path, monkeypatch, retention):
     with process_role_urls(source_database[0], tmp_path, monkeypatch, native_ack=True) as urls:
-        for key, value in {
-            "KOINON_ANSWER_PROOFS_ENABLED": "true",
-            "KOINON_ANSWER_PROOFS_API_ROLE": urls["KOINON_DATABASE_URL"].username,
-            "KOINON_ANSWER_PROOFS_PUBLISHER_ROLE": urls["KOINON_ANSWER_PUBLISHER_DATABASE_URL"].username,
-            "PYFLY_KOINON_CONTENT_SOURCES_ENABLED": "true",
-            "PYFLY_KOINON_CONTENT_SOURCES_SYNCHRONIZATION_ENABLED": "true",
-            "KOINON_OIDC_ISSUER": "https://identity.example.test/realms/koinon",
-            "KOINON_SCHEMA_POLICY": "none",
-            "KOINON_DOCUMENT_STORAGE_ROOT": str(tmp_path / "native-originals"),
-            "KOINON_STRUCTURED_STORAGE_ROOT": str(tmp_path / "tables"),
-            "PYFLY_KOINON_KNOWLEDGE_BULK_STORAGE_ROOT": str(tmp_path / "private"),
-            "KOINON_RETAINED_ORIGINALS_BACKEND": "s3",
-            "KOINON_RETAINED_ORIGINALS_S3_BUCKET": retention.s3_bucket,
-            "KOINON_RETAINED_ORIGINALS_S3_PREFIX": retention.s3_prefix,
-            "KOINON_RETAINED_ORIGINALS_S3_ENDPOINT_URL": retention.s3_endpoint_url,
-            "KOINON_RETAINED_ORIGINALS_S3_REGION": retention.s3_region,
-        }.items():
-            monkeypatch.setenv(key, value)
-        monkeypatch.setenv("FLYCANON_EMBEDDING_DIMENSIONS", "64")
+        configure_claimed_source(monkeypatch, urls, tmp_path, retention)
+        monkeypatch.setenv("PYFLY_KOINON_CONTENT_SOURCES_ENABLED", "true")
+        monkeypatch.setenv("PYFLY_KOINON_CONTENT_SOURCES_SYNCHRONIZATION_ENABLED", "true")
         monkeypatch.setenv("FLYCANON_PII_POLICY", "disabled")
         monkeypatch.setenv("FLYQUERY_PII_SCANNER", "disabled")
         monkeypatch.setenv("PYFLY_KOINON_CONTENT_SOURCES_MASTER_KEY", "supervisor-only-test-sentinel")

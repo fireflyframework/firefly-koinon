@@ -1436,6 +1436,10 @@
   "FolderPolicyOperationOutputSchema": [
     "koinon.source-policy-operation.v2"
   ],
+  "FolderReviewPageMissingProcessingRoles": [
+    "documents.embedding",
+    "structured.embedding"
+  ],
   "FolderUpgradeItemState": [
     "pending",
     "checking",

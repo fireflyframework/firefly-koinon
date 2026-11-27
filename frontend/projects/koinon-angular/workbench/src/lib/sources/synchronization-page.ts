@@ -119,6 +119,8 @@ export class KoinonSynchronizationPage {
   private readonly document = inject(DOCUMENT);
   private readonly visible = signal(this.document.visibilityState === 'visible');
   @Output() libraryRequested = new EventEmitter<void>();
+  @Input() canOpenModelAssignments = false;
+  @Output() modelAssignmentsRequested = new EventEmitter<void>();
   @Input() returnDraft: SynchronizationDraft | null = null;
   @Output() accountsRequested = new EventEmitter<void>();
   @Output() setupAccountsRequested = new EventEmitter<SynchronizationDraft>();
@@ -126,6 +128,20 @@ export class KoinonSynchronizationPage {
   private restoredDraft: SynchronizationDraft | null = null;
   private readonly pendingSelection = signal<SynchronizationDraft['selection']>(null);
   readonly sourceRecheck = signal(false);
+  readonly missingModelMessage = computed(() => {
+    const review = this.state.review();
+    if (review?.processing_unavailable_reason !== 'not_configured') return '';
+    const roles = review.missing_processing_roles;
+    const documents = roles?.includes('documents.embedding');
+    const tables = roles?.includes('structured.embedding');
+    if (documents && tables)
+      return 'This workspace needs embedding models for documents and tables before synchronization can start.';
+    if (documents)
+      return 'This workspace needs an embedding model for documents before synchronization can start.';
+    if (tables)
+      return 'This workspace needs an embedding model for tables before synchronization can start.';
+    return '';
+  });
   readonly summaryOpen =
     inject(DOCUMENT).defaultView?.matchMedia?.('(min-width: 761px)').matches ?? true;
   readonly screen = signal<Screen>('list');

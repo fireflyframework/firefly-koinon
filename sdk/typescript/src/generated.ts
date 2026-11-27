@@ -1238,6 +1238,7 @@ export interface FolderReviewPage {
  "destination": SourceDestinationPresentation;
  "processing"?: Array<SourceProcessingPresentation> | null;
  "processing_unavailable_reason"?: "not_configured" | "unavailable" | null;
+ "missing_processing_roles"?: Array<"documents.embedding" | "structured.embedding">;
  "source_root"?: SourceReviewRootPresentation | null;
 }
 export interface FolderRunItem {

@@ -107,7 +107,9 @@ export interface PreviewItem {
   collision: 'none' | 'source_name' | 'destination_name' | 'local_edit';
 }
 export interface ReviewPage
-  extends CursorPage<PreviewItem>, Pick<FolderReviewPage, 'processing_unavailable_reason'> {
+  extends
+    CursorPage<PreviewItem>,
+    Pick<FolderReviewPage, 'processing_unavailable_reason' | 'missing_processing_roles'> {
   source_root?: SourceReviewRootPresentation | null;
   review_id: string;
   normalized_policy: MappingPolicy;

@@ -45,6 +45,65 @@ from koinon.knowledge.entities import DomainBinding
 from koinon.tokens.entities import PersonalToken
 
 
+def ingestion_embedding_role(mode: str) -> str:
+    return "documents.embedding" if mode == "document" else "structured.embedding"
+
+
+async def resolve_ingestion_connection(
+    session, tenant: str, workspace: str, mode: str, *, lock: bool
+) -> dict:
+    """Resolve the workspace override or tenant default used for bulk ingestion."""
+    role = ingestion_embedding_role(mode)
+    domain = role.partition(".")[0]
+    selected = None
+    for scope in (workspace, None):
+        assignment = select(KnowledgeConnection).where(
+            KnowledgeConnection.tenant_id == tenant,
+            KnowledgeConnection.workspace_id == scope,
+            KnowledgeConnection.domain == domain,
+            KnowledgeConnection.role == role,
+        )
+        if lock:
+            assignment = assignment.with_for_update(read=True)
+        selected = await session.scalar(assignment.execution_options(populate_existing=True))
+        if selected is not None:
+            break
+    provider = None
+    if selected is not None:
+        provider_query = select(
+            Provider.id, Provider.enabled, Provider.validated_revision, Provider.revision, Provider.model_ids
+        ).where(Provider.id == selected.provider_id, Provider.tenant_id == tenant)
+        if lock:
+            provider_query = provider_query.with_for_update(read=True)
+        provider = (await session.execute(provider_query)).one_or_none()
+    if (
+        selected is None
+        or not selected.enabled
+        or selected.mode != "provider"
+        or provider is None
+        or not provider.enabled
+        or provider.validated_revision != provider.revision
+        or selected.model_id not in provider.model_ids
+        or not selected.dimensions
+        or not selected.embedding_fingerprint
+    ):
+        raise ServiceUnavailableException(
+            "A current validated ingestion embedding connection is required",
+            code="BULK_CONNECTION_REQUIRED",
+        )
+    return {
+        "connection_id": selected.id,
+        "revision": selected.revision,
+        "provider_id": provider.id,
+        "provider_revision": provider.revision,
+        "model_id": selected.model_id,
+        "model_options": selected.model_options,
+        "dimensions": selected.dimensions,
+        "storage_dimensions": selected.storage_dimensions,
+        "embedding_fingerprint": selected.embedding_fingerprint,
+    }
+
+
 def _next_worker_tenant(kind, clock, lower, upper, capped):
     # Seek on the job index first. An organization with no open jobs costs no
     # per-tenant probes, even when it sorts between two busy organizations.
@@ -740,60 +799,7 @@ class BulkRepository(Repository[BulkBatch, str]):
         await self._require_session().flush()
 
     async def connection(self, tenant: str, workspace: str, mode: str) -> dict:
-        session = self._require_session()
-        domain = "documents" if mode == "document" else "structured"
-        role = "documents.embedding" if mode == "document" else "structured.embedding"
-        selected = None
-        for scope in [workspace, None]:
-            selected = await session.scalar(
-                select(KnowledgeConnection)
-                .where(
-                    KnowledgeConnection.tenant_id == tenant,
-                    KnowledgeConnection.workspace_id == scope,
-                    KnowledgeConnection.domain == domain,
-                    KnowledgeConnection.role == role,
-                )
-                .with_for_update(read=True)
-                .execution_options(populate_existing=True)
-            )
-            if selected is not None:
-                break
-        provider = (
-            await session.scalar(
-                select(Provider)
-                .where(Provider.id == selected.provider_id, Provider.tenant_id == tenant)
-                .with_for_update(read=True)
-                .execution_options(populate_existing=True)
-            )
-            if selected
-            else None
-        )
-        if (
-            selected is None
-            or not selected.enabled
-            or selected.mode != "provider"
-            or provider is None
-            or not provider.enabled
-            or provider.validated_revision != provider.revision
-            or selected.model_id not in provider.model_ids
-            or not selected.dimensions
-            or not selected.embedding_fingerprint
-        ):
-            raise ServiceUnavailableException(
-                "A current validated ingestion embedding connection is required",
-                code="BULK_CONNECTION_REQUIRED",
-            )
-        return {
-            "connection_id": selected.id,
-            "revision": selected.revision,
-            "provider_id": provider.id,
-            "provider_revision": provider.revision,
-            "model_id": selected.model_id,
-            "model_options": selected.model_options,
-            "dimensions": selected.dimensions,
-            "storage_dimensions": selected.storage_dimensions,
-            "embedding_fingerprint": selected.embedding_fingerprint,
-        }
+        return await resolve_ingestion_connection(self._require_session(), tenant, workspace, mode, lock=True)
 
     async def workspace_matches(self, tenant: str, workspace: str, domain: str, native_id: str) -> bool:
         binding = await self._require_session().scalar(

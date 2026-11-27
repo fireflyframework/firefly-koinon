@@ -330,13 +330,14 @@ for name, definition in defs.items():
             + ",".join("null" if wire == "source_reference" else key for wire, key, _, _, _ in fields)
             + ");}\n"
         )
-    if name == "RlmToolReceipt":
-        previous = [field for field in fields if field[0] != "knowledge_item_ids"]
+    if name in {"RlmToolReceipt", "FolderReviewPage"}:
+        added = "knowledge_item_ids" if name == "RlmToolReceipt" else "missing_processing_roles"
+        previous = [field for field in fields if field[0] != added]
         body += (
-            "    public RlmToolReceipt("
+            "    public " + name + "("
             + ", ".join(kind + " " + key for _, key, kind, _, _ in previous)
             + "){this("
-            + ",".join("List.of()" if wire == "knowledge_item_ids" else key for wire, key, _, _, _ in fields)
+            + ",".join("List.of()" if wire == added else key for wire, key, _, _, _ in fields)
             + ");}\n"
         )
     if name == "AttachmentObservation":
@@ -356,7 +357,9 @@ for name, definition in defs.items():
     for wire, key, kind, raw, wrapped in fields:
         if wrapped:
             continue
-        if name == "RlmToolReceipt" and wire in {"source_ids", "knowledge_item_ids"}:
+        if (name == "RlmToolReceipt" and wire in {"source_ids", "knowledge_item_ids"}) or (
+            name == "FolderReviewPage" and wire == "missing_processing_roles"
+        ):
             copies.append(key + "=" + key + "==null?List.of():List.copyOf(" + key + ");")
             continue
         if kind == "JsonNode":

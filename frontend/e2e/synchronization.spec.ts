@@ -2,7 +2,7 @@
 import { expect, test, type Page, type Response } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { mockService } from './fixtures';
+import { context, mockService } from './fixtures';
 
 const capabilities = {
   accounts_available: true,
@@ -125,7 +125,11 @@ const reviewedFolderPolicy = {
   },
 };
 async function service(page: Page, locale = 'en-US', existingFolder = false) {
-  const selectedProcessing = { available: true };
+  const selectedProcessing: {
+    available: boolean;
+    reason: 'not_configured' | 'unavailable';
+    missingRoles?: string[];
+  } = { available: true, reason: 'unavailable' };
   await mockService(page);
   await page.route('**/bff/api/v1/branding/defaults', (route) => route.fulfill({ json: {} }));
   await page.route('**/bff/api/v1/tenants/*/branding', (route) =>
@@ -372,7 +376,10 @@ async function service(page: Page, locale = 'en-US', existingFolder = false) {
           known_bytes: null,
           unknown_size_count: null,
           can_apply: selectedProcessing.available,
-          processing_unavailable_reason: selectedProcessing.available ? null : 'unavailable',
+          processing_unavailable_reason: selectedProcessing.available
+            ? null
+            : selectedProcessing.reason,
+          missing_processing_roles: selectedProcessing.missingRoles,
           destination,
         },
       });
@@ -1075,6 +1082,116 @@ for (const width of [390, 1440]) {
       expect(errors).toEqual([]);
     });
   }
+}
+
+for (const scenario of [
+  {
+    roles: ['documents.embedding'],
+    es: false,
+    admin: true,
+    text: 'This workspace needs an embedding model for documents before synchronization can start.',
+  },
+  {
+    roles: ['structured.embedding'],
+    es: true,
+    admin: false,
+    text: 'Este espacio de trabajo necesita un modelo de embeddings para tablas antes de iniciar la sincronización.',
+  },
+  {
+    roles: ['structured.embedding', 'documents.embedding'],
+    es: true,
+    admin: true,
+    text: 'Este espacio de trabajo necesita modelos de embeddings para documentos y tablas antes de iniciar la sincronización.',
+  },
+  {
+    roles: undefined,
+    es: false,
+    admin: true,
+    text: 'Folder synchronization is not available. Contact your administrator.',
+  },
+]) {
+  test(`folder review explains workspace setup for ${scenario.roles?.join(' and ') ?? 'legacy responses'}`, async ({
+    page,
+  }) => {
+    const { es, admin, roles } = scenario;
+    const { selectedProcessing } = await service(page, es ? 'es-ES' : 'en-US');
+    selectedProcessing.available = false;
+    selectedProcessing.reason = 'not_configured';
+    selectedProcessing.missingRoles = roles;
+    if (!admin) {
+      await page.route('**/bff/api/v1/context', (route) =>
+        route.fulfill({
+          json: {
+            ...context,
+            tenants: context.tenants.map((tenant) => ({
+              ...tenant,
+              permissions: tenant.permissions.filter(
+                (permission) => permission !== 'providers:write',
+              ),
+            })),
+          },
+        }),
+      );
+    }
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text());
+    });
+    await prepareSourceReview(page, es);
+    await expect(page.getByRole('status').filter({ hasText: scenario.text })).toBeVisible();
+    const approve = page.getByRole('button', {
+      name: es ? 'Aprobar e iniciar sincronización' : 'Approve and start sync',
+      exact: true,
+    });
+    await expect(approve).toBeDisabled();
+    const modelSettings = page.getByRole('button', {
+      name: es ? 'Abrir asignación de modelos' : 'Open model assignments',
+    });
+    if (admin && roles) {
+      await page.route('**/knowledge-roles', (route) =>
+        route.fulfill({ json: { roles: [], providers: [], model_options_schema: {} } }),
+      );
+      await page.route('**/knowledge-connections', (route) =>
+        route.fulfill({ json: { items: [] } }),
+      );
+      await modelSettings.focus();
+      await page.keyboard.press('Enter');
+      await expect(
+        page
+          .getByRole('heading', {
+            name: es ? 'Asignación de modelos' : 'Model assignments',
+            exact: true,
+          })
+          .last(),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('combobox', { name: es ? 'Ámbito de la asignación' : 'Assignment scope' }),
+      ).toBeEnabled();
+    } else {
+      await expect(modelSettings).toHaveCount(0);
+      if (roles)
+        await expect(
+          page.getByText(
+            'Pide a un administrador que configure las asignaciones de modelos para el espacio de trabajo de destino.',
+          ),
+        ).toBeVisible();
+      const retry = page.getByRole('button', {
+        name: es ? 'Reintentar' : 'Try again',
+        exact: true,
+      });
+      if (!roles) {
+        selectedProcessing.missingRoles = ['documents.embedding'];
+        await retry.click();
+        await expect(modelSettings).toBeVisible();
+        await expect(approve).toBeDisabled();
+      }
+      selectedProcessing.available = true;
+      await retry.click();
+      await expect(approve).toBeEnabled();
+    }
+    expect(errors).toEqual([]);
+  });
 }
 
 test('synchronization code remains lazy and account errors retain no protected rows', async ({

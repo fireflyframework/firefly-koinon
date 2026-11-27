@@ -11,13 +11,15 @@ from koinon_storage.retention import OriginalIdentity, RetainedVersion
 from pyfly.container import repository
 from pyfly.core import Config
 from pyfly.data.transaction import current_unit_of_work
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError
 
+from koinon.catalog.entities import Tenant
 from koinon.integrations.content_sources.folder_execution_readiness import (
     FolderExecutionRequirements,
     FolderExecutionStatus,
 )
+from koinon.integrations.content_sources.folder_processing_prerequisites import workspace_processing_status
 from koinon.integrations.content_sources.read_repository import SourceReadRepository
 from koinon.security.authority import primary_authority
 
@@ -225,8 +227,9 @@ class SqlFolderExecutionReadiness:
     async def inspect(self, requirements: FolderExecutionRequirements) -> FolderExecutionStatus:
         try:
             async with primary_authority():
-                _, status = await latest_status(self.records._require_session(), requirements, self.login)
-                return status
+                session = self.records._require_session()
+                _, status = await latest_status(session, requirements, self.login)
+                return await workspace_processing_status(session, requirements, status, lock=False)
         except DBAPIError:
             return unavailable("installation_unavailable")
 
@@ -246,12 +249,18 @@ class SqlFolderExecutionReadiness:
             session = self.records._require_session()
             if unit.resource is not session:
                 return unavailable("installation_unavailable")
+            if requirements.workspace_id is not None:
+                # Assignment writers lock the tenant before touching the workspace.
+                # Match that order before the native readiness query locks the catalog row.
+                await session.scalar(
+                    select(Tenant.id).where(Tenant.id == requirements.tenant_id).with_for_update(read=True)
+                )
             instance, status = await latest_status(session, requirements, self.login, observation_id)
             if instance is None:
                 return status
             if not await hold_worker_lock(session, instance):
                 return unavailable("worker_unavailable")
             _, current = await latest_status(session, requirements, self.login, status.observation_id)
-            return current
+            return await workspace_processing_status(session, requirements, current, lock=True)
         except DBAPIError:
             return unavailable("installation_unavailable")

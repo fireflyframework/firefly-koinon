@@ -1,5 +1,16 @@
 // Copyright 2026 Firefly Software Foundation SPDX-License-Identifier: Apache-2.0
 export const SOURCE_SPANISH: Readonly<Record<string, string>> = {
+  'This workspace needs an embedding model for documents before synchronization can start.':
+    'Este espacio de trabajo necesita un modelo de embeddings para documentos antes de iniciar la sincronización.',
+  'This workspace needs an embedding model for tables before synchronization can start.':
+    'Este espacio de trabajo necesita un modelo de embeddings para tablas antes de iniciar la sincronización.',
+  'This workspace needs embedding models for documents and tables before synchronization can start.':
+    'Este espacio de trabajo necesita modelos de embeddings para documentos y tablas antes de iniciar la sincronización.',
+  'In Model assignments, choose the destination workspace and assign the missing models.':
+    'En Asignación de modelos, elige el espacio de trabajo de destino y asigna los modelos que faltan.',
+  'Ask an administrator to set up model assignments for the destination workspace.':
+    'Pide a un administrador que configure las asignaciones de modelos para el espacio de trabajo de destino.',
+  'Open model assignments': 'Abrir asignación de modelos',
   'Verify existing imports': 'Verificar importaciones anteriores',
   'Existing imports': 'Importaciones anteriores',
   'The synchronization stays paused while Koinon checks files it previously imported.':

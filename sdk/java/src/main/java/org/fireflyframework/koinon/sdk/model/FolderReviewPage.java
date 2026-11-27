@@ -28,11 +28,14 @@ public record FolderReviewPage(
     @JsonProperty("destination") SourceDestinationPresentation destination,
     @JsonProperty("processing") List<SourceProcessingPresentation> processing,
     @JsonProperty("processing_unavailable_reason") SourceCapabilitiesOutputProcessingUnavailableReason processingUnavailableReason,
+    @JsonProperty("missing_processing_roles") List<FolderReviewPageMissingProcessingRoles> missingProcessingRoles,
     @JsonProperty("source_root") SourceReviewRootPresentation sourceRoot
 ) {
+    public FolderReviewPage(String reviewId, VersionedMappingPolicy normalizedPolicy, Instant nextOccurrenceAt, String validationId, SourceReviewPageRootKind rootKind, Long policyRevision, String reviewDigest, Instant expiresAt, List<FolderPreviewItem> items, String nextCursor, Boolean enumerationComplete, Long total, Long observedCount, Long knownBytes, Long unknownSizeCount, Boolean canApply, SourceDestinationPresentation destination, List<SourceProcessingPresentation> processing, SourceCapabilitiesOutputProcessingUnavailableReason processingUnavailableReason, SourceReviewRootPresentation sourceRoot){this(reviewId,normalizedPolicy,nextOccurrenceAt,validationId,rootKind,policyRevision,reviewDigest,expiresAt,items,nextCursor,enumerationComplete,total,observedCount,knownBytes,unknownSizeCount,canApply,destination,processing,processingUnavailableReason,List.of(),sourceRoot);}
     public FolderReviewPage {
         items=items==null?null:List.copyOf(items);
         processing=processing==null?null:List.copyOf(processing);
+        missingProcessingRoles=missingProcessingRoles==null?List.of():List.copyOf(missingProcessingRoles);
     }
 
 }

@@ -32,7 +32,7 @@
  @if(!sharedConversationComponent()){<ffk-button variant="quiet" (click)="dismissSharedConversation()">{{'Close shared conversation'|ffkText}}</ffk-button>}
  }
  @else if(destination()==='synchronization'){
- @defer (when destination()==='synchronization') {<ffk-synchronization-page [returnDraft]="synchronizationDraft()" (returnDraftConsumed)="synchronizationDraft.set(null)" (libraryRequested)="navigate('library')" (setupAccountsRequested)="openSynchronizationAccounts($event)"/>} @loading {<ffk-skeleton width="100%" height="180px" label="Loading…"/>} @error {<p role="alert">{{'This panel could not be opened. Refresh this page and try again.'|ffkText}}</p>}
+ @defer (when destination()==='synchronization') {<ffk-synchronization-page [returnDraft]="synchronizationDraft()" (returnDraftConsumed)="synchronizationDraft.set(null)" (libraryRequested)="navigate('library')" (setupAccountsRequested)="openSynchronizationAccounts($event)" [canOpenModelAssignments]="hasSettingsLoader && canConfigure() && f.tenantPermissions().has('providers:write')" (modelAssignmentsRequested)="settingsInitialSection.set('models'); navigate('settings')"/>} @loading {<ffk-skeleton width="100%" height="180px" label="Loading…"/>} @error {<p role="alert">{{'This panel could not be opened. Refresh this page and try again.'|ffkText}}</p>}
  }
  @else if(destination()==='library'){
  <div class="library-layout" [class.has-inspector]="!!f.selected()" (dragover)="$event.preventDefault()" (drop)="dropFiles($event)"><div class="library-main">

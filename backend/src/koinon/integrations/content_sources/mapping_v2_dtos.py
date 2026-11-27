@@ -317,6 +317,9 @@ class FolderReviewPage(Output):
     destination: SourceDestinationPresentation
     processing: list[SourceProcessingPresentation] | None = None
     processing_unavailable_reason: Literal["not_configured", "unavailable"] | None = None
+    missing_processing_roles: list[Literal["documents.embedding", "structured.embedding"]] = Field(
+        default_factory=list, max_length=2
+    )
     source_root: SourceReviewRootPresentation | None = None
 
 

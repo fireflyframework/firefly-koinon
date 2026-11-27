@@ -209,3 +209,27 @@ async def test_paused_folder_verification_uses_scoped_routes_and_separate_receip
         ("POST", path + b"/review", body),
         ("POST", path + b"/apply", applied.model_dump(mode="json", by_alias=True, exclude_unset=True)),
     ]
+
+
+def test_folder_review_decodes_missing_embedding_roles_and_older_responses():
+    from pathlib import Path
+
+    from pydantic import ValidationError
+
+    from koinon_sdk.folder_sources import FolderReviewPage
+
+    path = Path(__file__).resolve().parents[2] / "contract" / "fixtures.json"
+    fixtures = json.loads(path.read_text())["fixtures"]
+    # The v2 read endpoint can also return existing single-mode folder reviews.
+    wire = {
+        **fixtures["FolderReviewPage"],
+        "normalized_policy": fixtures["MappingReviewInput"],
+        "validation_id": None,
+        "items": [],
+    }
+    older = {key: value for key, value in wire.items() if key != "missing_processing_roles"}
+    assert FolderReviewPage.model_validate(older).missing_processing_roles == []
+    missing = FolderReviewPage.model_validate({**older, "missing_processing_roles": ["structured.embedding"]})
+    assert missing.missing_processing_roles == ["structured.embedding"]
+    with pytest.raises(ValidationError):
+        FolderReviewPage.model_validate({**older, "missing_processing_roles": ["unknown.role"]})

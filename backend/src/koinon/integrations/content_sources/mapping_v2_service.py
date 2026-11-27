@@ -68,7 +68,13 @@ class FolderPolicies(SourcePolicies):
             )
             if not status.available:
                 return page.model_copy(
-                    update={"can_apply": False, "processing_unavailable_reason": "unavailable"}
+                    update={
+                        "can_apply": False,
+                        "processing_unavailable_reason": "not_configured"
+                        if status.missing_roles
+                        else "unavailable",
+                        "missing_processing_roles": list(status.missing_roles),
+                    }
                 )
         return page
 

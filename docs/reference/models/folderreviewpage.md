@@ -34,6 +34,7 @@ Required means the key must be present. Nullable means its value may be `null`; 
 | `destination` | [`SourceDestinationPresentation`](sourcedestinationpresentation.md) | Yes | Not specified |
 | `processing` | Array of [`SourceProcessingPresentation`](sourceprocessingpresentation.md) or `null` | No | `null` |
 | `processing_unavailable_reason` | `string` or `null` | No | `null` |
+| `missing_processing_roles` | Array of `string` | No | Not specified |
 | `source_root` | [`SourceReviewRootPresentation`](sourcereviewrootpresentation.md) or `null` | No | `null` |
 
 ## Model constraints
@@ -70,6 +71,11 @@ Required means the key must be present. Nullable means its value may be `null`; 
 ### processing_unavailable_reason
 
 - anyOf branch 1 (`string`): Allowed values: `"not_configured"`, `"unavailable"`
+
+### missing_processing_roles
+
+- Maximum items: `2`
+- Each item: Allowed values: `"documents.embedding"`, `"structured.embedding"`
 
 ## Exact JSON Schema
 
@@ -247,6 +253,18 @@ This is a schema definition, not an example request. It preserves all declared k
       ],
       "default": null,
       "title": "Processing Unavailable Reason"
+    },
+    "missing_processing_roles": {
+      "items": {
+        "enum": [
+          "documents.embedding",
+          "structured.embedding"
+        ],
+        "type": "string"
+      },
+      "maxItems": 2,
+      "title": "Missing Processing Roles",
+      "type": "array"
     },
     "source_root": {
       "anyOf": [

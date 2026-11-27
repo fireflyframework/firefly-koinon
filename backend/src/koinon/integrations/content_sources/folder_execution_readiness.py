@@ -20,6 +20,7 @@ class FolderExecutionStatus:
     available: bool
     reason: str | None
     observation_id: str | None
+    missing_roles: tuple[str, ...] = ()
 
 
 class FolderExecutionReadiness(Protocol):
@@ -39,5 +40,15 @@ def folder_execution_unavailable():
 
 
 def require_folder_execution(status: FolderExecutionStatus) -> None:
-    if not status.available:
-        raise folder_execution_unavailable()
+    if status.available:
+        return
+    if status.missing_roles:
+        from pyfly.kernel import ServiceUnavailableException
+
+        roles = ", ".join(status.missing_roles)
+        raise ServiceUnavailableException(
+            f"Configure a validated ingestion model for {roles} in the destination workspace "
+            "or its inherited tenant assignments.",
+            code="SOURCE_PROCESSING_UNAVAILABLE",
+        )
+    raise folder_execution_unavailable()

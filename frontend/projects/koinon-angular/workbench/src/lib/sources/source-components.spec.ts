@@ -87,6 +87,68 @@ async function mount<T>(
 }
 describe('source interface behavior', () => {
   beforeEach(() => sessionStorage.clear());
+  it('replaces model setup guidance with outage guidance when a review is rechecked', async () => {
+    const policy = {
+      schema_version: 1 as const,
+      mode: 'document' as const,
+      formats: ['.pdf'],
+      connection_id: 'account',
+      drive_id: 'drive',
+      root_id: 'root',
+      recursive: true,
+      hierarchy: 'preserve' as const,
+      excluded_ids: [],
+      removal_policy: 'pause_for_review' as const,
+      schedule: { kind: 'manual' as const },
+      destination: { workspace_id: 'workspace', project_id: 'project', parent_id: 'folder' },
+    };
+    let reason = 'not_configured';
+    const { fixture, root } = await mount(KoinonSynchronizationPage, async (_method, path) => {
+      if (path.endsWith('/capabilities'))
+        return { ...capabilities, synchronization_available: true };
+      if (path.endsWith('/mapping-reviews'))
+        return {
+          mapping_id: 'mapping',
+          policy_id: 'review',
+          result_policy_revision: 1,
+          review_digest: 'digest',
+          review_expires_at: '2099-01-01T00:00:00Z',
+        };
+      if (path.endsWith('/mapping-reviews/review/items'))
+        return {
+          review_id: 'review',
+          policy_revision: 1,
+          review_digest: 'digest',
+          expires_at: '2099-01-01T00:00:00Z',
+          normalized_policy: policy,
+          enumeration_complete: true,
+          can_apply: false,
+          items: [],
+          next_cursor: null,
+          destination: { segments: [] },
+          processing_unavailable_reason: reason,
+          missing_processing_roles: ['documents.embedding'],
+        };
+      return { items: [], next_cursor: null };
+    });
+    await fixture.componentInstance.state.prepare(policy);
+    fixture.componentInstance.show('review');
+    fixture.detectChanges();
+    expect(root.textContent).toContain('This workspace needs an embedding model for documents');
+    expect(root.textContent).toContain('Ask an administrator to set up model assignments');
+    expect(
+      [...root.querySelectorAll('button')].map((button) => button.textContent.trim()),
+    ).not.toContain('Open model assignments');
+    reason = 'unavailable';
+    const retry = [...root.querySelectorAll('button')].find(
+      (button) => button.textContent.trim() === 'Try again',
+    )!;
+    retry.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(root.textContent).toContain('Processing for this folder is temporarily unavailable.');
+    expect(root.textContent).not.toContain('embedding model');
+  });
   it('rechecks a paused folder before showing the processing upgrade and preserves an active or single-file mapping', async () => {
     let status = 'paused',
       compatibility = 'legacy_single_mode';
