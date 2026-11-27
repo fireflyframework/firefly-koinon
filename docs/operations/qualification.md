@@ -16,9 +16,13 @@ verification. Approval kept the mapping paused.
 
 The Chroma product suite passed all 11 cases on each local Docker architecture, including
 publishing a PDF and workbook from one folder. ARM64 ran natively and AMD64 under
-emulation. Separate exercises restored a backup, rolled back to the original volume, and
+emulation. A further 21 operational checks per architecture restored a backup, rolled back to the original volume, and
 delivered collection-unavailable and low-disk alerts to a test receiver. Production
 qualification still requires the two native GitHub runner deployments with dedicated volumes.
+
+On November 27, Trivy reported 55 distinct advisories per architecture across the rebuilt Chroma server and its Rust build evidence. The scan of the slim nginx ingress reported zero matches across 30 Alpine packages on each architecture. The previous image pair had 85 distinct advisories with the same scanner database. The rebuild updated the linked Debian C library and removed unused nginx modules.
+
+The server scan includes its embedded Rust lockfile. The separate scan of that lockfile repeats 21 matches across 18 advisories. Compiler records place nine matches in target artifacts, three in build-host artifacts, and nine only in the workspace lockfile. The critical ZIP advisory appears in the build-host and workspace groups. One high-severity match involves a TLS library in a target artifact. The reference server profile does not enable certificate revocation list processing. Native runner qualification and security review of the resulting image digests remain pending.
 
 ## Integration candidate, November 21, 2026
 

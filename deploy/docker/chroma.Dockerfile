@@ -41,8 +41,8 @@ FROM debian@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b
 LABEL org.opencontainers.image.source="https://github.com/chroma-core/chroma" \
       org.opencontainers.image.revision="11f3c7435e71024aa0a2b53710a28d3289d922d1"
 RUN set -eu; \
-    sed -i -e 's|http://deb.debian.org/debian-security|http://snapshot.debian.org/archive/debian-security/20261119T000000Z|g' \
-        -e 's|http://deb.debian.org/debian$|http://snapshot.debian.org/archive/debian/20261119T000000Z|g' \
+    sed -i -e 's|http://deb.debian.org/debian-security|http://snapshot.debian.org/archive/debian-security/20261127T000000Z|g' \
+        -e 's|http://deb.debian.org/debian$|http://snapshot.debian.org/archive/debian/20261127T000000Z|g' \
         -e '/^Signed-By:/a Check-Valid-Until: no' /etc/apt/sources.list.d/debian.sources; \
     apt-get update; DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends; \
     apt-get install -y --no-install-recommends dumb-init libstdc++6; \
