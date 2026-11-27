@@ -6,7 +6,7 @@ from datetime import datetime
 from types import TracebackType
 from typing import Any, Literal, Self, Unpack, cast
 from urllib.parse import quote
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import httpx
 from pydantic import BaseModel, JsonValue, SecretStr, TypeAdapter
@@ -2537,15 +2537,36 @@ class KoinonClient(
             headers["If-Match"] = '"' + expected_updated_at + '"'
         return headers
 
+    def _glossary_write_headers(
+        self,
+        tenant_id: str,
+        workspace_id: str,
+        idempotency_key: str | None,
+        expected_updated_at: str | None = None,
+    ) -> dict[str, str]:
+        key = str(uuid4()) if idempotency_key is None else idempotency_key
+        if idempotency_key is not None and str(UUID(key)) != key:
+            raise ValueError("Supply a canonical UUID Idempotency-Key")
+        return {
+            **self._glossary_headers(tenant_id, workspace_id, expected_updated_at),
+            "Idempotency-Key": key,
+        }
+
     async def create_glossary_term(
-        self, tenant_id: str, workspace_id: str, value: GlossaryTermCreate, *, agent: bool = False
+        self,
+        tenant_id: str,
+        workspace_id: str,
+        value: GlossaryTermCreate,
+        *,
+        agent: bool = False,
+        idempotency_key: str | None = None,
     ) -> GlossaryTermRead:
         return GlossaryTermRead.model_validate(
             await self._request(
                 "POST",
                 self._glossary_path(agent=agent),
                 json=self._input(value),
-                headers=self._glossary_headers(tenant_id, workspace_id),
+                headers=self._glossary_write_headers(tenant_id, workspace_id, idempotency_key),
             )
         )
 
@@ -2558,13 +2579,16 @@ class KoinonClient(
         *,
         expected_updated_at: str,
         agent: bool = False,
+        idempotency_key: str | None = None,
     ) -> GlossaryTermRead:
         return GlossaryTermRead.model_validate(
             await self._request(
                 "PUT",
                 self._glossary_path(term_id, agent=agent),
                 json=self._input(value),
-                headers=self._glossary_headers(tenant_id, workspace_id, expected_updated_at),
+                headers=self._glossary_write_headers(
+                    tenant_id, workspace_id, idempotency_key, expected_updated_at
+                ),
             )
         )
 
@@ -2576,11 +2600,14 @@ class KoinonClient(
         *,
         expected_updated_at: str,
         agent: bool = False,
+        idempotency_key: str | None = None,
     ) -> None:
         await self._request(
             "DELETE",
             self._glossary_path(term_id, agent=agent),
-            headers=self._glossary_headers(tenant_id, workspace_id, expected_updated_at),
+            headers=self._glossary_write_headers(
+                tenant_id, workspace_id, idempotency_key, expected_updated_at
+            ),
         )
 
     async def glossary_terms(

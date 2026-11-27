@@ -126,12 +126,23 @@ export class KoinonClient {
   const glossary=(agent:boolean)=>{
    const path='/structured/'+(agent?'agent/':'')+'glossary';
    const headers=(tenantId:string,workspaceId:string,options:RequestOptions,revision?:string)=>({...options.headers,'X-Tenant-ID':tenantId,'X-Workspace-ID':workspaceId,...(revision!==undefined?{'If-Match':match(revision)}:{})});
+   type WriteOptions = RequestOptions & { idempotencyKey?: string };
+   const writeHeaders = (tenantId: string, workspaceId: string, options: WriteOptions, revision?: string) => {
+    const result = headers(tenantId, workspaceId, options, revision);
+    const provided = new Headers(options.headers).get('Idempotency-Key');
+    if (options.idempotencyKey !== undefined && provided !== null && options.idempotencyKey !== provided)
+     throw new Error('Supply only one Idempotency-Key');
+    const key = options.idempotencyKey ?? provided ?? globalThis.crypto.randomUUID();
+    if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(key))
+     throw new Error('Supply a canonical UUID Idempotency-Key');
+    return provided === null ? {...result, 'Idempotency-Key': key} : result;
+   };
    return {
     list:(tenantId:string,workspaceId:string,options:RequestOptions&{query?:{limit?:number;offset?:number}}={})=>transport.request<GlossaryPage>('GET',path,{...options,headers:headers(tenantId,workspaceId,options)}),
     get:(tenantId:string,workspaceId:string,termId:string,options:RequestOptions={})=>transport.request<GlossaryTermRead>('GET',path+'/'+id(termId),{...options,headers:headers(tenantId,workspaceId,options)}),
-    create:(tenantId:string,workspaceId:string,input:GlossaryTermCreate,options:RequestOptions={})=>transport.request<GlossaryTermRead>('POST',path,{...options,body:input,headers:headers(tenantId,workspaceId,options)}),
-    update:(tenantId:string,workspaceId:string,termId:string,input:GlossaryTermUpdate,expectedUpdatedAt:string,options:RequestOptions={})=>transport.request<GlossaryTermRead>('PUT',path+'/'+id(termId),{...options,body:input,headers:headers(tenantId,workspaceId,options,expectedUpdatedAt)}),
-    remove:(tenantId:string,workspaceId:string,termId:string,expectedUpdatedAt:string,options:RequestOptions={})=>transport.request<void>('DELETE',path+'/'+id(termId),{...options,headers:headers(tenantId,workspaceId,options,expectedUpdatedAt)}),
+    create:(tenantId:string,workspaceId:string,input:GlossaryTermCreate,options:WriteOptions={})=>transport.request<GlossaryTermRead>('POST',path,{...options,body:input,headers:writeHeaders(tenantId,workspaceId,options)}),
+    update:(tenantId:string,workspaceId:string,termId:string,input:GlossaryTermUpdate,expectedUpdatedAt:string,options:WriteOptions={})=>transport.request<GlossaryTermRead>('PUT',path+'/'+id(termId),{...options,body:input,headers:writeHeaders(tenantId,workspaceId,options,expectedUpdatedAt)}),
+    remove:(tenantId:string,workspaceId:string,termId:string,expectedUpdatedAt:string,options:WriteOptions={})=>transport.request<void>('DELETE',path+'/'+id(termId),{...options,headers:writeHeaders(tenantId,workspaceId,options,expectedUpdatedAt)}),
    };
   };
   this.mcp={
