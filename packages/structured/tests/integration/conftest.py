@@ -26,11 +26,14 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
+import psycopg
 import pytest
 import pytest_asyncio
 from docker.errors import DockerException, ImageNotFound
+from psycopg import sql
 from pyfly.data.relational import framework_schema
 from sqlalchemy import create_engine
+from sqlalchemy.engine import make_url
 from testcontainers.core.container import DockerContainer
 from testcontainers.core.image import DockerImage
 from testcontainers.core.wait_strategies import HttpWaitStrategy
@@ -162,16 +165,12 @@ def azurite_container() -> Iterator[AzuriteContainer]:
         yield container
 
 
-def _build_urls(postgres_container: PostgresContainer) -> tuple[str, str, str]:
-    """Return (async_url, admin_url, app_url) from the container's sync URL."""
-    sync_url = postgres_container.get_connection_url()  # postgresql+psycopg2://...
-    async_url = sync_url.replace("+psycopg2", "+asyncpg").replace("+psycopg", "+asyncpg")
-    admin_url = sync_url.replace("+psycopg2", "+psycopg")
-    app_url = async_url.replace(
-        f"//{postgres_container.username}:{postgres_container.password}",
-        "//flyquery_app:flyquery_app",
+def _database_urls(postgres_container: PostgresContainer) -> tuple[str, str]:
+    base = make_url(postgres_container.get_connection_url())
+    return (
+        base.set(drivername="postgresql+asyncpg").render_as_string(hide_password=False),
+        base.set(drivername="postgresql+psycopg").render_as_string(hide_password=False),
     )
-    return async_url, admin_url, app_url
 
 
 @pytest.fixture(scope="session")
@@ -184,7 +183,7 @@ def run_migrations(
     of the order tests are collected. CRUD tests depend on it implicitly via
     the ``autouse`` ``configure_env`` fixture which pulls it in as a dependency.
     """
-    _, admin_url, _ = _build_urls(postgres_container)
+    _, admin_url = _database_urls(postgres_container)
     env = {**os.environ, "FLYQUERY_DATABASE_URL_ADMIN": admin_url}
     subprocess.run(["uv", "run", "alembic", "upgrade", "head"], check=True, env=env)
 
@@ -208,6 +207,25 @@ def run_migrations(
 
 
 @pytest.fixture(scope="session")
+def runtime_url(run_migrations: None, postgres_container: PostgresContainer) -> str:
+    # The migration creates a NOLOGIN group. Use its grants through a separate
+    # login, as a deployed service does, without granting ownership or BYPASSRLS.
+    base = make_url(postgres_container.get_connection_url())
+    login = "structured_test_runtime"
+    password = secrets.token_urlsafe(32)
+    with psycopg.connect(base.set(drivername="postgresql").render_as_string(hide_password=False)) as conn:
+        verifier = conn.pgconn.encrypt_password(password.encode(), login.encode(), b"scram-sha-256").decode()
+        conn.execute(
+            sql.SQL("CREATE ROLE {} LOGIN INHERIT NOSUPERUSER NOBYPASSRLS IN ROLE flyquery_app PASSWORD {}").format(
+                sql.Identifier(login), sql.Literal(verifier)
+            )
+        )
+    return base.set(drivername="postgresql+asyncpg", username=login, password=password).render_as_string(
+        hide_password=False
+    )
+
+
+@pytest.fixture(scope="session")
 def session_env(
     run_migrations: None,
     postgres_container: PostgresContainer,
@@ -215,14 +233,14 @@ def session_env(
     minio_container: MinioContainer,
 ) -> None:
     """Set session-wide env vars so pyfly picks them up at startup."""
-    async_url, admin_url, app_url = _build_urls(postgres_container)
+    async_url, admin_url = _database_urls(postgres_container)
     redis_host = redis_container.get_container_host_ip()
     redis_port = redis_container.get_exposed_port(redis_container.port)
     redis_url = f"redis://{redis_host}:{redis_port}/0"
 
     # Use admin URL so pyfly's EDA / DDL infra startup has DDL rights.
     # Per-test RLS isolation uses the app-role URL (set in configure_env).
-    os.environ["FLYQUERY_DATABASE_URL"] = admin_url.replace("+psycopg", "+asyncpg")
+    os.environ["FLYQUERY_DATABASE_URL"] = async_url
     os.environ["FLYQUERY_DATABASE_URL_ADMIN"] = admin_url
     os.environ["FLYQUERY_REDIS_URL"] = redis_url
     os.environ["FLYQUERY_OBJECT_STORE"] = "local"
@@ -261,9 +279,10 @@ def configure_env(
     redis_container: RedisContainer,
     minio_container: MinioContainer,
     started_app: None,
+    runtime_url: str,
 ) -> None:
-    async_url, admin_url, app_url = _build_urls(postgres_container)
-    monkeypatch.setenv("FLYQUERY_DATABASE_URL", async_url)
+    _, admin_url = _database_urls(postgres_container)
+    monkeypatch.setenv("FLYQUERY_DATABASE_URL", runtime_url)
     monkeypatch.setenv("FLYQUERY_DATABASE_URL_ADMIN", admin_url)
     redis_host = redis_container.get_container_host_ip()
     redis_port = redis_container.get_exposed_port(redis_container.port)
@@ -275,8 +294,3 @@ def configure_env(
     monkeypatch.setenv("AWS_ACCESS_KEY_ID", minio_container.access_key)
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", minio_container.secret_key)
     monkeypatch.setenv("FLYQUERY_RUN_MIGRATIONS", "false")
-    # After migration 0007 provisions flyquery_app (NOSUPERUSER), the runtime
-    # URL must authenticate as that role so RLS policies actually fire.
-    # The admin URL (BYPASSRLS) is kept in FLYQUERY_DATABASE_URL_ADMIN for
-    # migrations and seeding (memory: postgres_test_role_bypasses_rls).
-    monkeypatch.setenv("FLYQUERY_DATABASE_URL", app_url)

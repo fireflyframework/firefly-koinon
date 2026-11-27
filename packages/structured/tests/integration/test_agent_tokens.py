@@ -16,108 +16,64 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+from uuid import uuid4
+
 import pytest
+import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 
-# Shared tenant/workspace for all tests in this module.
-_TENANT = "tenant-tokens"
-_WORKSPACE_SLUG = "tok-ws"
-_HEADERS: dict = {}  # populated by test_mint_token_and_use_on_agent_route
-_WS_ID: str = ""
-_AUDIT_TOKEN: str = ""
-_DATASET_TOKEN: str = ""
+from flyquery import __version__
+
+pytestmark = [pytest.mark.integration, pytest.mark.asyncio]
 
 
-@pytest.mark.integration
-@pytest.mark.asyncio
-async def test_mint_token_and_use_on_agent_route() -> None:
-    global _WS_ID, _AUDIT_TOKEN, _DATASET_TOKEN
-
+@pytest_asyncio.fixture
+async def token_workspace() -> AsyncIterator[tuple[AsyncClient, dict[str, str]]]:
     from flyquery.main import app
 
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
-        # Create a workspace to anchor the allowlist tests.
-        r = await c.post(
-            "/api/v1/workspaces",
-            json={"slug": _WORKSPACE_SLUG, "name": "Token-Test"},
-            headers={"X-Tenant-Id": _TENANT, "X-Workspace-Id": _WORKSPACE_SLUG},
-        )
-        assert r.status_code == 201, r.text
-        _WS_ID = str(r.json()["id"])
+    slug = f"tokens-{uuid4().hex}"
+    headers = {"X-Tenant-Id": "tenant-tokens", "X-Workspace-Id": slug}
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as client:
+        created = await client.post("/api/v1/workspaces", json={"slug": slug, "name": "Token test"}, headers=headers)
+        assert created.status_code == 201, created.text
+        yield client, {**headers, "X-Workspace-Id": created.json()["id"]}
 
-        # Mint a token with audit:read scope (used by test_agent_route test).
-        r = await c.post(
+
+async def test_mint_token_rejects_unknown_scope(token_workspace) -> None:
+    client, headers = token_workspace
+    response = await client.post(
+        "/api/v1/agent-tokens",
+        json={"name": "bad", "scopes": ["flyquery.query:bogus"]},
+        headers=headers,
+    )
+    assert response.status_code in (400, 422), response.text
+    body = response.json()
+    code = body.get("code") or body.get("error", {}).get("code", "")
+    assert code.lower() in ("invalid_scope", "validation_error"), body
+    errors = body.get("error", {}).get("context", {}).get("errors", [])
+    assert any(error.get("type") == "invalid_scope" for error in errors), body
+
+
+async def test_agent_route_requires_valid_token_and_scope(token_workspace) -> None:
+    client, headers = token_workspace
+    public = await client.get("/api/v1/version")
+    assert public.status_code == 200, public.text
+    assert public.json() == {"name": "flyquery", "version": __version__}
+
+    path = "/api/v1/agent/version"
+    missing = await client.get(path, headers=headers)
+    assert missing.status_code == 401, missing.text
+    for scope, expected_status in (("flyquery.datasets:read", 403), ("flyquery.audit:read", 200)):
+        issued = await client.post(
             "/api/v1/agent-tokens",
-            json={
-                "name": "audit-bot",
-                "scopes": ["flyquery.audit:read"],
-                "workspace_allowlist": [_WS_ID],
-            },
-            headers={"X-Tenant-Id": _TENANT, "X-Workspace-Id": _WS_ID},
+            json={"name": "scope-test", "scopes": [scope], "workspace_allowlist": [headers["X-Workspace-Id"]]},
+            headers=headers,
         )
-        assert r.status_code == 201, r.text
-        _AUDIT_TOKEN = r.json()["token"]
-        assert _AUDIT_TOKEN.startswith("agt_")
-
-        # Mint a token with only dataset:read (NOT audit:read).
-        r = await c.post(
-            "/api/v1/agent-tokens",
-            json={
-                "name": "dataset-bot",
-                "scopes": ["flyquery.datasets:read"],
-                "workspace_allowlist": [_WS_ID],
-            },
-            headers={"X-Tenant-Id": _TENANT, "X-Workspace-Id": _WS_ID},
-        )
-        assert r.status_code == 201, r.text
-        _DATASET_TOKEN = r.json()["token"]
-        assert _DATASET_TOKEN.startswith("agt_")
-
-        # Negative: unknown scope rejected at mint time.
-        r = await c.post(
-            "/api/v1/agent-tokens",
-            json={"name": "bad", "scopes": ["flyquery.query:bogus"]},
-            headers={"X-Tenant-Id": _TENANT, "X-Workspace-Id": _WS_ID},
-        )
-        # Pydantic field_validator raises pre-controller -> 422 (RFC 4918,
-        # standard for semantic validation failures). 400 is the legacy
-        # shape from before scope validation moved to the DTO.
-        assert r.status_code in (400, 422), r.text
-        body = r.json()
-        # RFC 7807 nests the envelope under ``error``; accept both shapes.
-        code = body.get("code") or body.get("error", {}).get("code", "").lower() or ""
-        assert code.lower() in ("invalid_scope", "validation_error"), body
-        # Per-field error code lives inside the validation context.
-        errors = body.get("error", {}).get("context", {}).get("errors", [])
-        assert any(e.get("type") == "invalid_scope" for e in errors), body
-
-
-@pytest.mark.integration
-@pytest.mark.asyncio
-async def test_agent_route_requires_valid_token_and_scope() -> None:
-    from flyquery.main import app
-
-    assert _WS_ID, "test_mint_token_and_use_on_agent_route must run first"
-
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
-        tenant_headers = {"X-Tenant-Id": _TENANT, "X-Workspace-Id": _WS_ID}
-
-        # 1) No token → 401
-        r = await c.get("/api/v1/agent/version", headers=tenant_headers)
-        assert r.status_code == 401, r.text
-
-        # 2) Valid token but missing the required scope (datasets:read, not audit:read) → 403
-        r = await c.get(
-            "/api/v1/agent/version",
-            headers={**tenant_headers, "X-Agent-Token": _DATASET_TOKEN},
-        )
-        assert r.status_code == 403, r.text
-
-        # 3) Valid token with flyquery.audit:read → 200
-        r = await c.get(
-            "/api/v1/agent/version",
-            headers={**tenant_headers, "X-Agent-Token": _AUDIT_TOKEN},
-        )
-        assert r.status_code == 200, r.text
-        body = r.json()
-        assert body["name"] == "flyquery"
+        assert issued.status_code == 201, issued.text
+        token = issued.json()["token"]
+        assert token.startswith("agt_")
+        response = await client.get(path, headers={**headers, "X-Agent-Token": token})
+        assert response.status_code == expected_status, response.text
+        if expected_status == 200:
+            assert response.json() == public.json()
