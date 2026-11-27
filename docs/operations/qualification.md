@@ -24,6 +24,11 @@ On November 27, Trivy reported 55 distinct advisories per architecture across th
 
 The server scan includes its embedded Rust lockfile. The separate scan of that lockfile repeats 21 matches across 18 advisories. Compiler records place nine matches in target artifacts, three in build-host artifacts, and nine only in the workspace lockfile. The critical ZIP advisory appears in the build-host and workspace groups. One high-severity match involves a TLS library in a target artifact. The reference server profile does not enable certificate revocation list processing. Native runner qualification and security review of the resulting image digests remain pending.
 
+The desktop MCP bridge and its MCPB 2.1.2 manifest validator now resolve to Zod 4.6.6.
+The version override applies to this packager release. A clean build passed all 48 tests,
+including relocation and manifest validation. Both archive checksums matched, and
+`npm audit` reported zero known vulnerabilities in this lockfile.
+
 ## Integration candidate, November 21, 2026
 
 The installed Codex client retrieved a PDF published by a folder sync and cited the version
@@ -138,7 +143,7 @@ The frozen isolated runtime uses official pyfly 26.10.16. Its four installed pro
 
 Dependency checks reported no known advisories for the frontend production tree, TypeScript SDK production tree, desktop bridge production tree, 248 pinned Python dependencies and four resolved Java SDK runtime dependencies. These results describe the package versions and advisory databases checked; they do not prove the absence of vulnerabilities.
 
-The development-only MCPB tool still requires Zod 3, which is covered by an [upstream resource-exhaustion advisory](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5). Its two audit findings describe that dependency and its parent package. The distributed bridge uses patched Zod 4.6.6 and excludes the development tool. Local validation accepts only the fixed generated regular manifest, rejects symlinks and files larger than 16 KiB, limits V8 old space to 128 MiB, and applies a 15-second timeout and 64 KiB output bound. The old-space setting is not a total process-memory limit. These controls contain validation exposure; they do not remove the upstream advisory.
+At the time of this check, the development-only MCPB tool used Zod 3, which is covered by an [upstream resource-exhaustion advisory](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5). Its two audit findings describe that dependency and its parent package. The distributed bridge uses patched Zod 4.6.6 and excludes the development tool. Local validation accepts only the fixed generated regular manifest, rejects symlinks and files larger than 16 KiB, limits V8 old space to 128 MiB, and applies a 15-second timeout and 64 KiB output bound. The old-space setting is not a total process-memory limit. These controls contain validation exposure; they do not remove the upstream advisory.
 
 Ordinary RAG now binds each versioned retrieval hit to its retained source version, extraction and exact part before model context is assembled. The document-history API and all three typed SDKs can read that exact part independently of the current search projection. Combined source checks passed 3,786 tests with 49 existing optional skips, including the deployment tests; independent reviews covered the immutable bindings and canonical authorization. A separate installed-package qualification, retained-data restoration rehearsal and normal intake-to-chat model check are still pending for this revision. Historical answers without recorded identities remain unrecorded. Curated RLM, hosted identity/client acceptance, complete capability parity and product publication also remain outstanding.
 
