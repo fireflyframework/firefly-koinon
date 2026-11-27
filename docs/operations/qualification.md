@@ -57,8 +57,24 @@ mvn verify org.cyclonedx:cyclonedx-maven-plugin:2.9.1:makeBom \
 osv-scanner scan source -L target/consumer.cdx.json --all-packages
 ```
 
-The repository-wide source scan still reports extraction errors when it resolves the
-two local SDK coordinates through a public registry.
+For a prepublication scan, point OSV at a Maven registry that serves the two SDK
+POMs built from the candidate and the POMs of their dependencies. Run this from
+the repository root with the registry URL in `KOINON_QUALIFICATION_MAVEN_URL`.
+
+```bash
+osv-scanner scan source -r --data-source native \
+  --maven-registry "${KOINON_QUALIFICATION_MAVEN_URL:?Set the candidate registry URL}" \
+  --all-packages --format json .
+```
+
+The November 27 run used a loopback registry and resolved both consumer POMs.
+OSV returned zero known advisories across 2,412 package entries in 26 source
+records. This count includes repeated packages. OSV filtered 17 local or
+unscannable entries and warned about the source distribution of `ghp-import`.
+Its installed wheel requires `python-dateutil`, which the report includes at the
+installed version. Keep the three CycloneDX inventories with this evidence to
+cover Maven profiles, including the reactive Canon consumer. The default
+public-registry scan still reports extraction errors for the unpublished SDKs.
 
 ## Integration candidate, November 21, 2026
 
