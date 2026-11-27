@@ -6,7 +6,7 @@ Method | HTTP request | Description
 ------------- | ------------- | -------------
 [**create**](SemanticMetricsApi.md#create) | **POST** /api/v1/semantic/metrics | Create a new semantic metric in DRAFT status.
 [**get_metric**](SemanticMetricsApi.md#get_metric) | **GET** /api/v1/semantic/metrics/{metric_id} | Fetch a single semantic metric by id.
-[**history**](SemanticMetricsApi.md#history) | **GET** /api/v1/semantic/metrics/{metric_id}/history | Return version history for a metric, oldest first.
+[**history**](SemanticMetricsApi.md#history) | **GET** /api/v1/semantic/metrics/{metric_id}/history | Return metric versions in chronological order.
 [**list_metrics**](SemanticMetricsApi.md#list_metrics) | **GET** /api/v1/semantic/metrics | List semantic metrics for the caller&#39;s workspace (optional status filter).
 [**publish**](SemanticMetricsApi.md#publish) | **POST** /api/v1/semantic/metrics/{metric_id}:publish | Validate, compile, and publish a metric (status → PUBLISHED).
 [**retire**](SemanticMetricsApi.md#retire) | **POST** /api/v1/semantic/metrics/{metric_id}:retire | Retire a metric (status → RETIRED).
@@ -198,13 +198,11 @@ Name | Type | Description  | Notes
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
 # **history**
-> PaginatedSemanticVersionRead history(metric_id, x_tenant_id, x_workspace_id, x_correlation_id=x_correlation_id)
+> PaginatedSemanticVersionRead history(metric_id, x_tenant_id, x_workspace_id, x_correlation_id=x_correlation_id, limit=limit, offset=offset)
 
-Return version history for a metric, oldest first.
+Return metric versions in chronological order.
 
-History is intentionally returned in full -- versions are bounded
-per metric (typically &lt; 50) and chronology is the consumer's
-whole point. ``total = len(items)`` and ``has_more = False``.
+Returns versions in chronological order. Supply limit and offset to request a page.
 
 ### Example
 
@@ -248,10 +246,12 @@ async with flyquery_sdk.ApiClient(configuration) as api_client:
     x_tenant_id = 'acme-corp' # str | Tenant slug. Required on every non-agent endpoint -- bounds the row-level security policy and appears in every audit event. Must match the JWT tenant claim if Authorization is also present.
     x_workspace_id = '00000000-0000-0000-0000-000000000001' # str | Workspace identifier. Accepts either the workspace UUID or its slug -- the slug form lets SDKs avoid carrying UUIDs around. Used to scope every query, ingest, and schema KB operation.
     x_correlation_id = UUID('550e8400-e29b-41d4-a716-446655440000') # UUID | Optional client-supplied correlation id. The service uses this in every log line and downstream call. If absent the service mints a new UUID and echoes it in the response header. (optional)
+    limit = 56 # int |  (optional)
+    offset = 0 # int |  (optional) (default to 0)
 
     try:
-        # Return version history for a metric, oldest first.
-        api_response = await api_instance.history(metric_id, x_tenant_id, x_workspace_id, x_correlation_id=x_correlation_id)
+        # Return metric versions in chronological order.
+        api_response = await api_instance.history(metric_id, x_tenant_id, x_workspace_id, x_correlation_id=x_correlation_id, limit=limit, offset=offset)
         print("The response of SemanticMetricsApi->history:\n")
         pprint(api_response)
     except Exception as e:
@@ -269,6 +269,8 @@ Name | Type | Description  | Notes
  **x_tenant_id** | **str**| Tenant slug. Required on every non-agent endpoint -- bounds the row-level security policy and appears in every audit event. Must match the JWT tenant claim if Authorization is also present. | 
  **x_workspace_id** | **str**| Workspace identifier. Accepts either the workspace UUID or its slug -- the slug form lets SDKs avoid carrying UUIDs around. Used to scope every query, ingest, and schema KB operation. | 
  **x_correlation_id** | **UUID**| Optional client-supplied correlation id. The service uses this in every log line and downstream call. If absent the service mints a new UUID and echoes it in the response header. | [optional] 
+ **limit** | **int**|  | [optional]
+ **offset** | **int**|  | [optional] [default to 0]
 
 ### Return type
 

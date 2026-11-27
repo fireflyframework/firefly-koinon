@@ -267,17 +267,19 @@ public class SemanticDimensionsApi {
     }
 
     /**
-     * Return version history for a dimension, oldest first.
-     * 
+     * Return dimension versions in chronological order.
+     * Returns versions in chronological order. Supply limit and offset to request a page.
      * <p><b>200</b> - Successful response
      * @param dimensionId The dimensionId parameter
      * @param xTenantId Tenant slug. Required on every non-agent endpoint -- bounds the row-level security policy and appears in every audit event. Must match the JWT tenant claim if Authorization is also present.
      * @param xWorkspaceId Workspace identifier. Accepts either the workspace UUID or its slug -- the slug form lets SDKs avoid carrying UUIDs around. Used to scope every query, ingest, and schema KB operation.
      * @param xCorrelationId Optional client-supplied correlation id. The service uses this in every log line and downstream call. If absent the service mints a new UUID and echoes it in the response header.
+     * @param limit The limit parameter
+     * @param offset The offset parameter
      * @return PaginatedSemanticVersionRead
      * @throws WebClientResponseException if an error occurs while attempting to invoke the API
      */
-    private ResponseSpec historyRequestCreation(@jakarta.annotation.Nonnull String dimensionId, @jakarta.annotation.Nonnull String xTenantId, @jakarta.annotation.Nonnull String xWorkspaceId, @jakarta.annotation.Nullable UUID xCorrelationId) throws WebClientResponseException {
+    private ResponseSpec historyRequestCreation(@jakarta.annotation.Nonnull String dimensionId, @jakarta.annotation.Nonnull String xTenantId, @jakarta.annotation.Nonnull String xWorkspaceId, @jakarta.annotation.Nullable UUID xCorrelationId, @jakarta.annotation.Nullable Integer limit, @jakarta.annotation.Nullable Integer offset) throws WebClientResponseException {
         Object postBody = null;
         // verify the required parameter 'dimensionId' is set
         if (dimensionId == null) {
@@ -301,6 +303,9 @@ public class SemanticDimensionsApi {
         final MultiValueMap<String, String> cookieParams = new LinkedMultiValueMap<String, String>();
         final MultiValueMap<String, Object> formParams = new LinkedMultiValueMap<String, Object>();
 
+        queryParams.putAll(apiClient.parameterToMultiValueMap(null, "limit", limit));
+        queryParams.putAll(apiClient.parameterToMultiValueMap(null, "offset", offset));
+
         if (xTenantId != null)
         headerParams.add("X-Tenant-Id", apiClient.parameterToString(xTenantId));
         if (xWorkspaceId != null)
@@ -321,50 +326,56 @@ public class SemanticDimensionsApi {
     }
 
     /**
-     * Return version history for a dimension, oldest first.
-     * 
+     * Return dimension versions in chronological order.
+     * Returns versions in chronological order. Supply limit and offset to request a page.
      * <p><b>200</b> - Successful response
      * @param dimensionId The dimensionId parameter
      * @param xTenantId Tenant slug. Required on every non-agent endpoint -- bounds the row-level security policy and appears in every audit event. Must match the JWT tenant claim if Authorization is also present.
      * @param xWorkspaceId Workspace identifier. Accepts either the workspace UUID or its slug -- the slug form lets SDKs avoid carrying UUIDs around. Used to scope every query, ingest, and schema KB operation.
      * @param xCorrelationId Optional client-supplied correlation id. The service uses this in every log line and downstream call. If absent the service mints a new UUID and echoes it in the response header.
+     * @param limit The limit parameter
+     * @param offset The offset parameter
      * @return PaginatedSemanticVersionRead
      * @throws WebClientResponseException if an error occurs while attempting to invoke the API
      */
-    public Mono<PaginatedSemanticVersionRead> history(@jakarta.annotation.Nonnull String dimensionId, @jakarta.annotation.Nonnull String xTenantId, @jakarta.annotation.Nonnull String xWorkspaceId, @jakarta.annotation.Nullable UUID xCorrelationId) throws WebClientResponseException {
+    public Mono<PaginatedSemanticVersionRead> history(@jakarta.annotation.Nonnull String dimensionId, @jakarta.annotation.Nonnull String xTenantId, @jakarta.annotation.Nonnull String xWorkspaceId, @jakarta.annotation.Nullable UUID xCorrelationId, @jakarta.annotation.Nullable Integer limit, @jakarta.annotation.Nullable Integer offset) throws WebClientResponseException {
         ParameterizedTypeReference<PaginatedSemanticVersionRead> localVarReturnType = new ParameterizedTypeReference<PaginatedSemanticVersionRead>() {};
-        return historyRequestCreation(dimensionId, xTenantId, xWorkspaceId, xCorrelationId).bodyToMono(localVarReturnType);
+        return historyRequestCreation(dimensionId, xTenantId, xWorkspaceId, xCorrelationId, limit, offset).bodyToMono(localVarReturnType);
     }
 
     /**
-     * Return version history for a dimension, oldest first.
-     * 
+     * Return dimension versions in chronological order.
+     * Returns versions in chronological order. Supply limit and offset to request a page.
      * <p><b>200</b> - Successful response
      * @param dimensionId The dimensionId parameter
      * @param xTenantId Tenant slug. Required on every non-agent endpoint -- bounds the row-level security policy and appears in every audit event. Must match the JWT tenant claim if Authorization is also present.
      * @param xWorkspaceId Workspace identifier. Accepts either the workspace UUID or its slug -- the slug form lets SDKs avoid carrying UUIDs around. Used to scope every query, ingest, and schema KB operation.
      * @param xCorrelationId Optional client-supplied correlation id. The service uses this in every log line and downstream call. If absent the service mints a new UUID and echoes it in the response header.
+     * @param limit The limit parameter
+     * @param offset The offset parameter
      * @return ResponseEntity&lt;PaginatedSemanticVersionRead&gt;
      * @throws WebClientResponseException if an error occurs while attempting to invoke the API
      */
-    public Mono<ResponseEntity<PaginatedSemanticVersionRead>> historyWithHttpInfo(@jakarta.annotation.Nonnull String dimensionId, @jakarta.annotation.Nonnull String xTenantId, @jakarta.annotation.Nonnull String xWorkspaceId, @jakarta.annotation.Nullable UUID xCorrelationId) throws WebClientResponseException {
+    public Mono<ResponseEntity<PaginatedSemanticVersionRead>> historyWithHttpInfo(@jakarta.annotation.Nonnull String dimensionId, @jakarta.annotation.Nonnull String xTenantId, @jakarta.annotation.Nonnull String xWorkspaceId, @jakarta.annotation.Nullable UUID xCorrelationId, @jakarta.annotation.Nullable Integer limit, @jakarta.annotation.Nullable Integer offset) throws WebClientResponseException {
         ParameterizedTypeReference<PaginatedSemanticVersionRead> localVarReturnType = new ParameterizedTypeReference<PaginatedSemanticVersionRead>() {};
-        return historyRequestCreation(dimensionId, xTenantId, xWorkspaceId, xCorrelationId).toEntity(localVarReturnType);
+        return historyRequestCreation(dimensionId, xTenantId, xWorkspaceId, xCorrelationId, limit, offset).toEntity(localVarReturnType);
     }
 
     /**
-     * Return version history for a dimension, oldest first.
-     * 
+     * Return dimension versions in chronological order.
+     * Returns versions in chronological order. Supply limit and offset to request a page.
      * <p><b>200</b> - Successful response
      * @param dimensionId The dimensionId parameter
      * @param xTenantId Tenant slug. Required on every non-agent endpoint -- bounds the row-level security policy and appears in every audit event. Must match the JWT tenant claim if Authorization is also present.
      * @param xWorkspaceId Workspace identifier. Accepts either the workspace UUID or its slug -- the slug form lets SDKs avoid carrying UUIDs around. Used to scope every query, ingest, and schema KB operation.
      * @param xCorrelationId Optional client-supplied correlation id. The service uses this in every log line and downstream call. If absent the service mints a new UUID and echoes it in the response header.
+     * @param limit The limit parameter
+     * @param offset The offset parameter
      * @return ResponseSpec
      * @throws WebClientResponseException if an error occurs while attempting to invoke the API
      */
-    public ResponseSpec historyWithResponseSpec(@jakarta.annotation.Nonnull String dimensionId, @jakarta.annotation.Nonnull String xTenantId, @jakarta.annotation.Nonnull String xWorkspaceId, @jakarta.annotation.Nullable UUID xCorrelationId) throws WebClientResponseException {
-        return historyRequestCreation(dimensionId, xTenantId, xWorkspaceId, xCorrelationId);
+    public ResponseSpec historyWithResponseSpec(@jakarta.annotation.Nonnull String dimensionId, @jakarta.annotation.Nonnull String xTenantId, @jakarta.annotation.Nonnull String xWorkspaceId, @jakarta.annotation.Nullable UUID xCorrelationId, @jakarta.annotation.Nullable Integer limit, @jakarta.annotation.Nullable Integer offset) throws WebClientResponseException {
+        return historyRequestCreation(dimensionId, xTenantId, xWorkspaceId, xCorrelationId, limit, offset);
     }
 
     /**
@@ -812,5 +823,20 @@ public class SemanticDimensionsApi {
      */
     public ResponseSpec updateWithResponseSpec(@jakarta.annotation.Nonnull String dimensionId, @jakarta.annotation.Nonnull String xTenantId, @jakarta.annotation.Nonnull String xWorkspaceId, @jakarta.annotation.Nonnull SemanticDimensionUpdate semanticDimensionUpdate, @jakarta.annotation.Nullable UUID xCorrelationId, @jakarta.annotation.Nullable String idempotencyKey) throws WebClientResponseException {
         return updateRequestCreation(dimensionId, xTenantId, xWorkspaceId, semanticDimensionUpdate, xCorrelationId, idempotencyKey);
+    }
+
+    /** Request history without explicit pagination. */
+    public Mono<PaginatedSemanticVersionRead> history(@jakarta.annotation.Nonnull String dimensionId, @jakarta.annotation.Nonnull String xTenantId, @jakarta.annotation.Nonnull String xWorkspaceId, @jakarta.annotation.Nullable UUID xCorrelationId) throws WebClientResponseException {
+        return history(dimensionId, xTenantId, xWorkspaceId, xCorrelationId, null, null);
+    }
+
+    /** Request history without explicit pagination. */
+    public Mono<ResponseEntity<PaginatedSemanticVersionRead>> historyWithHttpInfo(@jakarta.annotation.Nonnull String dimensionId, @jakarta.annotation.Nonnull String xTenantId, @jakarta.annotation.Nonnull String xWorkspaceId, @jakarta.annotation.Nullable UUID xCorrelationId) throws WebClientResponseException {
+        return historyWithHttpInfo(dimensionId, xTenantId, xWorkspaceId, xCorrelationId, null, null);
+    }
+
+    /** Request history without explicit pagination. */
+    public ResponseSpec historyWithResponseSpec(@jakarta.annotation.Nonnull String dimensionId, @jakarta.annotation.Nonnull String xTenantId, @jakarta.annotation.Nonnull String xWorkspaceId, @jakarta.annotation.Nullable UUID xCorrelationId) throws WebClientResponseException {
+        return historyWithResponseSpec(dimensionId, xTenantId, xWorkspaceId, xCorrelationId, null, null);
     }
 }

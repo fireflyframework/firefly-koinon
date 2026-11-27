@@ -37,9 +37,9 @@ import com.fasterxml.jackson.annotation.JsonTypeName;
   SemanticVersionRead.JSON_PROPERTY_DEFINITION_YAML,
   SemanticVersionRead.JSON_PROPERTY_ID,
   SemanticVersionRead.JSON_PROPERTY_KIND,
-  SemanticVersionRead.JSON_PROPERTY_PARENT_ID,
+  SemanticVersionRead.JSON_PROPERTY_METRIC_ID,
   SemanticVersionRead.JSON_PROPERTY_TENANT_ID,
-  SemanticVersionRead.JSON_PROPERTY_VERSION,
+  SemanticVersionRead.JSON_PROPERTY_VERSION_NUMBER,
   SemanticVersionRead.JSON_PROPERTY_WORKSPACE_ID
 })
 @jakarta.annotation.Generated(value = "org.openapitools.codegen.languages.JavaClientCodegen", date = "2026-06-01T11:28:27.907207+02:00[Europe/Madrid]", comments = "Generator version: 7.22.0")
@@ -68,17 +68,17 @@ public class SemanticVersionRead {
   @jakarta.annotation.Nonnull
   private String kind;
 
-  public static final String JSON_PROPERTY_PARENT_ID = "parent_id";
+  public static final String JSON_PROPERTY_METRIC_ID = "metric_id";
   @jakarta.annotation.Nonnull
-  private UUID parentId;
+  private UUID metricId;
 
   public static final String JSON_PROPERTY_TENANT_ID = "tenant_id";
   @jakarta.annotation.Nonnull
   private String tenantId;
 
-  public static final String JSON_PROPERTY_VERSION = "version";
+  public static final String JSON_PROPERTY_VERSION_NUMBER = "version_number";
   @jakarta.annotation.Nonnull
-  private Integer version;
+  private Integer versionNumber;
 
   public static final String JSON_PROPERTY_WORKSPACE_ID = "workspace_id";
   @jakarta.annotation.Nonnull
@@ -237,29 +237,30 @@ public class SemanticVersionRead {
     this.kind = kind;
   }
 
-  public SemanticVersionRead parentId(@jakarta.annotation.Nonnull UUID parentId) {
+  public SemanticVersionRead metricId(@jakarta.annotation.Nonnull UUID metricId) {
     
-    this.parentId = parentId;
+    this.metricId = metricId;
     return this;
   }
 
   /**
-   * Get parentId
-   * @return parentId
+   * Get metricId
+   * @return metricId
    */
   @jakarta.annotation.Nonnull
-  @JsonProperty(value = JSON_PROPERTY_PARENT_ID, required = true)
+  @JsonProperty(value = JSON_PROPERTY_METRIC_ID, required = true)
   @JsonInclude(value = JsonInclude.Include.ALWAYS)
 
-  public UUID getParentId() {
-    return parentId;
+  public UUID getMetricId() {
+    return metricId;
   }
 
 
-  @JsonProperty(value = JSON_PROPERTY_PARENT_ID, required = true)
+  @JsonProperty(value = JSON_PROPERTY_METRIC_ID, required = true)
   @JsonInclude(value = JsonInclude.Include.ALWAYS)
-  public void setParentId(@jakarta.annotation.Nonnull UUID parentId) {
-    this.parentId = parentId;
+  @com.fasterxml.jackson.annotation.JsonAlias("parent_id")
+  public void setMetricId(@jakarta.annotation.Nonnull UUID metricId) {
+    this.metricId = metricId;
   }
 
   public SemanticVersionRead tenantId(@jakarta.annotation.Nonnull String tenantId) {
@@ -287,29 +288,30 @@ public class SemanticVersionRead {
     this.tenantId = tenantId;
   }
 
-  public SemanticVersionRead version(@jakarta.annotation.Nonnull Integer version) {
+  public SemanticVersionRead versionNumber(@jakarta.annotation.Nonnull Integer versionNumber) {
     
-    this.version = version;
+    this.versionNumber = versionNumber;
     return this;
   }
 
   /**
-   * Get version
-   * @return version
+   * Get versionNumber
+   * @return versionNumber
    */
   @jakarta.annotation.Nonnull
-  @JsonProperty(value = JSON_PROPERTY_VERSION, required = true)
+  @JsonProperty(value = JSON_PROPERTY_VERSION_NUMBER, required = true)
   @JsonInclude(value = JsonInclude.Include.ALWAYS)
 
-  public Integer getVersion() {
-    return version;
+  public Integer getVersionNumber() {
+    return versionNumber;
   }
 
 
-  @JsonProperty(value = JSON_PROPERTY_VERSION, required = true)
+  @JsonProperty(value = JSON_PROPERTY_VERSION_NUMBER, required = true)
   @JsonInclude(value = JsonInclude.Include.ALWAYS)
-  public void setVersion(@jakarta.annotation.Nonnull Integer version) {
-    this.version = version;
+  @com.fasterxml.jackson.annotation.JsonAlias("version")
+  public void setVersionNumber(@jakarta.annotation.Nonnull Integer versionNumber) {
+    this.versionNumber = versionNumber;
   }
 
   public SemanticVersionRead workspaceId(@jakarta.annotation.Nonnull UUID workspaceId) {
@@ -353,15 +355,15 @@ public class SemanticVersionRead {
         Objects.equals(this.definitionYaml, semanticVersionRead.definitionYaml) &&
         Objects.equals(this.id, semanticVersionRead.id) &&
         Objects.equals(this.kind, semanticVersionRead.kind) &&
-        Objects.equals(this.parentId, semanticVersionRead.parentId) &&
+        Objects.equals(this.metricId, semanticVersionRead.metricId) &&
         Objects.equals(this.tenantId, semanticVersionRead.tenantId) &&
-        Objects.equals(this.version, semanticVersionRead.version) &&
+        Objects.equals(this.versionNumber, semanticVersionRead.versionNumber) &&
         Objects.equals(this.workspaceId, semanticVersionRead.workspaceId);
   }
 
   @Override
   public int hashCode() {
-    return Objects.hash(compiledSqlTemplate, createdAt, createdBy, definitionYaml, id, kind, parentId, tenantId, version, workspaceId);
+    return Objects.hash(compiledSqlTemplate, createdAt, createdBy, definitionYaml, id, kind, metricId, tenantId, versionNumber, workspaceId);
   }
 
   @Override
@@ -374,9 +376,9 @@ public class SemanticVersionRead {
     sb.append("    definitionYaml: ").append(toIndentedString(definitionYaml)).append("\n");
     sb.append("    id: ").append(toIndentedString(id)).append("\n");
     sb.append("    kind: ").append(toIndentedString(kind)).append("\n");
-    sb.append("    parentId: ").append(toIndentedString(parentId)).append("\n");
+    sb.append("    metricId: ").append(toIndentedString(metricId)).append("\n");
     sb.append("    tenantId: ").append(toIndentedString(tenantId)).append("\n");
-    sb.append("    version: ").append(toIndentedString(version)).append("\n");
+    sb.append("    versionNumber: ").append(toIndentedString(versionNumber)).append("\n");
     sb.append("    workspaceId: ").append(toIndentedString(workspaceId)).append("\n");
     sb.append("}");
     return sb.toString();
@@ -388,6 +390,35 @@ public class SemanticVersionRead {
    */
   private String toIndentedString(Object o) {
     return o == null ? "null" : o.toString().replace("\n", "\n    ");
+  }
+
+
+  public static final String JSON_PROPERTY_PARENT_ID = "parent_id";
+
+  /** Compatibility accessor for the canonical response field. */
+  @com.fasterxml.jackson.annotation.JsonIgnore
+  public UUID getParentId() { return getMetricId(); }
+
+  @com.fasterxml.jackson.annotation.JsonIgnore
+  public void setParentId(UUID value) { setMetricId(value); }
+
+  public SemanticVersionRead parentId(UUID value) {
+    setMetricId(value);
+    return this;
+  }
+
+  public static final String JSON_PROPERTY_VERSION = "version";
+
+  /** Compatibility accessor for the canonical response field. */
+  @com.fasterxml.jackson.annotation.JsonIgnore
+  public Integer getVersion() { return getVersionNumber(); }
+
+  @com.fasterxml.jackson.annotation.JsonIgnore
+  public void setVersion(Integer value) { setVersionNumber(value); }
+
+  public SemanticVersionRead version(Integer value) {
+    setVersionNumber(value);
+    return this;
   }
 
 }

@@ -20,7 +20,7 @@ import re  # noqa: F401
 import json
 
 from datetime import datetime
-from pydantic import BaseModel, ConfigDict, StrictInt, StrictStr
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, StrictInt, StrictStr
 from typing import Any, ClassVar, Dict, List, Optional
 from uuid import UUID
 from typing import Optional, Set
@@ -37,11 +37,15 @@ class SemanticVersionRead(BaseModel):
     definition_yaml: StrictStr
     id: UUID
     kind: StrictStr
-    parent_id: UUID
+    metric_id: UUID = Field(
+        validation_alias=AliasChoices("metric_id", "parent_id")
+    )
     tenant_id: StrictStr
-    version: StrictInt
+    version_number: StrictInt = Field(
+        validation_alias=AliasChoices("version_number", "version")
+    )
     workspace_id: UUID
-    __properties: ClassVar[List[str]] = ["compiled_sql_template", "created_at", "created_by", "definition_yaml", "id", "kind", "parent_id", "tenant_id", "version", "workspace_id"]
+    __properties: ClassVar[List[str]] = ["compiled_sql_template", "created_at", "created_by", "definition_yaml", "id", "kind", "metric_id", "tenant_id", "version_number", "workspace_id"]
 
     model_config = ConfigDict(
         validate_by_name=True,
@@ -50,6 +54,24 @@ class SemanticVersionRead(BaseModel):
         protected_namespaces=(),
     )
 
+
+    @property
+    def parent_id(self) -> UUID:
+        """Compatibility accessor for metric_id."""
+        return self.metric_id
+
+    @parent_id.setter
+    def parent_id(self, value: UUID) -> None:
+        self.metric_id = value
+
+    @property
+    def version(self) -> StrictInt:
+        """Compatibility accessor for version_number."""
+        return self.version_number
+
+    @version.setter
+    def version(self, value: StrictInt) -> None:
+        self.version_number = value
 
     def to_str(self) -> str:
         """Returns the string representation of the model using alias"""
@@ -105,9 +127,9 @@ class SemanticVersionRead(BaseModel):
             "definition_yaml": obj.get("definition_yaml"),
             "id": obj.get("id"),
             "kind": obj.get("kind"),
-            "parent_id": obj.get("parent_id"),
+            "metric_id": obj.get("metric_id", obj.get("parent_id")),
             "tenant_id": obj.get("tenant_id"),
-            "version": obj.get("version"),
+            "version_number": obj.get("version_number", obj.get("version")),
             "workspace_id": obj.get("workspace_id")
         })
         return _obj

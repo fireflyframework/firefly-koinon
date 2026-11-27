@@ -267,17 +267,19 @@ public class SemanticMetricsApi {
     }
 
     /**
-     * Return version history for a metric, oldest first.
-     * History is intentionally returned in full -- versions are bounded per metric (typically &amp;lt; 50) and chronology is the consumer&#39;s whole point. &#x60;&#x60;total &#x3D; len(items)&#x60;&#x60; and &#x60;&#x60;has_more &#x3D; False&#x60;&#x60;.
+     * Return metric versions in chronological order.
+     * Returns versions in chronological order. Supply limit and offset to request a page.
      * <p><b>200</b> - Successful response
      * @param metricId The metricId parameter
      * @param xTenantId Tenant slug. Required on every non-agent endpoint -- bounds the row-level security policy and appears in every audit event. Must match the JWT tenant claim if Authorization is also present.
      * @param xWorkspaceId Workspace identifier. Accepts either the workspace UUID or its slug -- the slug form lets SDKs avoid carrying UUIDs around. Used to scope every query, ingest, and schema KB operation.
      * @param xCorrelationId Optional client-supplied correlation id. The service uses this in every log line and downstream call. If absent the service mints a new UUID and echoes it in the response header.
+     * @param limit The limit parameter
+     * @param offset The offset parameter
      * @return PaginatedSemanticVersionRead
      * @throws WebClientResponseException if an error occurs while attempting to invoke the API
      */
-    private ResponseSpec historyRequestCreation(@jakarta.annotation.Nonnull String metricId, @jakarta.annotation.Nonnull String xTenantId, @jakarta.annotation.Nonnull String xWorkspaceId, @jakarta.annotation.Nullable UUID xCorrelationId) throws WebClientResponseException {
+    private ResponseSpec historyRequestCreation(@jakarta.annotation.Nonnull String metricId, @jakarta.annotation.Nonnull String xTenantId, @jakarta.annotation.Nonnull String xWorkspaceId, @jakarta.annotation.Nullable UUID xCorrelationId, @jakarta.annotation.Nullable Integer limit, @jakarta.annotation.Nullable Integer offset) throws WebClientResponseException {
         Object postBody = null;
         // verify the required parameter 'metricId' is set
         if (metricId == null) {
@@ -301,6 +303,9 @@ public class SemanticMetricsApi {
         final MultiValueMap<String, String> cookieParams = new LinkedMultiValueMap<String, String>();
         final MultiValueMap<String, Object> formParams = new LinkedMultiValueMap<String, Object>();
 
+        queryParams.putAll(apiClient.parameterToMultiValueMap(null, "limit", limit));
+        queryParams.putAll(apiClient.parameterToMultiValueMap(null, "offset", offset));
+
         if (xTenantId != null)
         headerParams.add("X-Tenant-Id", apiClient.parameterToString(xTenantId));
         if (xWorkspaceId != null)
@@ -321,50 +326,56 @@ public class SemanticMetricsApi {
     }
 
     /**
-     * Return version history for a metric, oldest first.
-     * History is intentionally returned in full -- versions are bounded per metric (typically &amp;lt; 50) and chronology is the consumer&#39;s whole point. &#x60;&#x60;total &#x3D; len(items)&#x60;&#x60; and &#x60;&#x60;has_more &#x3D; False&#x60;&#x60;.
+     * Return metric versions in chronological order.
+     * Returns versions in chronological order. Supply limit and offset to request a page.
      * <p><b>200</b> - Successful response
      * @param metricId The metricId parameter
      * @param xTenantId Tenant slug. Required on every non-agent endpoint -- bounds the row-level security policy and appears in every audit event. Must match the JWT tenant claim if Authorization is also present.
      * @param xWorkspaceId Workspace identifier. Accepts either the workspace UUID or its slug -- the slug form lets SDKs avoid carrying UUIDs around. Used to scope every query, ingest, and schema KB operation.
      * @param xCorrelationId Optional client-supplied correlation id. The service uses this in every log line and downstream call. If absent the service mints a new UUID and echoes it in the response header.
+     * @param limit The limit parameter
+     * @param offset The offset parameter
      * @return PaginatedSemanticVersionRead
      * @throws WebClientResponseException if an error occurs while attempting to invoke the API
      */
-    public Mono<PaginatedSemanticVersionRead> history(@jakarta.annotation.Nonnull String metricId, @jakarta.annotation.Nonnull String xTenantId, @jakarta.annotation.Nonnull String xWorkspaceId, @jakarta.annotation.Nullable UUID xCorrelationId) throws WebClientResponseException {
+    public Mono<PaginatedSemanticVersionRead> history(@jakarta.annotation.Nonnull String metricId, @jakarta.annotation.Nonnull String xTenantId, @jakarta.annotation.Nonnull String xWorkspaceId, @jakarta.annotation.Nullable UUID xCorrelationId, @jakarta.annotation.Nullable Integer limit, @jakarta.annotation.Nullable Integer offset) throws WebClientResponseException {
         ParameterizedTypeReference<PaginatedSemanticVersionRead> localVarReturnType = new ParameterizedTypeReference<PaginatedSemanticVersionRead>() {};
-        return historyRequestCreation(metricId, xTenantId, xWorkspaceId, xCorrelationId).bodyToMono(localVarReturnType);
+        return historyRequestCreation(metricId, xTenantId, xWorkspaceId, xCorrelationId, limit, offset).bodyToMono(localVarReturnType);
     }
 
     /**
-     * Return version history for a metric, oldest first.
-     * History is intentionally returned in full -- versions are bounded per metric (typically &amp;lt; 50) and chronology is the consumer&#39;s whole point. &#x60;&#x60;total &#x3D; len(items)&#x60;&#x60; and &#x60;&#x60;has_more &#x3D; False&#x60;&#x60;.
+     * Return metric versions in chronological order.
+     * Returns versions in chronological order. Supply limit and offset to request a page.
      * <p><b>200</b> - Successful response
      * @param metricId The metricId parameter
      * @param xTenantId Tenant slug. Required on every non-agent endpoint -- bounds the row-level security policy and appears in every audit event. Must match the JWT tenant claim if Authorization is also present.
      * @param xWorkspaceId Workspace identifier. Accepts either the workspace UUID or its slug -- the slug form lets SDKs avoid carrying UUIDs around. Used to scope every query, ingest, and schema KB operation.
      * @param xCorrelationId Optional client-supplied correlation id. The service uses this in every log line and downstream call. If absent the service mints a new UUID and echoes it in the response header.
+     * @param limit The limit parameter
+     * @param offset The offset parameter
      * @return ResponseEntity&lt;PaginatedSemanticVersionRead&gt;
      * @throws WebClientResponseException if an error occurs while attempting to invoke the API
      */
-    public Mono<ResponseEntity<PaginatedSemanticVersionRead>> historyWithHttpInfo(@jakarta.annotation.Nonnull String metricId, @jakarta.annotation.Nonnull String xTenantId, @jakarta.annotation.Nonnull String xWorkspaceId, @jakarta.annotation.Nullable UUID xCorrelationId) throws WebClientResponseException {
+    public Mono<ResponseEntity<PaginatedSemanticVersionRead>> historyWithHttpInfo(@jakarta.annotation.Nonnull String metricId, @jakarta.annotation.Nonnull String xTenantId, @jakarta.annotation.Nonnull String xWorkspaceId, @jakarta.annotation.Nullable UUID xCorrelationId, @jakarta.annotation.Nullable Integer limit, @jakarta.annotation.Nullable Integer offset) throws WebClientResponseException {
         ParameterizedTypeReference<PaginatedSemanticVersionRead> localVarReturnType = new ParameterizedTypeReference<PaginatedSemanticVersionRead>() {};
-        return historyRequestCreation(metricId, xTenantId, xWorkspaceId, xCorrelationId).toEntity(localVarReturnType);
+        return historyRequestCreation(metricId, xTenantId, xWorkspaceId, xCorrelationId, limit, offset).toEntity(localVarReturnType);
     }
 
     /**
-     * Return version history for a metric, oldest first.
-     * History is intentionally returned in full -- versions are bounded per metric (typically &amp;lt; 50) and chronology is the consumer&#39;s whole point. &#x60;&#x60;total &#x3D; len(items)&#x60;&#x60; and &#x60;&#x60;has_more &#x3D; False&#x60;&#x60;.
+     * Return metric versions in chronological order.
+     * Returns versions in chronological order. Supply limit and offset to request a page.
      * <p><b>200</b> - Successful response
      * @param metricId The metricId parameter
      * @param xTenantId Tenant slug. Required on every non-agent endpoint -- bounds the row-level security policy and appears in every audit event. Must match the JWT tenant claim if Authorization is also present.
      * @param xWorkspaceId Workspace identifier. Accepts either the workspace UUID or its slug -- the slug form lets SDKs avoid carrying UUIDs around. Used to scope every query, ingest, and schema KB operation.
      * @param xCorrelationId Optional client-supplied correlation id. The service uses this in every log line and downstream call. If absent the service mints a new UUID and echoes it in the response header.
+     * @param limit The limit parameter
+     * @param offset The offset parameter
      * @return ResponseSpec
      * @throws WebClientResponseException if an error occurs while attempting to invoke the API
      */
-    public ResponseSpec historyWithResponseSpec(@jakarta.annotation.Nonnull String metricId, @jakarta.annotation.Nonnull String xTenantId, @jakarta.annotation.Nonnull String xWorkspaceId, @jakarta.annotation.Nullable UUID xCorrelationId) throws WebClientResponseException {
-        return historyRequestCreation(metricId, xTenantId, xWorkspaceId, xCorrelationId);
+    public ResponseSpec historyWithResponseSpec(@jakarta.annotation.Nonnull String metricId, @jakarta.annotation.Nonnull String xTenantId, @jakarta.annotation.Nonnull String xWorkspaceId, @jakarta.annotation.Nullable UUID xCorrelationId, @jakarta.annotation.Nullable Integer limit, @jakarta.annotation.Nullable Integer offset) throws WebClientResponseException {
+        return historyRequestCreation(metricId, xTenantId, xWorkspaceId, xCorrelationId, limit, offset);
     }
 
     /**
@@ -812,5 +823,20 @@ public class SemanticMetricsApi {
      */
     public ResponseSpec updateWithResponseSpec(@jakarta.annotation.Nonnull String metricId, @jakarta.annotation.Nonnull String xTenantId, @jakarta.annotation.Nonnull String xWorkspaceId, @jakarta.annotation.Nonnull SemanticMetricUpdate semanticMetricUpdate, @jakarta.annotation.Nullable UUID xCorrelationId, @jakarta.annotation.Nullable String idempotencyKey) throws WebClientResponseException {
         return updateRequestCreation(metricId, xTenantId, xWorkspaceId, semanticMetricUpdate, xCorrelationId, idempotencyKey);
+    }
+
+    /** Request history without explicit pagination. */
+    public Mono<PaginatedSemanticVersionRead> history(@jakarta.annotation.Nonnull String metricId, @jakarta.annotation.Nonnull String xTenantId, @jakarta.annotation.Nonnull String xWorkspaceId, @jakarta.annotation.Nullable UUID xCorrelationId) throws WebClientResponseException {
+        return history(metricId, xTenantId, xWorkspaceId, xCorrelationId, null, null);
+    }
+
+    /** Request history without explicit pagination. */
+    public Mono<ResponseEntity<PaginatedSemanticVersionRead>> historyWithHttpInfo(@jakarta.annotation.Nonnull String metricId, @jakarta.annotation.Nonnull String xTenantId, @jakarta.annotation.Nonnull String xWorkspaceId, @jakarta.annotation.Nullable UUID xCorrelationId) throws WebClientResponseException {
+        return historyWithHttpInfo(metricId, xTenantId, xWorkspaceId, xCorrelationId, null, null);
+    }
+
+    /** Request history without explicit pagination. */
+    public ResponseSpec historyWithResponseSpec(@jakarta.annotation.Nonnull String metricId, @jakarta.annotation.Nonnull String xTenantId, @jakarta.annotation.Nonnull String xWorkspaceId, @jakarta.annotation.Nullable UUID xCorrelationId) throws WebClientResponseException {
+        return historyWithResponseSpec(metricId, xTenantId, xWorkspaceId, xCorrelationId, null, null);
     }
 }

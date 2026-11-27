@@ -19,6 +19,41 @@ import pytest
 
 
 @pytest.mark.integration
+def test_semantic_history_pagination_matches_running_app():
+    from flyquery.main import app
+
+    live = app.openapi()
+    snapshot_path = Path(__file__).parent.parent.parent / "openapi.json"
+    snapshot = json.loads(snapshot_path.read_text())
+    for tier in ("", "agent/"):
+        for kind, identifier in (("dimensions", "dimension_id"), ("metrics", "metric_id")):
+            path = f"/api/v1/{tier}semantic/{kind}/{{{identifier}}}/history"
+            expected = {
+                parameter["name"]: parameter
+                for parameter in live["paths"][path]["get"]["parameters"]
+                if parameter.get("in") == "query"
+            }
+            actual = {
+                parameter["name"]: parameter
+                for parameter in snapshot["paths"][path]["get"]["parameters"]
+                if parameter.get("in") == "query"
+            }
+            assert actual == expected, f"History pagination contract drift at {path}"
+
+
+@pytest.mark.integration
+def test_semantic_history_response_matches_serialized_model():
+    from flyquery.interfaces.semantic import SemanticVersionRead
+    from flyquery.main import app
+
+    snapshot_path = Path(__file__).parent.parent.parent / "openapi.json"
+    snapshot = json.loads(snapshot_path.read_text())
+    expected = SemanticVersionRead.model_json_schema(mode="serialization")
+    assert snapshot["components"]["schemas"]["SemanticVersionRead"] == expected
+    assert app.openapi()["components"]["schemas"]["SemanticVersionRead"] == expected
+
+
+@pytest.mark.integration
 def test_openapi_snapshot_matches_running_app():
     from flyquery.main import app
 

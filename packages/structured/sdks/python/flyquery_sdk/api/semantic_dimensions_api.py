@@ -703,9 +703,13 @@ class SemanticDimensionsApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+        *,
+        limit: Optional[StrictInt] = None,
+        offset: Optional[StrictInt] = None,
     ) -> PaginatedSemanticVersionRead:
-        """Return version history for a dimension, oldest first.
+        """Return dimension versions in chronological order.
 
+        Returns versions in chronological order. Supply limit and offset to request a page.
 
         :param dimension_id: (required)
         :type dimension_id: str
@@ -715,6 +719,10 @@ class SemanticDimensionsApi:
         :type x_workspace_id: str
         :param x_correlation_id: Optional client-supplied correlation id. The service uses this in every log line and downstream call. If absent the service mints a new UUID and echoes it in the response header.
         :type x_correlation_id: UUID
+        :param limit:
+        :type limit: int
+        :param offset:
+        :type offset: int
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -742,6 +750,8 @@ class SemanticDimensionsApi:
             x_tenant_id=x_tenant_id,
             x_workspace_id=x_workspace_id,
             x_correlation_id=x_correlation_id,
+            limit=limit,
+            offset=offset,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -781,9 +791,13 @@ class SemanticDimensionsApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+        *,
+        limit: Optional[StrictInt] = None,
+        offset: Optional[StrictInt] = None,
     ) -> ApiResponse[PaginatedSemanticVersionRead]:
-        """Return version history for a dimension, oldest first.
+        """Return dimension versions in chronological order.
 
+        Returns versions in chronological order. Supply limit and offset to request a page.
 
         :param dimension_id: (required)
         :type dimension_id: str
@@ -793,6 +807,10 @@ class SemanticDimensionsApi:
         :type x_workspace_id: str
         :param x_correlation_id: Optional client-supplied correlation id. The service uses this in every log line and downstream call. If absent the service mints a new UUID and echoes it in the response header.
         :type x_correlation_id: UUID
+        :param limit:
+        :type limit: int
+        :param offset:
+        :type offset: int
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -820,6 +838,8 @@ class SemanticDimensionsApi:
             x_tenant_id=x_tenant_id,
             x_workspace_id=x_workspace_id,
             x_correlation_id=x_correlation_id,
+            limit=limit,
+            offset=offset,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -859,9 +879,13 @@ class SemanticDimensionsApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+        *,
+        limit: Optional[StrictInt] = None,
+        offset: Optional[StrictInt] = None,
     ) -> RESTResponseType:
-        """Return version history for a dimension, oldest first.
+        """Return dimension versions in chronological order.
 
+        Returns versions in chronological order. Supply limit and offset to request a page.
 
         :param dimension_id: (required)
         :type dimension_id: str
@@ -871,6 +895,10 @@ class SemanticDimensionsApi:
         :type x_workspace_id: str
         :param x_correlation_id: Optional client-supplied correlation id. The service uses this in every log line and downstream call. If absent the service mints a new UUID and echoes it in the response header.
         :type x_correlation_id: UUID
+        :param limit:
+        :type limit: int
+        :param offset:
+        :type offset: int
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -898,6 +926,8 @@ class SemanticDimensionsApi:
             x_tenant_id=x_tenant_id,
             x_workspace_id=x_workspace_id,
             x_correlation_id=x_correlation_id,
+            limit=limit,
+            offset=offset,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -920,6 +950,8 @@ class SemanticDimensionsApi:
         x_tenant_id,
         x_workspace_id,
         x_correlation_id,
+        limit,
+        offset,
         _request_auth,
         _content_type,
         _headers,
@@ -944,6 +976,12 @@ class SemanticDimensionsApi:
         if dimension_id is not None:
             _path_params['dimension_id'] = dimension_id
         # process the query parameters
+        if limit is not None:
+            _query_params.append(('limit', limit))
+
+        if offset is not None:
+            _query_params.append(('offset', offset))
+
         # process the header parameters
         if x_tenant_id is not None:
             _header_params['X-Tenant-Id'] = x_tenant_id
@@ -1294,13 +1332,11 @@ class SemanticDimensionsApi:
             _query_params.append(('status', status))
             
         if limit is not None:
-            
             _query_params.append(('limit', limit))
-            
+
         if offset is not None:
-            
             _query_params.append(('offset', offset))
-            
+
         # process the header parameters
         if x_tenant_id is not None:
             _header_params['X-Tenant-Id'] = x_tenant_id

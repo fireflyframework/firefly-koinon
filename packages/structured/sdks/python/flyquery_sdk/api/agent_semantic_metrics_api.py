@@ -670,9 +670,13 @@ class AgentSemanticMetricsApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+        *,
+        limit: Optional[StrictInt] = None,
+        offset: Optional[StrictInt] = None,
     ) -> PaginatedSemanticVersionRead:
-        """Return version history for a metric (agent-tier).
+        """Return metric versions in chronological order.
 
+        Returns versions in chronological order. Supply limit and offset to request a page.
 
         :param metric_id: (required)
         :type metric_id: str
@@ -680,6 +684,10 @@ class AgentSemanticMetricsApi:
         :type x_agent_token: str
         :param x_correlation_id: Optional client-supplied correlation id. The service uses this in every log line and downstream call. If absent the service mints a new UUID and echoes it in the response header.
         :type x_correlation_id: UUID
+        :param limit:
+        :type limit: int
+        :param offset:
+        :type offset: int
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -706,6 +714,8 @@ class AgentSemanticMetricsApi:
             metric_id=metric_id,
             x_agent_token=x_agent_token,
             x_correlation_id=x_correlation_id,
+            limit=limit,
+            offset=offset,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -744,9 +754,13 @@ class AgentSemanticMetricsApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+        *,
+        limit: Optional[StrictInt] = None,
+        offset: Optional[StrictInt] = None,
     ) -> ApiResponse[PaginatedSemanticVersionRead]:
-        """Return version history for a metric (agent-tier).
+        """Return metric versions in chronological order.
 
+        Returns versions in chronological order. Supply limit and offset to request a page.
 
         :param metric_id: (required)
         :type metric_id: str
@@ -754,6 +768,10 @@ class AgentSemanticMetricsApi:
         :type x_agent_token: str
         :param x_correlation_id: Optional client-supplied correlation id. The service uses this in every log line and downstream call. If absent the service mints a new UUID and echoes it in the response header.
         :type x_correlation_id: UUID
+        :param limit:
+        :type limit: int
+        :param offset:
+        :type offset: int
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -780,6 +798,8 @@ class AgentSemanticMetricsApi:
             metric_id=metric_id,
             x_agent_token=x_agent_token,
             x_correlation_id=x_correlation_id,
+            limit=limit,
+            offset=offset,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -818,9 +838,13 @@ class AgentSemanticMetricsApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+        *,
+        limit: Optional[StrictInt] = None,
+        offset: Optional[StrictInt] = None,
     ) -> RESTResponseType:
-        """Return version history for a metric (agent-tier).
+        """Return metric versions in chronological order.
 
+        Returns versions in chronological order. Supply limit and offset to request a page.
 
         :param metric_id: (required)
         :type metric_id: str
@@ -828,6 +852,10 @@ class AgentSemanticMetricsApi:
         :type x_agent_token: str
         :param x_correlation_id: Optional client-supplied correlation id. The service uses this in every log line and downstream call. If absent the service mints a new UUID and echoes it in the response header.
         :type x_correlation_id: UUID
+        :param limit:
+        :type limit: int
+        :param offset:
+        :type offset: int
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -854,6 +882,8 @@ class AgentSemanticMetricsApi:
             metric_id=metric_id,
             x_agent_token=x_agent_token,
             x_correlation_id=x_correlation_id,
+            limit=limit,
+            offset=offset,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -875,6 +905,8 @@ class AgentSemanticMetricsApi:
         metric_id,
         x_agent_token,
         x_correlation_id,
+        limit,
+        offset,
         _request_auth,
         _content_type,
         _headers,
@@ -899,6 +931,12 @@ class AgentSemanticMetricsApi:
         if metric_id is not None:
             _path_params['metric_id'] = metric_id
         # process the query parameters
+        if limit is not None:
+            _query_params.append(('limit', limit))
+
+        if offset is not None:
+            _query_params.append(('offset', offset))
+
         # process the header parameters
         if x_agent_token is not None:
             _header_params['X-Agent-Token'] = x_agent_token
@@ -1233,13 +1271,11 @@ class AgentSemanticMetricsApi:
             _query_params.append(('status', status))
             
         if limit is not None:
-            
             _query_params.append(('limit', limit))
-            
+
         if offset is not None:
-            
             _query_params.append(('offset', offset))
-            
+
         # process the header parameters
         if x_agent_token is not None:
             _header_params['X-Agent-Token'] = x_agent_token

@@ -1261,6 +1261,8 @@ paths:
       - application/json
   /api/v1/agent/semantic/dimensions/{dimension_id}/history:
     get:
+      description: Returns versions in chronological order. Supply limit and offset
+        to request a page.
       operationId: history
       parameters:
       - explode: false
@@ -1272,6 +1274,22 @@ paths:
         style: simple
       - $ref: "#/components/parameters/AgentTokenHeader"
       - $ref: "#/components/parameters/CorrelationIdHeader"
+      - explode: true
+        in: query
+        name: limit
+        required: false
+        schema:
+          default: null
+          type: integer
+        style: form
+      - explode: true
+        in: query
+        name: offset
+        required: false
+        schema:
+          default: 0
+          type: integer
+        style: form
       responses:
         "200":
           content:
@@ -1281,7 +1299,7 @@ paths:
           description: Successful response
       security:
       - AgentToken: []
-      summary: Return version history for a dimension (agent-tier).
+      summary: Return dimension versions in chronological order.
       tags:
       - AgentSemanticDimensions
       x-accepts:
@@ -1495,6 +1513,8 @@ paths:
       - application/json
   /api/v1/agent/semantic/metrics/{metric_id}/history:
     get:
+      description: Returns versions in chronological order. Supply limit and offset
+        to request a page.
       operationId: history
       parameters:
       - explode: false
@@ -1506,6 +1526,22 @@ paths:
         style: simple
       - $ref: "#/components/parameters/AgentTokenHeader"
       - $ref: "#/components/parameters/CorrelationIdHeader"
+      - explode: true
+        in: query
+        name: limit
+        required: false
+        schema:
+          nullable: true
+          type: integer
+        style: form
+      - explode: true
+        in: query
+        name: offset
+        required: false
+        schema:
+          default: 0
+          type: integer
+        style: form
       responses:
         "200":
           content:
@@ -1515,7 +1551,7 @@ paths:
           description: Successful response
       security:
       - AgentToken: []
-      summary: Return version history for a metric (agent-tier).
+      summary: Return metric versions in chronological order.
       tags:
       - AgentSemanticMetrics
       x-accepts:
@@ -4098,6 +4134,8 @@ paths:
       - application/json
   /api/v1/semantic/dimensions/{dimension_id}/history:
     get:
+      description: Returns versions in chronological order. Supply limit and offset
+        to request a page.
       operationId: history
       parameters:
       - explode: false
@@ -4110,6 +4148,21 @@ paths:
       - $ref: "#/components/parameters/TenantIdHeader"
       - $ref: "#/components/parameters/WorkspaceIdHeader"
       - $ref: "#/components/parameters/CorrelationIdHeader"
+      - explode: true
+        in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+        style: form
+      - explode: true
+        in: query
+        name: offset
+        required: false
+        schema:
+          default: 0
+          type: integer
+        style: form
       responses:
         "200":
           content:
@@ -4120,7 +4173,7 @@ paths:
       security:
       - TenantContext: []
         WorkspaceContext: []
-      summary: "Return version history for a dimension, oldest first."
+      summary: Return dimension versions in chronological order.
       tags:
       - SemanticDimensions
       x-accepts:
@@ -4345,10 +4398,8 @@ paths:
       - application/json
   /api/v1/semantic/metrics/{metric_id}/history:
     get:
-      description: |-
-        History is intentionally returned in full -- versions are bounded
-        per metric (typically &lt; 50) and chronology is the consumer's
-        whole point. ``total = len(items)`` and ``has_more = False``.
+      description: Returns versions in chronological order. Supply limit and offset
+        to request a page.
       operationId: history
       parameters:
       - explode: false
@@ -4361,6 +4412,21 @@ paths:
       - $ref: "#/components/parameters/TenantIdHeader"
       - $ref: "#/components/parameters/WorkspaceIdHeader"
       - $ref: "#/components/parameters/CorrelationIdHeader"
+      - explode: true
+        in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+        style: form
+      - explode: true
+        in: query
+        name: offset
+        required: false
+        schema:
+          default: 0
+          type: integer
+        style: form
       responses:
         "200":
           content:
@@ -4371,7 +4437,7 @@ paths:
       security:
       - TenantContext: []
         WorkspaceContext: []
-      summary: "Return version history for a metric, oldest first."
+      summary: Return metric versions in chronological order.
       tags:
       - SemanticMetrics
       x-accepts:
@@ -9183,13 +9249,13 @@ components:
       example:
         tenant_id: tenant_id
         workspace_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        metric_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
         definition_yaml: definition_yaml
         kind: kind
-        parent_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
         created_at: 2000-01-23T04:56:07.000+00:00
+        version_number: 0
         id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
         created_by: created_by
-        version: 0
         compiled_sql_template: compiled_sql_template
       properties:
         compiled_sql_template:
@@ -9212,15 +9278,15 @@ components:
         kind:
           title: Kind
           type: string
-        parent_id:
+        metric_id:
           format: uuid
-          title: Parent Id
+          title: Metric Id
           type: string
         tenant_id:
           title: Tenant Id
           type: string
-        version:
-          title: Version
+        version_number:
+          title: Version Number
           type: integer
         workspace_id:
           format: uuid
@@ -9233,9 +9299,9 @@ components:
       - definition_yaml
       - id
       - kind
-      - parent_id
+      - metric_id
       - tenant_id
-      - version
+      - version_number
       - workspace_id
       title: SemanticVersionRead
     SnapshotRead:

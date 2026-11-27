@@ -5250,17 +5250,17 @@
             "title": "Kind",
             "type": "string"
           },
-          "parent_id": {
+          "metric_id": {
             "format": "uuid",
-            "title": "Parent Id",
+            "title": "Metric Id",
             "type": "string"
           },
           "tenant_id": {
             "title": "Tenant Id",
             "type": "string"
           },
-          "version": {
-            "title": "Version",
+          "version_number": {
+            "title": "Version Number",
             "type": "integer"
           },
           "workspace_id": {
@@ -5274,8 +5274,8 @@
           "tenant_id",
           "workspace_id",
           "kind",
-          "parent_id",
-          "version",
+          "metric_id",
+          "version_number",
           "definition_yaml",
           "compiled_sql_template",
           "created_by",
@@ -7980,6 +7980,7 @@
     },
     "/api/v1/agent/semantic/dimensions/{dimension_id}/history": {
       "get": {
+        "description": "Returns versions in chronological order. Supply limit and offset to request a page.",
         "operationId": "history",
         "parameters": [
           {
@@ -7995,6 +7996,24 @@
           },
           {
             "$ref": "#/components/parameters/CorrelationIdHeader"
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": null,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -8014,7 +8033,7 @@
             "AgentToken": []
           }
         ],
-        "summary": "Return version history for a dimension (agent-tier).",
+        "summary": "Return dimension versions in chronological order.",
         "tags": [
           "AgentSemanticDimensions"
         ]
@@ -8342,6 +8361,7 @@
     },
     "/api/v1/agent/semantic/metrics/{metric_id}/history": {
       "get": {
+        "description": "Returns versions in chronological order. Supply limit and offset to request a page.",
         "operationId": "history",
         "parameters": [
           {
@@ -8357,6 +8377,24 @@
           },
           {
             "$ref": "#/components/parameters/CorrelationIdHeader"
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": null,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -8376,7 +8414,7 @@
             "AgentToken": []
           }
         ],
-        "summary": "Return version history for a metric (agent-tier).",
+        "summary": "Return metric versions in chronological order.",
         "tags": [
           "AgentSemanticMetrics"
         ]
@@ -12041,6 +12079,7 @@
     },
     "/api/v1/semantic/dimensions/{dimension_id}/history": {
       "get": {
+        "description": "Returns versions in chronological order. Supply limit and offset to request a page.",
         "operationId": "history",
         "parameters": [
           {
@@ -12059,6 +12098,24 @@
           },
           {
             "$ref": "#/components/parameters/CorrelationIdHeader"
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": null,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -12079,7 +12136,7 @@
             "WorkspaceContext": []
           }
         ],
-        "summary": "Return version history for a dimension, oldest first.",
+        "summary": "Return dimension versions in chronological order.",
         "tags": [
           "SemanticDimensions"
         ]
@@ -12431,7 +12488,7 @@
     },
     "/api/v1/semantic/metrics/{metric_id}/history": {
       "get": {
-        "description": "History is intentionally returned in full -- versions are bounded\nper metric (typically &lt; 50) and chronology is the consumer's\nwhole point. ``total = len(items)`` and ``has_more = False``.",
+        "description": "Returns versions in chronological order. Supply limit and offset to request a page.",
         "operationId": "history",
         "parameters": [
           {
@@ -12450,6 +12507,24 @@
           },
           {
             "$ref": "#/components/parameters/CorrelationIdHeader"
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": null,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -12470,7 +12545,7 @@
             "WorkspaceContext": []
           }
         ],
-        "summary": "Return version history for a metric, oldest first.",
+        "summary": "Return metric versions in chronological order.",
         "tags": [
           "SemanticMetrics"
         ]

@@ -6,7 +6,7 @@ All URIs are relative to *http://localhost*
 |------------- | ------------- | -------------|
 | [**create**](SemanticDimensionsApi.md#create) | **POST** /api/v1/semantic/dimensions | Create a new semantic dimension in DRAFT status. |
 | [**getDimension**](SemanticDimensionsApi.md#getDimension) | **GET** /api/v1/semantic/dimensions/{dimension_id} | Fetch a single semantic dimension by id. |
-| [**history**](SemanticDimensionsApi.md#history) | **GET** /api/v1/semantic/dimensions/{dimension_id}/history | Return version history for a dimension, oldest first. |
+| [**history**](SemanticDimensionsApi.md#history) | **GET** /api/v1/semantic/dimensions/{dimension_id}/history | Return dimension versions in chronological order. |
 | [**listDimensions**](SemanticDimensionsApi.md#listDimensions) | **GET** /api/v1/semantic/dimensions | List semantic dimensions for the caller&#39;s workspace (optional status filter). |
 | [**publish**](SemanticDimensionsApi.md#publish) | **POST** /api/v1/semantic/dimensions/{dimension_id}:publish | Validate, compile, and publish a dimension (status → PUBLISHED). |
 | [**retire**](SemanticDimensionsApi.md#retire) | **POST** /api/v1/semantic/dimensions/{dimension_id}:retire | Retire a dimension (status → RETIRED). |
@@ -185,9 +185,11 @@ public class Example {
 
 ## history
 
-> PaginatedSemanticVersionRead history(dimensionId, xTenantId, xWorkspaceId, xCorrelationId)
+> PaginatedSemanticVersionRead history(dimensionId, xTenantId, xWorkspaceId, xCorrelationId, limit, offset)
 
-Return version history for a dimension, oldest first.
+Return dimension versions in chronological order.
+
+Returns versions in chronological order. Supply limit and offset to request a page.
 
 ### Example
 
@@ -222,8 +224,10 @@ public class Example {
         String xTenantId = "acme-corp"; // String | Tenant slug. Required on every non-agent endpoint -- bounds the row-level security policy and appears in every audit event. Must match the JWT tenant claim if Authorization is also present.
         String xWorkspaceId = "00000000-0000-0000-0000-000000000001"; // String | Workspace identifier. Accepts either the workspace UUID or its slug -- the slug form lets SDKs avoid carrying UUIDs around. Used to scope every query, ingest, and schema KB operation.
         UUID xCorrelationId = UUID.fromString("550e8400-e29b-41d4-a716-446655440000"); // UUID | Optional client-supplied correlation id. The service uses this in every log line and downstream call. If absent the service mints a new UUID and echoes it in the response header.
+        Integer limit = 56; // Integer |
+        Integer offset = 0; // Integer |
         try {
-            PaginatedSemanticVersionRead result = apiInstance.history(dimensionId, xTenantId, xWorkspaceId, xCorrelationId);
+            PaginatedSemanticVersionRead result = apiInstance.history(dimensionId, xTenantId, xWorkspaceId, xCorrelationId, limit, offset);
             System.out.println(result);
         } catch (ApiException e) {
             System.err.println("Exception when calling SemanticDimensionsApi#history");
@@ -245,6 +249,8 @@ public class Example {
 | **xTenantId** | **String**| Tenant slug. Required on every non-agent endpoint -- bounds the row-level security policy and appears in every audit event. Must match the JWT tenant claim if Authorization is also present. | |
 | **xWorkspaceId** | **String**| Workspace identifier. Accepts either the workspace UUID or its slug -- the slug form lets SDKs avoid carrying UUIDs around. Used to scope every query, ingest, and schema KB operation. | |
 | **xCorrelationId** | **UUID**| Optional client-supplied correlation id. The service uses this in every log line and downstream call. If absent the service mints a new UUID and echoes it in the response header. | [optional] |
+| **limit** | **Integer**|  | [optional] |
+| **offset** | **Integer**|  | [optional] [default to 0] |
 
 ### Return type
 
@@ -305,8 +311,8 @@ public class Example {
         String xWorkspaceId = "00000000-0000-0000-0000-000000000001"; // String | Workspace identifier. Accepts either the workspace UUID or its slug -- the slug form lets SDKs avoid carrying UUIDs around. Used to scope every query, ingest, and schema KB operation.
         String datasetId = "datasetId_example"; // String | 
         String status = "status_example"; // String | 
-        Integer limit = 100; // Integer | 
-        Integer offset = 0; // Integer | 
+        Integer limit = 100; // Integer |
+        Integer offset = 0; // Integer |
         UUID xCorrelationId = UUID.fromString("550e8400-e29b-41d4-a716-446655440000"); // UUID | Optional client-supplied correlation id. The service uses this in every log line and downstream call. If absent the service mints a new UUID and echoes it in the response header.
         try {
             PaginatedSemanticDimensionRead result = apiInstance.listDimensions(xTenantId, xWorkspaceId, datasetId, status, limit, offset, xCorrelationId);
