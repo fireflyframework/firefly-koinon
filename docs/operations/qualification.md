@@ -29,6 +29,37 @@ The version override applies to this packager release. A clean build passed all 
 including relocation and manifest validation. Both archive checksums matched, and
 `npm audit` reported zero known vulnerabilities in this lockfile.
 
+## Canon permissions and Java SDK consumers, November 27, 2026
+
+On PostgreSQL with SCRAM password authentication, 17 Canon reader tests passed.
+They cover permission checks against the recorded source, resumed reads of an adopted
+document and the retained read routes. The restricted reader authenticated with its
+own disposable credential.
+
+Maven installed the Canon and Structured SDKs built from source into a private local
+repository. Three separate consumer builds ran their integration tests against those
+artifacts. CycloneDX included test dependencies in each inventory. OSV checked every
+reported Maven package and version against its advisory data.
+
+| Consumer | Tests passed | Inventory components | Distinct Maven package/version pairs | Known vulnerabilities |
+| --- | ---: | ---: | ---: | ---: |
+| Canon synchronous | 1 | 60 | 60 | 0 |
+| Canon reactive | 1 | 99 | 95 | 0 |
+| Structured | 2 | 79 | 75 | 0 |
+
+To repeat a scan, install the SDK with Maven and run the following commands in its
+`consumer-test` directory using the same local Maven repository. Add `-Preactive`
+to the Maven command for the reactive Canon consumer.
+
+```sh
+mvn verify org.cyclonedx:cyclonedx-maven-plugin:2.9.1:makeBom \
+  -DfailIfNoTests=true -DincludeTestScope=true -DoutputName=consumer.cdx -DoutputFormat=json
+osv-scanner scan source -L target/consumer.cdx.json --all-packages
+```
+
+The repository-wide source scan still reports extraction errors when it resolves the
+two local SDK coordinates through a public registry.
+
 ## Integration candidate, November 21, 2026
 
 The installed Codex client retrieved a PDF published by a folder sync and cited the version
