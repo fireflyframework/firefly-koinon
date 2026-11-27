@@ -412,7 +412,9 @@ async def test_unprocessed_files_only_complete_when_intentionally_excluded(
             policy.policy_sha256,
             run.processing_revision,
         )
-        assert await SourceRunRepository(session=session).finish(value.lease, capture=capture)
+        settled = await SourceRunRepository(session=session).settle(value.lease, capture=capture)
+        assert settled is not None
+        assert settled.can_advance_feed is (success or reason == "SOURCE_FORMAT_UNSUPPORTED")
     async with value.sessions() as session:
         work = await session.get(SourceSyncWork, pins[0].work_id)
         run = await session.get(SourceSyncRun, value.lease.run_id)

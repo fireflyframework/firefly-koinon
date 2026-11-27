@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Source-run leases use canonical Jobs and never discard unknown native effects."""
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from time import monotonic
 from typing import cast
@@ -40,6 +40,11 @@ from koinon.integrations.content_sources.sync_execution import (
     SourceReplacementExecution as SourceReplacementExecution,
 )
 from koinon.jobs.entities import Job
+
+
+@dataclass(frozen=True, slots=True)
+class SettledSourceRun:
+    can_advance_feed: bool
 
 
 @repository(name="content_sources.runs")
@@ -114,6 +119,14 @@ class SourceRunRepository(Repository[SourceSyncRun, str]):
                 "SOURCE_FORMAT_UNSELECTED",
                 "SOURCE_HIERARCHY_FLATTENED",
             }:
+                outcome = "skipped"
+            elif (
+                work.status == "skipped"
+                and work.error_code == "SOURCE_FORMAT_UNSUPPORTED"
+                and origin.remote_kind == "file"
+                and work.remote_version
+            ):
+                # The feed can pass this known version, but the run must still report the skipped format.
                 outcome = "skipped"
             elif work.status == "imported" and origin.state == "imported" and origin.remote_kind == "file":
                 try:
@@ -202,7 +215,22 @@ class SourceRunRepository(Repository[SourceSyncRun, str]):
                 )
             )
         await session.flush()
-        return "more" if len(rows) > 100 else "complete"
+        if len(rows) > 100:
+            return "more"
+        if not run.counters_json.get("skipped"):
+            return "complete"
+        has_unsupported = (
+            select(SourceSyncWork.id)
+            .where(
+                SourceSyncWork.tenant_id == run.tenant_id,
+                SourceSyncWork.mapping_id == run.mapping_id,
+                self._observed_work(run.id),
+                SourceSyncWork.status == "skipped",
+                SourceSyncWork.error_code == "SOURCE_FORMAT_UNSUPPORTED",
+            )
+            .exists()
+        )
+        return "unsupported" if await session.scalar(select(has_unsupported)) else "complete"
 
     async def retire_unseen(self, lease, run, mapping, current, policy, *, predicate, reason, at):
         """Record a bounded set of independently established source removals and preserve native history."""
@@ -291,7 +319,23 @@ class SourceRunRepository(Repository[SourceSyncRun, str]):
         check_kind="full",
         baseline_generation: int | None = None,
         at=None,
-    ):
+    ) -> bool:
+        return (
+            await self.settle(
+                lease, capture=capture, check_kind=check_kind, baseline_generation=baseline_generation, at=at
+            )
+            is not None
+        )
+
+    async def settle(
+        self,
+        lease: SourceRunLease,
+        *,
+        capture: SyncAuthorityCapture | None = None,
+        check_kind="full",
+        baseline_generation: int | None = None,
+        at=None,
+    ) -> SettledSourceRun | None:
         """Settle known work and retire only an authoritative complete enumeration.
 
         One call retires at most100 missing objects; callers repeat the same leased
@@ -338,14 +382,14 @@ class SourceRunRepository(Repository[SourceSyncRun, str]):
         if counts.get("processing", 0):
             run.status = "reconciling"
             await session.flush()
-            return False
+            return None
         if counts.get("admitted", 0):
             await session.flush()
-            return False
+            return None
         if not cancelled:
             if not run.enumeration_complete:
                 await session.flush()
-                return False
+                return None
             policy = await session.get(SourceMappingPolicy, run.policy_id)
             if (
                 capture is None
@@ -396,7 +440,7 @@ class SourceRunRepository(Repository[SourceSyncRun, str]):
                 )
                 run.counters_json = counts
                 if more:
-                    return False
+                    return None
         qualification = None
         completion_changed = False
         if not cancelled and run.processing_revision is not None:
@@ -404,7 +448,7 @@ class SourceRunRepository(Repository[SourceSyncRun, str]):
                 raise lost()
             qualification = await self._completion_batch(run, mapping)
             if qualification == "more":
-                return False
+                return None
             if qualification == "complete":
                 completion_changed = await session.scalar(
                     select(
@@ -428,7 +472,9 @@ class SourceRunRepository(Repository[SourceSyncRun, str]):
             "cancelled"
             if cancelled
             else "partial"
-            if counts.get("failed", 0) or counts.get("conflict", 0) or qualification == "incomplete"
+            if counts.get("failed", 0)
+            or counts.get("conflict", 0)
+            or qualification in {"incomplete", "unsupported"}
             else "succeeded"
         )
         run.finished_at, run.updated_at = now, now
@@ -446,7 +492,15 @@ class SourceRunRepository(Repository[SourceSyncRun, str]):
         job.result, job.progress, job.error = {"run_id": run.id, "status": run.status}, 100, None
         job.worker_id, job.lease_until, job.updated_at = None, None, now
         await session.flush()
-        return True
+        return SettledSourceRun(
+            can_advance_feed=run.status == "succeeded"
+            or (
+                run.status == "partial"
+                and qualification == "unsupported"
+                and not counts.get("failed")
+                and not counts.get("conflict")
+            )
+        )
 
     async def identity(self, tenant: str, owner: str, run_id: str):
         """Caller holds canonical destination authority before this lock sequence."""

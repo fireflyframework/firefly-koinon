@@ -1051,15 +1051,13 @@ class SqlWorkerOperations(SourceWorkerOperations):
                         raise lost()
                     generation = await self._inventory_generation(repo, feed, run, sync_state)
                     complete_inventory = generation is not None
-                    if (
-                        await records.finish(
-                            execution,
-                            capture=capture,
-                            check_kind="full" if complete_inventory else "changes",
-                            baseline_generation=generation if complete_inventory else None,
-                        )
-                        and run.status == "succeeded"
-                    ):
+                    settled = await records.settle(
+                        execution,
+                        capture=capture,
+                        check_kind="full" if complete_inventory else "changes",
+                        baseline_generation=generation if complete_inventory else None,
+                    )
+                    if settled is not None and settled.can_advance_feed:
                         await repo.close_cycle(feed)
                 else:
                     await records.finish(execution, capture=capture)

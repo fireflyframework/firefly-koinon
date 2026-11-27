@@ -429,15 +429,18 @@ async def test_worker_dispatches_existing_due_folder_calendar_on_startup(
 
 @pytest.mark.integration
 @pytest.mark.parametrize("lifecycle", ["postgres"], indirect=True)
-@pytest.mark.parametrize("provider", ["google_drive", "sharepoint", "onedrive"])
-async def test_restarted_worker_checks_unchanged_drive_without_listing_folder(
-    folder_process, source_database, review, provider_http, lifecycle, provider
+@pytest.mark.parametrize(
+    ("provider", "unsupported_file"),
+    [("google_drive", False), ("sharepoint", False), ("onedrive", False), ("google_drive", True)],
+)
+async def test_restarted_worker_reads_change_feed_without_listing_folder(
+    folder_process, source_database, review, provider_http, lifecycle, provider, unsupported_file
 ):
     with source_database[2].begin() as connection:
         connection.exec_driver_sql("SELECT canon_revision.enforce_writers(true)")
         connection.exec_driver_sql("SELECT structured_revision.enforce_writers(true)")
 
-    async def sync(browser, mapping):
+    async def sync(browser, mapping, *, expect_partial=False):
         details = await browser.get(mapping)
         assert details.status_code == 200, details.text
         queued = await browser.post(
@@ -453,14 +456,18 @@ async def test_restarted_worker_checks_unchanged_drive_without_listing_folder(
                 if run["finished_at"] is not None:
                     break
                 await asyncio.sleep(0.2)
-        assert (run["status"], run["completion_outcome"]) == ("succeeded", "no_changes"), run
+        expected = ("partial", None) if expect_partial else ("succeeded", "no_changes")
+        assert (run["status"], run["completion_outcome"]) == expected, run
         assert run["source_checked_at"] is not None
         details = await browser.get(mapping)
         assert details.status_code == 200, details.text
         operational = details.json()["operational"]
         checked = operational["last_complete_check"]
         assert checked["run_id"] == run["id"]
-        assert operational["last_successful_sync"]["run_id"] == run["id"]
+        if expect_partial:
+            assert operational["last_successful_sync"] is None
+        else:
+            assert operational["last_successful_sync"]["run_id"] == run["id"]
         return run["id"], checked["kind"]
 
     selection = review.request
@@ -480,7 +487,11 @@ async def test_restarted_worker_checks_unchanged_drive_without_listing_folder(
             mapping = f"mappings/{receipt['mapping_id']}"
             applied = await browser.post(f"{mapping}/apply", json=activation_request(receipt))
             assert applied.status_code == 200, applied.text
-            initial, initial_kind = await sync(browser, mapping)
+            if unsupported_file:
+                provider_http.put(
+                    Entry("binary", "notes.bin", "selected", "application/octet-stream", b"notes")
+                )
+            initial, initial_kind = await sync(browser, mapping, expect_partial=unsupported_file)
             assert initial_kind == "full"
         since = len(provider_http.requests)
         async with folder_process("worker"):

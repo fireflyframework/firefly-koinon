@@ -38,6 +38,13 @@ ten handlers that timed out. With four concurrent handlers and the configured
 Its simulated 110-second handler finished after 485 seconds. These timings cover
 scheduling and timeouts with a controlled handler.
 
+A recursive folder test used the Google Drive API simulator, restricted PostgreSQL
+roles and versioned MinIO. The review showed a PDF at the root, a workbook in an
+included subfolder and a skipped binary. The first run published the PDF and workbook
+and reported the unsupported format. The next run read the change feed and published
+a newly added PDF in the included subfolder. A workbook added to an excluded
+subfolder stayed out of the destination.
+
 A repeat of the 1,025-file test on candidate `9fc55e56` reached the fixture's
 limit of 2,060 worker iterations while the folder was still reconciling.
 Qualification of that candidate remains open. Earlier completed runs appear below.
