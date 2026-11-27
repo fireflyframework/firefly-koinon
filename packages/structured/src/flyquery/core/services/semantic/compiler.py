@@ -32,6 +32,8 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from sqlglot import Dialect, TokenType
+
 from flyquery.core.services.semantic.yaml_schema import MeasureSpec, MetricDefinition
 
 EXTRA_FILTER_SLOT = "{extra_filter_clause}"
@@ -114,11 +116,26 @@ class SemanticCompiler:
         extra_filter: str | None = None,
         group_by_append: list[str] | None = None,
     ) -> str:
-        """Substitute runtime slots and return the final, whitespace-normalised SQL."""
-        extra = f"AND {extra_filter}" if extra_filter else ""
-        gba = (", " + ", ".join(group_by_append)) if group_by_append else ""
-        out = template.replace(EXTRA_FILTER_SLOT, extra).replace(GROUP_BY_SLOT, gba)
-        return " ".join(out.split())
+        """Bind SQL slots while preserving quoted values, identifiers and comments."""
+        replacements = {
+            EXTRA_FILTER_SLOT: f"AND {extra_filter}" if extra_filter else "",
+            GROUP_BY_SLOT: ", " + ", ".join(group_by_append) if group_by_append else "",
+        }
+        pieces = []
+        cursor = 0
+        for token in Dialect.get_or_raise("duckdb").tokenize(template):
+            if token.token_type != TokenType.L_BRACE:
+                continue
+            for marker, replacement in replacements.items():
+                if template.startswith(marker, token.start):
+                    end = token.start
+                    if not replacement and end > cursor and template[end - 1] == " ":
+                        end -= 1
+                    pieces.extend((template[cursor:end], replacement))
+                    cursor = token.start + len(marker)
+                    break
+        pieces.append(template[cursor:])
+        return "".join(pieces).strip()
 
 
 # Back-compat alias for existing imports.

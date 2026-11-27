@@ -122,3 +122,22 @@ def test_bind_empty_slots() -> None:
     out = SemanticCompiler.bind(tmpl)
     assert "{" not in out
     assert out == "SELECT x AS m FROM t WHERE 1=1 GROUP BY x"
+
+
+def test_bound_templates_preserve_report_labels_and_filter_values() -> None:
+    import duckdb
+
+    marker = "{group_by_append}"
+    template = (
+        "SELECT label FROM places "
+        "WHERE label IN ('New  York', '{group_by_append}') {extra_filter_clause} {group_by_append}"
+    )
+    with duckdb.connect() as connection:
+        connection.execute("CREATE TABLE places(label VARCHAR)")
+        connection.executemany("INSERT INTO places VALUES (?)", [("New  York",), ("New York",), (marker,)])
+        assert sorted(connection.execute(SemanticCompiler.bind(template)).fetchall()) == [
+            ("New  York",),
+            (marker,),
+        ]
+        filtered = SemanticCompiler.bind(template, extra_filter="label = '{group_by_append}'")
+        assert connection.execute(filtered).fetchall() == [(marker,)]
