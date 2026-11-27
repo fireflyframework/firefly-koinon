@@ -136,9 +136,15 @@ and reported the unsupported format. The next run read the change feed and publi
 a newly added PDF in the included subfolder. A workbook added to an excluded
 subfolder stayed out of the destination.
 
-A repeat of the 1,025-file test on candidate `9fc55e56` reached the fixture's
-limit of 2,060 worker iterations while the folder was still reconciling.
-Qualification of that candidate remains open. Earlier completed runs appear below.
+Two local runs exercised the same 1,025-file folder on candidate `9fc55e56`.
+One stopped after 664 files when the fixture reached its limit of 2,060 worker
+iterations. The cause remains open. A diagnostic replay on the same commit
+completed publication in 87 minutes 13 seconds. The test finished in 87 minutes
+33 seconds after checking every file's destination receipt, native version,
+table count, retained bytes and MinIO legal hold. All 1,025 object versions were
+distinct. This replay measured CSV and workbook publication from a simulated
+provider. The paused-folder verification, review and apply timings below come
+from separate runs.
 
 | Component | Verified locally | Production status |
 | --- | --- | --- |
