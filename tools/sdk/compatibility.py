@@ -33,6 +33,11 @@ def qualified_glossary(root):
             endpoint = next(node for node in cls.body if isinstance(node, ast.AsyncFunctionDef) and node.name == method)
             decorator = next(node for node in endpoint.decorator_list if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == verb.lower() + '_mapping')
             assert (ast.literal_eval(decorator.args[0]) if decorator.args else '') == suffix
+            headers = ['X-Tenant-ID', 'X-Workspace-ID']
+            if verb != 'GET':
+                headers.append('Idempotency-Key (canonical UUID reused for retries)')
+            if verb in {'PUT', 'DELETE'}:
+                headers.append('If-Match (exact unparsed updated_at string)')
             result.append({
                 'operation': cls.name + '.' + method, 'method': verb,
                 'path': '/api/v1/structured' + prefix + suffix,
@@ -46,6 +51,6 @@ def qualified_glossary(root):
                 'sdk_python_agent': agent,
                 'sdk_typescript': 'structured.' + ('agentGlossary' if agent else 'glossary') + '.' + helper,
                 'sdk_java': 'client.' + ('structuredAgentGlossary' if agent else 'structuredGlossary') + '(tenant,workspace).' + helper,
-                'headers': ['X-Tenant-ID', 'X-Workspace-ID'] + (['If-Match (exact unparsed updated_at string)'] if verb in {'PUT', 'DELETE'} else []),
+                'headers': headers,
             })
     return result

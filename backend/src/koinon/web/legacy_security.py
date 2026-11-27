@@ -12,7 +12,12 @@ from types import MappingProxyType
 
 from pyfly.container import component
 from pyfly.container.ordering import HIGHEST_PRECEDENCE
-from pyfly.kernel.exceptions import InvalidRequestException, PayloadTooLargeException, UnauthorizedException
+from pyfly.kernel.exceptions import (
+    ConflictException,
+    InvalidRequestException,
+    PayloadTooLargeException,
+    UnauthorizedException,
+)
 from pyfly.web.adapters.starlette.errors import global_exception_handler
 from pyfly.web.filters import OncePerRequestFilter
 from pyfly.web.ports.filter import CallNext
@@ -154,11 +159,14 @@ class LegacyMembershipFilter(OncePerRequestFilter):
             request.state.verified_legacy_agent_grant = None
             request.state.verified_native_workspace_id = None
             request.state.legacy_source_read_operation = None
+            request.state.verified_semantic_write = None
+            request.state.verified_semantic_read = None
+            request.state.legacy_semantic_write_fence = None
             request.state.verified_glossary_write = None
             request.state.legacy_glossary_write_fence = None
             try:
                 await operation.verifier(request, identity, tenant, workspace_id, parameters)
-            except (InvalidRequestException, PayloadTooLargeException) as error:
+            except (ConflictException, InvalidRequestException, PayloadTooLargeException) as error:
                 return await global_exception_handler(request, error)
             except Exception as error:
                 # Routing exception handlers do not wrap the outer request filters.
@@ -214,11 +222,20 @@ class LegacyMembershipFilter(OncePerRequestFilter):
         if operation is None:
             return await call_next(request)
         try:
-            write_fence = getattr(request.state, "legacy_glossary_write_fence", None)
+            write_fence = getattr(request.state, "legacy_semantic_write_fence", None) or getattr(
+                request.state, "legacy_glossary_write_fence", None
+            )
             async with write_fence if write_fence is not None else operation.read_fence():
                 response = await call_next(request)
             await operation.release()
             return response
+        except ConflictException as error:
+            if (
+                getattr(request.state, "verified_semantic_write", None) is not None
+                or getattr(request.state, "verified_semantic_read", None) is not None
+            ):
+                return await global_exception_handler(request, error)
+            raise
         except (SourceError, AccessDenied):
             return JSONResponse(
                 {

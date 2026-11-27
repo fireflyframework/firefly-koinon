@@ -49,6 +49,24 @@ class SemanticRepository:
     def __init__(self, session: StructuredSessions) -> None:
         self._factory = unwrap_sessions(session)
 
+    async def publish_authoring(self, scope, tenant_id, workspace_id):
+        """Persist an admitted immutable command using this repository's transaction port."""
+        from flyquery.core.services.semantic.authored import execute_authored
+
+        return await execute_authored(self._factory, scope, tenant_id, workspace_id, "metric")
+
+    async def read_admitted(self, admission, tenant_id, workspace_id):
+        """Hydrate only the provenance identities admitted by the product adapter."""
+        from pyfly.kernel import ConflictException
+
+        from flyquery.core.services.metadata_provenance import MetadataOperationConflict
+        from flyquery.core.services.semantic.authored import read_authorized
+
+        try:
+            return await read_authorized(self._factory, admission, tenant_id, workspace_id, "metric")
+        except MetadataOperationConflict as error:
+            raise ConflictException("Semantic revision changed", code="SEMANTIC_REVISION_CONFLICT") from error
+
     # ------------------------------------------------------------------
     # Metrics CRUD
     # ------------------------------------------------------------------

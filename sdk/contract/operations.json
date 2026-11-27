@@ -11,12 +11,12 @@
       "method": "POST",
       "path": "/api/v1/structured/glossary",
       "source": "backend/src/koinon/knowledge/glossary_writes.py",
-      "source_sha256": "3611488d887bc1536ee12c9045f81ba544a4b28a37bc04396661ef50a657b9bc",
+      "source_sha256": "88016be2281015604aa73dd6bf96bbbdd1bb25aeeb979b72973af4014e6c68d2",
       "native_controller": "GlossaryController",
       "native_method": "create",
-      "native_source_sha256": "d3eb72b8caf05ede4e51cc620b1515301fc4e8c973ed679c71dd75b07aeb87d9",
+      "native_source_sha256": "41a1a57be12c5ecd66b545194bafee94a3bfed412ac894dfc4541ade1c8aa491",
       "guard": "backend/src/koinon/knowledge/glossary_writes.py",
-      "guard_sha256": "3611488d887bc1536ee12c9045f81ba544a4b28a37bc04396661ef50a657b9bc",
+      "guard_sha256": "88016be2281015604aa73dd6bf96bbbdd1bb25aeeb979b72973af4014e6c68d2",
       "request_schema": "GlossaryTermCreate",
       "response_schema": "GlossaryTermRead",
       "sdk_python": "create_glossary_term",
@@ -25,7 +25,8 @@
       "sdk_java": "client.structuredGlossary(tenant,workspace).create",
       "headers": [
         "X-Tenant-ID",
-        "X-Workspace-ID"
+        "X-Workspace-ID",
+        "Idempotency-Key (canonical UUID reused for retries)"
       ]
     },
     {
@@ -33,12 +34,12 @@
       "method": "PUT",
       "path": "/api/v1/structured/glossary/{term_id}",
       "source": "backend/src/koinon/knowledge/glossary_writes.py",
-      "source_sha256": "3611488d887bc1536ee12c9045f81ba544a4b28a37bc04396661ef50a657b9bc",
+      "source_sha256": "88016be2281015604aa73dd6bf96bbbdd1bb25aeeb979b72973af4014e6c68d2",
       "native_controller": "GlossaryController",
       "native_method": "update",
-      "native_source_sha256": "d3eb72b8caf05ede4e51cc620b1515301fc4e8c973ed679c71dd75b07aeb87d9",
+      "native_source_sha256": "41a1a57be12c5ecd66b545194bafee94a3bfed412ac894dfc4541ade1c8aa491",
       "guard": "backend/src/koinon/knowledge/glossary_writes.py",
-      "guard_sha256": "3611488d887bc1536ee12c9045f81ba544a4b28a37bc04396661ef50a657b9bc",
+      "guard_sha256": "88016be2281015604aa73dd6bf96bbbdd1bb25aeeb979b72973af4014e6c68d2",
       "request_schema": "GlossaryTermUpdate",
       "response_schema": "GlossaryTermRead",
       "sdk_python": "update_glossary_term",
@@ -48,6 +49,7 @@
       "headers": [
         "X-Tenant-ID",
         "X-Workspace-ID",
+        "Idempotency-Key (canonical UUID reused for retries)",
         "If-Match (exact unparsed updated_at string)"
       ]
     },
@@ -56,12 +58,12 @@
       "method": "DELETE",
       "path": "/api/v1/structured/glossary/{term_id}",
       "source": "backend/src/koinon/knowledge/glossary_writes.py",
-      "source_sha256": "3611488d887bc1536ee12c9045f81ba544a4b28a37bc04396661ef50a657b9bc",
+      "source_sha256": "88016be2281015604aa73dd6bf96bbbdd1bb25aeeb979b72973af4014e6c68d2",
       "native_controller": "GlossaryController",
       "native_method": "delete",
-      "native_source_sha256": "d3eb72b8caf05ede4e51cc620b1515301fc4e8c973ed679c71dd75b07aeb87d9",
+      "native_source_sha256": "41a1a57be12c5ecd66b545194bafee94a3bfed412ac894dfc4541ade1c8aa491",
       "guard": "backend/src/koinon/knowledge/glossary_writes.py",
-      "guard_sha256": "3611488d887bc1536ee12c9045f81ba544a4b28a37bc04396661ef50a657b9bc",
+      "guard_sha256": "88016be2281015604aa73dd6bf96bbbdd1bb25aeeb979b72973af4014e6c68d2",
       "request_schema": null,
       "response_schema": "void",
       "sdk_python": "delete_glossary_term",
@@ -71,6 +73,7 @@
       "headers": [
         "X-Tenant-ID",
         "X-Workspace-ID",
+        "Idempotency-Key (canonical UUID reused for retries)",
         "If-Match (exact unparsed updated_at string)"
       ]
     },
@@ -79,12 +82,12 @@
       "method": "POST",
       "path": "/api/v1/structured/agent/glossary",
       "source": "backend/src/koinon/knowledge/glossary_writes.py",
-      "source_sha256": "3611488d887bc1536ee12c9045f81ba544a4b28a37bc04396661ef50a657b9bc",
+      "source_sha256": "88016be2281015604aa73dd6bf96bbbdd1bb25aeeb979b72973af4014e6c68d2",
       "native_controller": "AgentGlossaryController",
       "native_method": "create",
-      "native_source_sha256": "9e32fd10ec92f0513223d62bd414dedb5638fefe4e053bc8ab3f39ade6d83d81",
+      "native_source_sha256": "80aecd63b7aef11fb220fca5939fc6bc35eb8368f3211ceffbe97e065f09bf97",
       "guard": "backend/src/koinon/knowledge/glossary_writes.py",
-      "guard_sha256": "3611488d887bc1536ee12c9045f81ba544a4b28a37bc04396661ef50a657b9bc",
+      "guard_sha256": "88016be2281015604aa73dd6bf96bbbdd1bb25aeeb979b72973af4014e6c68d2",
       "request_schema": "GlossaryTermCreate",
       "response_schema": "GlossaryTermRead",
       "sdk_python": "create_glossary_term",
@@ -93,7 +96,8 @@
       "sdk_java": "client.structuredAgentGlossary(tenant,workspace).create",
       "headers": [
         "X-Tenant-ID",
-        "X-Workspace-ID"
+        "X-Workspace-ID",
+        "Idempotency-Key (canonical UUID reused for retries)"
       ]
     },
     {
@@ -101,12 +105,12 @@
       "method": "PUT",
       "path": "/api/v1/structured/agent/glossary/{term_id}",
       "source": "backend/src/koinon/knowledge/glossary_writes.py",
-      "source_sha256": "3611488d887bc1536ee12c9045f81ba544a4b28a37bc04396661ef50a657b9bc",
+      "source_sha256": "88016be2281015604aa73dd6bf96bbbdd1bb25aeeb979b72973af4014e6c68d2",
       "native_controller": "AgentGlossaryController",
       "native_method": "update",
-      "native_source_sha256": "9e32fd10ec92f0513223d62bd414dedb5638fefe4e053bc8ab3f39ade6d83d81",
+      "native_source_sha256": "80aecd63b7aef11fb220fca5939fc6bc35eb8368f3211ceffbe97e065f09bf97",
       "guard": "backend/src/koinon/knowledge/glossary_writes.py",
-      "guard_sha256": "3611488d887bc1536ee12c9045f81ba544a4b28a37bc04396661ef50a657b9bc",
+      "guard_sha256": "88016be2281015604aa73dd6bf96bbbdd1bb25aeeb979b72973af4014e6c68d2",
       "request_schema": "GlossaryTermUpdate",
       "response_schema": "GlossaryTermRead",
       "sdk_python": "update_glossary_term",
@@ -116,6 +120,7 @@
       "headers": [
         "X-Tenant-ID",
         "X-Workspace-ID",
+        "Idempotency-Key (canonical UUID reused for retries)",
         "If-Match (exact unparsed updated_at string)"
       ]
     },
@@ -124,12 +129,12 @@
       "method": "DELETE",
       "path": "/api/v1/structured/agent/glossary/{term_id}",
       "source": "backend/src/koinon/knowledge/glossary_writes.py",
-      "source_sha256": "3611488d887bc1536ee12c9045f81ba544a4b28a37bc04396661ef50a657b9bc",
+      "source_sha256": "88016be2281015604aa73dd6bf96bbbdd1bb25aeeb979b72973af4014e6c68d2",
       "native_controller": "AgentGlossaryController",
       "native_method": "delete",
-      "native_source_sha256": "9e32fd10ec92f0513223d62bd414dedb5638fefe4e053bc8ab3f39ade6d83d81",
+      "native_source_sha256": "80aecd63b7aef11fb220fca5939fc6bc35eb8368f3211ceffbe97e065f09bf97",
       "guard": "backend/src/koinon/knowledge/glossary_writes.py",
-      "guard_sha256": "3611488d887bc1536ee12c9045f81ba544a4b28a37bc04396661ef50a657b9bc",
+      "guard_sha256": "88016be2281015604aa73dd6bf96bbbdd1bb25aeeb979b72973af4014e6c68d2",
       "request_schema": null,
       "response_schema": "void",
       "sdk_python": "delete_glossary_term",
@@ -139,6 +144,7 @@
       "headers": [
         "X-Tenant-ID",
         "X-Workspace-ID",
+        "Idempotency-Key (canonical UUID reused for retries)",
         "If-Match (exact unparsed updated_at string)"
       ]
     }

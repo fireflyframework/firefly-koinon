@@ -22,9 +22,9 @@ def render_compatibility(
         "",
         "These qualified retained operations are separate from the canonical count. SDK mappings, schemas and headers come from the manifest. Parameter signatures and success statuses are read from the matching native controller source; generation rejects a controller or admission guard whose digest differs from the manifest. HTTP mappings without an explicit status use the native framework default of 200. These endpoints require the Structured module, its native datasource and an explicitly enabled compatibility API. Production deployments keep this API disabled while authorization qualification continues.",
         "",
-        "Use these operations for terms authored in the current workspace. Create terms with empty related-column and related-metric lists. Updates and deletions require the recorded workspace origin and the current revision in `If-Match`. Imported terms and terms without that origin are outside the supported write scope.",
+        "Use these operations for terms authored in the current workspace. To link a term to a column, pass its UUID or its qualified name (for example, `sales.amount`) in `related_columns`. For a metric, pass its UUID or its name in `related_metrics`. Each reference must identify one accessible column or metric in the current workspace. Leave the lists empty for a term without links. Updates and deletions require the recorded workspace origin and the current revision in `If-Match`. Imported terms and terms without that origin are outside the supported write scope.",
         "",
-        "Pass the canonical tenant and workspace through `X-Tenant-ID` and `X-Workspace-ID`. For updates and deletion, preserve the exact returned `updated_at` string, including microseconds and its offset, for the `If-Match` precondition.",
+        "Pass the canonical tenant and workspace through `X-Tenant-ID` and `X-Workspace-ID`. For every write, supply a canonical UUID in `Idempotency-Key`. Reuse that UUID when retrying the same change. For updates and deletion, preserve the exact returned `updated_at` string, including microseconds and its offset, for the `If-Match` precondition.",
         "",
     ]
     for operation in operations:

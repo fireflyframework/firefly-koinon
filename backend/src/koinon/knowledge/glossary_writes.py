@@ -4,6 +4,7 @@
 
 import json
 from contextlib import asynccontextmanager
+from datetime import UTC
 from uuid import UUID
 
 from pydantic import ValidationError
@@ -82,7 +83,9 @@ class LegacyGlossaryWriteAdmission:
             )
         except ValidationError as error:
             raise GlossaryPayloadInvalid("Supply valid glossary text and string arrays") from error
-        fields = model.model_dump(exclude_unset=True)
+        fields = model.model_dump(exclude_unset=request.method != "POST", exclude_none=True)
+        if request.method == "PUT" and not fields:
+            raise GlossaryPayloadInvalid("Supply at least one glossary field to update")
         for name, maximum in (("term", 512), ("definition", 16000)):
             field = fields.get(name)
             if field is not None and (not field.strip() or len(field) > maximum):
@@ -96,6 +99,28 @@ class LegacyGlossaryWriteAdmission:
                     "Use up to 64 nonempty strings of 512 characters per glossary array",
                 )
         return fields
+
+    async def _operation(self, tenant, workspace, actor, identifier, command):
+        from flyquery.core.services.glossary.errors import GlossaryRevisionConflict
+        from flyquery.core.services.metadata_provenance import (
+            MetadataOperationConflict,
+            lookup_metadata_operation,
+        )
+
+        with native_scope("structured", tenant, workspace, actor):
+            async with infrastructure_unit(self.datasources.get("structured"), read_only=True) as session:
+                try:
+                    return await lookup_metadata_operation(
+                        session,
+                        tenant,
+                        workspace,
+                        actor,
+                        "manual",
+                        identifier,
+                        [command],
+                    )
+                except MetadataOperationConflict as error:
+                    raise GlossaryRevisionConflict() from error
 
     async def _term(self, tenant, workspace, actor, identifier):
         from flyquery.core.services.glossary.authored import authored_term
@@ -128,19 +153,28 @@ class LegacyGlossaryWriteAdmission:
             raise AccessDenied("Structured workspace ownership is ambiguous", code="LEGACY_SCOPE_DENIED")
 
     @asynccontextmanager
-    async def _write_fence(self, operation, actor, tenant, workspace, native_workspace):
+    async def _write_fence(self, operation, actor, tenant, workspace, native_workspace, inputs):
+        await operation.release()
         async with operation.local_fence():
             entry = await self._workspace_authority(actor, tenant, workspace)
             binding = await self.knowledge.binding(tenant, workspace, "structured", entry=entry)
             await self._check_workspace_owner(tenant, workspace, binding)
             if binding.native_id != native_workspace:
                 raise AccessDenied("Glossary workspace binding changed", code="LEGACY_SCOPE_DENIED")
+            await inputs.confirm_bindings(self.knowledge, workspace)
             yield
 
     async def verify(self, request, identity, tenant, workspace, parameters):
         from flyquery.core.services.glossary.authored import GlossaryWriteScope
-        from flyquery.core.services.glossary.errors import GlossaryRevisionConflict, GlossaryRevisionRequired
+        from flyquery.core.services.glossary.errors import (
+            GlossaryPayloadInvalid,
+            GlossaryRevisionConflict,
+            GlossaryRevisionRequired,
+        )
+        from flyquery.core.services.metadata_provenance import MetadataAuthoring, MetadataMutation
         from flyquery.web.conventions.glossary_revisions import expected_glossary_revision
+
+        from koinon.knowledge.metadata_authoring import StructuredMetadataInputs
 
         actor = identity.subject
         entry = await self._workspace_authority(actor, tenant, workspace)
@@ -149,11 +183,12 @@ class LegacyGlossaryWriteAdmission:
             if (name in PARAMETERS or name in expected) and expected.get(name) != value:
                 raise AccessDenied("Conflicting glossary scope", code="LEGACY_SCOPE_DENIED")
         fields = await self._payload(request) if request.method != "DELETE" else {}
-        if fields.get("related_columns_json") or fields.get("related_metrics_json"):
-            raise AccessDenied(
-                "Source-backed glossary references require complete provenance",
-                code="GLOSSARY_REFERENCE_UNAVAILABLE",
-            )
+        try:
+            operation_id = UUID(request.headers.get("idempotency-key", ""))
+            if str(operation_id) != request.headers.get("idempotency-key"):
+                raise ValueError
+        except ValueError as error:
+            raise GlossaryPayloadInvalid("Supply a canonical UUID Idempotency-Key") from error
         reader = self.knowledge.source_reader.get() if self.knowledge.source_reader is not None else None
         try:
             operation = await reader.entries(actor, tenant, (workspace,)) if reader else None
@@ -173,22 +208,67 @@ class LegacyGlossaryWriteAdmission:
             binding = await self.knowledge._workspace(actor, tenant, entry, "structured")
         await self._check_workspace_owner(tenant, workspace, binding)
         native_workspace = binding.native_id
-        receipt = None
+        revision = None
         if request.method != "POST":
+            revision = expected_glossary_revision(request)
+            if revision is None:
+                raise GlossaryRevisionRequired()
+        try:
+            target = UUID(parameters["term_id"]) if request.method != "POST" else None
+        except ValueError as error:
+            raise GlossaryPayloadInvalid("Supply a valid glossary term identity") from error
+        action = {"POST": "create", "PUT": "update", "DELETE": "delete"}[request.method]
+        command = {
+            "kind": "glossary",
+            "action": action,
+            "target": str(target) if target else None,
+            "prior_revision": revision.astimezone(UTC).isoformat() if revision else None,
+            "changes": fields,
+        }
+        descriptor = await self._operation(tenant, native_workspace, actor, operation_id, command)
+        inputs = StructuredMetadataInputs(self.datasources, tenant, native_workspace, actor)
+        receipt = None
+        if descriptor is not None:
+            receipt = descriptor.members[0].prior_provenance
+        elif request.method != "POST":
             term = await self._term(tenant, native_workspace, actor, parameters["term_id"])
             if term is None:
                 raise AccessDenied(
                     "Workspace-authored glossary provenance is unavailable", code="LEGACY_SCOPE_DENIED"
                 )
-            revision = expected_glossary_revision(request)
-            if revision is None:
-                raise GlossaryRevisionRequired()
             if revision != term["updated_at"]:
                 raise GlossaryRevisionConflict()
             receipt = term["source_provenance_id"]
-        request.state.verified_glossary_write = GlossaryWriteScope(tenant, native_workspace, actor, receipt)
+        if descriptor is None:
+            manifest = await inputs.glossary(
+                fields.get("related_columns_json", ()),
+                fields.get("related_metrics_json", ()),
+                previous=receipt,
+            )
+            descriptor = MetadataAuthoring(
+                tenant,
+                native_workspace,
+                actor,
+                "manual",
+                operation_id,
+                (MetadataMutation(**command, prior_provenance=receipt),),
+                manifest,
+            )
+        try:
+            await inputs.authorize(descriptor.manifest, self.knowledge, workspace, operation)
+        except SourceError as error:
+            raise AccessDenied(
+                "Current source authorization is unavailable", code="LEGACY_SCOPE_DENIED"
+            ) from error
+        request.state.verified_glossary_write = GlossaryWriteScope(
+            tenant,
+            native_workspace,
+            actor,
+            receipt,
+            descriptor,
+        )
         request.state.verified_native_workspace_id = native_workspace
         request.state.legacy_source_read_operation = operation
         request.state.legacy_glossary_write_fence = self._write_fence(
-            operation, actor, tenant, workspace, native_workspace
+            operation, actor, tenant, workspace, native_workspace, inputs
         )

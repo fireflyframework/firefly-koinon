@@ -63,6 +63,14 @@ class SemanticService:
         dataset_id: uuid.UUID,
     ) -> str:
         """Compile + firewall a validated definition, resolving dimension group-bys."""
+        if definition.type == "derived":
+
+            async def read_parent(name):
+                return await self._repo.get_by_name(
+                    name, dataset_id, tenant_id=tenant_id, workspace_id=workspace_id
+                )
+
+            return await SemanticCompiler.compile_derived(definition, read_parent)
         dim_map: dict[str, str] = {}
         for col in definition.group_by:
             if "." in col:
@@ -72,9 +80,13 @@ class SemanticService:
             )
             if row and row.get("compiled_sql_template"):
                 dim_map[col] = row["compiled_sql_template"]
+
+        def resolve_dimension(name: str, dataset_id: object) -> str:
+            return dim_map.get(name, name)
+
         compiled = SemanticCompiler.compile(
             definition,
-            resolve_dimension=lambda name, ds=None: dim_map.get(name, name),
+            resolve_dimension=resolve_dimension,
             dataset_id=dataset_id,
         )
         assert_safe_template(compiled)
@@ -91,8 +103,11 @@ class SemanticService:
         body: SemanticMetricCreate,
         *,
         actor: str = "user",
+        authoring=None,
     ) -> dict[str, Any]:
         """Create a new semantic metric in DRAFT status (validates the YAML)."""
+        if authoring is not None:
+            return await self._repo.publish_authoring(authoring, tenant_id, workspace_id)
         definition = validate_metric_yaml(body.definition_yaml)
         return await self._repo.create_metric(
             tenant_id=tenant_id,
@@ -114,14 +129,21 @@ class SemanticService:
         *,
         dataset_id: uuid.UUID | None = None,
         status: str | None = None,
+        admission=None,
     ) -> list[dict[str, Any]]:
         """Return metrics for a workspace (optionally filtered by dataset/status)."""
+        if admission is not None:
+            rows = await self._repo.read_admitted(admission, tenant_id, workspace_id)
+            return rows
         return await self._repo.list_metrics(tenant_id, workspace_id, dataset_id=dataset_id, status=status)
 
     async def get(
-        self, tenant_id: str, workspace_id: uuid.UUID, metric_id: uuid.UUID
+        self, tenant_id: str, workspace_id: uuid.UUID, metric_id: uuid.UUID, *, admission=None
     ) -> dict[str, Any] | None:
         """Fetch a single metric by id; returns None when not found."""
+        if admission is not None:
+            rows = await self._repo.read_admitted(admission, tenant_id, workspace_id)
+            return rows[0] if rows else None
         return await self._repo.get_metric(metric_id, tenant_id=tenant_id, workspace_id=workspace_id)
 
     async def update(
@@ -132,8 +154,11 @@ class SemanticService:
         body: SemanticMetricUpdate,
         *,
         actor: str = "user",
+        authoring=None,
     ) -> dict[str, Any]:
         """Sparse-update a metric; recompiles + re-publishes if it was PUBLISHED."""
+        if authoring is not None:
+            return await self._repo.publish_authoring(authoring, tenant_id, workspace_id)
         existing = await self._repo.get_metric(metric_id, tenant_id=tenant_id, workspace_id=workspace_id)
         if existing is None:
             raise KeyError(f"metric {metric_id} not found")
@@ -155,8 +180,12 @@ class SemanticService:
             metric_id, tenant_id=tenant_id, workspace_id=workspace_id, **fields
         )
 
-    async def publish(self, tenant_id: str, workspace_id: uuid.UUID, metric_id: uuid.UUID) -> dict[str, Any]:
+    async def publish(
+        self, tenant_id: str, workspace_id: uuid.UUID, metric_id: uuid.UUID, *, authoring=None
+    ) -> dict[str, Any]:
         """Validate, compile, firewall, and publish a metric."""
+        if authoring is not None:
+            return await self._repo.publish_authoring(authoring, tenant_id, workspace_id)
         metric = await self._repo.get_metric(metric_id, tenant_id=tenant_id, workspace_id=workspace_id)
         if metric is None:
             raise KeyError(f"metric {metric_id} not found")
@@ -171,12 +200,19 @@ class SemanticService:
             metric_id, compiled_sql, tenant_id=tenant_id, workspace_id=workspace_id
         )
 
-    async def retire(self, tenant_id: str, workspace_id: uuid.UUID, metric_id: uuid.UUID) -> dict[str, Any]:
+    async def retire(
+        self, tenant_id: str, workspace_id: uuid.UUID, metric_id: uuid.UUID, *, authoring=None
+    ) -> dict[str, Any]:
         """Retire a metric (status → RETIRED)."""
+        if authoring is not None:
+            return await self._repo.publish_authoring(authoring, tenant_id, workspace_id)
         return await self._repo.retire_metric(metric_id, tenant_id=tenant_id, workspace_id=workspace_id)
 
     async def list_history(
-        self, tenant_id: str, workspace_id: uuid.UUID, metric_id: uuid.UUID
+        self, tenant_id: str, workspace_id: uuid.UUID, metric_id: uuid.UUID, *, admission=None
     ) -> list[dict[str, Any]]:
         """Return version history for a metric, oldest first."""
+        if admission is not None:
+            rows = await self._repo.read_admitted(admission, tenant_id, workspace_id)
+            return rows
         return await self._repo.list_history(metric_id, tenant_id=tenant_id, workspace_id=workspace_id)

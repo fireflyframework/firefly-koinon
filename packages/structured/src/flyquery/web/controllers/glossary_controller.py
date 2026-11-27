@@ -122,9 +122,10 @@ class GlossaryController:
     @delete_mapping("/{term_id}", status_code=204)
     async def delete(self, term_id: PathVar[uuid.UUID], http_request: Request) -> Response:
         """Hard-delete a glossary term."""
-        term = await self._service.get(term_id)
-        if term is None:
-            raise ResourceNotFound(f"glossary term {term_id!r} not found")
+        if not authoring_options(http_request):
+            term = await self._service.get(term_id)
+            if term is None:
+                raise ResourceNotFound(f"glossary term {term_id!r} not found")
         expected = expected_glossary_revision(http_request)
         await self._service.delete(
             term_id,

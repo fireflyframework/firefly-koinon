@@ -178,6 +178,15 @@ def enrich_retained(
             if argument.arg in defaults:
                 parameter["default"] = defaults[argument.arg]
             parameters.append(parameter)
+        if operation["method"] in {"POST", "PUT", "DELETE"}:
+            parameters.append(
+                {
+                    "name": "Idempotency-Key",
+                    "annotation": "UUID",
+                    "location": "header",
+                    "required": True,
+                }
+            )
         if operation["method"] in {"PUT", "DELETE"}:
             _requires_revision(root, operation["guard"])
             parameters.append(

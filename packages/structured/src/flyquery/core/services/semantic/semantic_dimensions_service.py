@@ -59,8 +59,11 @@ class SemanticDimensionsService:
         body: SemanticDimensionCreate,
         *,
         actor: str = "user",
+        authoring=None,
     ) -> dict[str, Any]:
         """Create a new semantic dimension in DRAFT status (validates the YAML)."""
+        if authoring is not None:
+            return await self._repo.publish_authoring(authoring, tenant_id, workspace_id)
         definition = validate_dimension_yaml(body.definition_yaml)
         return await self._repo.create_dimension(
             tenant_id=tenant_id,
@@ -82,14 +85,21 @@ class SemanticDimensionsService:
         *,
         dataset_id: uuid.UUID | None = None,
         status: str | None = None,
+        admission=None,
     ) -> list[dict[str, Any]]:
         """Return dimensions for a workspace (optionally filtered by dataset/status)."""
+        if admission is not None:
+            rows = await self._repo.read_admitted(admission, tenant_id, workspace_id)
+            return rows
         return await self._repo.list_dimensions(tenant_id, workspace_id, dataset_id=dataset_id, status=status)
 
     async def get(
-        self, tenant_id: str, workspace_id: uuid.UUID, dimension_id: uuid.UUID
+        self, tenant_id: str, workspace_id: uuid.UUID, dimension_id: uuid.UUID, *, admission=None
     ) -> dict[str, Any] | None:
         """Fetch a single dimension by id; returns None when not found."""
+        if admission is not None:
+            rows = await self._repo.read_admitted(admission, tenant_id, workspace_id)
+            return rows[0] if rows else None
         return await self._repo.get_dimension(dimension_id, tenant_id=tenant_id, workspace_id=workspace_id)
 
     async def update(
@@ -100,8 +110,11 @@ class SemanticDimensionsService:
         body: SemanticDimensionUpdate,
         *,
         actor: str = "user",
+        authoring=None,
     ) -> dict[str, Any]:
         """Sparse-update a dimension; recompiles if PUBLISHED and the YAML changes."""
+        if authoring is not None:
+            return await self._repo.publish_authoring(authoring, tenant_id, workspace_id)
         existing = await self._repo.get_dimension(
             dimension_id, tenant_id=tenant_id, workspace_id=workspace_id
         )
@@ -121,9 +134,11 @@ class SemanticDimensionsService:
         )
 
     async def publish(
-        self, tenant_id: str, workspace_id: uuid.UUID, dimension_id: uuid.UUID
+        self, tenant_id: str, workspace_id: uuid.UUID, dimension_id: uuid.UUID, *, authoring=None
     ) -> dict[str, Any]:
         """Validate, compile, firewall, and publish a dimension."""
+        if authoring is not None:
+            return await self._repo.publish_authoring(authoring, tenant_id, workspace_id)
         dimension = await self._repo.get_dimension(
             dimension_id, tenant_id=tenant_id, workspace_id=workspace_id
         )
@@ -137,13 +152,18 @@ class SemanticDimensionsService:
         )
 
     async def retire(
-        self, tenant_id: str, workspace_id: uuid.UUID, dimension_id: uuid.UUID
+        self, tenant_id: str, workspace_id: uuid.UUID, dimension_id: uuid.UUID, *, authoring=None
     ) -> dict[str, Any]:
         """Retire a dimension (status → RETIRED)."""
+        if authoring is not None:
+            return await self._repo.publish_authoring(authoring, tenant_id, workspace_id)
         return await self._repo.retire_dimension(dimension_id, tenant_id=tenant_id, workspace_id=workspace_id)
 
     async def list_history(
-        self, tenant_id: str, workspace_id: uuid.UUID, dimension_id: uuid.UUID
+        self, tenant_id: str, workspace_id: uuid.UUID, dimension_id: uuid.UUID, *, admission=None
     ) -> list[dict[str, Any]]:
         """Return version history for a dimension, oldest first."""
+        if admission is not None:
+            rows = await self._repo.read_admitted(admission, tenant_id, workspace_id)
+            return rows
         return await self._repo.list_history(dimension_id, tenant_id=tenant_id, workspace_id=workspace_id)

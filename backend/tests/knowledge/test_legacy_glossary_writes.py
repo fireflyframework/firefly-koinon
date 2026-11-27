@@ -4,6 +4,7 @@ import json
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
+from uuid import uuid4
 
 import pytest
 from starlette.requests import Request
@@ -18,11 +19,14 @@ from tests.integrations.content_sources.test_source_migration_postgres import (
     source_database as source_database,
 )
 
+NATIVE_WORKSPACE = "00000000-0000-0000-0000-000000000001"
+
 
 def request(method="POST", payload=None, revision=None):
     body = json.dumps(payload or {}).encode()
     receive = AsyncMock(return_value={"type": "http.request", "body": body, "more_body": False})
     headers = [] if revision is None else [(b"if-match", revision.encode())]
+    headers.append((b"idempotency-key", str(uuid4()).encode()))
     value = Request(
         {"type": "http", "method": method, "path": "/", "headers": headers, "query_string": b"", "state": {}},
         receive,
@@ -32,12 +36,14 @@ def request(method="POST", payload=None, revision=None):
 
 async def prepared(context):
     facade, _, _, tree, _ = context
+    context[2].ensure_workspace.return_value = NATIVE_WORKSPACE
     await upload(context, "dataset")
     reader, _ = admission(facade)
     policies = LegacyOperationPolicies()
     guard = LegacyGlossaryWriteAdmission(
         reader, policies, SimpleNamespace(domains={"structured": {"registered": True}})
     )
+    guard._operation = AsyncMock(return_value=None)
     facade.source_reader = SimpleNamespace(
         get=lambda: SimpleNamespace(entries=AsyncMock(return_value=object()))
     )
@@ -56,6 +62,7 @@ async def prepared(context):
 
 async def test_reference_free_create_uses_workspace_source_authority(context):
     facade, _, _, tree, _ = context
+    context[2].ensure_workspace.return_value = NATIVE_WORKSPACE
     await upload(context, "dataset")
     workspace = tree["workspace"].id
     operation = object()
@@ -68,14 +75,15 @@ async def test_reference_free_create_uses_workspace_source_authority(context):
 
     facade.source_reader = SimpleNamespace(get=Reader)
     read, policies = admission(facade)
-    LegacyGlossaryWriteAdmission(
+    guard = LegacyGlossaryWriteAdmission(
         read, policies, SimpleNamespace(domains={"structured": {"registered": True}})
     )
+    guard._operation = AsyncMock(return_value=None)
     policy, parameters = policies.resolve("POST", "/api/v1/structured/glossary")
     incoming, _ = request(payload={"term": "Revenue", "definition": "Sales"})
     await policy.verifier(incoming, SimpleNamespace(subject="issuer|admin"), "north", workspace, parameters)
     assert checked == [("issuer|admin", "north", (workspace,))]
-    assert incoming.state.verified_native_workspace_id == "native-workspace"
+    assert incoming.state.verified_native_workspace_id == NATIVE_WORKSPACE
     assert incoming.state.legacy_source_read_operation is operation
 
 
@@ -128,17 +136,17 @@ async def test_mutation_requires_exact_current_revision_before_native_call(conte
     ]:
         value, _ = request("PUT", {"definition": "Updated"}, revision)
         with pytest.raises(exception):
-            await guard.verify(value, actor, "north", tree["workspace"].id, {"term_id": "term"})
+            await guard.verify(value, actor, "north", tree["workspace"].id, {"term_id": str(uuid4())})
 
 
-async def test_source_backed_references_require_complete_ownership(context):
-    from koinon.catalog.errors import AccessDenied
+async def test_caller_cannot_supply_provenance_authority(context):
+    from flyquery.core.services.glossary.errors import GlossaryPayloadInvalid
 
     guard, _, _, tree = await prepared(context)
     value, _ = request(
-        payload={"term": "Revenue", "definition": "Sales", "related_columns": ["foreign.column"]}
+        payload={"term": "Revenue", "definition": "Sales", "source_provenance_id": str(uuid4())}
     )
-    with pytest.raises(AccessDenied):
+    with pytest.raises(GlossaryPayloadInvalid):
         await guard.verify(value, SimpleNamespace(subject="issuer|admin"), "north", tree["workspace"].id, {})
 
 
@@ -253,8 +261,377 @@ async def glossary_database(source_database, tmp_path, monkeypatch):
             await context.stop()
 
 
+@pytest.fixture
+async def glossary_column(glossary_database, source_database):
+    from uuid import uuid4
+
+    from flyquery.data import workspace_scope
+    from flyquery.models.entities import Dataset, SchemaObject, SchemaSnapshot, Table
+    from pyfly.data.transaction import infrastructure_unit
+
+    from koinon.catalog.entities import CatalogEntry
+    from koinon.knowledge.entities import DomainBinding
+    from tests.web.http_fixtures import ISSUER
+
+    registry, workspaces, _ = glossary_database
+    (catalog_workspace, workspace), _ = workspaces
+    dataset, table, snapshot, column = (uuid4() for _ in range(4))
+    source = registry.get("structured")
+    with workspace_scope("retained", workspace):
+        async with infrastructure_unit(source) as session:
+            await session.execute(
+                Dataset.__table__.insert(),
+                dict(id=dataset, tenant_id="retained", workspace_id=workspace, name="Revenue"),
+            )
+            await session.execute(
+                Table.__table__.insert(),
+                dict(
+                    id=table,
+                    tenant_id="retained",
+                    workspace_id=workspace,
+                    dataset_id=dataset,
+                    name="sales",
+                    qualified_name="sales",
+                    current_snapshot_id=snapshot,
+                ),
+            )
+            await session.execute(
+                SchemaSnapshot.__table__.insert(),
+                dict(
+                    id=snapshot,
+                    tenant_id="retained",
+                    workspace_id=workspace,
+                    dataset_id=dataset,
+                    table_id=table,
+                    snapshot_hash="a" * 64,
+                    n_columns=1,
+                    status="READY",
+                    triggered_by="USER",
+                    created_by="author",
+                ),
+            )
+            await session.execute(
+                SchemaObject.__table__.insert(),
+                dict(
+                    id=column,
+                    tenant_id="retained",
+                    workspace_id=workspace,
+                    table_id=table,
+                    snapshot_id=snapshot,
+                    kind="COLUMN",
+                    qualified_name="sales.amount",
+                    source_hash="a" * 64,
+                    description="Protected description must not enter identity resolution",
+                ),
+            )
+    project, collection, catalog_source, asset = (str(uuid4()) for _ in range(4))
+    with source_database[2].begin() as owner:
+        for identity, kind, parent in (
+            (project, "project", catalog_workspace),
+            (collection, "collection", project),
+            (catalog_source, "source", collection),
+            (asset, "dataset", catalog_source),
+        ):
+            owner.execute(
+                CatalogEntry.__table__.insert(),
+                dict(
+                    id=identity,
+                    tenant_id="retained",
+                    workspace_id=catalog_workspace,
+                    project_id=project,
+                    parent_id=parent,
+                    kind=kind,
+                    name=identity,
+                    created_by=f"{ISSUER}|author",
+                ),
+            )
+        owner.execute(
+            DomainBinding.__table__.insert(),
+            dict(
+                id=str(uuid4()),
+                tenant_id="retained",
+                workspace_id=catalog_workspace,
+                catalog_id=asset,
+                domain="structured",
+                entity_kind="dataset",
+                native_id=str(dataset),
+                native_workspace_id=str(workspace),
+                created_by=f"{ISSUER}|author",
+            ),
+        )
+    return SimpleNamespace(
+        dataset=dataset,
+        table=table,
+        snapshot=snapshot,
+        column=column,
+        workspace=workspace,
+        catalog_asset=asset,
+    )
+
+
 @pytest.mark.integration
-async def test_authored_glossary_lifecycles_keep_the_original_receipt(glossary_database):
+async def test_glossary_inputs_resolve_exact_current_column_identity_without_text(
+    glossary_database,
+    glossary_column,
+):
+    from flyquery.data import workspace_scope
+    from flyquery.models.entities import Table
+    from pyfly.data.transaction import infrastructure_unit
+
+    from koinon.catalog.errors import AccessDenied
+    from koinon.knowledge.metadata_authoring import StructuredMetadataInputs
+
+    registry, workspaces, _ = glossary_database
+    (_, workspace), (_, other) = workspaces
+    dataset, table, snapshot, column = (
+        getattr(glossary_column, field) for field in ("dataset", "table", "snapshot", "column")
+    )
+    source = registry.get("structured")
+    resolver = StructuredMetadataInputs(registry, "retained", str(workspace), "author")
+    manifest = await resolver.glossary(("sales.amount",), ())
+    assert manifest.document()["tables"] == [
+        {
+            "dataset_id": str(dataset),
+            "table_id": str(table),
+            "snapshot_id": str(snapshot),
+        }
+    ]
+    assert "Protected description" not in repr(manifest)
+    assert await resolver.glossary((str(column),), ()) == manifest
+    for foreign in (
+        StructuredMetadataInputs(registry, "retained", str(other), "author"),
+        StructuredMetadataInputs(registry, "unknown", str(workspace), "author"),
+    ):
+        with pytest.raises(AccessDenied):
+            await foreign.glossary(("sales.amount",), ())
+    with workspace_scope("retained", workspace):
+        async with infrastructure_unit(source) as session:
+            await session.execute(Table.__table__.update().where(Table.id == table).values(is_active=False))
+    with pytest.raises(AccessDenied):
+        await resolver.glossary(("sales.amount",), ())
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("complete", [True, False])
+async def test_native_metadata_publication_group_commits_all_members_or_none(glossary_database, complete):
+    from contextlib import nullcontext
+
+    from flyquery.core.services.metadata_provenance import (
+        MetadataAuthoring,
+        MetadataManifest,
+        MetadataMutation,
+        issue_metadata,
+        lookup_metadata_operation,
+    )
+    from flyquery.data import workspace_scope
+    from pyfly.data.transaction import infrastructure_unit
+    from pyfly.kernel.exceptions import DataIntegrityException
+    from sqlalchemy import text
+
+    registry, workspaces, _ = glossary_database
+    (_, workspace), _ = workspaces
+    source = registry.get("structured")
+    descriptor = MetadataAuthoring(
+        "retained",
+        workspace,
+        "author",
+        "manual",
+        uuid4(),
+        tuple(
+            MetadataMutation("glossary", "create", None, None, None, {"term": term, "definition": term})
+            for term in ("Sales", "Revenue")
+        ),
+        MetadataManifest(),
+    )
+    with workspace_scope("retained", workspace):
+        # The native deferred guard must reject a missing effect at transaction commit.
+        with nullcontext() if complete else pytest.raises(DataIntegrityException) as rejected:
+            async with infrastructure_unit(source) as session:
+                for ordinal, member in enumerate(descriptor.members):
+                    values = member.document()["changes"]
+                    await session.execute(
+                        text("""
+                        INSERT INTO flyquery_glossary_terms(id,tenant_id,workspace_id,term,definition)
+                        VALUES(:id,'retained',:workspace,:term,:definition)
+                    """),
+                        {"id": descriptor.entity_id(ordinal), "workspace": workspace, **values},
+                    )
+                    if complete or ordinal == 0:
+                        receipt = await issue_metadata(session, descriptor, ordinal, {})
+                        await session.execute(
+                            text("""
+                            UPDATE flyquery_glossary_terms SET source_provenance_id=:receipt WHERE id=:id
+                        """),
+                            {"id": descriptor.entity_id(ordinal), "receipt": receipt},
+                        )
+        if not complete:
+            cause = rejected.value
+            while cause.__cause__ is not None:
+                cause = cause.__cause__
+            assert "group must commit completely" in str(cause)
+        async with infrastructure_unit(source, read_only=True) as session:
+            assert (
+                await session.execute(text("SELECT count(*) FROM flyquery_glossary_terms"))
+            ).scalar_one() == (2 if complete else 0)
+            recovered = await lookup_metadata_operation(
+                session,
+                "retained",
+                workspace,
+                "author",
+                "manual",
+                descriptor.operation,
+                [member.command() for member in descriptor.members],
+            )
+            assert (recovered.request_document() if recovered else None) == (
+                descriptor.request_document() if complete else None
+            )
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("recovery", ["create", "update", "noop"])
+async def test_glossary_command_recovers_original_result_after_later_edit(glossary_database, recovery):
+    from flyquery.core.services.glossary.authored import GlossaryWriteScope
+    from flyquery.core.services.glossary.glossary_repository import GlossaryRepository
+    from flyquery.core.services.metadata_provenance import (
+        MetadataAuthoring,
+        MetadataManifest,
+        MetadataMutation,
+    )
+    from flyquery.data import workspace_scope
+    from pyfly.data.transaction import infrastructure_unit
+    from sqlalchemy import text
+
+    registry, workspaces, _ = glossary_database
+    (_, workspace), _ = workspaces
+    source = registry.get("structured")
+    repository = GlossaryRepository(source.sessionmaker)
+    fields = {
+        "term": "Revenue",
+        "definition": "Original definition",
+        "synonyms_json": [],
+        "tags_json": [],
+        "related_columns_json": [],
+        "related_metrics_json": [],
+    }
+
+    def scoped(member, manifest):
+        descriptor = MetadataAuthoring(
+            "retained", workspace, "author", "manual", uuid4(), (member,), manifest
+        )
+        return GlossaryWriteScope("retained", str(workspace), "author", member.prior_provenance, descriptor)
+
+    async def update_scope(previous, changes):
+        async with infrastructure_unit(source, read_only=True) as session:
+            row = (
+                await session.execute(
+                    text("""
+                        SELECT p.id,p.manifest_json FROM flyquery_metadata_provenance p
+                        JOIN flyquery_glossary_terms t ON t.source_provenance_id=p.id
+                        WHERE t.id=:id
+                    """),
+                    {"id": previous["id"]},
+                )
+            ).one()
+        return scoped(
+            MetadataMutation(
+                "glossary",
+                "update",
+                previous["id"],
+                row.id,
+                previous["updated_at"].isoformat(),
+                changes,
+            ),
+            MetadataManifest.combine(parents=((row.id, MetadataManifest.parse(row.manifest_json)),)),
+        )
+
+    with workspace_scope("retained", workspace):
+        creation = scoped(
+            MetadataMutation("glossary", "create", None, None, None, fields), MetadataManifest()
+        )
+        original = await repository.create(
+            tenant_id="retained", workspace_id=workspace, authoring=creation, **fields
+        )
+        first_changes = {"definition": "Original definition" if recovery == "noop" else "First edit"}
+        first_scope = await update_scope(original, first_changes)
+        first = await repository.update(
+            original["id"], expected_updated_at=original["updated_at"], authoring=first_scope, **first_changes
+        )
+        if recovery == "noop":
+            assert first == original
+            async with infrastructure_unit(source, read_only=True) as session:
+                assert (
+                    await session.execute(text("SELECT count(*) FROM flyquery_metadata_provenance"))
+                ).scalar_one() == 1
+        later_changes = {"definition": "Later edit"}
+        later_scope = await update_scope(first, later_changes)
+        later = await repository.update(
+            first["id"], expected_updated_at=first["updated_at"], authoring=later_scope, **later_changes
+        )
+        if recovery == "create":
+            recovered = await repository.create(
+                tenant_id="retained", workspace_id=workspace, authoring=creation, **fields
+            )
+            assert recovered == original
+        else:
+            recovered = await repository.update(
+                original["id"],
+                expected_updated_at=original["updated_at"],
+                authoring=first_scope,
+                **first_changes,
+            )
+            assert recovered == first
+        assert await repository.get(original["id"]) == later
+
+
+@pytest.fixture
+async def glossary_constant_metric(glossary_database, glossary_column):
+    from flyquery.core.services.metadata_provenance import (
+        MetadataAuthoring,
+        MetadataManifest,
+        MetadataMutation,
+    )
+    from flyquery.core.services.semantic.authored import SemanticWriteScope, publish_authored
+    from flyquery.data import workspace_scope
+
+    registry, workspaces, _ = glossary_database
+    _, workspace = workspaces[0]
+    fields = {
+        "dataset_id": glossary_column.dataset,
+        "name": "fixed_value",
+        "metric_type": "SIMPLE",
+        "definition_yaml": "metric:\n  name: fixed_value\n  type: simple\n"
+        "  type_params:\n    measure:\n      name: fixed_value\n      agg: sum\n      expr: '1'\n",
+        "compiled_sql_template": "SELECT 1 AS fixed_value",
+    }
+    descriptor = MetadataAuthoring(
+        "retained",
+        workspace,
+        "author",
+        "manual",
+        uuid4(),
+        (MetadataMutation("metric", "create", None, None, None, {"name": "fixed_value"}),),
+        MetadataManifest(),
+    )
+    with workspace_scope("retained", workspace):
+        row = await publish_authored(
+            registry.get("structured").sessionmaker, SemanticWriteScope(descriptor), fields
+        )
+    return SimpleNamespace(id=row["id"], receipt=descriptor.provenance_id(0))
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("reference_kind", [None, "column", "metric"])
+async def test_authored_glossary_lifecycles_keep_the_original_receipt(
+    glossary_database,
+    glossary_column,
+    glossary_constant_metric,
+    source_database,
+    reference_kind,
+):
+    import asyncio
+    from contextlib import asynccontextmanager
+    from uuid import uuid4
+
     import httpx
     import jwt
     from flyquery.core.services.glossary.glossary_repository import GlossaryRepository
@@ -290,6 +667,7 @@ async def test_authored_glossary_lifecycles_keep_the_original_receipt(glossary_d
     from koinon.knowledge.repositories import DomainBindingRepository
     from koinon.knowledge.service import KnowledgeFacade, KnowledgeSettings
     from koinon.security.oidc import ApiBearerFilter, IdentityTokenValidator
+    from koinon.web.domain_errors import register_domain_problems
     from koinon.web.legacy_security import LegacyMembershipFilter
     from koinon.web.projection import register_controller
     from tests.web.http_fixtures import ISSUER, KEY, bearer
@@ -322,7 +700,7 @@ async def test_authored_glossary_lifecycles_keep_the_original_receipt(glossary_d
     policies = LegacyOperationPolicies()
     capabilities = SimpleNamespace(domains={"structured": {"registered": True}})
     admission = LegacyReadAdmission(facade, registry, policies, capabilities)
-    LegacyGlossaryWriteAdmission(admission, policies, capabilities)
+    write_admission = LegacyGlossaryWriteAdmission(admission, policies, capabilities)
     filter_ = LegacyMembershipFilter(catalog, policies)
     service = GlossaryService(GlossaryRepository(source.sessionmaker))
 
@@ -332,6 +710,7 @@ async def test_authored_glossary_lifecycles_keep_the_original_receipt(glossary_d
             controller = projected(service, None) if cls is AgentGlossaryController else projected(service)
             http.container.register_instance(projected, controller)
     app = Starlette(routes=ControllerRegistrar().collect_routes(http))
+    register_domain_problems(app)
     jwk = json.loads(jwt.algorithms.RSAAlgorithm.to_jwk(KEY.public_key()))
     jwk.update(kid="local-key", alg="RS256", use="sig")
     validator = IdentityTokenValidator(
@@ -344,9 +723,10 @@ async def test_authored_glossary_lifecycles_keep_the_original_receipt(glossary_d
         WebFilterChainMiddleware, filters=[TransactionIdFilter(), ApiBearerFilter(validator), filter_]
     )
 
-    async def mutate(base, selected_workspace, method, payload, term=None):
+    async def mutate(base, selected_workspace, method, payload, term=None, *, operation=None):
         path = base if term is None else f"{base}/{term.id}"
         headers = {**bearer("author"), "X-Tenant-ID": "retained", "X-Workspace-ID": selected_workspace}
+        headers["Idempotency-Key"] = str(operation or uuid4())
         if term is not None:
             headers["If-Match"] = term.updated_at.isoformat()
         response = await client.request(
@@ -379,20 +759,264 @@ async def test_authored_glossary_lifecycles_keep_the_original_receipt(glossary_d
                 json=payload,
             )
             assert forbidden.status_code == 403, forbidden.text
-            isolated = await mutate(base, other, "POST", payload)
+            create_operation = uuid4()
+            isolated = await mutate(base, other, "POST", payload, operation=create_operation)
             isolated_origin = await provenance(isolated, other_native)
-            term = await mutate(base, workspace, "POST", payload)
+            if reference_kind == "column":
+                payload = {**payload, "related_columns": ["sales.amount"]}
+            elif reference_kind == "metric":
+                payload = {**payload, "related_metrics": [str(glossary_constant_metric.id)]}
+            term = await mutate(base, workspace, "POST", payload, operation=create_operation)
+            created_term = term
+            replay = await mutate(base, workspace, "POST", payload, operation=create_operation)
+            assert (replay.id, replay.updated_at) == (term.id, term.updated_at)
+            conflict = await client.post(
+                base,
+                json={**payload, "definition": "Changed command"},
+                headers={
+                    **bearer("author"),
+                    "X-Tenant-ID": "retained",
+                    "X-Workspace-ID": workspace,
+                    "Idempotency-Key": str(create_operation),
+                },
+            )
+            assert conflict.status_code == 409, conflict.text
             root = await provenance(term, native_workspace)
-            assert root.manifest_json["provenance_ids"] == []
+            assert root.manifest_json["provenance_ids"] == (
+                [str(glossary_constant_metric.receipt)] if reference_kind == "metric" else []
+            )
+            assert root.manifest_json["tables"] == (
+                [
+                    {
+                        "dataset_id": str(glossary_column.dataset),
+                        "table_id": str(glossary_column.table),
+                        "snapshot_id": str(glossary_column.snapshot),
+                    }
+                ]
+                if reference_kind == "column"
+                else []
+            )
             assert isolated.id != term.id
+            if reference_kind == "metric":
+                await catalog.archive(f"{ISSUER}|author", "retained", glossary_column.catalog_asset)
+                try:
+                    denied = await client.post(
+                        base,
+                        json=payload,
+                        headers={
+                            **bearer("author"),
+                            "X-Tenant-ID": "retained",
+                            "X-Workspace-ID": workspace,
+                            "Idempotency-Key": str(create_operation),
+                        },
+                    )
+                    assert denied.status_code == 403, denied.text
+                    assert "Initial" not in denied.text
+                    denied_create = await client.post(
+                        base,
+                        json={**payload, "term": "Unavailable metric owner"},
+                        headers={
+                            **bearer("author"),
+                            "X-Tenant-ID": "retained",
+                            "X-Workspace-ID": workspace,
+                            "Idempotency-Key": str(uuid4()),
+                        },
+                    )
+                    assert denied_create.status_code == 403, denied_create.text
+                    denied_update = await client.put(
+                        f"{base}/{term.id}",
+                        json={"definition": "Archived owner update"},
+                        headers={
+                            **bearer("author"),
+                            "X-Tenant-ID": "retained",
+                            "X-Workspace-ID": workspace,
+                            "If-Match": term.updated_at.isoformat(),
+                            "Idempotency-Key": str(uuid4()),
+                        },
+                    )
+                    assert denied_update.status_code == 403, denied_update.text
+                    assert await provenance(term, native_workspace) == root
+                finally:
+                    await catalog.restore(f"{ISSUER}|author", "retained", glossary_column.catalog_asset)
+            if reference_kind:
+                original_fence = write_admission._write_fence
+
+                @asynccontextmanager
+                async def revoke_before_commit(*args, saved_fence=original_fence):
+                    await catalog.archive(f"{ISSUER}|author", "retained", glossary_column.catalog_asset)
+                    async with saved_fence(*args):
+                        yield
+
+                write_admission._write_fence = revoke_before_commit
+                try:
+                    denied = await client.put(
+                        f"{base}/{term.id}",
+                        json={"definition": "Revoked before write"},
+                        headers={
+                            **bearer("author"),
+                            "X-Tenant-ID": "retained",
+                            "X-Workspace-ID": workspace,
+                            "If-Match": term.updated_at.isoformat(),
+                            "Idempotency-Key": str(uuid4()),
+                        },
+                    )
+                    assert denied.status_code == 403, denied.text
+                    assert await provenance(term, native_workspace) == root
+                finally:
+                    write_admission._write_fence = original_fence
+                    await catalog.restore(f"{ISSUER}|author", "retained", glossary_column.catalog_asset)
+
+                from koinon.knowledge.entities import DomainBinding
+
+                with source_database[2].connect() as owner:
+                    original_binding = owner.execute(
+                        text("SELECT id FROM lattice_domain_bindings WHERE native_id=:dataset"),
+                        {"dataset": str(glossary_column.dataset)},
+                    ).scalar_one()
+                replacement_binding = str(uuid4())
+
+                @asynccontextmanager
+                async def replace_binding_before_commit(
+                    *args,
+                    saved_fence=original_fence,
+                    old_binding=original_binding,
+                    new_binding=replacement_binding,
+                ):
+                    with source_database[2].begin() as owner:
+                        owner.execute(
+                            DomainBinding.__table__.update()
+                            .where(DomainBinding.id == old_binding)
+                            .values(id=new_binding)
+                        )
+                    async with saved_fence(*args):
+                        yield
+
+                write_admission._write_fence = replace_binding_before_commit
+                try:
+                    denied = await client.put(
+                        f"{base}/{term.id}",
+                        json={"definition": "Rebound before write"},
+                        headers={
+                            **bearer("author"),
+                            "X-Tenant-ID": "retained",
+                            "X-Workspace-ID": workspace,
+                            "If-Match": term.updated_at.isoformat(),
+                            "Idempotency-Key": str(uuid4()),
+                        },
+                    )
+                    assert denied.status_code == 403, denied.text
+                    assert await provenance(term, native_workspace) == root
+                finally:
+                    write_admission._write_fence = original_fence
+                    with source_database[2].begin() as owner:
+                        owner.execute(
+                            DomainBinding.__table__.update()
+                            .where(DomainBinding.id == replacement_binding)
+                            .values(id=original_binding)
+                        )
+            unchanged = await client.put(
+                f"{base}/{term.id}",
+                headers={
+                    **bearer("author"),
+                    "X-Tenant-ID": "retained",
+                    "X-Workspace-ID": workspace,
+                    "If-Match": term.updated_at.isoformat(),
+                    "Idempotency-Key": str(uuid4()),
+                },
+                json={},
+            )
+            assert unchanged.status_code == 422, unchanged.text
+            assert await provenance(term, native_workspace) == root
+            ancestry = {str(root.id), *root.manifest_json["provenance_ids"]}
             for definition in ("Updated", "Revised"):
-                term = await mutate(base, workspace, "PUT", {"definition": definition}, term)
+                previous = term
+                update_operation = uuid4()
+                term = await mutate(
+                    base, workspace, "PUT", {"definition": definition}, previous, operation=update_operation
+                )
+                replay = await mutate(
+                    base, workspace, "PUT", {"definition": definition}, previous, operation=update_operation
+                )
+                assert (replay.id, replay.updated_at) == (term.id, term.updated_at)
                 assert term.definition == definition
                 current = await provenance(term, native_workspace)
                 assert current.id != root.id
-                assert current.manifest_json["provenance_ids"] == [str(root.id)]
-            response = await mutate(base, workspace, "DELETE", {}, term)
+                assert current.manifest_json["provenance_ids"] == sorted(ancestry)
+                ancestry.add(str(current.id))
+
+            original_replay = await mutate(base, workspace, "POST", payload, operation=create_operation)
+            assert original_replay == created_term
+            stable = await mutate(base, workspace, "PUT", {"definition": term.definition}, term)
+            assert stable == term
+            assert await provenance(term, native_workspace) == current
+            if reference_kind:
+                await catalog.archive(f"{ISSUER}|author", "retained", glossary_column.catalog_asset)
+                try:
+                    denied = await client.post(
+                        base,
+                        json=payload,
+                        headers={
+                            **bearer("author"),
+                            "X-Tenant-ID": "retained",
+                            "X-Workspace-ID": workspace,
+                            "Idempotency-Key": str(create_operation),
+                        },
+                    )
+                    assert denied.status_code == 403, denied.text
+                    assert "Initial" not in denied.text
+                finally:
+                    await catalog.restore(f"{ISSUER}|author", "retained", glossary_column.catalog_asset)
+
+            async def competing_update(definition, endpoint=base, previous=term):
+                return await client.put(
+                    f"{endpoint}/{previous.id}",
+                    json={"definition": definition},
+                    headers={
+                        **bearer("author"),
+                        "X-Tenant-ID": "retained",
+                        "X-Workspace-ID": workspace,
+                        "If-Match": previous.updated_at.isoformat(),
+                        "Idempotency-Key": str(uuid4()),
+                    },
+                )
+
+            competing = await asyncio.gather(
+                competing_update("First writer"), competing_update("Second writer")
+            )
+            assert sorted(response.status_code for response in competing) == [200, 409]
+            term = GlossaryTermRead.model_validate(
+                next(response for response in competing if response.status_code == 200).json()
+            )
+            current = await provenance(term, native_workspace)
+            assert current.manifest_json["provenance_ids"] == sorted(ancestry)
+            delete_operation = uuid4()
+            response = await mutate(base, workspace, "DELETE", {}, term, operation=delete_operation)
             assert response.status_code == 204
+            assert (
+                await mutate(base, workspace, "DELETE", {}, term, operation=delete_operation)
+            ).status_code == 204
+            changed_delete = await client.delete(
+                f"{base}/{term.id}",
+                headers={
+                    **bearer("author"),
+                    "X-Tenant-ID": "retained",
+                    "X-Workspace-ID": workspace,
+                    "If-Match": "2020-01-01T00:00:00+00:00",
+                    "Idempotency-Key": str(delete_operation),
+                },
+            )
+            assert changed_delete.status_code == 409, changed_delete.text
+            foreign_delete = await client.delete(
+                f"{base}/{term.id}",
+                headers={
+                    **bearer("author"),
+                    "X-Tenant-ID": "retained",
+                    "X-Workspace-ID": other,
+                    "If-Match": term.updated_at.isoformat(),
+                    "Idempotency-Key": str(delete_operation),
+                },
+            )
+            assert foreign_delete.status_code == 403, foreign_delete.text
             with workspace_scope("retained", native_workspace):
                 assert await service.get(term.id) is None
             assert await provenance(isolated, other_native) == isolated_origin

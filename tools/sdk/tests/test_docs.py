@@ -313,6 +313,7 @@ class RenderingContracts(unittest.TestCase):
         self.assertIn(
             "| `X-Workspace-ID` | header | `str` | Yes | Not specified |", page
         )
+        self.assertEqual(page.count("| `Idempotency-Key` | header | `UUID` | Yes | Not specified |"), 6)
         self.assertIn("| Success status | `201` |", page)
         self.assertIn("| Success status | `204` |", page)
 

@@ -147,9 +147,10 @@ class AgentGlossaryController:
     async def delete(self, http_request: Request, term_id: PathVar[uuid.UUID]) -> Response:
         """Hard-delete a glossary term (agent-tier)."""
         await self._verify(http_request, _SCOPE_AUTHOR)
-        term = await self._service.get(term_id)
-        if term is None:
-            raise ResourceNotFound(f"glossary term {term_id!r} not found")
+        if not authoring_options(http_request):
+            term = await self._service.get(term_id)
+            if term is None:
+                raise ResourceNotFound(f"glossary term {term_id!r} not found")
         expected = expected_glossary_revision(http_request)
         await self._service.delete(
             term_id,
