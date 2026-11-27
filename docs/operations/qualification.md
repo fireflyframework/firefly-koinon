@@ -2,6 +2,24 @@
 
 The [26.11.12 release notes](../releases/26.11.12.md) describe the current package versions and requirements. This page retains the detailed qualification history, including the [earlier release record](../releases/26.10.0-alpha.1.md), and separates it from checks on the owned management environment. Passing an isolated test does not deploy that change or qualify an external client.
 
+## Folder synchronization and Chroma, November 27, 2026
+
+Candidate `1ed7d265` synchronized three files from a designated Google Drive test folder
+using read-only access. One recursive mapping published the PDF and Word document to Canon
+and the workbook in a subfolder to Structured. The sync reported `changes_applied`.
+Each published digest matched the corresponding test file. Reading each retained MinIO
+object by its exact version returned the same bytes, and all three originals had legal holds.
+
+The folder-recovery wizard passed in Chromium against PostgreSQL and MinIO. After the
+browser lost the response to a verification request, refreshing recovered the same
+verification. Approval kept the mapping paused.
+
+The Chroma product suite passed all 11 cases on each local Docker architecture, including
+publishing a PDF and workbook from one folder. ARM64 ran natively and AMD64 under
+emulation. Separate exercises restored a backup, rolled back to the original volume, and
+delivered collection-unavailable and low-disk alerts to a test receiver. Production
+qualification still requires the two native GitHub runner deployments with dedicated volumes.
+
 ## Integration candidate, November 21, 2026
 
 The installed Codex client retrieved a PDF published by a folder sync and cited the version
