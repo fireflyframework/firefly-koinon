@@ -29,6 +29,8 @@ from uuid import uuid4
 import pytest
 import pytest_asyncio
 from docker.errors import DockerException, ImageNotFound
+from pyfly.data.relational import framework_schema
+from sqlalchemy import create_engine
 from testcontainers.core.container import DockerContainer
 from testcontainers.core.image import DockerImage
 from testcontainers.core.wait_strategies import HttpWaitStrategy
@@ -186,6 +188,24 @@ def run_migrations(
     env = {**os.environ, "FLYQUERY_DATABASE_URL_ADMIN": admin_url}
     subprocess.run(["uv", "run", "alembic", "upgrade", "head"], check=True, env=env)
 
+    # The deployment bundle owns the shared PyFly schema. This fixture runs only
+    # Structured's migrations, so provision its cache and event bus on the owned container.
+    engine = create_engine(admin_url)
+    try:
+        framework_schema.framework_metadata.create_all(
+            engine,
+            tables=[
+                framework_schema.cache_entries_table(),
+                framework_schema.cache_windows_table(),
+                framework_schema.outbox_events_table(),
+                framework_schema.outbox_deliveries_table(),
+                framework_schema.outbox_consumers_table(),
+                framework_schema.outbox_dead_letters_table(),
+            ],
+        )
+    finally:
+        engine.dispose()
+
 
 @pytest.fixture(scope="session")
 def session_env(
@@ -225,11 +245,13 @@ async def started_app(session_env: None) -> AsyncIterator[None]:
     Must be async and share the session event loop so asyncpg connection
     pools are bound to the same loop that runs the tests.
     """
-    from flyquery.main import _pyfly
+    with pytest.MonkeyPatch.context() as environment:
+        environment.setenv("PYFLY_AGENTIC_ENABLED", "true")
+        from flyquery.main import _pyfly
 
-    if not getattr(_pyfly.context, "_started", False):
-        await _pyfly.startup()
-    yield
+        if not getattr(_pyfly.context, "_started", False):
+            await _pyfly.startup()
+        yield
 
 
 @pytest.fixture(autouse=True)
