@@ -124,6 +124,20 @@ def manifest_digest(header, entries):
     return value.hexdigest()
 
 
+async def _confirm_review_entry(adapter, entry):
+    """Require current file access or visible container metadata before using a saved entry."""
+    try:
+        current = await adapter.check_access(entry.item_id)
+    except SourceError as error:
+        if error.code != "unsupported":
+            raise
+        current = await adapter.get_item(entry.item_id)
+        if current.kind not in {"folder", "shortcut"}:
+            raise
+    if digest(asdict(current)) != entry.fingerprint_sha256:
+        raise SourceError("version_changed")
+
+
 async def _all_or_cancel(awaitables):
     """A failed request owns its provider siblings until cancellation has finished."""
     tasks = [asyncio.create_task(awaitable) for awaitable in awaitables]
@@ -885,9 +899,7 @@ class SourceMappingValidations:
 
         async def confirm(entry):
             async with slots:
-                current = await adapter.check_access(entry.item_id)
-                if digest(asdict(current)) != entry.fingerprint_sha256:
-                    raise SourceError("version_changed")
+                await _confirm_review_entry(adapter, entry)
 
         await _all_or_cancel(confirm(entry) for entry in entries)
         position = row.verification_position + len(entries)
@@ -1174,16 +1186,14 @@ class SourceMappingValidations:
                         async with self._remote(row, selected, session) as (adapter, _scope):
                             for entry in entries:
                                 try:
-                                    current = await adapter.check_access(entry.item_id)
-                                    if digest(asdict(current)) != entry.fingerprint_sha256:
-                                        raise SourceError("version_changed")
+                                    await _confirm_review_entry(adapter, entry)
                                     # Hydrate retained names only after fresh item and all parent checks.
                                     parent, seen = entry.parent_item_id, set()
                                     while parent and parent != selected.root_id:
                                         if parent in seen or len(seen) >= 256:
                                             raise SourceError("resync_required")
                                         seen.add(parent)
-                                        folder = await adapter.check_access(parent)
+                                        folder = await adapter.get_item(parent)
                                         if folder.kind != "folder" or len(folder.parents) != 1:
                                             raise SourceError("version_changed")
                                         async with primary_authority(read_only=False):

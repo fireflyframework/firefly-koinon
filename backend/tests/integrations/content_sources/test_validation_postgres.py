@@ -372,7 +372,10 @@ async def validation_service(review, monkeypatch):
                         await asyncio.Event().wait()
                     finally:
                         state["provider_pending"].discard(task)
-                return await get_item(identifier)
+                current = await get_item(identifier)
+                if current.kind != "file":
+                    raise SourceError("unsupported")
+                return current
 
             adapter.get_item, adapter.check_access = get_item, check_access
             adapter.children, adapter.start_cursor, adapter.changes = children, start_cursor, changes
@@ -901,6 +904,8 @@ async def test_changed_ancestor_cannot_hydrate_old_protected_names(validation_se
         service, await service.begin_validation("issuer|alice", "tenant", "browser-a", body)
     )
     assert result.state == "complete"
+    page = await service.validation_items("issuer|alice", "tenant", "browser-a", result.validation_id)
+    assert {item.item_id for item in page.items} == {"nested", "file-0000"}
     state["renamed_parent"] = True
     page = await service.validation_items("issuer|alice", "tenant", "browser-a", result.validation_id)
     assert page.visible_count == 0 and page.items == []
