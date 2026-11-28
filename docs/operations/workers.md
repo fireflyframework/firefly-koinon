@@ -119,6 +119,24 @@ PostgreSQL stores encrypted checkpoints and records which changes still need pro
 
 Use **Run history** to follow the active run. A completed check can find files that still need attention. Use **Last successful synchronization** to find the last successful outcome, then inspect individual file results. See [the folder synchronization guide](../guides/user-journeys.md#follow-later-changes-and-recover-a-file). The [qualification record](qualification.md) distinguishes Microsoft Graph simulator coverage from hosted Microsoft account and transport checks.
 
+### Measure Google Drive capacity for a folder sync
+
+Use a dedicated test folder with the file types and folder depth you expect in production.
+Include workbooks with a representative number of worksheets. Koinon checks that the
+file and its folder are still accessible before publishing. A file under a deeper path can
+require more metadata requests even when its contents and size stay the same.
+
+1. Run the initial sync, edit a workbook, wait for the scheduled sync, then run one unchanged
+   check. Use **Run history** to record each interval and the number of files published.
+2. For each interval, measure Drive API usage for the same project and account. Account for
+   other traffic. Count file metadata reads, change-feed and listing requests, downloads, and
+   retries separately. Record quota consumption in the units used by each applicable limit.
+3. For imports and edits, divide the quota consumed by the number of files published.
+   Record the cost of an unchanged check per run. Include that cost when sizing the schedule.
+4. Compare the expected peak mix of imports, edits, and unchanged checks with the available
+   per-user and project budgets. Leave room for other clients and retries. Increase worker
+   concurrency only while the queue drains faster and throttling stays within your budget.
+
 ### Size bulk workers with a repeatable workload
 
 File intake and read-only queries share database limits across replicas. The defaults allow eight
