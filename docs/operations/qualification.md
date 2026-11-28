@@ -93,6 +93,27 @@ Keep the original errors alongside these results so the release reviewer can
 assess the remaining coverage. For Gitleaks, retain the repository configuration
 with the report. Its fixture exceptions match a specific path and literal.
 
+## Answers from PDFs and tables
+
+A local browser qualification used the same `qwen2.5:7b` model on CPU and Metal.
+The following results cover the November 27 integration worktree. Timing is for one
+request on the Metal test machine. It is unsuitable for estimating production capacity.
+
+| User action | Observed result |
+| --- | --- |
+| Ask for one fact from each of two PDFs using retrieval-augmented generation (RAG). | Both facts were correct. The two citations opened page 1 of their respective PDFs. The answer took 20.11 seconds. |
+| Ask a literal question about one PDF using recursive language model (RLM) analysis. | The answer cited its source and recorded a complete source manifest in 7.91 seconds with the default analysis budget. |
+| Ask for a monthly sum from an ingested CSV in natural language. | Structured returned 72 with the table snapshot used for the calculation in 15.8 seconds. |
+| Run the equivalent read-only SQL through the primary API. | The default workspace policy denied it. Enabling direct SQL in the test workspace returned 72 against the same snapshot in 95 milliseconds. Restoring the previous policy denied the next request. |
+
+The SQL test configured its disposable workspace through the native workspace service.
+The authorization check used the primary API with the legacy routes disabled.
+
+Two further cases withheld an answer. The RLM run across two PDFs exhausted its
+analysis budget. Adding amounts quoted in two separate PDFs lacked the verified
+numerical evidence required for publication. The successful CSV calculation used
+typed rows and a recorded table version.
+
 ## Installed assistant clients
 
 On candidate `1a6e946b`, a local test synchronized a PDF and exercised these clients
