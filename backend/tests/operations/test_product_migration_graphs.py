@@ -66,7 +66,12 @@ def test_structured_product_extension_preserves_standalone_head():
     standalone.set_main_option("path_separator", "os")
     assert ScriptDirectory.from_config(standalone).get_heads() == ["0016_live_table_names"]
     product = ScriptDirectory.from_config(deploy.history_config("structured", versions, None))
-    assert product.get_heads() == ["0031_folder_generations"]
+    assert product.get_heads() == ["0033_metadata_command_results"]
+    assert (
+        product.get_revision("0033_metadata_command_results").down_revision
+        == "0032_metadata_authoring_commands"
+    )
+    assert product.get_revision("0032_metadata_authoring_commands").down_revision == "0031_folder_generations"
     assert product.get_revision("0031_folder_generations").down_revision == "0030_workbook_adoption"
     assert product.get_revision("0030_workbook_adoption").down_revision == "0029_writer_policy_cutover"
     primary = ScriptDirectory.from_config(
