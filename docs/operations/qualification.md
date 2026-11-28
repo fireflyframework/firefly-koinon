@@ -87,7 +87,7 @@ checks for six inputs.
 | --- | --- | --- |
 | Three Angular templates | Build the workbench and viewer, use the source maps to identify the emitted modules, and scan those modules. | Semgrep completed on both modules with zero findings. |
 | Chroma Dockerfile and Structured Gradle wrapper | Check shell syntax and run ShellCheck on the wrapper, the Dockerfile shell commands, and the four scripts the image build uses. | All 14 inputs parsed. ShellCheck reported only informational and style diagnostics. |
-| Java SDK generator | Run the rules against `tools/sdk/generate_java_api.py` in isolation. | Semgrep completed with zero findings. |
+| Java SDK generator | Run Semgrep on `tools/sdk/generate_java_api.py` in isolation and inspect its rule timing data. | The scan reported zero findings. The boto3 hardcoded-token rule timed out during data flow analysis. A separate review found that the generator reads a local contract and writes Java files without using boto3. Automated coverage for that rule remains incomplete. |
 
 Keep the original errors alongside these results so the release reviewer can
 assess the remaining coverage. For Gitleaks, retain the repository configuration
