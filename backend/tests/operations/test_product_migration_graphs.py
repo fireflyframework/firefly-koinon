@@ -77,7 +77,11 @@ def test_structured_product_extension_preserves_standalone_head():
     primary = ScriptDirectory.from_config(
         deploy.history_config("native", root / "deploy/migrations/native_versions", None)
     )
-    assert primary.get_heads() == ["koinon_0101_native_proof_scope"]
+    assert primary.get_heads() == ["koinon_0102_chat_integrity"]
+    assert (
+        primary.get_revision("koinon_0102_chat_integrity").down_revision
+        == "koinon_0101_native_proof_scope"
+    )
     assert primary.get_revision("koinon_0101_native_proof_scope").down_revision == "koinon_0100_feed_indexes"
     assert primary.get_revision("koinon_0100_feed_indexes").down_revision == "koinon_0099_folder_heartbeat"
     assert primary.get_revision("koinon_0099_folder_heartbeat").down_revision == "koinon_0098_provider_feed"

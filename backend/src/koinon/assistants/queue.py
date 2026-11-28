@@ -1,12 +1,13 @@
 # Copyright 2026 Firefly Software Foundation
 # SPDX-License-Identifier: Apache-2.0
-from contextlib import suppress
+from contextlib import asynccontextmanager, suppress
 from datetime import timedelta
 
 from pyfly.container import Provider, service
 from pyfly.data.relational.sqlalchemy import LockMode, transactional
 from pyfly.kernel import ConflictException, InvalidRequestException
 from sqlalchemy import JSON, and_, cast, func, or_, select, update
+from sqlalchemy.exc import DBAPIError
 
 from koinon.answers.release_proofs import AnswerReleaseProofPublisher, current_publication
 from koinon.assistants.entities import ChatRun
@@ -15,6 +16,20 @@ from koinon.assistants.product_context import AssistantProductContext
 from koinon.assistants.run_sources import queue_source_unit
 from koinon.assistants.service import AssistantService
 from koinon.knowledge.capture_dtos import CapturedEvidence
+
+
+class AssistantQueueBusy(Exception):
+    """A queue transaction rolled back because a database lock was unavailable."""
+
+
+@asynccontextmanager
+async def _translate_queue_contention():
+    try:
+        yield
+    except DBAPIError as error:
+        if getattr(error.orig, "sqlstate", None) != "55P03":
+            raise
+        raise AssistantQueueBusy("The conversation queue is busy") from error
 
 
 @service(name="assistants.queue")
@@ -32,6 +47,7 @@ class AssistantQueue:
     def proof_publisher(self):
         return self.release_proofs.get() if self.release_proofs is not None else None
 
+    @_translate_queue_contention()
     @transactional
     async def claim(self, worker_id: str) -> ChatRun | None:
         if not worker_id or len(worker_id) > 64:
@@ -95,6 +111,10 @@ class AssistantQueue:
         run = await self.assistants.runs.find_by_id(
             run_id, **({} if read_only else {"lock": LockMode.PESSIMISTIC_WRITE})
         )
+        return self._require_lease(run, worker_id)
+
+    @staticmethod
+    def _require_lease(run: ChatRun | None, worker_id: str) -> ChatRun:
         if (
             run is None
             or run.status != "running"
@@ -154,6 +174,8 @@ class AssistantQueue:
                 },
             )
         )
+        # The receipt INSERT may have waited at the audit fence with the run row locked.
+        self._require_lease(run, worker_id)
         return value.id
 
     @transactional
@@ -207,6 +229,7 @@ class AssistantQueue:
                 raise InvalidRequestException("Tool result is outside this answer", code="EVIDENCE_DENIED")
         return await self.assistants.record_event(run, "tool_activity", {"tool_activity": value})
 
+    @_translate_queue_contention()
     async def provenance_failure(self, run_id, worker_id, code):
         run = await self.assistants.runs.find_by_id(run_id)
         from koinon.answers.dtos import EvidenceAnswerPlan
@@ -234,6 +257,7 @@ class AssistantQueue:
             )
         await self.finish(run_id, worker_id, code=code)
 
+    @_translate_queue_contention()
     @transactional
     async def finish(self, run_id: str, worker_id: str, *, code: str | None = None):
         from koinon.assistants.entities import ToolResult
