@@ -94,6 +94,18 @@ export class KoinonFacade {
     if (Array.isArray(scoped) && scoped.every(value => typeof value === 'string')) for (const permission of scoped) permissions.add(permission);
     return permissions;
   });
+  readonly queryAccessWorkspaces = computed(() => {
+    const context = this.context();
+    const tenant = this.tenant();
+    if (!context?.subject || !tenant || this.authRequired()) return [];
+    return context.workspaces.filter(workspace =>
+      workspace.tenant_id === tenant.id && workspace.id === workspace.workspace_id &&
+      workspace.kind === 'workspace' && workspace.status !== 'archived' &&
+      (context.workspace_permissions
+        ? context.workspace_permissions[workspace.id]
+        : tenant.permissions)?.includes('settings:write'),
+    );
+  });
   readonly canWrite = computed(() => this.permissions().has('catalog:write'));
   readonly canUpload = computed(() => this.permissions().has('ingest:write'));
   readonly canQuery = computed(() => this.permissions().has('query:execute'));

@@ -33,6 +33,8 @@ import { KoinonIcon } from '@fireflyframework/koinon-angular/workbench/core';
       <button cdkMenuItem (click)="destinationRequested.emit('activity')">
         <ffk-icon name="history" />{{ 'Activity' | ffkText }}
       </button>
+    }
+    @if (canConfigure || canOpenSettings) {
       <button cdkMenuItem (click)="destinationRequested.emit('settings')">
         <ffk-icon name="settings" />{{ 'Settings' | ffkText }}
       </button>
@@ -55,6 +57,7 @@ export class KoinonAccountMenu implements AfterViewInit {
   @Input() roleLabel = 'Member';
   @Input() theme: 'light' | 'dark' = 'light';
   @Input() canConfigure = false;
+  @Input() canOpenSettings = false;
   @Output() destinationRequested = new EventEmitter<'activity' | 'settings'>();
   @Output() accountRequested = new EventEmitter<'profile' | 'tokens' | 'applications'>();
   @Output() themeRequested = new EventEmitter<void>();

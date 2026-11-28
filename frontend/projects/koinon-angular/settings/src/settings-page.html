@@ -30,8 +30,8 @@
           <h2>{{ group.label | ffkText }}</h2>
           @for (tab of tabsFor(group); track tab.id) {
             <button
-              [class.active]="section() === tab.id"
-              [attr.aria-current]="section() === tab.id ? 'page' : null"
+              [class.active]="displayedSection() === tab.id"
+              [attr.aria-current]="displayedSection() === tab.id ? 'page' : null"
               (click)="openSection(tab.id)"
             >
               <ffk-icon [name]="tab.icon" /><span>{{ tab.label | ffkText }}</span>
@@ -47,7 +47,7 @@
       >{{ 'Settings section' | ffkText
       }}<select
         [attr.aria-label]="'Settings section' | ffkText"
-        [ngModel]="section()"
+        [ngModel]="displayedSection()"
         (ngModelChange)="openSection($event)"
       >
         @for (group of groups; track group.id) {
@@ -70,20 +70,6 @@
     @if (navigationCollapsed()) {
       <h1 class="sr-only collapsed-heading">{{ 'Settings' | ffkText }}</h1>
     }
-    @if (c.pending() && section() !== 'health') {
-      <div class="settings-loading"><ffk-skeleton width="58%" height="3px" label="Working" /></div>
-    }
-    @if (c.error() && section() !== 'health') {
-      <div class="error" role="alert">
-        <ffk-icon name="alert" /><span>{{ c.error() | ffkText }}</span>
-      </div>
-    }
-    @if (formError()) {
-      <div class="error" role="alert">{{ formError() | ffkText }}</div>
-    }
-    @if (c.notice() && section() !== 'health') {
-      <p class="notice" role="status">{{ c.notice() | ffkText }}</p>
-    }
     @if (departureReview()) {
       <section
         class="settings-departure"
@@ -101,6 +87,23 @@
           }}</ffk-button>
         </div>
       </section>
+    }
+    @if (displayedSection() === 'query-access') {
+      <ffk-workspace-query-access />
+    } @else {
+    @if (c.pending() && section() !== 'health') {
+      <div class="settings-loading"><ffk-skeleton width="58%" height="3px" label="Working" /></div>
+    }
+    @if (c.error() && section() !== 'health') {
+      <div class="error" role="alert">
+        <ffk-icon name="alert" /><span>{{ c.error() | ffkText }}</span>
+      </div>
+    }
+    @if (formError()) {
+      <div class="error" role="alert">{{ formError() | ffkText }}</div>
+    }
+    @if (c.notice() && section() !== 'health') {
+      <p class="notice" role="status">{{ c.notice() | ffkText }}</p>
     }
     @if (!editor()) {
       @if (section() === 'health' && tabAllowed({ id: 'health', permission: 'audit:read' })) {
@@ -939,6 +942,7 @@
           <p>{{ 'No deployment model connections were returned.' | ffkText }}</p>
         }
       </details>
+    }
     }
   </section>
 </div>

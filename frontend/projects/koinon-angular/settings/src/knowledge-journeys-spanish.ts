@@ -1,6 +1,18 @@
 // Copyright 2026 Firefly Software Foundation
 // SPDX-License-Identifier: Apache-2.0
 export const KNOWLEDGE_JOURNEYS_SPANISH: Readonly<Record<string, string>> = {
+  'Select a workspace': 'Selecciona un espacio de trabajo',
+  'Workspace query access': 'Acceso a consultas del espacio de trabajo',
+  'Manage direct SQL queries for integrations and analysts in one workspace.': 'Gestiona las consultas SQL directas de integraciones y analistas en un espacio de trabajo.',
+  'Allow direct read-only SQL': 'Permitir SQL directo de solo lectura',
+  'Off by default. People can still ask questions in natural language when direct SQL is off.': 'Desactivado por defecto. Se pueden seguir haciendo preguntas en lenguaje natural cuando el SQL directo está desactivado.',
+  'Query access saved.': 'Acceso a consultas guardado.',
+  'Another administrator changed query access. Review the current setting before saving.': 'Otro administrador ha cambiado el acceso a consultas. Revisa la configuración actual antes de guardar.',
+  'You do not have permission to manage query access for this workspace.': 'No tienes permiso para gestionar el acceso a consultas de este espacio de trabajo.',
+  'Query access could not be confirmed. Reload the setting before editing.': 'No se ha podido confirmar el acceso a consultas. Vuelve a cargar la configuración antes de editarla.',
+  'Saving query access…': 'Guardando el acceso a consultas…',
+  'Loading query access…': 'Cargando el acceso a consultas…',
+  'Reload setting': 'Volver a cargar la configuración',
   Overview: 'Resumen',
   'This agent configuration is no longer available. Reload this section before editing.': 'Esta configuración de agente ya no está disponible. Vuelve a cargar esta sección antes de editarla.',
   'Set up your organization assistant': 'Prepara el asistente de tu organización',

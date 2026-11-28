@@ -107,7 +107,7 @@
     @if (accountMenuOpen()) {
       <div #accountMenu tabindex="-1" style="display:contents" (keydown)="accountKey($event)">
         @defer (when accountMenuOpen()) {
-          <ffk-account-menu [canConfigure]="canConfigure" (destinationRequested)="go($event)" [displayName]="displayName" [roleLabel]="roleLabel" [theme]="theme" (accountRequested)="requestAccount($event)" (themeRequested)="switchTheme()" (signOutRequested)="requestSignOut()"/>
+          <ffk-account-menu [canConfigure]="canConfigure" [canOpenSettings]="canOpenSettings" (destinationRequested)="go($event)" [displayName]="displayName" [roleLabel]="roleLabel" [theme]="theme" (accountRequested)="requestAccount($event)" (themeRequested)="switchTheme()" (signOutRequested)="requestSignOut()"/>
         } @error {<button (click)="closeAccountMenu()">{{'This panel could not be opened. Refresh this page and try again.'|ffkText}}</button>}
       </div>
     }

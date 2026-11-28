@@ -1,0 +1,53 @@
+<!-- Copyright 2026 Firefly Software Foundation SPDX-License-Identifier: Apache-2.0 -->
+<h2>{{ 'Workspace query access' | ffkText }}</h2>
+<p>{{ 'Manage direct SQL queries for integrations and analysts in one workspace.' | ffkText }}</p>
+@if (workspaces().length) {
+  <label class="workspace"
+    >{{ 'Workspace' | ffkText }}
+    <select [ngModel]="selected()" (ngModelChange)="selected.set($event)">
+      @if (workspaces().length > 1) {
+        <option value="">{{ 'Select a workspace' | ffkText }}</option>
+      }
+      @for (row of workspaces(); track row.id) {
+        <option [value]="row.id">{{ row.name }}</option>
+      }
+    </select>
+  </label>
+} @else {
+  <p role="status">
+    {{ 'You do not have permission to manage query access for this workspace.' | ffkText }}
+  </p>
+}
+@if (policy()) {
+  <form (ngSubmit)="save()">
+    <label class="permission">
+      <input
+        type="checkbox"
+        name="allowDirectSql"
+        aria-describedby="query-access-description"
+        [ngModel]="draft()"
+        (ngModelChange)="draft.set($event); notice.set('')"
+        [disabled]="busy()"
+      />
+      {{ 'Allow direct read-only SQL' | ffkText }}
+    </label>
+    <p id="query-access-description">
+      {{
+        'Off by default. People can still ask questions in natural language when direct SQL is off.'
+          | ffkText
+      }}
+    </p>
+    <ffk-button type="submit" variant="primary" [disabled]="!dirty() || busy()">{{
+      'Save changes' | ffkText
+    }}</ffk-button>
+  </form>
+}
+@if (selected() && busy()) {
+  <p role="status">{{ (policy() ? 'Saving query access…' : 'Loading query access…') | ffkText }}</p>
+} @else if (selected() && notice()) {
+  <p role="status">{{ notice() | ffkText }}</p>
+}
+@if (selected() && error()) {
+  <p role="alert">{{ error() | ffkText }}</p>
+  <ffk-button variant="quiet" (click)="read()">{{ 'Reload setting' | ffkText }}</ffk-button>
+}

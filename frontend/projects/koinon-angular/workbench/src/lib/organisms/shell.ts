@@ -58,6 +58,7 @@ export class KoinonShell implements AfterViewInit, OnDestroy {
   @Input() avatarUrl = '';
   @Input() roleLabel = 'Member';
   @Input() canConfigure = false;
+  @Input() canOpenSettings = false;
   @Input() search = '';
   @Output() destinationChanged = new EventEmitter<PrimaryDestination>();
   @Output() organizationChanged = new EventEmitter<string>();

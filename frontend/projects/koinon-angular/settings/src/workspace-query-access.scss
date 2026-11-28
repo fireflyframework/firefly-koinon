@@ -1,0 +1,66 @@
+/* Copyright 2026 Firefly Software Foundation SPDX-License-Identifier: Apache-2.0 */
+:host {
+  display: block;
+  max-inline-size: 42rem;
+  color: var(--ui-text);
+}
+h2 {
+  margin: 0;
+  font-size: 1.35rem;
+  line-height: 1.35;
+}
+p {
+  margin: 0.5rem 0 0;
+  color: var(--ui-muted);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+.workspace {
+  display: grid;
+  gap: 0.5rem;
+  margin: 1.5rem 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+select {
+  inline-size: min(100%, 24rem);
+  min-block-size: 44px;
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+  font-weight: 400;
+  color: var(--ui-text);
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+}
+form {
+  border-block-start: 1px solid var(--ui-line);
+  padding-block-start: 1rem;
+}
+.permission {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-block-size: 44px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+input {
+  inline-size: 1.1rem;
+  block-size: 1.1rem;
+  margin: 0;
+  flex: none;
+  accent-color: var(--ui-accent);
+}
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--ui-focus, var(--ui-accent));
+  outline-offset: 3px;
+}
+form p {
+  margin: 0 0 1.25rem;
+}
+[role='alert'] {
+  color: var(--ui-danger, var(--ui-text));
+}

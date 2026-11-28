@@ -38,6 +38,7 @@ import { KoinonPeopleAccess } from './people-access';
 import { KoinonAuditPanel } from './audit-panel';
 import { knowledgeDomainRegistered, type KnowledgeSectionRequest } from './knowledge-navigation';
 import { KoinonKnowledgeOverview } from './knowledge-overview';
+import { KoinonWorkspaceQueryAccess } from './workspace-query-access';
 import { KoinonKnowledgeModels } from './knowledge-models';
 import { KoinonKnowledgeBehavior } from './knowledge-behavior';
 import { KoinonDeploymentPanel } from './deployment-panel';
@@ -93,6 +94,7 @@ registerKoinonSpanish({
     KoinonDeploymentPanel,
     KoinonKnowledgeOverview,
     KoinonKnowledgeModels,
+    KoinonWorkspaceQueryAccess,
     KoinonKnowledgeBehavior,
     KoinonPeopleAccess,
     KoinonOrganizationPeople,
@@ -114,6 +116,7 @@ export class KoinonSettingsPage implements OnInit {
     addKnowledge?: () => void;
     resource?: (id: string) => void;
     invitationBaseUrl?: () => string;
+    workspaceQueryAccessOnly?: () => boolean;
     navigationCollapsed?: () => boolean;
     toggleNavigation?: () => void;
   };
@@ -248,7 +251,7 @@ export class KoinonSettingsPage implements OnInit {
     {
       id: 'knowledge',
       label: 'Knowledge & AI',
-      sections: ['knowledge', 'providers', 'models', 'answers', 'agents', 'storage'],
+      sections: ['knowledge', 'providers', 'models', 'answers', 'query-access', 'agents', 'storage'],
     },
     {
       id: 'operations',
@@ -283,6 +286,7 @@ export class KoinonSettingsPage implements OnInit {
     { id: 'providers', label: 'Model connections', permission: 'providers:write', icon: 'spark' },
     { id: 'models', label: 'Model assignments', permission: 'providers:write', icon: 'link' },
     { id: 'answers', label: 'Knowledge answers', permission: 'settings:write', icon: 'search' },
+    { id: 'query-access', label: 'Workspace query access', permission: 'settings:write', icon: 'table' },
     { id: 'agents', label: 'Assistant', permission: 'agents:write', icon: 'chat' },
     { id: 'storage', label: 'Storage & indexing', permission: 'indexes:manage', icon: 'table' },
     { id: 'health', label: 'Platform health', permission: 'audit:read', icon: 'info' },
@@ -297,7 +301,7 @@ export class KoinonSettingsPage implements OnInit {
         this.tabs.find((tab) => this.tabAllowed(tab));
       this.deferredProviderMetadata = initial?.id === 'health';
       const metadata =
-        !this.deferredProviderMetadata && this.allowed('providers:write')
+        !this.actions?.workspaceQueryAccessOnly?.() && !this.deferredProviderMetadata && this.allowed('providers:write')
           ? this.c.load()
           : undefined;
       if (initial) await this.openSection(initial.id);
@@ -310,6 +314,8 @@ export class KoinonSettingsPage implements OnInit {
     );
   }
   tabAllowed(tab: { id: string; permission: string }) {
+    if (tab.id === 'query-access') return this.f.queryAccessWorkspaces().length > 0;
+    if (this.actions?.workspaceQueryAccessOnly?.()) return false;
     if (tab.id === 'knowledge')
       return ['providers:write', 'settings:write', 'agents:write', 'indexes:manage'].some(
         (permission) => this.allowed(permission),
@@ -341,6 +347,8 @@ export class KoinonSettingsPage implements OnInit {
   }
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  readonly displayedSection = computed(() => this.actions?.workspaceQueryAccessOnly?.() ? 'query-access' : this.section());
+  private readonly queryEditor = viewChild(KoinonWorkspaceQueryAccess);
   private readonly modelEditor = viewChild(KoinonKnowledgeModels);
   private readonly answerEditor = viewChild(KoinonKnowledgeBehavior);
   private readonly chatEditor = viewChild(KoinonOrganizationChatSettings);
@@ -365,6 +373,7 @@ export class KoinonSettingsPage implements OnInit {
     return (
       this.editor() === 'agent' ||
       (this.editor() === 'provider' && this.step() !== 3) ||
+      !!this.queryEditor()?.dirty() ||
       !!this.modelEditor()?.editing() ||
       this.answerEditor()?.c.dirty() ||
       !!(
