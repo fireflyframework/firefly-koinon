@@ -82,136 +82,133 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"verified"`, `"unavailable"`, `"not_checked"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "batch_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Batch Id",
-          "type": "string"
-        },
-        "item_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Item Id",
-          "type": "string"
-        },
-        "batch_revision": {
-          "maximum": 2147483647,
-          "minimum": 1,
-          "title": "Batch Revision",
-          "type": "integer"
-        },
-        "native_state": {
-          "enum": [
-            "absent",
-            "admitted",
-            "failed",
-            "prepared",
-            "committed",
-            "unknown",
-            "not_checked"
-          ],
-          "title": "Native State",
-          "type": "string"
-        },
-        "operation": {
-          "anyOf": [
-            {
-              "enum": [
-                "retry_processing",
-                "finalize_publication",
-                "acknowledge_commit"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Operation"
-        },
-        "reason_code": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Reason Code"
-        },
-        "attempts": {
-          "maximum": 2147483647,
-          "minimum": 0,
-          "title": "Attempts",
-          "type": "integer"
-        },
-        "max_attempts": {
-          "maximum": 2147483647,
-          "minimum": 1,
-          "title": "Max Attempts",
-          "type": "integer"
-        },
-        "checked_at": {
-          "anyOf": [
-            {
-              "format": "date-time",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Checked At"
-        },
-        "job_status": {
-          "enum": [
-            "queued",
-            "running",
-            "succeeded",
-            "failed",
-            "cancelled",
-            "unknown"
-          ],
-          "title": "Job Status",
-          "type": "string"
-        },
-        "original_receipt_state": {
-          "enum": [
-            "verified",
-            "unavailable",
-            "not_checked"
-          ],
-          "title": "Original Receipt State",
-          "type": "string"
-        }
-      },
-      "required": [
-        "batch_id",
-        "item_id",
-        "batch_revision",
-        "native_state",
-        "operation",
-        "attempts",
-        "max_attempts",
-        "checked_at",
-        "job_status",
-        "original_receipt_state"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "batch_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Batch Id",
+      "type": "string"
+    },
+    "item_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Item Id",
+      "type": "string"
+    },
+    "batch_revision": {
+      "maximum": 2147483647,
+      "minimum": 1,
+      "title": "Batch Revision",
+      "type": "integer"
+    },
+    "native_state": {
+      "enum": [
+        "absent",
+        "admitted",
+        "failed",
+        "prepared",
+        "committed",
+        "unknown",
+        "not_checked"
       ],
-      "title": "FileRecoveryView",
-      "type": "object"
+      "title": "Native State",
+      "type": "string"
+    },
+    "operation": {
+      "anyOf": [
+        {
+          "enum": [
+            "retry_processing",
+            "finalize_publication",
+            "acknowledge_commit"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Operation"
+    },
+    "reason_code": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reason Code"
+    },
+    "attempts": {
+      "maximum": 2147483647,
+      "minimum": 0,
+      "title": "Attempts",
+      "type": "integer"
+    },
+    "max_attempts": {
+      "maximum": 2147483647,
+      "minimum": 1,
+      "title": "Max Attempts",
+      "type": "integer"
+    },
+    "checked_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Checked At"
+    },
+    "job_status": {
+      "enum": [
+        "queued",
+        "running",
+        "succeeded",
+        "failed",
+        "cancelled",
+        "unknown"
+      ],
+      "title": "Job Status",
+      "type": "string"
+    },
+    "original_receipt_state": {
+      "enum": [
+        "verified",
+        "unavailable",
+        "not_checked"
+      ],
+      "title": "Original Receipt State",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "batch_id",
+    "item_id",
+    "batch_revision",
+    "native_state",
+    "operation",
+    "attempts",
+    "max_attempts",
+    "checked_at",
+    "job_status",
+    "original_receipt_state"
+  ],
+  "title": "FileRecoveryView",
+  "type": "object"
+}
+```

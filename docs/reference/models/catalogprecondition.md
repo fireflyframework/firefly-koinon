@@ -27,32 +27,29 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - anyOf branch 1 (`string`): Format: `"date-time"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "expected_updated_at": {
-          "anyOf": [
-            {
-              "format": "date-time",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Expected Updated At"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "expected_updated_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
         }
-      },
-      "title": "CatalogPrecondition",
-      "type": "object"
+      ],
+      "default": null,
+      "title": "Expected Updated At"
     }
-    ```
+  },
+  "title": "CatalogPrecondition",
+  "type": "object"
+}
+```

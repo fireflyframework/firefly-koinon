@@ -7,7 +7,7 @@
   <img src="../../docs/assets/brand/banner-light.svg" alt="flycanon by Firefly" width="100%">
 </picture>
 
-### **Java SDK** &nbsp;&middot;&nbsp; Spring Boot 3.5.9 &nbsp;&middot;&nbsp; Java 25
+### **Java SDK** &nbsp;&middot;&nbsp; Spring Boot 4.0.10 &nbsp;&middot;&nbsp; Java 25
 
 </div>
 
@@ -17,14 +17,14 @@ Spring-Boot-native Java client for the
 [flycanon](https://github.com/fireflyframework/flycanon) Operational
 Knowledge Repository service.
 
-- **Java 25** (LTS) / **Spring Boot 3.5.9** / **Spring Framework 6.2**.
+- **Java 25** (LTS) / **Spring Boot 4.0.10** / **Spring Framework 7.0.11**.
 - Two clients side by side:
   - **`CanonClient`** -- synchronous, blocking; built on Spring's
     `RestClient` (the new default that replaces `RestTemplate` in
     Spring 6.1+) and Jackson. Use from plain Spring MVC / Servlet
     stacks.
   - **`ReactiveCanonClient`** -- non-blocking; built on `WebClient`
-    + Reactor Netty. Returns `Mono<T>` for unary methods and
+    - Reactor Netty. Returns `Mono<T>` for unary methods and
     `Flux<StreamFrame>` for the SSE streams. Use from Spring WebFlux
     or any reactive chain.
 - Carries the firefly four-header wire contract
@@ -40,7 +40,7 @@ Knowledge Repository service.
 Compatible with **flycanon service version `26.10.x`**.
 
 | SDK | Service |
-|-----|---------|
+| ----- | --------- |
 | `26.10.6` | `26.10.x` (same request/response schemas; workspace creation requires matching scope) |
 | `26.10.5` | `26.10.x` (same request/response schemas; workspace creation requires matching scope) |
 | `26.5.7` | `26.5.x` |
@@ -58,8 +58,8 @@ Nonempty source selectors are applied before BM25 and dense ranking by service `
 ```
 
 That's the blocking client. The SDK declares `spring-boot-starter`
-and `spring-web` as compile dependencies, so a Spring Boot 3.5.x
-application picks up everything it needs transitively.
+and `spring-web` as compile dependencies, so a Spring Boot 4.0.x
+app picks up everything it needs transitively.
 
 To use the **reactive** client too, add Spring WebFlux:
 
@@ -73,6 +73,58 @@ To use the **reactive** client too, add Spring WebFlux:
 The SDK declares `spring-webflux` + `reactor-netty-http` as
 `<optional>true</optional>` so consumers that don't want the
 reactive variant don't pay for the reactor / netty fat.
+
+## Boot 4 compatibility
+
+This source build targets Java 25 and Spring Boot **4.0.10**. It does not
+support a consumer that overrides the platform back to Boot 3.5 or Framework 6.
+The HTTP contract and public client methods are unchanged. This migration has
+not been published; build the source locally before using the dependency in the installation example.
+
+The Boot BOM aligns Spring Framework **7.0.11**, Reactor **3.8.9**, Reactor
+Netty **1.3.9**, Netty **4.2.20.Final**, and Jackson 2 **2.21.8**. This is the
+same platform used by the Structured Java SDK. Applications should use the
+Boot 4.0.10 parent or import its dependency BOM so their own dependency
+management does not select older transitive versions.
+
+The SDK retains `com.fasterxml.jackson.databind.ObjectMapper` in its builder
+interface. Each client uses that Jackson 2 mapper for JSON; the reactive client
+also uses it for SSE data. A supplied Jackson 2 bean is honored by
+autoconfiguration. Without one, each client creates a private default mapper
+with Java time support. The SDK does not register a global mapper or replace
+Boot 4's Jackson 3 app mapper. Jackson 2 support in Spring Framework 7
+is deprecated; a future move to Jackson 3 requires a separate compatibility
+change. See the [Boot 4 migration guide](https://github.com/spring-projects/spring-boot/wiki/Spring-Boot-4.0-Migration-Guide).
+
+Framework 7.0.11 includes the fixes for
+[CVE-2026-47890](https://spring.io/security/cve-2026-47890/),
+[CVE-2026-47892](https://spring.io/security/cve-2026-47892/), and
+[CVE-2026-59393](https://spring.io/security/cve-2026-59393/).
+This statement compares resolved versions with vendor advisories; it does not
+claim a complete vulnerability audit of a consuming app.
+
+### Verify a local installation
+
+From this directory, run:
+
+```sh
+mvn clean install
+mvn -f consumer-test/pom.xml clean verify
+mvn -f consumer-test/pom.xml -Preactive clean verify
+```
+
+The consumer is a separate Maven project that loads the installed JAR. Its
+default profile proves that the synchronous client starts without WebFlux,
+Reactor, or Netty. The reactive profile adds WebFlux and checks real HTTP and
+SSE responses alongside Boot's Jackson 3 mapper, including Jackson 2
+customization. Both profiles exercise Boot discovery, workspace JSON, date
+values, scope headers, and typed API errors against a local HTTP server.
+
+To roll back before publication, revert this migration's POM, client,
+autoconfiguration, test, and documentation changes together, then rebuild and
+re-run the previous platform's tests. Preserve unrelated changes. Returning to
+Boot 3.5 also returns the unresolved WebFlux advisories and is not a security
+remediation.
 
 ## Quick start
 
@@ -136,29 +188,29 @@ multi-tenant pattern (one `CanonClient` per tenant via
 
 ### `CanonClient.Builder` (also `ReactiveCanonClient.Builder`)
 
-**Required**
+#### Required
 
 | Setter | Type | Description |
-|--------|------|-------------|
+| -------- | ------ | ------------- |
 | `baseUrl(String)` | required | Service base URL. |
 
-**Optional wire-contract headers**
+#### Optional wire-contract headers
 
 | Setter | Header sent | Notes |
-|--------|-------------|-------|
+| -------- | ------------- | ------- |
 | `tenantId(String)` | `X-Tenant-Id` | Required by the service on every route. |
 | `workspaceId(String)` | `X-Workspace-Id` | Required by the service on every route. |
-| `correlationId(String)` | `X-Correlation-Id` | Usually rotated per call by the caller. |
+| `correlationId(String)` | `X-Correlation-Id` | Rotated per call by the caller. |
 | `agentToken(String)` | `X-Agent-Token` | Only meaningful on `/api/v1/agent/*` routes. |
 
 The SDK only emits a header when you set a non-blank value -- it does
 not pre-validate; the service rejects missing tenant / workspace
 at the boundary as a typed exception.
 
-**Advanced**
+#### Advanced
 
 | Setter | Description |
-|--------|-------------|
+| -------- | ------------- |
 | `apiKey(String)` | Bearer token sent as `Authorization: Bearer ...`. |
 | `timeout(Duration)` | Read/connect timeout (default `60s`). |
 | `restClientBuilder(...)` / `webClientBuilder(...)` | Plug filters, observation hooks, or a custom connector. |
@@ -167,7 +219,7 @@ at the boundary as a typed exception.
 ### Spring Boot properties (`flycanon.*`)
 
 | Property | Default | Notes |
-|----------|---------|-------|
+| ---------- | --------- | ------- |
 | `flycanon.base-url` | _(required)_ | Root URL of the service. |
 | `flycanon.api-key` | _(empty)_ | Sent as `Authorization: Bearer ...`. |
 | `flycanon.tenant-id` | _(empty)_ | Sent as `X-Tenant-Id`. |
@@ -183,7 +235,7 @@ at the boundary as a typed exception.
 ### Workspace CRUD (`/api/v1/workspaces`, user-tier)
 
 | Method | Description |
-|--------|-------------|
+| -------- | ------------- |
 | `createWorkspace(WorkspaceCreate spec) -> WorkspaceSpec` | Create a workspace under the caller's tenant. Configure the client's workspace header to equal `spec.id()`; a mismatch returns `400 workspace_scope_mismatch` before any write. |
 | `listWorkspaces() -> List<WorkspaceSummary>` | List every workspace owned by the caller's tenant (`created_at DESC`). |
 | `getWorkspace(String workspaceId) -> WorkspaceSpec` | Fetch a single workspace by id. |
@@ -196,7 +248,7 @@ On `ReactiveCanonClient` the same five methods return `Mono<...>` /
 ### Agent token CRUD (`/api/v1/agent-tokens`, user-tier)
 
 | Method | Description |
-|--------|-------------|
+| -------- | ------------- |
 | `mintAgentToken(AgentTokenMintRequest req) -> AgentTokenCreated` | Mint a new token. Raw `token` is returned **once**. |
 | `listAgentTokens() -> List<AgentTokenSummary>` | List tokens for the caller's tenant. Secret omitted. |
 | `revokeAgentToken(String tokenId) -> void` | Revoke a token. Idempotent. |
@@ -211,7 +263,7 @@ empty / whitespace values with `IllegalArgumentException` locally,
 before the request goes out.
 
 | Blocking method | Description |
-|-----------------|-------------|
+| ----------------- | ------------- |
 | `agent().ingestSource(spec, idempotencyKey) -> SourceRecord` | Submit a source for intake. Scope: `agent.sources:ingest`. |
 | `agent().getSource(sourceId) -> SourceRecord` | Read a source. Scope: `agent.sources:read`. |
 | `agent().query(request, idempotencyKey) -> AnswerResponse` | Grounded RAG answer with citations. Scope: `agent.query:run`. |
@@ -333,7 +385,7 @@ service's stable `code` field. All subclasses inherit from
 working; catch the subclass to handle a specific failure mode.
 
 | Exception | HTTP | `code` (RFC 7807) |
-|-----------|------|--------------------|
+| ----------- | ------ | -------------------- |
 | `MissingIdempotencyKey` | 400 | `missing_idempotency_key` |
 | `ValidationError` | 400 | `invalid_request` (carries `errors()`) |
 | `MissingAgentToken` | 401 | `missing_agent_token` |
@@ -342,7 +394,7 @@ working; catch the subclass to handle a specific failure mode.
 | `AgentWorkspaceNotInAllowlist` | 403 | `agent_workspace_not_in_allowlist` |
 | `AgentScopeDenied` | 403 | `agent_scope_denied` |
 | `AgentCannotMint` | 403 | `agent_cannot_mint` |
-| `CanonAPIException` | any | catch-all for unrecognised codes |
+| `CanonAPIException` | any | catch-all for unrecognized codes |
 
 ```java
 try {
@@ -431,8 +483,7 @@ artifact -- no separate dependency to manage.
 - [CHANGELOG.md](CHANGELOG.md) -- wire-contract history per release.
 - `openapi.json` -- full route list (served by the running service
   at `/openapi.json`).
-- Consumers guide -- TBD, will live at
-  [`flycanon/docs/consumers.md`](../../docs/consumers.md).
+- [QUICKSTART.md](QUICKSTART.md) -- app setup and client configuration.
 
 ## License
 

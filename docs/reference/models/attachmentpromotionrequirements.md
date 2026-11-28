@@ -30,44 +30,42 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "ready_attachment": {
-          "default": true,
-          "title": "Ready Attachment",
-          "type": "boolean"
-        },
-        "ingest_write": {
-          "default": true,
-          "title": "Ingest Write",
-          "type": "boolean"
-        },
-        "catalog_write": {
-          "default": true,
-          "title": "Catalog Write",
-          "type": "boolean"
-        },
-        "document_sha256": {
-          "default": true,
-          "title": "Document Sha256",
-          "type": "boolean"
-        },
-        "document_chunk_invalidation_acknowledgement": {
-          "default": true,
-          "title": "Document Chunk Invalidation Acknowledgement",
-          "type": "boolean"
-        },
-        "table_snapshot_id": {
-          "default": true,
-          "title": "Table Snapshot Id",
-          "type": "boolean"
-        }
-      },
-      "title": "AttachmentPromotionRequirements",
-      "type": "object"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "ready_attachment": {
+      "default": true,
+      "title": "Ready Attachment",
+      "type": "boolean"
+    },
+    "ingest_write": {
+      "default": true,
+      "title": "Ingest Write",
+      "type": "boolean"
+    },
+    "catalog_write": {
+      "default": true,
+      "title": "Catalog Write",
+      "type": "boolean"
+    },
+    "document_sha256": {
+      "default": true,
+      "title": "Document Sha256",
+      "type": "boolean"
+    },
+    "document_chunk_invalidation_acknowledgement": {
+      "default": true,
+      "title": "Document Chunk Invalidation Acknowledgement",
+      "type": "boolean"
+    },
+    "table_snapshot_id": {
+      "default": true,
+      "title": "Table Snapshot Id",
+      "type": "boolean"
     }
-    ```
+  },
+  "title": "AttachmentPromotionRequirements",
+  "type": "object"
+}
+```

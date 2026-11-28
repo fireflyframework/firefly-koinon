@@ -29,62 +29,60 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "size": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Size"
-        },
-        "max_overflow": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Max Overflow"
-        },
-        "timeout": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Timeout"
-        },
-        "recycle": {
-          "title": "Recycle",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "size": {
+      "anyOf": [
+        {
           "type": "integer"
         },
-        "pre_ping": {
-          "title": "Pre Ping",
-          "type": "boolean"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "recycle",
-        "pre_ping"
       ],
-      "title": "ConnectionPool",
-      "type": "object"
+      "default": null,
+      "title": "Size"
+    },
+    "max_overflow": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Max Overflow"
+    },
+    "timeout": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Timeout"
+    },
+    "recycle": {
+      "title": "Recycle",
+      "type": "integer"
+    },
+    "pre_ping": {
+      "title": "Pre Ping",
+      "type": "boolean"
     }
-    ```
+  },
+  "required": [
+    "recycle",
+    "pre_ping"
+  ],
+  "title": "ConnectionPool",
+  "type": "object"
+}
+```

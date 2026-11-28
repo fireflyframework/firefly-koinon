@@ -45,52 +45,49 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Exact value: `"organization_current_acl"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "review_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Review Id",
-          "type": "string"
-        },
-        "expected_revision": {
-          "pattern": "^[a-f0-9]{64}$",
-          "title": "Expected Revision",
-          "type": "string"
-        },
-        "expires_in_hours": {
-          "default": 24,
-          "maximum": 168,
-          "minimum": 1,
-          "title": "Expires In Hours",
-          "type": "integer"
-        },
-        "recipient_policy": {
-          "const": "organization_current_acl",
-          "default": "organization_current_acl",
-          "title": "Recipient Policy",
-          "type": "string"
-        },
-        "include_remembered_context": {
-          "default": false,
-          "title": "Include Remembered Context",
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "review_id",
-        "expected_revision"
-      ],
-      "title": "ShareCreate",
-      "type": "object"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "review_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Review Id",
+      "type": "string"
+    },
+    "expected_revision": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Expected Revision",
+      "type": "string"
+    },
+    "expires_in_hours": {
+      "default": 24,
+      "maximum": 168,
+      "minimum": 1,
+      "title": "Expires In Hours",
+      "type": "integer"
+    },
+    "recipient_policy": {
+      "const": "organization_current_acl",
+      "default": "organization_current_acl",
+      "title": "Recipient Policy",
+      "type": "string"
+    },
+    "include_remembered_context": {
+      "default": false,
+      "title": "Include Remembered Context",
+      "type": "boolean"
     }
-    ```
+  },
+  "required": [
+    "review_id",
+    "expected_revision"
+  ],
+  "title": "ShareCreate",
+  "type": "object"
+}
+```

@@ -31,56 +31,53 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Minimum length: `1`
 - Maximum length: `120`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "name": {
-          "maxLength": 120,
-          "minLength": 1,
-          "title": "Name",
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    },
+    "parent_id": {
+      "anyOf": [
+        {
           "type": "string"
         },
-        "parent_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Parent Id"
-        },
-        "scope": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/KnowledgeScope"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "memory_enabled": {
-          "default": false,
-          "title": "Memory Enabled",
-          "type": "boolean"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "name"
       ],
-      "title": "FolderCreate",
-      "type": "object"
+      "default": null,
+      "title": "Parent Id"
+    },
+    "scope": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/KnowledgeScope"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "memory_enabled": {
+      "default": false,
+      "title": "Memory Enabled",
+      "type": "boolean"
     }
-    ```
+  },
+  "required": [
+    "name"
+  ],
+  "title": "FolderCreate",
+  "type": "object"
+}
+```

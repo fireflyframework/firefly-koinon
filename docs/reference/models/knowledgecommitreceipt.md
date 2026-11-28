@@ -102,142 +102,139 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - anyOf branch 1 (`string`): Maximum length: `512`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "operation_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Operation Id",
-          "type": "string"
-        },
-        "intent_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Intent Id",
-          "type": "string"
-        },
-        "intent_revision": {
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "operation_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Operation Id",
+      "type": "string"
+    },
+    "intent_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Intent Id",
+      "type": "string"
+    },
+    "intent_revision": {
+      "minimum": 1,
+      "title": "Intent Revision",
+      "type": "integer"
+    },
+    "authorization_digest": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Authorization Digest",
+      "type": "string"
+    },
+    "item_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Item Id",
+      "type": "string"
+    },
+    "native_item_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Native Item Id",
+      "type": "string"
+    },
+    "native_version_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Native Version Id",
+      "type": "string"
+    },
+    "version": {
+      "minimum": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "serving_version": {
+      "anyOf": [
+        {
           "minimum": 1,
-          "title": "Intent Revision",
           "type": "integer"
         },
-        "authorization_digest": {
-          "pattern": "^[a-f0-9]{64}$",
-          "title": "Authorization Digest",
-          "type": "string"
-        },
-        "item_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Item Id",
-          "type": "string"
-        },
-        "native_item_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Native Item Id",
-          "type": "string"
-        },
-        "native_version_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Native Version Id",
-          "type": "string"
-        },
-        "version": {
-          "minimum": 1,
-          "title": "Version",
-          "type": "integer"
-        },
-        "serving_version": {
-          "anyOf": [
-            {
-              "minimum": 1,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Serving Version"
-        },
-        "action": {
-          "enum": [
-            "create_draft",
-            "create_published",
-            "update_draft",
-            "update_published",
-            "publish_draft"
-          ],
-          "title": "Action",
-          "type": "string"
-        },
-        "content_sha256": {
-          "pattern": "^[a-f0-9]{64}$",
-          "title": "Content Sha256",
-          "type": "string"
-        },
-        "evidence_sha256": {
-          "pattern": "^[a-f0-9]{64}$",
-          "title": "Evidence Sha256",
-          "type": "string"
-        },
-        "committed_at": {
-          "format": "date-time",
-          "title": "Committed At",
-          "type": "string"
-        },
-        "retrieval_state": {
-          "enum": [
-            "not_published",
-            "lexical_ready",
-            "indexing",
-            "ready",
-            "unavailable"
-          ],
-          "title": "Retrieval State",
-          "type": "string"
-        },
-        "reason": {
-          "anyOf": [
-            {
-              "maxLength": 512,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Reason"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "operation_id",
-        "intent_id",
-        "intent_revision",
-        "authorization_digest",
-        "item_id",
-        "native_item_id",
-        "native_version_id",
-        "version",
-        "action",
-        "content_sha256",
-        "evidence_sha256",
-        "committed_at",
-        "retrieval_state"
       ],
-      "title": "KnowledgeCommitReceipt",
-      "type": "object"
+      "default": null,
+      "title": "Serving Version"
+    },
+    "action": {
+      "enum": [
+        "create_draft",
+        "create_published",
+        "update_draft",
+        "update_published",
+        "publish_draft"
+      ],
+      "title": "Action",
+      "type": "string"
+    },
+    "content_sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Content Sha256",
+      "type": "string"
+    },
+    "evidence_sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Evidence Sha256",
+      "type": "string"
+    },
+    "committed_at": {
+      "format": "date-time",
+      "title": "Committed At",
+      "type": "string"
+    },
+    "retrieval_state": {
+      "enum": [
+        "not_published",
+        "lexical_ready",
+        "indexing",
+        "ready",
+        "unavailable"
+      ],
+      "title": "Retrieval State",
+      "type": "string"
+    },
+    "reason": {
+      "anyOf": [
+        {
+          "maxLength": 512,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reason"
     }
-    ```
+  },
+  "required": [
+    "operation_id",
+    "intent_id",
+    "intent_revision",
+    "authorization_digest",
+    "item_id",
+    "native_item_id",
+    "native_version_id",
+    "version",
+    "action",
+    "content_sha256",
+    "evidence_sha256",
+    "committed_at",
+    "retrieval_state"
+  ],
+  "title": "KnowledgeCommitReceipt",
+  "type": "object"
+}
+```

@@ -13,7 +13,7 @@ info:
     name: Apache-2.0
     url: https://github.com/fireflyframework/flyquery/blob/main/LICENSE
   title: flyquery
-  version: 26.10.4
+  version: 26.11.13
 servers:
 - description: This service
   url: /
@@ -30,6 +30,7 @@ tags:
 - name: AgentSqlExecute
 - name: AgentTables
 - name: AgentTokens
+- name: AgentVersion
 - name: AuditEvents
 - name: Billing
 - name: Conversations
@@ -56,7 +57,6 @@ tags:
 - name: Stats
 - name: Tables
 - name: TablesDerive
-- name: AgentVersion
 - description: "Service identity, model selection, and backend choices. Surfaces the\
     \ deployed CalVer, the embedding + answer model ids actually in use, the vector\
     \ backend (pgvector by default), and the EDA adapter. Used by smoke tests and\
@@ -968,8 +968,7 @@ paths:
   /api/v1/agent/query:batch:
     post:
       description: |-
-        Delegates to the user-tier ``QueryController.batch`` by
-        instantiating it inline (same pattern as :meth:`stream`).
+        Shares the managed query runtime with the user-tier batch route.
         Replay-dedup'd via ``Idempotency-Key`` (required) -- a batch
         is N parallel multi-LLM pipelines, the costliest single
         request shape in the API.
@@ -1272,6 +1271,22 @@ paths:
         style: simple
       - $ref: "#/components/parameters/AgentTokenHeader"
       - $ref: "#/components/parameters/CorrelationIdHeader"
+      - explode: true
+        in: query
+        name: limit
+        required: false
+        schema:
+          default: null
+          type: integer
+        style: form
+      - explode: true
+        in: query
+        name: offset
+        required: false
+        schema:
+          default: 0
+          type: integer
+        style: form
       responses:
         "200":
           content:
@@ -1281,7 +1296,7 @@ paths:
           description: Successful response
       security:
       - AgentToken: []
-      summary: Return version history for a dimension (agent-tier).
+      summary: Return dimension versions in chronological order.
       tags:
       - AgentSemanticDimensions
       x-accepts:
@@ -1506,6 +1521,22 @@ paths:
         style: simple
       - $ref: "#/components/parameters/AgentTokenHeader"
       - $ref: "#/components/parameters/CorrelationIdHeader"
+      - explode: true
+        in: query
+        name: limit
+        required: false
+        schema:
+          nullable: true
+          type: integer
+        style: form
+      - explode: true
+        in: query
+        name: offset
+        required: false
+        schema:
+          default: 0
+          type: integer
+        style: form
       responses:
         "200":
           content:
@@ -1515,7 +1546,7 @@ paths:
           description: Successful response
       security:
       - AgentToken: []
-      summary: Return version history for a metric (agent-tier).
+      summary: Return metric versions in chronological order.
       tags:
       - AgentSemanticMetrics
       x-accepts:
@@ -1880,6 +1911,10 @@ paths:
       - $ref: "#/components/parameters/CorrelationIdHeader"
       responses:
         "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: {}
           description: Successful response
       security:
       - AgentToken: []
@@ -4110,6 +4145,21 @@ paths:
       - $ref: "#/components/parameters/TenantIdHeader"
       - $ref: "#/components/parameters/WorkspaceIdHeader"
       - $ref: "#/components/parameters/CorrelationIdHeader"
+      - explode: true
+        in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+        style: form
+      - explode: true
+        in: query
+        name: offset
+        required: false
+        schema:
+          default: 0
+          type: integer
+        style: form
       responses:
         "200":
           content:
@@ -4120,7 +4170,7 @@ paths:
       security:
       - TenantContext: []
         WorkspaceContext: []
-      summary: "Return version history for a dimension, oldest first."
+      summary: Return dimension versions in chronological order.
       tags:
       - SemanticDimensions
       x-accepts:
@@ -4345,10 +4395,6 @@ paths:
       - application/json
   /api/v1/semantic/metrics/{metric_id}/history:
     get:
-      description: |-
-        History is intentionally returned in full -- versions are bounded
-        per metric (typically &lt; 50) and chronology is the consumer's
-        whole point. ``total = len(items)`` and ``has_more = False``.
       operationId: history
       parameters:
       - explode: false
@@ -4361,6 +4407,21 @@ paths:
       - $ref: "#/components/parameters/TenantIdHeader"
       - $ref: "#/components/parameters/WorkspaceIdHeader"
       - $ref: "#/components/parameters/CorrelationIdHeader"
+      - explode: true
+        in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+        style: form
+      - explode: true
+        in: query
+        name: offset
+        required: false
+        schema:
+          default: 0
+          type: integer
+        style: form
       responses:
         "200":
           content:
@@ -4371,7 +4432,7 @@ paths:
       security:
       - TenantContext: []
         WorkspaceContext: []
-      summary: "Return version history for a metric, oldest first."
+      summary: Return metric versions in chronological order.
       tags:
       - SemanticMetrics
       x-accepts:
@@ -4845,6 +4906,10 @@ paths:
       - $ref: "#/components/parameters/CorrelationIdHeader"
       responses:
         "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: {}
           description: Successful response
       security:
       - TenantContext: []
@@ -5085,6 +5150,11 @@ paths:
       - $ref: "#/components/parameters/IdempotencyKeyHeader"
       responses:
         "202":
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
           description: Successful response
       security:
       - TenantContext: []
@@ -7262,9 +7332,9 @@ components:
       title: "Paginated[AuditEventRead]"
     Paginated[ConversationRead]:
       example:
-        total: 1
-        offset: 6
-        limit: 0
+        total: 5
+        offset: 5
+        limit: 1
         has_more: true
         items:
         - actor: actor
@@ -7955,23 +8025,23 @@ components:
         items:
         - tenant_id: tenant_id
           workspace_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          metric_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           definition_yaml: definition_yaml
           kind: kind
-          parent_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           created_at: 2000-01-23T04:56:07.000+00:00
+          version_number: 0
           id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           created_by: created_by
-          version: 0
           compiled_sql_template: compiled_sql_template
         - tenant_id: tenant_id
           workspace_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          metric_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           definition_yaml: definition_yaml
           kind: kind
-          parent_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           created_at: 2000-01-23T04:56:07.000+00:00
+          version_number: 0
           id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           created_by: created_by
-          version: 0
           compiled_sql_template: compiled_sql_template
       properties:
         has_more:
@@ -8038,9 +8108,9 @@ components:
       title: "Paginated[SnapshotRead]"
     Paginated[TableRead]:
       example:
-        total: 1
-        offset: 6
-        limit: 0
+        total: 5
+        offset: 1
+        limit: 6
         has_more: true
         items:
         - tenant_id: tenant_id
@@ -9183,13 +9253,13 @@ components:
       example:
         tenant_id: tenant_id
         workspace_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        metric_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
         definition_yaml: definition_yaml
         kind: kind
-        parent_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
         created_at: 2000-01-23T04:56:07.000+00:00
+        version_number: 0
         id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
         created_by: created_by
-        version: 0
         compiled_sql_template: compiled_sql_template
       properties:
         compiled_sql_template:
@@ -9212,15 +9282,15 @@ components:
         kind:
           title: Kind
           type: string
-        parent_id:
+        metric_id:
           format: uuid
-          title: Parent Id
+          title: Metric Id
           type: string
         tenant_id:
           title: Tenant Id
           type: string
-        version:
-          title: Version
+        version_number:
+          title: Version Number
           type: integer
         workspace_id:
           format: uuid
@@ -9233,9 +9303,9 @@ components:
       - definition_yaml
       - id
       - kind
-      - parent_id
+      - metric_id
       - tenant_id
-      - version
+      - version_number
       - workspace_id
       title: SemanticVersionRead
     SnapshotRead:

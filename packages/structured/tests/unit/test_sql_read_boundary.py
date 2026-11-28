@@ -18,6 +18,7 @@ import pytest
 from starlette.requests import Request
 
 from flyquery.core.services.execution.ast_classifier import AstClassifier
+from flyquery.core.services.execution.direct_sql import DirectSqlService
 from flyquery.core.services.execution.duckdb_executor import DuckDBExecutor
 from flyquery.core.services.execution.scope_guard import ScopeGuard
 from flyquery.interfaces.sql_execute import SqlExecuteRequest
@@ -74,7 +75,7 @@ def controller(tmp_path):
         result_preview_max_bytes=4096,
         result_ttl_hours=1,
     )
-    api = SqlExecuteController(
+    direct_sql = DirectSqlService(
         settings,
         Session,
         Store(),
@@ -86,6 +87,7 @@ def controller(tmp_path):
         ScopeGuard(),
         DuckDBExecutor(settings),
     )
+    api = SqlExecuteController(direct_sql)
     ctx = TenantContext(tenant_id="fixture", workspace_id=str(workspace), correlation_id="fixture")
     request = Request(
         {
@@ -138,16 +140,16 @@ async def test_unregistered_dataset_cannot_get_a_fabricated_table_registration(t
 async def test_native_statement_deadline_persists_failed_audit_without_result(tmp_path, stream):
     api, request, dataset, workspace, ctx = controller(tmp_path)
     pq.write_table(pa.table({"id": list(range(1000))}), tmp_path / "orders.parquet")
-    api._settings.default_statement_timeout_ms = 100
-    api._executor = DuckDBExecutor(api._settings)
+    api._direct_sql._settings.default_statement_timeout_ms = 100
+    api._direct_sql._executor = DuckDBExecutor(api._direct_sql._settings)
     audit = []
-    original = api._query_repo.create_query
+    original = api._direct_sql._query_repo.create_query
 
     async def record(**kwargs):
         audit.append(kwargs)
         return await original(**kwargs)
 
-    api._query_repo.create_query = record
+    api._direct_sql._query_repo.create_query = record
     body = SqlExecuteRequest(
         dataset_id=dataset,
         sql=(

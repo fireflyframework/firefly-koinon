@@ -33,40 +33,37 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"direct"`, `"remembered_context"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "kind": {
-          "const": "document_passage",
-          "default": "document_passage",
-          "title": "Kind",
-          "type": "string"
-        },
-        "source": {
-          "$ref": "#/$defs/SourceReference"
-        },
-        "basis": {
-          "default": "direct",
-          "enum": [
-            "direct",
-            "remembered_context"
-          ],
-          "title": "Basis",
-          "type": "string"
-        }
-      },
-      "required": [
-        "source"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "kind": {
+      "const": "document_passage",
+      "default": "document_passage",
+      "title": "Kind",
+      "type": "string"
+    },
+    "source": {
+      "$ref": "#/$defs/SourceReference"
+    },
+    "basis": {
+      "default": "direct",
+      "enum": [
+        "direct",
+        "remembered_context"
       ],
-      "title": "DocumentEvidence",
-      "type": "object"
+      "title": "Basis",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "source"
+  ],
+  "title": "DocumentEvidence",
+  "type": "object"
+}
+```

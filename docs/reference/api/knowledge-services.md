@@ -9,29 +9,39 @@ Use the linked wire models for field constraints. Operation metadata does not en
 
 ## On this page
 
-- [Observe](#knowledgeavailabilitycontroller-observe) (POST)
-- [Processing](#knowledgeavailabilitycontroller-processing) (POST)
-- [Roles](#knowledgeconnectionscontroller-roles) (GET)
-- [List connections](#knowledgeconnectionscontroller-list-connections) (GET)
-- [Create](#knowledgeconnectionscontroller-create) (POST)
-- [Update](#knowledgeconnectionscontroller-update) (PUT)
-- [Get](#knowledgeconnectionscontroller-get) (GET)
-- [Delete](#knowledgeconnectionscontroller-delete) (DELETE)
-- [List indexes](#knowledgeindexescontroller-list-indexes) (GET)
-- [Choices](#knowledgeindexescontroller-choices) (GET)
-- [Choice](#knowledgeindexescontroller-choice) (GET)
-- [Get](#knowledgeindexescontroller-get) (GET)
-- [Plan](#knowledgeindexescontroller-plan) (POST)
-- [Create](#knowledgeindexescontroller-create) (POST)
-- [Activate](#knowledgeindexescontroller-activate) (POST)
-- [Cancel](#knowledgeindexescontroller-cancel) (POST)
-- [Resume](#knowledgeindexescontroller-resume) (POST)
-- [Get](#organizationknowledgecontroller-get) (GET)
-- [Update](#organizationknowledgecontroller-update) (PUT)
+- [Observe (KnowledgeAvailabilityController)](#knowledgeavailabilitycontroller-observe) (POST)
+- [Processing (KnowledgeAvailabilityController)](#knowledgeavailabilitycontroller-processing) (POST)
+- [Roles (KnowledgeConnectionsController)](#knowledgeconnectionscontroller-roles) (GET)
+- [List connections (KnowledgeConnectionsController)](#knowledgeconnectionscontroller-list-connections) (GET)
+- [Create (KnowledgeConnectionsController)](#knowledgeconnectionscontroller-create) (POST)
+- [Update (KnowledgeConnectionsController)](#knowledgeconnectionscontroller-update) (PUT)
+- [Get (KnowledgeConnectionsController)](#knowledgeconnectionscontroller-get) (GET)
+- [Delete (KnowledgeConnectionsController)](#knowledgeconnectionscontroller-delete) (DELETE)
+- [List indexes (KnowledgeIndexesController)](#knowledgeindexescontroller-list-indexes) (GET)
+- [Choices (KnowledgeIndexesController)](#knowledgeindexescontroller-choices) (GET)
+- [Choice (KnowledgeIndexesController)](#knowledgeindexescontroller-choice) (GET)
+- [Get (KnowledgeIndexesController)](#knowledgeindexescontroller-get) (GET)
+- [Plan (KnowledgeIndexesController)](#knowledgeindexescontroller-plan) (POST)
+- [Create (KnowledgeIndexesController)](#knowledgeindexescontroller-create) (POST)
+- [Activate (KnowledgeIndexesController)](#knowledgeindexescontroller-activate) (POST)
+- [Cancel (KnowledgeIndexesController)](#knowledgeindexescontroller-cancel) (POST)
+- [Resume (KnowledgeIndexesController)](#knowledgeindexescontroller-resume) (POST)
+- [Get (WorkspaceQueryAccessController)](#workspacequeryaccesscontroller-get) (GET)
+- [Update (WorkspaceQueryAccessController)](#workspacequeryaccesscontroller-update) (PUT)
+- [Get (OrganizationKnowledgeController)](#organizationknowledgecontroller-get) (GET)
+- [Update (OrganizationKnowledgeController)](#organizationknowledgecontroller-update) (PUT)
+- [Create (KnowledgeModeController)](#knowledgemodecontroller-create) (POST)
+- [Current (KnowledgeModeController)](#knowledgemodecontroller-current) (GET)
+- [Get (KnowledgeModeController)](#knowledgemodecontroller-get) (GET)
+- [Targets (KnowledgeModeController)](#knowledgemodecontroller-targets) (GET)
+- [Recoveries (KnowledgeModeController)](#knowledgemodecontroller-recoveries) (GET)
+- [Cancel (KnowledgeModeController)](#knowledgemodecontroller-cancel) (POST)
+- [Retry (KnowledgeModeController)](#knowledgemodecontroller-retry) (POST)
 
 <!-- operation: KnowledgeAvailabilityController.observe -->
 <a id="knowledgeavailabilitycontroller-observe"></a>
-## Observe
+
+## Observe (KnowledgeAvailabilityController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/catalog/availability
@@ -47,7 +57,7 @@ Contract operation: `KnowledgeAvailabilityController.observe`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -63,7 +73,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -73,7 +83,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: KnowledgeAvailabilityController.processing -->
 <a id="knowledgeavailabilitycontroller-processing"></a>
-## Processing
+
+## Processing (KnowledgeAvailabilityController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/knowledge-processing
@@ -89,7 +100,7 @@ Contract operation: `KnowledgeAvailabilityController.processing`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -105,7 +116,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -115,7 +126,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: KnowledgeConnectionsController.roles -->
 <a id="knowledgeconnectionscontroller-roles"></a>
-## Roles
+
+## Roles (KnowledgeConnectionsController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/knowledge-roles
@@ -131,12 +143,12 @@ Contract operation: `KnowledgeConnectionsController.roles`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
-| `workspace_id` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
+| `workspace_id` | query | `QueryParam[str` &#124; `None]` | No | `null` |
 
 ### Request and response
 
@@ -147,7 +159,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -157,7 +169,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: KnowledgeConnectionsController.list_connections -->
 <a id="knowledgeconnectionscontroller-list-connections"></a>
-## List connections
+
+## List connections (KnowledgeConnectionsController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/knowledge-connections
@@ -173,12 +186,12 @@ Contract operation: `KnowledgeConnectionsController.list_connections`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
-| `workspace_id` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
+| `workspace_id` | query | `QueryParam[str` &#124; `None]` | No | `null` |
 
 ### Request and response
 
@@ -189,7 +202,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -199,7 +212,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: KnowledgeConnectionsController.create -->
 <a id="knowledgeconnectionscontroller-create"></a>
-## Create
+
+## Create (KnowledgeConnectionsController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/knowledge-connections
@@ -215,7 +229,7 @@ Contract operation: `KnowledgeConnectionsController.create`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -231,7 +245,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `201` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -241,7 +255,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: KnowledgeConnectionsController.update -->
 <a id="knowledgeconnectionscontroller-update"></a>
-## Update
+
+## Update (KnowledgeConnectionsController)
 
 ```http
 PUT /api/v1/tenants/{tenant_id}/knowledge-connections/{connection_id}
@@ -257,7 +272,7 @@ Contract operation: `KnowledgeConnectionsController.update`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -274,7 +289,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -284,7 +299,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: KnowledgeConnectionsController.get -->
 <a id="knowledgeconnectionscontroller-get"></a>
-## Get
+
+## Get (KnowledgeConnectionsController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/knowledge-connections/{connection_id}
@@ -300,7 +316,7 @@ Contract operation: `KnowledgeConnectionsController.get`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -316,7 +332,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -326,7 +342,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: KnowledgeConnectionsController.delete -->
 <a id="knowledgeconnectionscontroller-delete"></a>
-## Delete
+
+## Delete (KnowledgeConnectionsController)
 
 ```http
 DELETE /api/v1/tenants/{tenant_id}/knowledge-connections/{connection_id}
@@ -342,7 +359,7 @@ Contract operation: `KnowledgeConnectionsController.delete`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -359,7 +376,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -369,7 +386,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: KnowledgeIndexesController.list_indexes -->
 <a id="knowledgeindexescontroller-list-indexes"></a>
-## List indexes
+
+## List indexes (KnowledgeIndexesController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/knowledge-indexes
@@ -385,7 +403,7 @@ Contract operation: `KnowledgeIndexesController.list_indexes`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -394,10 +412,10 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | `domain` | query | `QueryParam[str]` | Yes | Not specified |
 | `limit` | query | `QueryParam[int]` | No | `50` |
 | `offset` | query | `QueryParam[int]` | No | `0` |
-| `status` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
-| `dimensions` | query | <code>QueryParam&#91;int &#124; None&#93;</code> | No | `null` |
-| `model_id` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
-| `provider_kind` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
+| `status` | query | `QueryParam[str` &#124; `None]` | No | `null` |
+| `dimensions` | query | `QueryParam[int` &#124; `None]` | No | `null` |
+| `model_id` | query | `QueryParam[str` &#124; `None]` | No | `null` |
+| `provider_kind` | query | `QueryParam[str` &#124; `None]` | No | `null` |
 
 ### Request and response
 
@@ -408,7 +426,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -418,7 +436,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: KnowledgeIndexesController.choices -->
 <a id="knowledgeindexescontroller-choices"></a>
-## Choices
+
+## Choices (KnowledgeIndexesController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/knowledge-index-choices
@@ -434,7 +453,7 @@ Contract operation: `KnowledgeIndexesController.choices`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -443,10 +462,10 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | `domain` | query | `QueryParam[str]` | Yes | Not specified |
 | `limit` | query | `QueryParam[int]` | No | `50` |
 | `offset` | query | `QueryParam[int]` | No | `0` |
-| `status` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
-| `dimensions` | query | <code>QueryParam&#91;int &#124; None&#93;</code> | No | `null` |
-| `model_id` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
-| `provider_kind` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
+| `status` | query | `QueryParam[str` &#124; `None]` | No | `null` |
+| `dimensions` | query | `QueryParam[int` &#124; `None]` | No | `null` |
+| `model_id` | query | `QueryParam[str` &#124; `None]` | No | `null` |
+| `provider_kind` | query | `QueryParam[str` &#124; `None]` | No | `null` |
 
 ### Request and response
 
@@ -457,7 +476,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -467,7 +486,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: KnowledgeIndexesController.choice -->
 <a id="knowledgeindexescontroller-choice"></a>
-## Choice
+
+## Choice (KnowledgeIndexesController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/knowledge-index-choices/{choice_id}
@@ -483,7 +503,7 @@ Contract operation: `KnowledgeIndexesController.choice`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -501,7 +521,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -511,7 +531,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: KnowledgeIndexesController.get -->
 <a id="knowledgeindexescontroller-get"></a>
-## Get
+
+## Get (KnowledgeIndexesController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/knowledge-indexes/{index_id}
@@ -527,7 +548,7 @@ Contract operation: `KnowledgeIndexesController.get`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -543,7 +564,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -553,7 +574,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: KnowledgeIndexesController.plan -->
 <a id="knowledgeindexescontroller-plan"></a>
-## Plan
+
+## Plan (KnowledgeIndexesController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/knowledge-indexes/plan
@@ -569,7 +591,7 @@ Contract operation: `KnowledgeIndexesController.plan`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -585,7 +607,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -595,7 +617,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: KnowledgeIndexesController.create -->
 <a id="knowledgeindexescontroller-create"></a>
-## Create
+
+## Create (KnowledgeIndexesController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/knowledge-indexes
@@ -611,7 +634,7 @@ Contract operation: `KnowledgeIndexesController.create`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -627,7 +650,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `202` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -637,7 +660,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: KnowledgeIndexesController.activate -->
 <a id="knowledgeindexescontroller-activate"></a>
-## Activate
+
+## Activate (KnowledgeIndexesController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/knowledge-indexes/{index_id}/activate
@@ -653,7 +677,7 @@ Contract operation: `KnowledgeIndexesController.activate`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -670,7 +694,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -680,7 +704,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: KnowledgeIndexesController.cancel -->
 <a id="knowledgeindexescontroller-cancel"></a>
-## Cancel
+
+## Cancel (KnowledgeIndexesController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/knowledge-indexes/{index_id}/cancel
@@ -696,7 +721,7 @@ Contract operation: `KnowledgeIndexesController.cancel`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -713,7 +738,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -723,7 +748,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: KnowledgeIndexesController.resume -->
 <a id="knowledgeindexescontroller-resume"></a>
-## Resume
+
+## Resume (KnowledgeIndexesController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/knowledge-indexes/{index_id}/resume
@@ -739,7 +765,7 @@ Contract operation: `KnowledgeIndexesController.resume`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -756,7 +782,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `202` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -764,9 +790,97 @@ Encoding identifies the upload, stream or download format when applicable; other
 
 Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
 
+<!-- operation: WorkspaceQueryAccessController.get -->
+<a id="workspacequeryaccesscontroller-get"></a>
+
+## Get (WorkspaceQueryAccessController)
+
+```http
+GET /api/v1/tenants/{tenant_id}/workspaces/{workspace_id}/knowledge/query-access
+```
+
+Contract operation: `WorkspaceQueryAccessController.get`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `workspace_query_access` |
+| TypeScript | `workspaceQueryAccess.get` |
+| Java | `client.organizationKnowledge.workspaceQueryAccess` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `workspace_id` | path | `PathVar[str]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | No request schema declared |
+| Response schema | [`WorkspaceQueryAccess`](../models/workspacequeryaccess.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: WorkspaceQueryAccessController.update -->
+<a id="workspacequeryaccesscontroller-update"></a>
+
+## Update (WorkspaceQueryAccessController)
+
+```http
+PUT /api/v1/tenants/{tenant_id}/workspaces/{workspace_id}/knowledge/query-access
+```
+
+Contract operation: `WorkspaceQueryAccessController.update`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `update_workspace_query_access` |
+| TypeScript | `workspaceQueryAccess.update` |
+| Java | `client.organizationKnowledge.updateWorkspaceQueryAccess` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `workspace_id` | path | `PathVar[str]` | Yes | Not specified |
+| `body` | body | `Valid[Body[WorkspaceQueryAccessInput]]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | [`WorkspaceQueryAccessInput`](../models/workspacequeryaccessinput.md) |
+| Response schema | [`WorkspaceQueryAccess`](../models/workspacequeryaccess.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
 <!-- operation: OrganizationKnowledgeController.get -->
 <a id="organizationknowledgecontroller-get"></a>
-## Get
+
+## Get (OrganizationKnowledgeController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/knowledge/settings
@@ -782,7 +896,7 @@ Contract operation: `OrganizationKnowledgeController.get`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -797,7 +911,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -807,7 +921,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: OrganizationKnowledgeController.update -->
 <a id="organizationknowledgecontroller-update"></a>
-## Update
+
+## Update (OrganizationKnowledgeController)
 
 ```http
 PUT /api/v1/tenants/{tenant_id}/knowledge/settings
@@ -823,7 +938,7 @@ Contract operation: `OrganizationKnowledgeController.update`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -839,7 +954,313 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: KnowledgeModeController.create -->
+<a id="knowledgemodecontroller-create"></a>
+
+## Create (KnowledgeModeController)
+
+```http
+POST /api/v1/tenants/{tenant_id}/knowledge/settings/transitions
+```
+
+Contract operation: `KnowledgeModeController.create`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `create_knowledge_mode_transition` |
+| TypeScript | `knowledgeModes.create` |
+| Java | `client.knowledgeModes.create` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `body` | body | `Valid[Body[OrganizationKnowledgeSettingsInput]]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | [`OrganizationKnowledgeSettingsInput`](../models/organizationknowledgesettingsinput.md) |
+| Response schema | [`KnowledgeModeTransitionView`](../models/knowledgemodetransitionview.md) |
+| Success status | `202` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+- `Idempotency-Key (required; caller-supplied stable operation key)`
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: KnowledgeModeController.current -->
+<a id="knowledgemodecontroller-current"></a>
+
+## Current (KnowledgeModeController)
+
+```http
+GET /api/v1/tenants/{tenant_id}/knowledge/settings/transitions/current
+```
+
+Contract operation: `KnowledgeModeController.current`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `current_knowledge_mode_transition` |
+| TypeScript | `knowledgeModes.current` |
+| Java | `client.knowledgeModes.current` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | No request schema declared |
+| Response schema | [`KnowledgeModeCurrentView`](../models/knowledgemodecurrentview.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: KnowledgeModeController.get -->
+<a id="knowledgemodecontroller-get"></a>
+
+## Get (KnowledgeModeController)
+
+```http
+GET /api/v1/tenants/{tenant_id}/knowledge/settings/transitions/{transition_id}
+```
+
+Contract operation: `KnowledgeModeController.get`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `knowledge_mode_transition` |
+| TypeScript | `knowledgeModes.get` |
+| Java | `client.knowledgeModes.get` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `transition_id` | path | `PathVar[str]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | No request schema declared |
+| Response schema | [`KnowledgeModeTransitionView`](../models/knowledgemodetransitionview.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: KnowledgeModeController.targets -->
+<a id="knowledgemodecontroller-targets"></a>
+
+## Targets (KnowledgeModeController)
+
+```http
+GET /api/v1/tenants/{tenant_id}/knowledge/settings/transitions/{transition_id}/targets
+```
+
+Contract operation: `KnowledgeModeController.targets`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `knowledge_mode_targets` |
+| TypeScript | `knowledgeModes.targets` |
+| Java | `client.knowledgeModes.targets` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `transition_id` | path | `PathVar[str]` | Yes | Not specified |
+| `after` | query | `QueryParam[str` &#124; `None]` | No | `null` |
+| `limit` | query | `QueryParam[int]` | No | `50` |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | No request schema declared |
+| Response schema | [`KnowledgeModeTargetPage`](../models/knowledgemodetargetpage.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: KnowledgeModeController.recoveries -->
+<a id="knowledgemodecontroller-recoveries"></a>
+
+## Recoveries (KnowledgeModeController)
+
+```http
+GET /api/v1/tenants/{tenant_id}/knowledge/settings/transitions/{transition_id}/recoveries
+```
+
+Contract operation: `KnowledgeModeController.recoveries`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `knowledge_mode_recoveries` |
+| TypeScript | `knowledgeModes.recoveries` |
+| Java | `client.knowledgeModes.recoveries` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `transition_id` | path | `PathVar[str]` | Yes | Not specified |
+| `after` | query | `QueryParam[str` &#124; `None]` | No | `null` |
+| `limit` | query | `QueryParam[int]` | No | `50` |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | No request schema declared |
+| Response schema | [`KnowledgeModeRecoveryPage`](../models/knowledgemoderecoverypage.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: KnowledgeModeController.cancel -->
+<a id="knowledgemodecontroller-cancel"></a>
+
+## Cancel (KnowledgeModeController)
+
+```http
+POST /api/v1/tenants/{tenant_id}/knowledge/settings/transitions/{transition_id}/cancel
+```
+
+Contract operation: `KnowledgeModeController.cancel`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `cancel_knowledge_mode_transition` |
+| TypeScript | `knowledgeModes.cancel` |
+| Java | `client.knowledgeModes.cancel` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `transition_id` | path | `PathVar[str]` | Yes | Not specified |
+| `body` | body | `Valid[Body[KnowledgeModeRevisionInput]]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | [`KnowledgeModeRevisionInput`](../models/knowledgemoderevisioninput.md) |
+| Response schema | [`KnowledgeModeTransitionView`](../models/knowledgemodetransitionview.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: KnowledgeModeController.retry -->
+<a id="knowledgemodecontroller-retry"></a>
+
+## Retry (KnowledgeModeController)
+
+```http
+POST /api/v1/tenants/{tenant_id}/knowledge/settings/transitions/{transition_id}/retry
+```
+
+Contract operation: `KnowledgeModeController.retry`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `retry_knowledge_mode_transition` |
+| TypeScript | `knowledgeModes.retry` |
+| Java | `client.knowledgeModes.retry` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `transition_id` | path | `PathVar[str]` | Yes | Not specified |
+| `body` | body | `Valid[Body[KnowledgeModeRevisionInput]]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | [`KnowledgeModeRevisionInput`](../models/knowledgemoderevisioninput.md) |
+| Response schema | [`KnowledgeModeTransitionView`](../models/knowledgemodetransitionview.md) |
+| Success status | `202` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 

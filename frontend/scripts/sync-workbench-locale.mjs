@@ -25,10 +25,12 @@ function dictionary(file) {
 function sources(path, panels = false) {
   return readdirSync(path, { withFileTypes: true }).flatMap((item) =>
     item.isDirectory()
-      ? sources(resolve(path, item.name), panels)
+      ? item.name === 'sources'
+        ? []
+        : sources(resolve(path, item.name), panels)
       : !item.name.endsWith('.spec.ts') &&
-          !['workbench-spanish.generated.ts', 'panel-spanish.generated.ts'].includes(item.name) &&
-          /^(account-(?:panel|page)|authorized-applications(?:-panel)?|mcp-connection-panel|workbench-dialogs|move-folder|table-lineage-panel|table-coordinates)\./.test(
+          !['workbench-spanish.generated.ts', 'panel-spanish.generated.ts', 'chat-spanish.generated.ts'].includes(item.name) &&
+          /^(account-(?:panel|page)|authorized-applications(?:-panel)?|mcp-connection-panel|workbench-dialogs|move-folder|table-lineage-panel|table-coordinates|sign-in|command-palette-content|document-viewer|library-upload-panel|coordinate-labels)\./.test(
             item.name,
           ) === panels &&
           item.name !== 'assistant.ts' &&
@@ -39,7 +41,8 @@ function sources(path, panels = false) {
 }
 const all = dictionary(resolve(root, 'src/lib/foundations/spanish.ts'));
 const content = ['src/lib', 'core/src/lib', 'availability/src/lib', 'panels/src/lib']
-  .flatMap(path => sources(resolve(root, 'workbench', path))).join('\n');
+  .flatMap((path) => sources(resolve(root, 'workbench', path)))
+  .join('\n');
 const selected = Object.fromEntries(
   Object.entries(all).filter(
     ([key]) => content.includes(key) || content.includes(key.replaceAll("'", "\\'")),
@@ -72,3 +75,21 @@ if (process.argv.includes('--check')) {
 console.log(
   `${Object.keys(selected).length} Library translations (${Buffer.byteLength(output)} bytes source)`,
 );
+
+const chatRoot = resolve(root, 'chat/page/src');
+const chatContent = sources(chatRoot).join('\n');
+const chatPageVocabulary = dictionary(resolve(chatRoot, 'pages/chat-spanish.ts'));
+const chatSelected = Object.fromEntries(Object.entries(all).filter(([key]) =>
+  !(key in selected) && !(key in chatPageVocabulary) &&
+  (chatContent.includes(key) || chatContent.includes(key.replaceAll("'", "\\'"))),
+));
+const chatTarget = resolve(chatRoot, 'pages/chat-spanish.generated.ts');
+const chatOutput =
+  '// Copyright 2026 Firefly Software Foundation SPDX-License-Identifier: Apache-2.0\n' +
+  '// Lazy chat vocabulary. Regenerate with npm run sync:locale.\n' +
+  'export const CHAT_FEATURE_SPANISH: Readonly<Record<string, string>> = ' +
+  JSON.stringify(chatSelected, null, 2) + ';\n';
+if (process.argv.includes('--check')) {
+  if (readFileSync(chatTarget, 'utf8') !== chatOutput)
+    throw new Error('Chat Spanish vocabulary is stale. Run npm run sync:locale.');
+} else writeFileSync(chatTarget, chatOutput);

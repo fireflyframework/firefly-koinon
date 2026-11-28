@@ -95,137 +95,134 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Format: `"date-time"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "validation_mode": {
-          "default": "generation",
-          "enum": [
-            "generation",
-            "historical_replay"
-          ],
-          "title": "Validation Mode",
-          "type": "string"
-        },
-        "generation_id": {
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "validation_mode": {
+      "default": "generation",
+      "enum": [
+        "generation",
+        "historical_replay"
+      ],
+      "title": "Validation Mode",
+      "type": "string"
+    },
+    "generation_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Generation Id",
+      "type": "string"
+    },
+    "policy_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Policy Version",
+      "type": "integer"
+    },
+    "mode": {
+      "enum": [
+        "current_thread",
+        "personal_project"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "folder_id": {
+      "anyOf": [
+        {
           "maxLength": 64,
           "minLength": 1,
-          "title": "Generation Id",
           "type": "string"
         },
-        "policy_version": {
-          "const": 1,
-          "default": 1,
-          "title": "Policy Version",
-          "type": "integer"
-        },
-        "mode": {
-          "enum": [
-            "current_thread",
-            "personal_project"
-          ],
-          "title": "Mode",
-          "type": "string"
-        },
-        "folder_id": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Folder Id"
-        },
-        "folder_revision": {
-          "anyOf": [
-            {
-              "maximum": 2147483647,
-              "minimum": 1,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Folder Revision"
-        },
-        "scope_sha256": {
-          "pattern": "^[a-f0-9]{64}$",
-          "title": "Scope Sha256",
-          "type": "string"
-        },
-        "manifest_sha256": {
-          "pattern": "^[a-f0-9]{64}$",
-          "title": "Manifest Sha256",
-          "type": "string"
-        },
-        "organization_policy_revision": {
-          "maximum": 2147483647,
-          "minimum": 0,
-          "title": "Organization Policy Revision",
-          "type": "integer"
-        },
-        "effective_policy": {
-          "$ref": "#/$defs/OrganizationMemoryPolicy"
-        },
-        "turns": {
-          "default": [],
-          "items": {
-            "$ref": "#/$defs/MemoryTurnReference"
-          },
-          "maxItems": 20,
-          "title": "Turns",
-          "type": "array"
-        },
-        "dependency_count": {
-          "maximum": 128,
-          "minimum": 0,
-          "title": "Dependency Count",
-          "type": "integer"
-        },
-        "context_available": {
-          "default": true,
-          "title": "Context Available",
-          "type": "boolean"
-        },
-        "unavailable_dependency_count": {
-          "default": 0,
-          "maximum": 128,
-          "minimum": 0,
-          "title": "Unavailable Dependency Count",
-          "type": "integer"
-        },
-        "created_at": {
-          "format": "date-time",
-          "title": "Created At",
-          "type": "string"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "generation_id",
-        "mode",
-        "scope_sha256",
-        "manifest_sha256",
-        "organization_policy_revision",
-        "effective_policy",
-        "dependency_count",
-        "created_at"
       ],
-      "title": "MemoryReceipt",
-      "type": "object"
+      "default": null,
+      "title": "Folder Id"
+    },
+    "folder_revision": {
+      "anyOf": [
+        {
+          "maximum": 2147483647,
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Folder Revision"
+    },
+    "scope_sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Scope Sha256",
+      "type": "string"
+    },
+    "manifest_sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Manifest Sha256",
+      "type": "string"
+    },
+    "organization_policy_revision": {
+      "maximum": 2147483647,
+      "minimum": 0,
+      "title": "Organization Policy Revision",
+      "type": "integer"
+    },
+    "effective_policy": {
+      "$ref": "#/$defs/OrganizationMemoryPolicy"
+    },
+    "turns": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/MemoryTurnReference"
+      },
+      "maxItems": 20,
+      "title": "Turns",
+      "type": "array"
+    },
+    "dependency_count": {
+      "maximum": 128,
+      "minimum": 0,
+      "title": "Dependency Count",
+      "type": "integer"
+    },
+    "context_available": {
+      "default": true,
+      "title": "Context Available",
+      "type": "boolean"
+    },
+    "unavailable_dependency_count": {
+      "default": 0,
+      "maximum": 128,
+      "minimum": 0,
+      "title": "Unavailable Dependency Count",
+      "type": "integer"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "generation_id",
+    "mode",
+    "scope_sha256",
+    "manifest_sha256",
+    "organization_policy_revision",
+    "effective_policy",
+    "dependency_count",
+    "created_at"
+  ],
+  "title": "MemoryReceipt",
+  "type": "object"
+}
+```

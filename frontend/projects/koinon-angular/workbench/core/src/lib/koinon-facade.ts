@@ -1,5 +1,5 @@
 // Copyright 2026 Firefly Software Foundation SPDX-License-Identifier: Apache-2.0
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import {
   type KoinonClient,
   KoinonError,
@@ -7,6 +7,8 @@ import {
   type Capabilities,
   type CatalogEntry,
   type CatalogFilter,
+  type CatalogBrowseInput,
+  type ReaderSourceSelection,
   type Page,
   type ContextResponse,
   type DatasetSchema,
@@ -23,7 +25,8 @@ import {
   type SearchResponse,
 } from '@fireflyframework/koinon-sdk';
 import { KOINON_TENANT_RESOLVER } from './client-provider';
-import type {FolderPageState} from './models';
+import {catalogBrowsePage, type FolderPageState} from './models';
+import {isFolder} from './services/library-tree';
 import { KoinonClientContext } from './services/client-context';
 
 @Injectable()
@@ -39,11 +42,30 @@ export class KoinonFacade {
   readonly projectId = signal('');
   readonly parentId = signal('');
   readonly entries = signal<CatalogEntry[]>([]);
+  readonly readerSources = signal<ReaderSourceSelection[] | null>(null);
+  readonly readerRevision = signal(0);
+  private readonly childCursors = new Map<string, {page:number;next:string|null}>();
+  readonly readerContextKey = computed(()=>JSON.stringify([this.context()?.subject,this.tenantId(),this.authRequired(),[...this.permissions()].sort(),this.readerSources()]));
+  private observedContext:ContextResponse|null|undefined;
+  private observedReaderKey:string|undefined;
+  constructor(){
+    effect(()=>{
+      const context=this.context(),key=this.readerContextKey();
+      untracked(()=>{
+        if(this.observedReaderKey!==undefined && (key!==this.observedReaderKey || context!==this.observedContext)){
+          ++this.revision;this.clearReaderState();this.pending.set(false);
+        }
+        this.observedReaderKey=key;this.observedContext=context;
+      });
+    });
+  }
   readonly libraryPage=signal<Page<CatalogEntry>>({items:[]});
   readonly libraryFilter=signal<CatalogFilter>({view:"library",page:1,page_size:25,q:"",sort:"name",order:"asc"});
   readonly archivedPage=signal<Page<CatalogEntry>>({items:[]});
   readonly archivedFilter=signal<CatalogFilter>({page:1,page_size:25,q:"",sort:"name",order:"asc"});
   readonly selected = signal<CatalogEntry | null>(null);
+  private selectionRevision=0;
+  setSelection(entry:CatalogEntry|null){++this.selectionRevision;this.selected.set(entry);}
   readonly error = signal('');
   readonly pending = signal(false);
   readonly initializing = signal(true);
@@ -52,6 +74,7 @@ export class KoinonFacade {
   readonly capabilities = signal<Capabilities | null>(null);
   readonly capabilitiesError = signal('');
   readonly searchResult = signal<SearchResponse | null>(null);
+  private searchSequence = 0;
   readonly queryResult = signal<QueryResponse | null>(null);
   readonly schema = signal<DatasetSchema | null>(null);
   readonly jobs = signal<Job[]>([]);
@@ -71,6 +94,18 @@ export class KoinonFacade {
     if (Array.isArray(scoped) && scoped.every(value => typeof value === 'string')) for (const permission of scoped) permissions.add(permission);
     return permissions;
   });
+  readonly queryAccessWorkspaces = computed(() => {
+    const context = this.context();
+    const tenant = this.tenant();
+    if (!context?.subject || !tenant || this.authRequired()) return [];
+    return context.workspaces.filter(workspace =>
+      workspace.tenant_id === tenant.id && workspace.id === workspace.workspace_id &&
+      workspace.kind === 'workspace' && workspace.status !== 'archived' &&
+      (context.workspace_permissions
+        ? context.workspace_permissions[workspace.id]
+        : tenant.permissions)?.includes('settings:write'),
+    );
+  });
   readonly canWrite = computed(() => this.permissions().has('catalog:write'));
   readonly canUpload = computed(() => this.permissions().has('ingest:write'));
   readonly canQuery = computed(() => this.permissions().has('query:execute'));
@@ -82,6 +117,8 @@ export class KoinonFacade {
     ++this.initialization;
     ++this.revision;
     this.context.set(null);
+    this.readerSources.set(null);
+    this.clearReaderState();
     this.libraryPage.set({items:[]});
     this.archivedPage.set({items:[]});
     this.entries.set([]);
@@ -95,6 +132,26 @@ export class KoinonFacade {
       return error.message;
     }
     return error instanceof Error ? error.message : 'The request could not be completed.';
+  }
+  async revalidateSession(subject:string):Promise<boolean>{
+    const initialization=++this.initialization;
+    ++this.revision;
+    this.clearReaderState();
+    try{
+      const context=await this.api().context();
+      if(initialization!==this.initialization)return false;
+      if(context.subject!==subject){
+        this.context.set(null);this.entries.set([]);this.selected.set(null);this.clearResults();
+        this.authRequired.set(true);return false;
+      }
+      this.context.set(context);this.authRequired.set(false);
+      if(!context.tenants.some(tenant=>tenant.id===this.tenantId())){await this.selectTenant('');return false;}
+      if(this.workspaceId()&&!context.workspaces.some(workspace=>workspace.id===this.workspaceId()&&workspace.tenant_id===this.tenantId())){
+        await this.selectTenant(this.tenantId());return false;
+      }
+      return true;
+    }catch(error){if(initialization===this.initialization)this.error.set(this.message(error));return false;}
+    finally{if(initialization===this.initialization)this.pending.set(false);}
   }
   async bootstrap(tenantId = ''): Promise<void> {
     const initialization = ++this.initialization;
@@ -119,10 +176,12 @@ export class KoinonFacade {
   }
   async selectTenant(id: string): Promise<void> {
     const revision = ++this.revision;
+    if (id !== this.tenantId()) this.readerSources.set(null);
     this.tenantId.set(id);
     this.workspaceId.set('');
     this.projectId.set('');
     this.parentId.set('');
+    this.clearReaderState();
     this.entries.set([]);
     this.libraryPage.set({items:[]});
     this.libraryFilter.set({view:"library",page:1,page_size:25,q:"",sort:"name",order:"asc"});
@@ -134,14 +193,16 @@ export class KoinonFacade {
       this.pending.set(false);
       return;
     }
+    const context=this.context(),key=this.readerContextKey();
+    const current=()=>revision===this.revision && context===this.context() && key===this.readerContextKey();
     this.pending.set(true);
     try {
-      const result = await this.api().catalog.list(id,this.libraryQuery());
-      if (revision === this.revision) this.acceptLibraryPage(result);
+      const result = await this.api().catalog.browse(id,this.libraryQuery());
+      if (current()) this.acceptLibraryPage(catalogBrowsePage(result));
     } catch (error) {
-      if (revision === this.revision) this.error.set(this.message(error));
+      if (current()) this.error.set(this.message(error));
     } finally {
-      if (revision === this.revision) this.pending.set(false);
+      if (current()) this.pending.set(false);
     }
   }
   async setWorkspace(id: string): Promise<void> {
@@ -152,29 +213,72 @@ export class KoinonFacade {
     this.clearResults();
     await this.loadLibrary({page:1,q:"",kind:undefined,status:undefined,tag:undefined,format:undefined});
   }
-  private libraryQuery():CatalogFilter {
-    const filter=this.libraryFilter();
+  private libraryQuery(cursor?:string):CatalogBrowseInput {
+    const filter={...this.libraryFilter()};
+    delete filter.page;
     const home=!this.parentId()&&!this.workspaceId()&&!this.projectId();
-    return {...filter,kind:home?'workspace':filter.kind,parent_id:this.parentId()||undefined,workspace_id:this.workspaceId()||undefined};
+    return {...filter,kind:home?'workspace':filter.kind,parent_id:this.parentId()||undefined,workspace_id:this.workspaceId()||undefined,cursor,reader_source_connections:this.readerSources()};
   }
-  async refresh(): Promise<void> {
+  async refresh(cursor?: string, completionNotice = ''): Promise<void> {
+    const selectedId=this.selected()?.id,selectionRevision=this.selectionRevision;
     const revision = ++this.revision;
+    this.clearReaderState();
+    this.notice.set('');
+    const tenantId=this.tenantId(), context=this.context(), key=this.readerContextKey();
+    const selection=this.readerSources(), parentId=this.parentId()||this.projectId()||this.workspaceId();
+    const current=()=>revision===this.revision && context===this.context() && key===this.readerContextKey();
     this.pending.set(true);
     this.error.set('');
     try {
-      const page = await this.api().catalog.list(
+      const page = await this.api().catalog.browse(
         this.tenantId(),
-        this.libraryQuery(),
+        this.libraryQuery(cursor),
       );
-      if (revision === this.revision) this.acceptLibraryPage(page);
+      if (!current()) return;
+      const ancestors:CatalogEntry[]=[];
+      let id=parentId;
+      while(id){
+        if(ancestors.length>=16 || ancestors.some(row=>row.id===id))throw new Error('The folder path could not be verified.');
+        const entry=await this.api().catalog.read(tenantId,id,{reader_source_connections:selection});
+        if(!current())return;
+        if(entry.id!==id || entry.tenant_id!==tenantId || !isFolder(entry))throw new Error('The folder path could not be verified.');
+        ancestors.push(entry);id=entry.parent_id??'';
+      }
+      const result=catalogBrowsePage(page),retained=result.items.find(row=>row.id===selectedId);
+      const canRestore=()=>selectionRevision===this.selectionRevision && this.selected()===null;
+      const schema=retained?.kind==='dataset' && canRestore()?await this.api().dataset.readSchema(tenantId,retained.id,{reader_source_connections:selection}):null;
+      if(current()){
+        this.acceptLibraryPage(result);
+        this.notice.set(completionNotice);
+        this.entries.update(rows=>[...new Map([...rows,...ancestors].map(row=>[row.id,row])).values()]);
+        if(selectedId && canRestore()){
+          this.selected.set(retained??null);this.schema.set(schema);
+          if(!retained)this.notice.set('The available items changed.');
+        }
+      }
     } catch (error) {
-      if (revision === this.revision) this.error.set(this.message(error));
+      if (current()) this.error.set(this.message(error));
     } finally {
-      if (revision === this.revision) this.pending.set(false);
+      if (current()) this.pending.set(false);
     }
   }
-  private acceptLibraryPage(page:Page<CatalogEntry>){this.libraryPage.set(page);this.entries.update(rows=>[...new Map([...rows,...page.items].map(x=>[x.id,x])).values()]);}
-  async loadLibrary(filter:CatalogFilter={}):Promise<void>{this.libraryFilter.update(current=>({...current,...filter,view:'library'}));await this.refresh();}
+  private acceptLibraryPage(page:Page<CatalogEntry>){this.libraryPage.set({...page,page_size:this.libraryFilter().page_size});this.entries.set(page.items);}
+  async loadLibrary(filter: CatalogFilter = {}, completionNotice = ''): Promise<void> {
+    this.libraryFilter.update(current => ({ ...current, ...filter, view: 'library' }));
+    await this.refresh(undefined, completionNotice);
+  }
+  async nextLibraryPage():Promise<void>{const cursor=this.libraryPage().next_cursor;if(cursor&&!this.pending())await this.refresh(cursor);}
+  async selectReaderSources(selection:ReaderSourceSelection[]|null):Promise<void>{
+    this.readerSources.set(selection?.map(row=>({...row}))??null);
+    this.observedReaderKey=this.readerContextKey();this.observedContext=this.context();
+    await this.refresh();
+  }
+  private clearReaderState():void{
+    this.observedReaderKey=this.readerContextKey();this.observedContext=this.context();
+    this.readerRevision.update(value=>value+1);
+    this.childCursors.clear();
+    this.libraryPage.set({items:[]});this.entries.set([]);this.selected.set(null);this.clearResults();
+  }
   private clearResults(): void {
     this.archivedPage.set({items:[]});
     this.archivedFilter.set({page:1,page_size:25,q:"",sort:"name",order:"asc"});
@@ -191,24 +295,30 @@ export class KoinonFacade {
     operation: () => Promise<T>,
     apply: (value: T) => void,
     notice = '',
+    handlers?: { current: () => boolean; onError: (error: unknown) => void },
   ): Promise<boolean> {
-    const revision = this.revision;
+    const revision = this.revision, context=this.context(), key=this.readerContextKey();
+    const current=()=>revision===this.revision && context===this.context() &&
+      key===this.readerContextKey() && (handlers?.current() ?? true);
     this.pending.set(true);
     this.error.set('');
     this.notice.set('');
     try {
       const result = await operation();
-      if (revision === this.revision) {
+      if (current()) {
         apply(result);
         this.notice.set(notice);
         return true;
       }
       return false;
     } catch (error) {
-      if (revision === this.revision) this.error.set(this.message(error));
+      if (current()) {
+        handlers?.onError(error);
+        this.error.set(this.message(error));
+      }
       return false;
     } finally {
-      if (revision === this.revision) this.pending.set(false);
+      if (current()) this.pending.set(false);
     }
   }
   async create(input: EntryCreate): Promise<boolean> {
@@ -236,9 +346,19 @@ export class KoinonFacade {
     return this.finishMutation(done,scope);
   }
   private scopeStamp(){return JSON.stringify([this.tenantId(),this.workspaceId(),this.parentId()]);}
-  private async finishMutation(done:boolean,scope:string){if(!done||scope!==this.scopeStamp())return false;await this.loadLibrary({page:1});return scope===this.scopeStamp();}
+  private async finishMutation(done: boolean, scope: string): Promise<boolean> {
+    if (!done || scope !== this.scopeStamp()) return false;
+    await this.loadLibrary({ page: 1 }, this.notice());
+    return scope === this.scopeStamp();
+  }
   async archive(entry:CatalogEntry):Promise<boolean>{const scope=this.scopeStamp();const done=await this.action(()=>this.api().catalog.archive(this.tenantId(),entry.id),archived=>{this.entries.update(rows=>[...rows.filter(x=>x.id!==archived.id),archived]);},'Archived');const confirmed=await this.finishMutation(done,scope);if(confirmed)this.selected.set(null);return confirmed;}
-  async loadArchived(filter:CatalogFilter={}){this.archivedFilter.update(current=>({...current,...filter}));return this.action(()=>this.api().catalog.list(this.tenantId(),{...this.archivedFilter(),workspace_id:this.workspaceId()||undefined,view:'raw',include_archived:true,status:'archived'}),page=>this.archivedPage.set(page));}
+  async loadArchived(filter:CatalogFilter={},cursor?:string){
+    this.archivedFilter.update(current=>({...current,...filter}));
+    const query={...this.archivedFilter()};delete query.page;
+    this.archivedPage.set({items:[]});
+    return this.action(()=>this.api().catalog.browse(this.tenantId(),{...query,cursor,workspace_id:this.workspaceId()||undefined,view:'raw',include_archived:true,status:'archived',reader_source_connections:this.readerSources()}),page=>this.archivedPage.set({...catalogBrowsePage(page),page_size:this.archivedFilter().page_size}));
+  }
+  async nextArchivedPage(){const cursor=this.archivedPage().next_cursor;if(cursor&&!this.pending())await this.loadArchived({},cursor);}
   async restore(entry:CatalogEntry):Promise<boolean>{const scope=this.scopeStamp();const done=await this.action(()=>this.api().catalog.restore(this.tenantId(),entry.id),restored=>{this.entries.update(rows=>[...rows.filter(x=>x.id!==restored.id),restored]);},'Restored');return this.finishMutation(done,scope);}
   async loadCapabilities(): Promise<void> {
     try {
@@ -265,16 +385,28 @@ export class KoinonFacade {
     return this.finishMutation(done,scope);
   }
   async search(question: string, answer: boolean): Promise<boolean> {
+    const sequence = ++this.searchSequence;
     return this.action(
       () =>
         this.api().search(this.tenantId(), {
           question,
           answer,
+          reader_source_connections: this.readerSources(),
           ...(this.workspaceId() ? { workspace_id: this.workspaceId() } : {}),
           ...(this.projectId() ? { project_id: this.projectId() } : {}),
           limit: 20,
         }),
       (result) => this.searchResult.set(result),
+      '',
+      {
+        current: () => sequence === this.searchSequence,
+        onError: (error) => {
+          if (error instanceof Error && 'status' in error &&
+              (error.status === 401 || error.status === 403)) {
+            this.searchResult.set(null);
+          }
+        },
+      },
     );
   }
   async query(datasetId: string, question: string, conversationId?: string): Promise<boolean> {
@@ -283,16 +415,18 @@ export class KoinonFacade {
         this.api().query(this.tenantId(), {
           dataset_id: datasetId,
           question,
+          reader_source_connections: this.readerSources(),
           ...(conversationId ? { conversation_id: conversationId } : {}),
         }),
       (result) => this.queryResult.set(result),
     );
   }
   async loadSchema(datasetId: string): Promise<boolean> {
+    const selectionRevision=this.selectionRevision;
     this.schema.set(null);
     return this.action(
-      () => this.api().dataset.schema(this.tenantId(), datasetId),
-      (schema) => this.schema.set(schema),
+      () => this.api().dataset.readSchema(this.tenantId(), datasetId,{reader_source_connections:this.readerSources()}),
+      (schema) => {if(selectionRevision===this.selectionRevision)this.schema.set(schema);},
     );
   }
   async loadJobs(): Promise<boolean> {
@@ -309,9 +443,10 @@ export class KoinonFacade {
     );
   }
   async loadLineage(assetId?: string): Promise<boolean> {
+    const selectionRevision=this.selectionRevision;this.lineage.set(null);
     return this.action(
-      () => this.api().lineage(this.tenantId(), assetId),
-      (value) => this.lineage.set(value),
+      () => this.api().readLineage(this.tenantId(),{asset_id:assetId,reader_source_connections:this.readerSources()}),
+      (value) => {if(selectionRevision===this.selectionRevision)this.lineage.set(value);},
     );
   }
   async loadMembers(): Promise<boolean> {
@@ -360,15 +495,21 @@ export class KoinonFacade {
   async loadChildren(parentId:string,page=1):Promise<FolderPageState|null>{
     const parent=[...(this.context()?.workspaces??[]),...this.entries()].find(x=>x.id===parentId);
     const workspaceId=parent?.kind==='workspace'?parent.id:parent?.workspace_id;
+    const observed=this.childCursors.get(parentId);
+    if(page!==1 && (!observed?.next || page!==observed.page+1))return null;
     let pagination:FolderPageState|null=null;
-    const done=await this.action(()=>this.api().catalog.list(this.tenantId(),{view:'library',parent_id:parentId||undefined,kind:parentId?undefined:'workspace',page,page_size:100,...(workspaceId?{workspace_id:workspaceId}:{})}),result=>{
-      this.entries.update(rows=>[...new Map([...rows,...result.items].map(x=>[x.id,x])).values()]);pagination={ids:result.items.map(x=>x.id),page:result.page,pages:result.pages,total:result.total};
+    const done=await this.action(()=>this.api().catalog.browse(this.tenantId(),{view:'library',parent_id:parentId||undefined,kind:parentId?undefined:'workspace',cursor:page===1?undefined:observed?.next,page_size:100,reader_source_connections:this.readerSources(),...(workspaceId?{workspace_id:workspaceId}:{})}),value=>{
+      const result=catalogBrowsePage(value);
+      this.entries.update(rows=>[...new Map([...rows,...result.items].map(x=>[x.id,x])).values()]);
+      this.childCursors.set(parentId,{page,next:result.next_cursor??null});
+      pagination={ids:result.items.map(x=>x.id),page,next_cursor:result.next_cursor};
     });return done?pagination:null;
   }
   async loadResource(id: string): Promise<boolean> {
+    const selectionRevision=++this.selectionRevision;this.selected.set(null);
     return this.action(
       async () => {
-        const entry = await this.api().catalog.get(this.tenantId(), id);
+        const entry = await this.api().catalog.read(this.tenantId(), id,{reader_source_connections:this.readerSources()});
         if (this.workspaceId() && entry.workspace_id !== this.workspaceId())
           throw new Error('The resource is outside the selected workspace.');
         if (this.projectId() && entry.project_id !== this.projectId())
@@ -376,6 +517,7 @@ export class KoinonFacade {
         return entry;
       },
       (entry) => {
+        if(selectionRevision!==this.selectionRevision)return;
         this.selected.set(entry);
         if (!this.entries().some((x) => x.id === entry.id))
           this.entries.update((rows) => [...rows, entry]);

@@ -128,250 +128,247 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - anyOf branch 1 (`integer`): Minimum: `1`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "result_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Result Id",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "result_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Result Id",
+      "type": "string"
+    },
+    "generation_id": {
+      "anyOf": [
+        {
           "type": "string"
         },
-        "generation_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Generation Id"
-        },
-        "stage": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Stage",
-          "type": "string"
-        },
-        "domain": {
-          "enum": [
-            "documents",
-            "structured",
-            "knowledge"
-          ],
-          "title": "Domain",
-          "type": "string"
-        },
-        "tenant_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Tenant Id",
-          "type": "string"
-        },
-        "workspace_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Workspace Id",
-          "type": "string"
-        },
-        "entity_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Entity Id",
-          "type": "string"
-        },
-        "content_sha256": {
-          "pattern": "^[a-f0-9]{64}$",
-          "title": "Content Sha256",
-          "type": "string"
-        },
-        "source_ids": {
-          "items": {
-            "type": "string"
-          },
-          "maxItems": 500,
-          "title": "Source Ids",
-          "type": "array"
-        },
-        "snapshot_ids": {
-          "items": {
-            "type": "string"
-          },
-          "maxItems": 500,
-          "title": "Snapshot Ids",
-          "type": "array"
-        },
-        "engine": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Engine"
-        },
-        "database": {
-          "anyOf": [
-            {
-              "maxLength": 255,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Database"
-        },
-        "catalog": {
-          "anyOf": [
-            {
-              "maxLength": 255,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Catalog"
-        },
-        "schema": {
-          "anyOf": [
-            {
-              "maxLength": 255,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Schema"
-        },
-        "read_kind": {
-          "anyOf": [
-            {
-              "enum": [
-                "indexed_document",
-                "metadata",
-                "document_extraction",
-                "knowledge_version"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Read Kind"
-        },
-        "origin": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/NativeReadOrigin"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "source_version_id": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Source Version Id"
-        },
-        "extraction_id": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Extraction Id"
-        },
-        "knowledge_item_id": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Knowledge Item Id"
-        },
-        "knowledge_version_id": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Knowledge Version Id"
-        },
-        "knowledge_version": {
-          "anyOf": [
-            {
-              "minimum": 1,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Knowledge Version"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "result_id",
-        "stage",
-        "domain",
-        "tenant_id",
-        "workspace_id",
-        "entity_id",
-        "content_sha256"
       ],
-      "title": "NativeReadReceipt",
-      "type": "object"
+      "default": null,
+      "title": "Generation Id"
+    },
+    "stage": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Stage",
+      "type": "string"
+    },
+    "domain": {
+      "enum": [
+        "documents",
+        "structured",
+        "knowledge"
+      ],
+      "title": "Domain",
+      "type": "string"
+    },
+    "tenant_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Tenant Id",
+      "type": "string"
+    },
+    "workspace_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Workspace Id",
+      "type": "string"
+    },
+    "entity_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Entity Id",
+      "type": "string"
+    },
+    "content_sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Content Sha256",
+      "type": "string"
+    },
+    "source_ids": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 500,
+      "title": "Source Ids",
+      "type": "array"
+    },
+    "snapshot_ids": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 500,
+      "title": "Snapshot Ids",
+      "type": "array"
+    },
+    "engine": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Engine"
+    },
+    "database": {
+      "anyOf": [
+        {
+          "maxLength": 255,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Database"
+    },
+    "catalog": {
+      "anyOf": [
+        {
+          "maxLength": 255,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Catalog"
+    },
+    "schema": {
+      "anyOf": [
+        {
+          "maxLength": 255,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Schema"
+    },
+    "read_kind": {
+      "anyOf": [
+        {
+          "enum": [
+            "indexed_document",
+            "metadata",
+            "document_extraction",
+            "knowledge_version"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Read Kind"
+    },
+    "origin": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/NativeReadOrigin"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "source_version_id": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Source Version Id"
+    },
+    "extraction_id": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Extraction Id"
+    },
+    "knowledge_item_id": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Knowledge Item Id"
+    },
+    "knowledge_version_id": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Knowledge Version Id"
+    },
+    "knowledge_version": {
+      "anyOf": [
+        {
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Knowledge Version"
     }
-    ```
+  },
+  "required": [
+    "result_id",
+    "stage",
+    "domain",
+    "tenant_id",
+    "workspace_id",
+    "entity_id",
+    "content_sha256"
+  ],
+  "title": "NativeReadReceipt",
+  "type": "object"
+}
+```

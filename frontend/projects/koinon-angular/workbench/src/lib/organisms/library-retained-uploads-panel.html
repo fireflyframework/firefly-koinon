@@ -77,10 +77,10 @@
         <button
           type="button"
           class="batch-row"
-          [attr.aria-label]="('Inspect upload' | ffkText) + ' ' + batch.id"
           [disabled]="v.busy"
           (click)="select(batch.id)"
         >
+          <span class="sr-only">{{ 'Inspect upload' | ffkText }} {{ batch.id }}</span>
           <span>{{ batch.created_at | ffkDate: undefined : 'datetime' }}</span
           ><ffk-badge [tone]="tone(batch.status)">{{ batchStatus(batch) | ffkText }}</ffk-badge
           ><small

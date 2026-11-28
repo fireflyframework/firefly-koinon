@@ -64,6 +64,7 @@ from flyquery.core.services.ingestion.resources import (
 )
 from flyquery.core.services.ingestion.resources import connect as connect_ingestion
 from flyquery.core.services.storage.object_store import ObjectStore
+from flyquery.native_writers import claim_dataset_writes
 
 logger = logging.getLogger(__name__)
 
@@ -438,6 +439,7 @@ async def run_parse(
     max_tables: int | None = None,
     extract_only: bool = False,
     reserve_tables: Callable[[tuple[ProposedTable, ...]], Awaitable[tuple[uuid.UUID, ...]]] | None = None,
+    _defer_table_bindings: bool = False,
 ) -> list[ParsedTable]:
     """Execute Stage 2: parse."""
     if append_only and existing_table_id is not None:
@@ -447,6 +449,13 @@ async def run_parse(
     ):
         raise InvalidRequestException(
             "Reserved parsing requires bounded new tables", code="INVALID_APPEND_TARGET"
+        )
+    if type(_defer_table_bindings) is not bool or (
+        _defer_table_bindings and (reserve_tables is None or not extract_only)
+    ):
+        raise InvalidRequestException(
+            "Prepared replacement requires reserved identities and extraction-only parsing",
+            code="INVALID_PREPARED_REPLACEMENT",
         )
     if max_tables is not None and (type(max_tables) is not int or not 1 <= max_tables <= 128):
         raise InvalidRequestException("Use a table bound from 1 to 128", code="INVALID_TABLE_BOUND")
@@ -705,7 +714,7 @@ async def run_parse(
             # downstream FKs (snapshot, schema_objects) would point at
             # the freshly-generated UUID and fail with
             # ``ForeignKeyViolationError``.
-            if existing_table_id is None:
+            if existing_table_id is None and not _defer_table_bindings:
                 table_id = await _insert_table(
                     table_id=table_id,
                     tenant_id=tenant_id,
@@ -727,7 +736,7 @@ async def run_parse(
             if existing_table_id is not None:
                 deferred = await lineage.emit("defer_table_file", table_id=table_id, file_id=file_id)
                 if not deferred:
-                    await _update_table_file(table_id, file_id, session_factory)
+                    await _update_table_file(table_id, file_id, session_factory, tenant_id, workspace_id, dataset_id)
 
             parsed.append(
                 ParsedTable(
@@ -822,12 +831,13 @@ async def _insert_table(
     on 2026-05-24).
     """
     conflict = (
-        "ON CONFLICT (dataset_id, name) DO NOTHING"
+        "ON CONFLICT (dataset_id, name) WHERE is_active DO NOTHING"
         if append_only
-        else "ON CONFLICT (dataset_id, name) DO UPDATE "
+        else "ON CONFLICT (dataset_id, name) WHERE is_active DO UPDATE "
         "SET source_file_id = EXCLUDED.source_file_id, updated_at = now()"
     )
     async with infrastructure_unit(session_factory) as s:
+        await claim_dataset_writes(s, tenant_id, workspace_id, [dataset_id])
         result = await s.execute(
             sa.text(
                 f"""
@@ -870,8 +880,12 @@ async def _update_table_file(
     table_id: uuid.UUID,
     file_id: uuid.UUID,
     session_factory: async_sessionmaker[AsyncSession],
+    tenant_id: str,
+    workspace_id: uuid.UUID,
+    dataset_id: uuid.UUID,
 ) -> None:
     async with infrastructure_unit(session_factory) as s:
+        await claim_dataset_writes(s, tenant_id, workspace_id, [dataset_id])
         await s.execute(
             sa.text("UPDATE flyquery_tables SET source_file_id = :fid, updated_at = now() WHERE id = :tid"),
             {"fid": file_id, "tid": table_id},

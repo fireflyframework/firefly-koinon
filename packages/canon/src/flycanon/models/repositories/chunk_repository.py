@@ -23,7 +23,7 @@ from contextlib import asynccontextmanager
 
 from pyfly.data.relational.datasource_registry import DataSourceRegistry
 from pyfly.data.transaction import infrastructure_unit
-from sqlalchemy import and_, column, delete, func, select, table, text
+from sqlalchemy import and_, column, delete, func, or_, select, table, text
 from sqlalchemy import update as sa_update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
@@ -31,6 +31,7 @@ from flycanon.core.services.query import provenance
 from flycanon.models.entities.knowledge_chunk import KnowledgeChunkRow
 from flycanon.models.entities.source import SourceRow
 from flycanon.models.repositories._engine import build_session_factory
+from flycanon.models.repositories.native_writers import claim_source_writes, source_writers_enforced
 
 
 class ChunkRepository:
@@ -85,6 +86,104 @@ class ChunkRepository:
             rows = list(result.scalars().all())
             await provenance.database(session, rows)
             return rows
+
+    @staticmethod
+    def _candidate_join():
+        from flycanon.models.entities.source_lineage import source_heads, source_parts
+
+        chunk = KnowledgeChunkRow
+        head_match = and_(
+            source_heads.c.tenant_id == chunk.tenant_id,
+            source_heads.c.workspace_id == chunk.workspace_id,
+            source_heads.c.source_id == chunk.source_id,
+        )
+        part_match = and_(
+            source_parts.c.tenant_id == chunk.tenant_id,
+            source_parts.c.workspace_id == chunk.workspace_id,
+            source_parts.c.source_id == chunk.source_id,
+            source_parts.c.projection_chunk_id == chunk.id,
+            source_parts.c.extraction_id == source_heads.c.extraction_id,
+            source_parts.c.kind == "chunk",
+        )
+        return source_heads, source_parts, head_match, part_match
+
+    async def candidate_pins(self, chunk_ids, *, tenant_id, workspace_id):
+        """Read only identities before the caller performs remote authorization."""
+        if not chunk_ids:
+            return ()
+        head, part, head_match, part_match = self._candidate_join()
+        statement = (
+            select(
+                KnowledgeChunkRow.id,
+                KnowledgeChunkRow.source_id,
+                head.c.version_id,
+                head.c.extraction_id,
+                part.c.id.label("part_id"),
+            )
+            .outerjoin(head, head_match)
+            .outerjoin(part, part_match)
+            .where(
+                KnowledgeChunkRow.tenant_id == tenant_id,
+                KnowledgeChunkRow.workspace_id == workspace_id,
+                KnowledgeChunkRow.id.in_(chunk_ids),
+            )
+        )
+        async with infrastructure_unit(self._session_factory) as session:
+            rows = (await session.execute(statement)).all()
+        pins = tuple(
+            provenance.DocumentCandidatePin(
+                row.id, row.source_id, row.version_id, row.extraction_id, row.part_id
+            )
+            for row in rows
+        )
+        if len({pin.chunk_id for pin in pins}) != len(pins) or any(
+            (pin.source_version_id is not None or pin.extraction_id is not None) and not pin.source_part_id
+            for pin in pins
+        ):
+            from pyfly.kernel import ServiceUnavailableException
+
+            raise ServiceUnavailableException(
+                "Exact document candidates are unavailable", code="EVIDENCE_UNAVAILABLE"
+            )
+        by_id = {pin.chunk_id: pin for pin in pins}
+        return tuple(by_id[identifier] for identifier in chunk_ids if identifier in by_id)
+
+    async def get_pinned_chunks(self, pins, *, tenant_id, workspace_id):
+        """Hydrate exactly the admitted extraction; a changed projection never substitutes."""
+        if not pins:
+            return []
+        from pyfly.kernel import ServiceUnavailableException
+
+        head, part, head_match, part_match = self._candidate_join()
+        predicates = [
+            and_(
+                KnowledgeChunkRow.id == pin.chunk_id,
+                KnowledgeChunkRow.source_id == pin.source_id,
+                head.c.version_id == pin.source_version_id,
+                head.c.extraction_id == pin.extraction_id,
+                part.c.id == pin.source_part_id,
+                *([KnowledgeChunkRow.content == part.c.text] if pin.source_part_id else []),
+            )
+            for pin in pins
+        ]
+        statement = (
+            select(KnowledgeChunkRow)
+            .outerjoin(head, head_match)
+            .outerjoin(part, part_match)
+            .where(
+                KnowledgeChunkRow.tenant_id == tenant_id,
+                KnowledgeChunkRow.workspace_id == workspace_id,
+                or_(*predicates),
+            )
+        )
+        async with infrastructure_unit(self._session_factory) as session:
+            rows = list((await session.scalars(statement)).all())
+            if len(rows) != len(pins) or {row.id for row in rows} != {pin.chunk_id for pin in pins}:
+                raise ServiceUnavailableException(
+                    "The admitted document extraction changed", code="EVIDENCE_UNAVAILABLE"
+                )
+            await provenance.database(session, rows)
+        return rows
 
     async def reindex_sources(self, batch, *, tenant_id: str, workspace_id: str, lock: bool = False):
         statement = (
@@ -301,6 +400,25 @@ class ChunkRepository:
         if not chunk_ids:
             return 0
         async with infrastructure_unit(self._session_factory) as session:
+            if await source_writers_enforced(session):
+                existing = (
+                    await session.execute(
+                        select(
+                            KnowledgeChunkRow.tenant_id,
+                            KnowledgeChunkRow.workspace_id,
+                            KnowledgeChunkRow.source_id,
+                        )
+                        .where(KnowledgeChunkRow.id.in_(chunk_ids))
+                        .distinct()
+                    )
+                ).all()
+                if not existing:
+                    return len(chunk_ids)
+                groups: dict[tuple[str, str], list[str]] = {}
+                for tenant, workspace, source_id in existing:
+                    groups.setdefault((tenant, workspace), []).append(source_id)
+                for (tenant, workspace), roots in sorted(groups.items()):
+                    await claim_source_writes(session, tenant, workspace, roots)
             await session.execute(
                 sa_update(KnowledgeChunkRow)
                 .where(KnowledgeChunkRow.id.in_(list(chunk_ids)))
@@ -321,6 +439,20 @@ class ChunkRepository:
         """
         prepared = list(rows)
         async with infrastructure_unit(self._session_factory) as session:
+            if await source_writers_enforced(session):
+                if prepared:
+                    scope = (prepared[0].tenant_id, prepared[0].workspace_id)
+                else:
+                    scope = (
+                        await session.execute(
+                            select(KnowledgeChunkRow.tenant_id, KnowledgeChunkRow.workspace_id)
+                            .where(KnowledgeChunkRow.source_id == source_id)
+                            .limit(1)
+                        )
+                    ).one_or_none()
+                    if scope is None:
+                        return 0
+                await claim_source_writes(session, scope[0], scope[1], [source_id])
             await session.execute(delete(KnowledgeChunkRow).where(KnowledgeChunkRow.source_id == source_id))
             if prepared:
                 session.add_all(prepared)

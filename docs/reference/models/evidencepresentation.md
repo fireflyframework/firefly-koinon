@@ -40,40 +40,37 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Minimum length: `2`
 - Maximum length: `64`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "locale": {
-          "default": "en-US",
-          "maxLength": 64,
-          "minLength": 2,
-          "title": "Locale",
-          "type": "string"
-        },
-        "time_zone": {
-          "default": "UTC",
-          "maxLength": 128,
-          "minLength": 1,
-          "title": "Time Zone",
-          "type": "string"
-        },
-        "response_language": {
-          "default": "en",
-          "maxLength": 64,
-          "minLength": 2,
-          "title": "Response Language",
-          "type": "string"
-        }
-      },
-      "title": "EvidencePresentation",
-      "type": "object"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "locale": {
+      "default": "en-US",
+      "maxLength": 64,
+      "minLength": 2,
+      "title": "Locale",
+      "type": "string"
+    },
+    "time_zone": {
+      "default": "UTC",
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Time Zone",
+      "type": "string"
+    },
+    "response_language": {
+      "default": "en",
+      "maxLength": 64,
+      "minLength": 2,
+      "title": "Response Language",
+      "type": "string"
     }
-    ```
+  },
+  "title": "EvidencePresentation",
+  "type": "object"
+}
+```

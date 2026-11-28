@@ -63,84 +63,81 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"available"`, `"unavailable"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "scope": {
-          "const": "own",
-          "default": "own",
-          "title": "Scope",
-          "type": "string"
-        },
-        "window_start": {
-          "format": "date-time",
-          "title": "Window Start",
-          "type": "string"
-        },
-        "window_end": {
-          "format": "date-time",
-          "title": "Window End",
-          "type": "string"
-        },
-        "time_zone": {
-          "title": "Time Zone",
-          "type": "string"
-        },
-        "assistant_runs": {
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "scope": {
+      "const": "own",
+      "default": "own",
+      "title": "Scope",
+      "type": "string"
+    },
+    "window_start": {
+      "format": "date-time",
+      "title": "Window Start",
+      "type": "string"
+    },
+    "window_end": {
+      "format": "date-time",
+      "title": "Window End",
+      "type": "string"
+    },
+    "time_zone": {
+      "title": "Time Zone",
+      "type": "string"
+    },
+    "assistant_runs": {
+      "minimum": 0,
+      "title": "Assistant Runs",
+      "type": "integer"
+    },
+    "completed_runs": {
+      "minimum": 0,
+      "title": "Completed Runs",
+      "type": "integer"
+    },
+    "failed_runs": {
+      "minimum": 0,
+      "title": "Failed Runs",
+      "type": "integer"
+    },
+    "mcp_requests": {
+      "anyOf": [
+        {
           "minimum": 0,
-          "title": "Assistant Runs",
           "type": "integer"
         },
-        "completed_runs": {
-          "minimum": 0,
-          "title": "Completed Runs",
-          "type": "integer"
-        },
-        "failed_runs": {
-          "minimum": 0,
-          "title": "Failed Runs",
-          "type": "integer"
-        },
-        "mcp_requests": {
-          "anyOf": [
-            {
-              "minimum": 0,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Mcp Requests"
-        },
-        "mcp_request_status": {
-          "default": "unavailable",
-          "enum": [
-            "available",
-            "unavailable"
-          ],
-          "title": "Mcp Request Status",
-          "type": "string"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "window_start",
-        "window_end",
-        "time_zone",
-        "assistant_runs",
-        "completed_runs",
-        "failed_runs"
       ],
-      "title": "CommunicationUsageSummary",
-      "type": "object"
+      "default": null,
+      "title": "Mcp Requests"
+    },
+    "mcp_request_status": {
+      "default": "unavailable",
+      "enum": [
+        "available",
+        "unavailable"
+      ],
+      "title": "Mcp Request Status",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "window_start",
+    "window_end",
+    "time_zone",
+    "assistant_runs",
+    "completed_runs",
+    "failed_runs"
+  ],
+  "title": "CommunicationUsageSummary",
+  "type": "object"
+}
+```

@@ -36,111 +36,108 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"passed"`, `"failed"`, `"unknown"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "configured": {
-          "title": "Configured",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "configured": {
+      "title": "Configured",
+      "type": "boolean"
+    },
+    "available": {
+      "anyOf": [
+        {
           "type": "boolean"
         },
-        "available": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Available"
-        },
-        "status": {
-          "enum": [
-            "passed",
-            "failed",
-            "unknown"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "observed_at": {
-          "title": "Observed At",
-          "type": "string"
-        },
-        "reason": {
-          "title": "Reason",
-          "type": "string"
-        },
-        "id": {
-          "title": "Id",
-          "type": "string"
-        },
-        "workspace_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Workspace Id"
-        },
-        "vector_extension": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Vector Extension"
-        },
-        "embedding_sets": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Embedding Sets"
-        },
-        "physical_indexes": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Physical Indexes"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "configured",
-        "available",
-        "status",
-        "observed_at",
-        "reason",
-        "id"
       ],
-      "title": "DeploymentIndex",
-      "type": "object"
+      "title": "Available"
+    },
+    "status": {
+      "enum": [
+        "passed",
+        "failed",
+        "unknown"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "observed_at": {
+      "title": "Observed At",
+      "type": "string"
+    },
+    "reason": {
+      "title": "Reason",
+      "type": "string"
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "workspace_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Workspace Id"
+    },
+    "vector_extension": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Vector Extension"
+    },
+    "embedding_sets": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Embedding Sets"
+    },
+    "physical_indexes": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Physical Indexes"
     }
-    ```
+  },
+  "required": [
+    "configured",
+    "available",
+    "status",
+    "observed_at",
+    "reason",
+    "id"
+  ],
+  "title": "DeploymentIndex",
+  "type": "object"
+}
+```

@@ -1,15 +1,17 @@
 # Copyright 2026 Firefly Software Foundation
 # SPDX-License-Identifier: Apache-2.0
 from datetime import timedelta
+from types import SimpleNamespace
 
 from pyfly.container import repository
 from pyfly.data.relational.sqlalchemy import Repository
 from pyfly.kernel import ConflictException, ServiceUnavailableException
-from sqlalchemy import and_, exists, func, literal, or_, select
+from sqlalchemy import and_, exists, func, literal, or_, select, update
 from sqlalchemy.orm import aliased
 
 from koinon.assistants.entities import Provider
-from koinon.catalog.entities import CatalogEntry, Tenant
+from koinon.catalog.ancestry_queries import active_folder_roots
+from koinon.catalog.entities import CatalogEntry
 from koinon.jobs.entities import Job
 from koinon.knowledge.bulk.entities import now
 from koinon.knowledge.bulk.repositories import BulkRepository
@@ -20,6 +22,99 @@ from koinon.knowledge.entities import DomainBinding
 
 @repository(name="knowledge.bulk_queries.repository")
 class QueryBatchRepository(Repository[QueryBatch, str]):
+    async def items_metadata(self, batch_id: str):
+        columns = [column for column in QueryBatchItem.__table__.columns if column.name != "result_json"]
+        rows = await self._require_session().execute(
+            select(*columns)
+            .where(QueryBatchItem.batch_id == batch_id)
+            .order_by(QueryBatchItem.ordinal, QueryBatchItem.id)
+            .limit(21)
+        )
+        return [SimpleNamespace(**dict(row)) for row in rows.mappings()]
+
+    async def result_identity(self, batch_id: str, item_id: str):
+        row = (
+            (
+                await self._require_session().execute(
+                    select(
+                        QueryBatchItem.dataset_id,
+                        func.coalesce(
+                            QueryBatchItem.native_commit_json["query_id"].as_string(),
+                            QueryBatchItem.result_json["query_id"].as_string(),
+                        ).label("query_id"),
+                        QueryBatchItem.native_commit_json,
+                        QueryBatchItem.status,
+                        QueryBatchItem.error_code,
+                        QueryBatchItem.native_workspace_id,
+                        QueryBatchItem.native_dataset_id,
+                        QueryBatchItem.question,
+                        QueryBatchItem.connection_json,
+                        QueryBatchItem.policy_json["digest"].as_string().label("policy_digest"),
+                    ).where(QueryBatchItem.batch_id == batch_id, QueryBatchItem.id == item_id)
+                )
+            )
+            .mappings()
+            .one_or_none()
+        )
+        return SimpleNamespace(**dict(row)) if row is not None else None
+
+    async def recovery_item(self, lease):
+        row = (
+            (
+                await self._require_session().execute(
+                    select(
+                        QueryBatchItem.id,
+                        QueryBatchItem.job_id,
+                        QueryBatchItem.dataset_id,
+                        QueryBatchItem.native_commit_json,
+                        QueryBatchItem.status,
+                        QueryBatchItem.result_json["query_id"].as_string().label("result_query_id"),
+                    )
+                    .where(
+                        QueryBatchItem.id == lease.item_id,
+                        QueryBatchItem.batch_id == lease.batch_id,
+                        QueryBatchItem.dataset_id == lease.dataset_id,
+                        QueryBatchItem.question == lease.question,
+                        QueryBatchItem.native_workspace_id == lease.native_workspace_id,
+                        QueryBatchItem.native_dataset_id == lease.native_dataset_id,
+                        QueryBatchItem.policy_json["digest"].as_string() == lease.policy.digest,
+                    )
+                    .with_for_update()
+                )
+            )
+            .mappings()
+            .one_or_none()
+        )
+        return SimpleNamespace(**dict(row)) if row is not None else None
+
+    async def store_commit_metadata(self, item_id, descriptor):
+        await self._require_session().execute(
+            update(QueryBatchItem)
+            .where(QueryBatchItem.id == item_id)
+            .values(
+                native_commit_json=descriptor.model_dump(mode="json", by_alias=True),
+                status=descriptor.outcome,
+                error_code=None if descriptor.outcome == "succeeded" else "BULK_QUERY_NOT_EXECUTED",
+            )
+        )
+
+    async def item_metadata(self, batch_id, item_id, *, lock=False):
+        columns = [column for column in QueryBatchItem.__table__.columns if column.name != "result_json"]
+        statement = select(
+            *columns, QueryBatchItem.result_json["query_id"].as_string().label("result_query_id")
+        ).where(QueryBatchItem.batch_id == batch_id, QueryBatchItem.id == item_id)
+        if lock:
+            statement = statement.with_for_update()
+        row = (await self._require_session().execute(statement)).mappings().one_or_none()
+        return SimpleNamespace(**dict(row)) if row is not None else None
+
+    async def set_item_state(self, item_id, status, error_code):
+        await self._require_session().execute(
+            update(QueryBatchItem)
+            .where(QueryBatchItem.id == item_id)
+            .values(status=status, error_code=error_code)
+        )
+
     async def flush(self) -> None:
         await self._require_session().flush()
 
@@ -43,12 +138,14 @@ class QueryBatchRepository(Repository[QueryBatch, str]):
             statement = statement.with_for_update()
         return await self._require_session().scalar(statement.execution_options(populate_existing=True))
 
-    async def item(self, batch_id: str, item_id: str, *, lock: bool = False) -> QueryBatchItem | None:
+    async def item(
+        self, batch_id: str, item_id: str, *, lock: bool = False, skip_locked: bool = False
+    ) -> QueryBatchItem | None:
         statement = select(QueryBatchItem).where(
             QueryBatchItem.id == item_id, QueryBatchItem.batch_id == batch_id
         )
         if lock:
-            statement = statement.with_for_update()
+            statement = statement.with_for_update(skip_locked=skip_locked)
         return await self._require_session().scalar(statement.execution_options(populate_existing=True))
 
     async def items(self, batch_id: str) -> list[QueryBatchItem]:
@@ -154,19 +251,26 @@ class QueryBatchRepository(Repository[QueryBatch, str]):
             int(await session.scalar(active.where(QueryBatch.subject == subject)) or 0),
         )
 
-    async def page(self, batch_id: str, page: int, page_size: int) -> tuple[list[QueryBatchItem], int]:
+    async def page(self, batch_id: str, page: int, page_size: int):
         session = self._require_session()
         where = QueryBatchItem.batch_id == batch_id
         total = int(await session.scalar(select(func.count()).select_from(QueryBatchItem).where(where)) or 0)
-        rows = await session.scalars(
-            select(QueryBatchItem)
+        columns = [column for column in QueryBatchItem.__table__.columns if column.name != "result_json"]
+        rows = await session.execute(
+            select(
+                *columns,
+                func.coalesce(
+                    QueryBatchItem.native_commit_json["query_id"].as_string(),
+                    QueryBatchItem.result_json["query_id"].as_string(),
+                ).label("query_id"),
+            )
             .where(where)
             .order_by(QueryBatchItem.ordinal, QueryBatchItem.id)
             .offset((page - 1) * page_size)
             .limit(page_size)
             .execution_options(populate_existing=True)
         )
-        return list(rows.all()), total
+        return [SimpleNamespace(**dict(row)) for row in rows.mappings()], total
 
     async def visible_page(
         self,
@@ -211,6 +315,24 @@ class QueryBatchRepository(Repository[QueryBatch, str]):
                 )
             return condition
 
+        roots = (
+            select(source.parent_id)
+            .select_from(QueryBatch)
+            .join(QueryBatchItem, QueryBatchItem.batch_id == QueryBatch.id)
+            .join(dataset, dataset.id == QueryBatchItem.dataset_id)
+            .join(source, source.id == dataset.parent_id)
+            .where(
+                *predicates,
+                dataset.kind == "dataset",
+                source.kind == "source",
+                dataset.workspace_id == QueryBatch.workspace_id,
+                source.workspace_id == QueryBatch.workspace_id,
+                visible(dataset),
+                visible(source),
+            )
+        )
+        destinations = active_folder_roots(tenant, roots, visible, name="query_destinations")
+
         valid_ref = exists(
             select(reference.id)
             .join(table_binding, table_binding.catalog_id == reference.id)
@@ -238,7 +360,8 @@ class QueryBatchRepository(Repository[QueryBatch, str]):
             select(dataset.id)
             .join(source, source.id == dataset.parent_id)
             .join(parent, parent.id == source.parent_id)
-            .join(project, project.id == parent.parent_id)
+            .join(project, project.id == parent.project_id)
+            .join(destinations, destinations.c.root_id == parent.id)
             .join(dataset_binding, dataset_binding.catalog_id == dataset.id)
             .join(workspace_binding, workspace_binding.catalog_id == QueryBatch.workspace_id)
             .where(
@@ -259,6 +382,8 @@ class QueryBatchRepository(Repository[QueryBatch, str]):
                 workspace_binding.native_workspace_id == workspace_binding.native_id,
                 source.kind == "source",
                 parent.kind.in_(["collection", "corpus"]),
+                destinations.c.workspace_id == QueryBatch.workspace_id,
+                destinations.c.project_id == project.id,
                 project.kind == "project",
                 project.parent_id == QueryBatch.workspace_id,
                 project.project_id == project.id,
@@ -424,80 +549,47 @@ class QueryBatchRepository(Repository[QueryBatch, str]):
         self, worker: str, lease_seconds: int, global_limit: int, tenant_limit: int, shared: BulkRepository
     ) -> tuple[Job, QueryBatchItem, QueryBatch] | None:
         session = self._require_session()
+        quota = await shared.quota("global:workers")
         clock = now()
-        await shared.quota("global:workers")
         running = and_(
             Job.kind.in_(["knowledge.bulk.intake", "knowledge.bulk.query"]),
             Job.status == "running",
             Job.lease_until > clock,
         )
-        if (
-            int(await session.scalar(select(func.count()).select_from(Job).where(running)) or 0)
-            >= global_limit
-        ):
-            return None
         due = or_(
             and_(Job.status == "queued", Job.available_at <= clock),
             and_(Job.status == "running", Job.lease_until < clock),
         )
-        ranked = select(
-            Job.id.label("id"),
-            Job.tenant_id.label("tenant"),
-            func.row_number()
-            .over(partition_by=Job.tenant_id, order_by=(Job.available_at, Job.created_at, Job.id))
-            .label("position"),
-        ).join(QueryBatchItem, QueryBatchItem.job_id == Job.id)
-        ranked = (
-            ranked.join(QueryBatch, QueryBatch.id == QueryBatchItem.batch_id)
-            .where(
-                Job.kind == "knowledge.bulk.query",
-                due,
-                QueryBatch.cancelled.is_(False),
-                QueryBatchItem.status.in_(["queued", "running"]),
-            )
-            .subquery()
+        pending = (
+            select(Job.id, Job.available_at, Job.created_at)
+            .join(QueryBatchItem, QueryBatchItem.job_id == Job.id)
+            .join(QueryBatch, QueryBatch.id == QueryBatchItem.batch_id)
+            .where(QueryBatch.cancelled.is_(False), QueryBatchItem.status.in_(["queued", "running"]))
         )
-        candidates = (
-            await session.execute(
-                select(ranked.c.id, ranked.c.tenant)
-                .where(ranked.c.position == 1)
-                .order_by(ranked.c.id)
-                .limit(100)
-            )
-        ).all()
-        for job_id, tenant in candidates:
-            if (
-                await session.scalar(
-                    select(Tenant).where(Tenant.id == tenant).with_for_update(skip_locked=True)
-                )
-                is None
-            ):
-                continue
+        async for job_id, tenant in shared.worker_candidates(
+            pending, "knowledge.bulk.query", clock, quota.last_query_tenant, global_limit, tenant_limit
+        ):
             candidate = await session.scalar(select(QueryBatchItem).where(QueryBatchItem.job_id == job_id))
-            batch = (
-                await session.scalar(
-                    select(QueryBatch)
-                    .where(QueryBatch.id == candidate.batch_id)
-                    .with_for_update()
-                    .execution_options(populate_existing=True)
-                )
-                if candidate
-                else None
+            if candidate is None:
+                continue
+            batch = await session.scalar(
+                select(QueryBatch)
+                .where(QueryBatch.id == candidate.batch_id)
+                .with_for_update(skip_locked=True)
+                .execution_options(populate_existing=True)
             )
-            item = await self.item(batch.id, candidate.id, lock=True) if batch and candidate else None
+            if batch is None or batch.cancelled:
+                continue
+            item = await self.item(batch.id, candidate.id, lock=True, skip_locked=True)
+            if item is None or item.status not in {"queued", "running"}:
+                continue
             job = await session.scalar(
                 select(Job)
                 .where(Job.id == job_id, due)
                 .with_for_update(skip_locked=True)
                 .execution_options(populate_existing=True)
             )
-            if (
-                batch is None
-                or item is None
-                or job is None
-                or batch.cancelled
-                or item.status not in {"queued", "running"}
-            ):
+            if job is None:
                 continue
             if batch.expires_at <= clock or job.attempts >= job.max_attempts:
                 item.status = "reconciling" if item.status == "running" else "failed"
@@ -519,6 +611,7 @@ class QueryBatchRepository(Repository[QueryBatch, str]):
                 >= tenant_limit
             ):
                 continue
+            quota.last_query_tenant = tenant
             job.status = "running"
             job.worker_id = worker
             job.attempts += 1

@@ -7,6 +7,7 @@ import {
   type HttpMethod,
   type RequestOptions,
   type ChatMessage,
+  type ReaderSourceSelection,
 } from '@fireflyframework/koinon-sdk';
 import { provideKoinonClient } from '../client-provider';
 import { KoinonFacade } from '../koinon-facade';
@@ -29,6 +30,19 @@ const message = (id: string, text: string): ChatMessage => ({
   artifacts: [],
   created_at: '2026-10-26',
 });
+for(const choice of [null,[],[{provider:'google_drive',connection_id:'personal-account',external_tenant:null}]] as (ReaderSourceSelection[]|null)[]){
+  it(`captures ${choice===null?'saved':choice.length?'explicit':'local-only'} source selection in the submitted run`,async()=>{
+    let body:unknown;
+    const transport:KoinonTransport={request:async<T>(method:HttpMethod,path:string,options?:RequestOptions)=>{
+      if(method==='POST'&&path.endsWith('/runs'))body=options?.body;
+      return (path.endsWith('/chat/settings')?defaultChatSettings(path):path.endsWith('/agents')?{items:[{id:'agent',status:'ready'}]}:path.endsWith('/chat/threads')?(method==='POST'?{id:'thread',scope:{},revision:1}:{items:[]}):path.endsWith('/runs')?{run_id:'run',message_id:'answer'}:path.endsWith('/messages')?{items:[message('answer','Authorized answer')]}:{id:'thread',scope:{},revision:1})as T;
+    },stream:()=>{throw Error('Completed answer must not stream');}};
+    TestBed.configureTestingModule({providers:[KoinonFacade,KoinonAssistant,...provideKoinonClient(new KoinonClient({transport}),transport)]});
+    TestBed.inject(KoinonFacade).tenantId.set('tenant');const assistant=TestBed.inject(KoinonAssistant);await assistant.initialize();
+    expect(await assistant.send('Read my sources',[],choice)).toBe(true);
+    if(choice===null)expect(body).not.toHaveProperty('reader_source_connections');else expect(body).toMatchObject({reader_source_connections:choice});
+  });
+}
 describe('persisted assistant runs', () => {
   it('handles reset without erasing other messages and reloads canonical completion', async () => {
     let reload = 0,
@@ -182,7 +196,8 @@ it('pages and filters server history without changing the active conversation kn
   expect(assistant.historyPage()?.total).toBe(51);
   expect(queries[1]).toEqual({ page: 2, page_size: 25, q: 'policy', status: 'archived' });
 });
-it('loads older messages using the opaque server cursor without replacing current messages', async () => {
+it('loads older messages with the server cursor and drops withdrawn older evidence on recheck', async () => {
+  let olderVisible = true;
   const reads: unknown[] = [],
     transport: KoinonTransport = {
       request: async <T>(_method: HttpMethod, path: string, options?: RequestOptions) => {
@@ -196,9 +211,9 @@ it('loads older messages using the opaque server cursor without replacing curren
                 ? (reads.push(options?.query),
                   options?.query?.['before']
                     ? {
-                        items: [
-                          { ...message('older', 'Earlier evidence'), created_at: '2026-10-25' },
-                        ],
+                        items: olderVisible
+                          ? [{ ...message('older', 'Earlier evidence'), created_at: '2026-10-25' }]
+                          : [],
                         next_cursor: null,
                       }
                     : {
@@ -227,6 +242,14 @@ it('loads older messages using the opaque server cursor without replacing curren
   expect(assistant.messages().map((row) => row.id)).toEqual(['older', 'current']);
   expect(assistant.olderCursor()).toBeNull();
   expect(reads).toEqual([{ limit: 40 }, { before: 'opaque-page-cursor', limit: 40 }]);
+
+  olderVisible = false;
+  await assistant.recheckConversationAccess('thread', 'older');
+  expect(assistant.messages().map((row) => row.id)).toEqual(['current']);
+  expect(assistant.olderCursor()).toBe('opaque-page-cursor');
+  await assistant.loadOlder();
+  expect(assistant.messages().map((row) => row.id)).toEqual(['current']);
+  expect(assistant.olderCursor()).toBeNull();
 });
 it('allows an explicitly runnable unverified agent without labeling it ready', async () => {
   let completed = false;
@@ -311,6 +334,80 @@ for (const status of [401, 403])
     expect(assistant.error()).toBe('Observed request failure');
   });
 
+for (const scenario of [
+  'recovers',
+  'exhausts',
+  'forbidden',
+  'unauthenticated',
+  'other conflict',
+  'switch thread',
+]) {
+  it(`handles a message page that ${scenario} without changing its cursor or replaying a mutation`, async () => {
+    const attempts: unknown[] = [];
+    const writes: string[] = [];
+    let signalDenial!: () => void;
+    const delayedDenial = new Promise<void>((resolve) => (signalDenial = resolve));
+    const transport: KoinonTransport = {
+      request: async <T>(method: HttpMethod, path: string, options?: RequestOptions) => {
+        if (method !== 'GET') writes.push(path);
+        if (path.endsWith('/messages')) {
+          if (!options?.query?.['before'])
+            return { items: [message('current', 'Current answer')], next_cursor: 'opaque' } as T;
+          attempts.push(options.query['before']);
+          if (scenario === 'switch thread') {
+            await delayedDenial;
+            throw new KoinonError(403, 'FORBIDDEN', 'Previous conversation denied');
+          }
+          if (scenario === 'recovers' && attempts.length === 2)
+            return { items: [message('older', 'Earlier answer')], next_cursor: null } as T;
+          const status =
+            scenario === 'forbidden' ? 403 : scenario === 'unauthenticated' ? 401 : 409;
+          throw new KoinonError(
+            status,
+            scenario === 'other conflict' ? 'OTHER' : 'CONVERSATION_READ_BUSY',
+            'History is busy',
+          );
+        }
+        return {} as T;
+      },
+      stream: () => {
+        throw new Error('Unexpected stream');
+      },
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        KoinonFacade,
+        KoinonAssistant,
+        ...provideKoinonClient(new KoinonClient({ transport }), transport),
+      ],
+    });
+    TestBed.inject(KoinonFacade).tenantId.set('tenant');
+    const assistant = TestBed.inject(KoinonAssistant);
+    const thread = { id: 'thread', title: 'Original', scope: {}, revision: 1 } as NonNullable<
+      ReturnType<typeof assistant.activeThread>
+    >;
+    await assistant.selectThread(thread.id, thread);
+    const pending = assistant.loadOlder();
+    if (scenario === 'switch thread') {
+      await Promise.resolve();
+      await assistant.selectThread('next', { ...thread, id: 'next' });
+      signalDenial();
+    }
+    await pending;
+    expect(writes).toEqual([]);
+    expect(attempts).toEqual(
+      Array(scenario === 'recovers' ? 2 : scenario === 'exhausts' ? 3 : 1).fill('opaque'),
+    );
+    expect(assistant.messages().some((row) => row.text === 'Earlier answer')).toBe(
+      scenario === 'recovers',
+    );
+    const denied = scenario === 'forbidden' || scenario === 'unauthenticated';
+    expect(assistant.messages().some((row) => row.text === 'Current answer')).toBe(!denied);
+    if (denied) expect(assistant.olderCursor()).toBeNull();
+    if (scenario === 'switch thread') expect(assistant.error()).toBe('');
+  });
+}
+
 it('resumes an interrupted event stream from the last cursor without resubmitting the question', async () => {
   let submitted = 0,
     streams = 0,
@@ -387,8 +484,10 @@ for (const status of [401, 403, 503])
                   : {};
         return value as T;
       },
-      stream: () => {
+      stream: async function* <T>() {
         ++streams;
+        yield { id: '1', type: 'message_delta', data: { text: 'Partial protected answer' } as T };
+        expect(assistant.messages()[0].text).toBe('Partial protected answer');
         throw new KoinonError(status, 'CONTROLLED_FAILURE', 'Observed stream failure');
       },
     };
@@ -407,6 +506,7 @@ for (const status of [401, 403, 503])
     expect(submitted).toBe(1);
     expect(streams).toBe(status === 503 ? 3 : 1);
     expect(facade.authRequired()).toBe(status === 401);
+    expect(assistant.messages().map((row) => row.id)).toEqual(status === 503 ? ['answer'] : []);
     expect(assistant.error()).toBe('Observed stream failure');
     expect(assistant.running()).toBe(false);
   });
@@ -612,7 +712,7 @@ it('projects tool lifecycle once per invocation and ignores older replayed trans
   await assistant.initialize();
   expect(await assistant.send('Read the policy')).toBe(true);
   expect(assistant.error()).toBe('Stopped fixture');
-  expect(assistant.messages()[0].tool_activities).toEqual([activity]);
+  expect(assistant.messages()).toEqual([]);
 });
 
 it('discards a delayed thread creation when a new folder draft replaces it', async () => {
@@ -741,7 +841,8 @@ it('does not reinsert old tool activity when a deferred page arrives after a run
   const assistant = TestBed.inject(KoinonAssistant);
   await assistant.initialize();
   await assistant.send('Read sources');
-  expect(assistant.messages()[0].tool_activities).toEqual([]);
+  expect(assistant.error()).toBe('End of controlled stream');
+  expect(assistant.messages()).toEqual([]);
   expect(assistant.activityLoading().size).toBe(0);
 });
 

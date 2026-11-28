@@ -51,77 +51,74 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Each item: Minimum length: `1`
 - Each item: Maximum length: `128`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "title": {
-          "maxLength": 255,
-          "minLength": 1,
-          "title": "Title",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "title": {
+      "maxLength": 255,
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+    },
+    "body": {
+      "maxLength": 262144,
+      "minLength": 1,
+      "title": "Body",
+      "type": "string"
+    },
+    "summary": {
+      "anyOf": [
+        {
+          "maxLength": 4000,
           "type": "string"
         },
-        "body": {
-          "maxLength": 262144,
-          "minLength": 1,
-          "title": "Body",
-          "type": "string"
-        },
-        "summary": {
-          "anyOf": [
-            {
-              "maxLength": 4000,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Summary"
-        },
-        "domain": {
-          "default": "other",
-          "enum": [
-            "legal",
-            "compliance",
-            "process",
-            "network",
-            "ai_platform",
-            "executive",
-            "hr",
-            "cto",
-            "engineering",
-            "security",
-            "other"
-          ],
-          "title": "Domain",
-          "type": "string"
-        },
-        "tags": {
-          "default": [],
-          "items": {
-            "maxLength": 128,
-            "minLength": 1,
-            "type": "string"
-          },
-          "maxItems": 64,
-          "title": "Tags",
-          "type": "array"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "title",
-        "body"
       ],
-      "title": "KnowledgeContent",
-      "type": "object"
+      "default": null,
+      "title": "Summary"
+    },
+    "domain": {
+      "default": "other",
+      "enum": [
+        "legal",
+        "compliance",
+        "process",
+        "network",
+        "ai_platform",
+        "executive",
+        "hr",
+        "cto",
+        "engineering",
+        "security",
+        "other"
+      ],
+      "title": "Domain",
+      "type": "string"
+    },
+    "tags": {
+      "default": [],
+      "items": {
+        "maxLength": 128,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 64,
+      "title": "Tags",
+      "type": "array"
     }
-    ```
+  },
+  "required": [
+    "title",
+    "body"
+  ],
+  "title": "KnowledgeContent",
+  "type": "object"
+}
+```

@@ -27,34 +27,32 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "items": {
-          "items": {
-            "$ref": "#/$defs/TokenScope"
-          },
-          "title": "Items",
-          "type": "array"
-        },
-        "max_lifetime_days": {
-          "title": "Max Lifetime Days",
-          "type": "integer"
-        },
-        "max_active_per_user": {
-          "title": "Max Active Per User",
-          "type": "integer"
-        }
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "items": {
+      "items": {
+        "$ref": "#/$defs/TokenScope"
       },
-      "required": [
-        "items",
-        "max_lifetime_days",
-        "max_active_per_user"
-      ],
-      "title": "TokenScopeOptions",
-      "type": "object"
+      "title": "Items",
+      "type": "array"
+    },
+    "max_lifetime_days": {
+      "title": "Max Lifetime Days",
+      "type": "integer"
+    },
+    "max_active_per_user": {
+      "title": "Max Active Per User",
+      "type": "integer"
     }
-    ```
+  },
+  "required": [
+    "items",
+    "max_lifetime_days",
+    "max_active_per_user"
+  ],
+  "title": "TokenScopeOptions",
+  "type": "object"
+}
+```

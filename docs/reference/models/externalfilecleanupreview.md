@@ -45,51 +45,48 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Minimum: `1`
 - Maximum: `2049`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Id",
-          "type": "string"
-        },
-        "status": {
-          "enum": [
-            "purging",
-            "purged"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "processed_objects": {
-          "maximum": 2049,
-          "minimum": 0,
-          "title": "Processed Objects",
-          "type": "integer"
-        },
-        "total_objects": {
-          "maximum": 2049,
-          "minimum": 1,
-          "title": "Total Objects",
-          "type": "integer"
-        }
-      },
-      "required": [
-        "id",
-        "status",
-        "processed_objects",
-        "total_objects"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Id",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "purging",
+        "purged"
       ],
-      "title": "ExternalFileCleanupReview",
-      "type": "object"
+      "title": "Status",
+      "type": "string"
+    },
+    "processed_objects": {
+      "maximum": 2049,
+      "minimum": 0,
+      "title": "Processed Objects",
+      "type": "integer"
+    },
+    "total_objects": {
+      "maximum": 2049,
+      "minimum": 1,
+      "title": "Total Objects",
+      "type": "integer"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "status",
+    "processed_objects",
+    "total_objects"
+  ],
+  "title": "ExternalFileCleanupReview",
+  "type": "object"
+}
+```

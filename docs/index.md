@@ -60,6 +60,8 @@ Already operating an organization? Follow a [complete workflow by role](guides/u
 
 Library keeps sources organized. Chat helps you explore them. Settings gives administrators control over access and configuration. Proposed knowledge updates require review before they change the repository. Read the [architecture guide](concepts/architecture.md) for identities and persistence boundaries.
 
-## Version 26.11.12
+## Versions
+
+The [26.11.13 candidate notes](releases/26.11.13.md) describe mixed-folder synchronization, worker recovery and SDK compatibility.
 
 koinon uses CalVer `YY.MM.Patch`. Read the [release notes](releases/26.11.12.md), follow the [guided setup](guides/knowledge-setup.md), and configure your environment with the [deployment guide](operations/production.md). The [qualification history](operations/qualification.md) records the scope and results of individual checks.

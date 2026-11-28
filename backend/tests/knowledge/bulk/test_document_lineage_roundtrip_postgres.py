@@ -2,14 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """Observe a real native admission through the same role-scoped bulk receipt adapter."""
 
-import os
 from pathlib import Path
-from uuid import uuid4
 
 import psycopg
 import pytest
 from alembic import command
-from psycopg import sql
 from pyfly.data.relational.datasource_registry import DataSourceRegistry
 from sqlalchemy import create_engine
 from sqlalchemy.engine import make_url
@@ -17,6 +14,9 @@ from test_bulk_native import bulk as bulk
 from test_bulk_pinned_postgres import load
 from test_bulk_processing_recovery import failed_before_native
 from test_bulk_processing_recovery_postgres import native_reader
+from test_bulk_processing_recovery_postgres import recovery_reader_role as recovery_reader_role
+
+from tests.private_postgres_socket import owned_bulk_database
 
 pytestmark = pytest.mark.integration
 
@@ -26,31 +26,25 @@ def bulk_url(monkeypatch):
     monkeypatch.setenv("PYFLY_DATA_RELATIONAL_POOL_SIZE", "2")
     monkeypatch.setenv("PYFLY_DATA_RELATIONAL_POOL_MAX_OVERFLOW", "0")
     monkeypatch.setenv("PYFLY_DATA_RELATIONAL_POOL_TIMEOUT", "2")
-    uri = os.environ.get("KOINON_TEST_BULK_POSTGRES_URL")
-    if not uri:
-        pytest.skip("Requires a clearly owned PostgreSQL fixture")
-    base = make_url(uri)
-    assert base.host == "127.0.0.1" and base.port != 18783
-    database = "document_roundtrip_" + uuid4().hex[:12]
-    with psycopg.connect(uri, autocommit=True) as owner:
-        owner.execute(
-            sql.SQL("CREATE DATABASE {} TEMPLATE template0 ENCODING 'UTF8'").format(sql.Identifier(database))
-        )
-    url = base.set(database=database)
-    root = Path(__file__).parents[4]
-    migrate = load(root / "deploy/migrate.py", "document_roundtrip_migrate")
-    engine = create_engine(url.set(drivername="postgresql+psycopg"))
-    try:
-        with engine.connect() as connection:
-            config = migrate.history_config("native", root / "deploy/migrations/native_versions", connection)
-            command.upgrade(config, "heads")
-            connection.commit()
-    finally:
-        engine.dispose()
-    return url.set(drivername="postgresql+asyncpg").render_as_string(hide_password=False)
+    with owned_bulk_database("document_roundtrip_") as url:
+        root = Path(__file__).parents[4]
+        migrate = load(root / "deploy/migrate.py", "document_roundtrip_migrate")
+        engine = create_engine(url.set(drivername="postgresql+psycopg"))
+        try:
+            with engine.connect() as connection:
+                config = migrate.history_config(
+                    "native", root / "deploy/migrations/native_versions", connection
+                )
+                command.upgrade(config, "heads")
+                connection.commit()
+        finally:
+            engine.dispose()
+        yield url.render_as_string(hide_password=False)
 
 
-async def test_native_lineage_admission_roundtrips_through_bulk_inspection(bulk, bulk_url, tmp_path):
+async def test_native_lineage_admission_roundtrips_through_bulk_inspection(
+    bulk, bulk_url, tmp_path, recovery_reader_role
+):
     from flycanon.core.services.sources.lineage.dtos import DocumentScope
     from flycanon.core.services.sources.lineage.service import DocumentLineage
     from flycanon.core.services.storage.local_fs import LocalFsObjectStore
@@ -60,7 +54,7 @@ async def test_native_lineage_admission_roundtrips_through_bulk_inspection(bulk,
     from koinon.knowledge.adapters import native_scope
 
     batch_id, item_id, lease, _ = await failed_before_native(bulk)
-    port = await native_reader(bulk, bulk_url)
+    port = await native_reader(bulk, bulk_url, recovery_reader_role)
     registry = bulk.context.get_bean(DataSourceRegistry)
     writer = registry.register("canon_roundtrip_writer", bulk_url)
     registry.add_customizer(TenantGucCustomizer(writer.name), datasource=writer.name)
@@ -100,7 +94,7 @@ async def test_native_lineage_admission_roundtrips_through_bulk_inspection(bulk,
     ],
 )
 async def test_actual_native_transform_promotes_and_bulk_receipt_is_recoverable(
-    bulk, bulk_url, tmp_path, canon_pool_size, outcome, format
+    bulk, bulk_url, tmp_path, canon_pool_size, outcome, format, recovery_reader_role
 ):
     import asyncio
     from dataclasses import replace
@@ -119,7 +113,6 @@ async def test_actual_native_transform_promotes_and_bulk_receipt_is_recoverable(
     from flycanon.interfaces.dtos.source import SubmitSourceRequest
     from flycanon.interfaces.enums import SourceKind
     from flycanon.models.entities.embedding_set import EmbeddingSetRow
-    from flycanon.models.entities.knowledge_chunk import KnowledgeChunkRow
     from flycanon.models.entities.workspace import Workspace
     from flycanon.models.repositories.chunk_repository import ChunkRepository
     from flycanon.models.repositories.embedding_set_repository import EmbeddingSetRepository
@@ -157,7 +150,7 @@ async def test_actual_native_transform_promotes_and_bulk_receipt_is_recoverable(
         path.write_bytes(content)
     queue = bulk.context.get_bean(BulkQueue)
     lease = await queue.claim("native-transform")
-    port = await native_reader(bulk, bulk_url)
+    port = await native_reader(bulk, bulk_url, recovery_reader_role)
     await port.reserve(lease)
     registry = bulk.context.get_bean(DataSourceRegistry)
     properties = registry.properties.derived(bulk_url)
@@ -168,9 +161,6 @@ async def test_actual_native_transform_promotes_and_bulk_receipt_is_recoverable(
     assert writer.engine.pool.size() == canon_pool_size
     assert registry.primary.engine.pool.size() == 2
     registry.add_customizer(TenantGucCustomizer(writer.name), datasource=writer.name)
-    async with writer.engine.begin() as connection:
-        for entity in (Workspace, EmbeddingSetRow, KnowledgeChunkRow):
-            await connection.run_sync(lambda sync, entity=entity: entity.__table__.create(sync))
     stages = []
     revocations = []
 

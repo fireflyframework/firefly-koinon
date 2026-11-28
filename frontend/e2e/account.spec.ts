@@ -2,7 +2,7 @@
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { test, expect } from '@playwright/test';
-import { mockService } from './fixtures';
+import { accountMenuNames, mockService } from './fixtures';
 test('profile preferences switch the actual shell language after persistence and survive reload', async ({
   page,
 }) => {
@@ -26,7 +26,7 @@ test('profile preferences switch the actual shell language after persistence and
     return route.fulfill({ contentType: 'application/json', body: JSON.stringify(profile) });
   });
   await page.goto('/library');
-  await page.getByRole('button', { name: 'Account menu', exact: true }).click();
+  await page.getByRole('button', { name: accountMenuNames.en }).click();
   await page.getByRole('menuitem', { name: 'Your account', exact: true }).click();
   await page
     .getByRole('combobox', { name: 'Language and region', exact: true })
@@ -49,7 +49,7 @@ test('profile preferences switch the actual shell language after persistence and
   ]);
   await page.reload();
   await expect(page.getByRole('button', { name: 'Biblioteca', exact: true }).first()).toBeVisible();
-  await page.getByRole('button', { name: 'Menú de cuenta', exact: true }).click();
+  await page.getByRole('button', { name: accountMenuNames.es }).click();
   await page.getByRole('menuitem', { name: 'Tu cuenta', exact: true }).click();
   await expect(page.getByRole('combobox', { name: 'Idioma y región', exact: true })).toHaveValue(
     'es-ES',
@@ -106,7 +106,7 @@ test('personal token secret is shown once and revoke uses the SDK with CSRF', as
     });
   });
   await page.goto('/library');
-  await page.getByRole('button', { name: 'Account menu', exact: true }).click();
+  await page.getByRole('button', { name: accountMenuNames.en }).click();
   await page.getByRole('menuitem', { name: 'API tokens', exact: true }).click();
   await page.getByRole('button', { name: 'Create a token', exact: true }).click();
   await page.getByRole('textbox', { name: 'Token name', exact: true }).fill('Local integration');
@@ -132,7 +132,7 @@ for (const width of [1440, 390])
     await page.setViewportSize({ width, height: 1000 });
     await mockService(page);
     await page.goto('/library');
-    await page.getByRole('button', { name: 'Account menu', exact: true }).click();
+    await page.getByRole('button', { name: accountMenuNames.en }).click();
     await page.getByRole('menuitem', { name: 'Your account', exact: true }).click();
     await expect(page.getByRole('textbox', { name: 'Display name', exact: true })).toHaveValue(
       'Alex Rivera',
@@ -201,7 +201,7 @@ test.describe('first-use regional preferences', () => {
       await route.fulfill({ json: profile });
     });
     await page.goto('/library');
-    await page.getByRole('button', { name: 'Account menu', exact: true }).click();
+    await page.getByRole('button', { name: accountMenuNames.en }).click();
     await page.getByRole('menuitem', { name: 'Your account', exact: true }).click();
     await expect(page.getByRole('combobox', { name: 'Time zone', exact: true })).toHaveValue(
       'Europe/Madrid',
@@ -247,7 +247,7 @@ test('an unsupported saved locale remains recoverable without silently rewriting
     });
   });
   await page.goto('/library');
-  await page.getByRole('button', { name: 'Account menu', exact: true }).click();
+  await page.getByRole('button', { name: accountMenuNames.en }).click();
   await page.getByRole('menuitem', { name: 'Your account', exact: true }).click();
   await expect(
     page

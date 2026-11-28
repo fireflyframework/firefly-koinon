@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 import base64
 import binascii
+from html import escape
 from pathlib import Path
-from urllib.parse import unquote_plus
+from urllib.parse import quote, unquote_plus, urlsplit
 
 from pyfly.kernel import UnauthorizedException
 from pyfly.security.context import SecurityContext
@@ -41,6 +42,7 @@ class OAuthProtocolBoundary:
         stateless = path in {
             "/.well-known/oauth-protected-resource/mcp",
             "/.well-known/oauth-authorization-server/oauth2/mcp",
+            "/oauth2/mcp/.well-known/oauth-authorization-server",
             "/oauth2/mcp/token",
         }
         if scope.get("method") == "POST" and path in {"/oauth2/mcp/token", "/oauth2/mcp/authorize"}:
@@ -178,11 +180,18 @@ def install_oauth(app, context):
                     viewer,
                     branding(),
                 )
+                # Browsers apply form-action to the redirect after consent as well as
+                # to the POST. begin() has matched this URI to the client's registration.
+                callback = urlsplit(params["redirect_uri"])
+                form_action = "form-action 'self'"
+                if ":" not in (callback.hostname or ""):
+                    source = quote(callback._replace(query="", fragment="").geturl(), safe=":/%")
+                    form_action += f" {source}"
                 headers = {
                     **HEADERS,
                     "Content-Security-Policy": (
                         "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; "
-                        "form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+                        f"{form_action}; base-uri 'none'; frame-ancestors 'none'"
                     ),
                 }
                 return HTMLResponse(html, headers=headers)
@@ -197,6 +206,22 @@ def install_oauth(app, context):
             target = await oauth.consent(
                 subject, form.get("request_id", ""), form.get("decision", ""), tenant, workspace
             )
+            # CSP host-source cannot express an IPv6 literal. Complete the same-origin
+            # form submission first, then navigate to the validated callback as a document.
+            if ":" in (urlsplit(target).hostname or ""):
+                destination = escape(target, quote=True)
+                return HTMLResponse(
+                    '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+                    f'<meta http-equiv="refresh" content="0;url={destination}">'
+                    '<title>Return to your application</title></head><body>'
+                    f'<a rel="noreferrer" href="{destination}">Return to your application</a>'
+                    '</body></html>',
+                    headers={
+                        **HEADERS,
+                        "Content-Security-Policy": "default-src 'none'; base-uri 'none'; "
+                        "form-action 'none'; frame-ancestors 'none'",
+                    },
+                )
             return RedirectResponse(target, status_code=302, headers=HEADERS)
 
         return await respond(handle)
@@ -303,6 +328,7 @@ def install_oauth(app, context):
     for path, endpoint, methods in (
         ("/.well-known/oauth-protected-resource/mcp", protected_resource, ["GET"]),
         ("/.well-known/oauth-authorization-server/oauth2/mcp", metadata, ["GET"]),
+        ("/oauth2/mcp/.well-known/oauth-authorization-server", metadata, ["GET"]),
         ("/oauth2/mcp/authorize", authorize, ["GET", "POST"]),
         ("/oauth2/mcp/token", token, ["POST"]),
         ("/oauth2/mcp/font", font, ["GET"]),

@@ -120,6 +120,12 @@ for (const width of [1440, 390])
     await mockService(page);
     await page.goto('/library');
     const actions = page.locator('ffk-library-template');
+    const disclosure = actions.locator('summary').filter({ hasText: 'Library actions' });
+    if (width === 390) {
+      await expect(actions.getByRole('button', { name: 'Archived', exact: true })).toHaveCount(0);
+      await disclosure.focus();
+      await page.keyboard.press('Enter');
+    }
     const heights = [];
     for (const name of ['Archived', 'Browse folders', 'Create a space', 'Add knowledge']) {
       const button = actions.getByRole('button', { name, exact: true });
@@ -127,6 +133,13 @@ for (const width of [1440, 390])
       heights.push((await button.boundingBox())!.height);
     }
     expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1);
+    if (width === 390) {
+      expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
+      await actions.getByRole('button', { name: 'Archived', exact: true }).focus();
+      await page.keyboard.press('Escape');
+      await expect(disclosure).toBeFocused();
+      await expect(actions.getByRole('button', { name: 'Archived', exact: true })).toHaveCount(0);
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );

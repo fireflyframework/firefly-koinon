@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from starlette.requests import Request
 
 from flyquery.core.services.execution.ast_classifier import AstClassifier
+from flyquery.core.services.execution.direct_sql import DirectSqlService
 from flyquery.core.services.execution.duckdb_executor import DuckDBExecutor
 from flyquery.core.services.execution.scope_guard import ScopeGuard
 from flyquery.core.services.query.query_repository import QueryRepository
@@ -103,7 +104,7 @@ async def test_native_deadline_records_failed_query_in_postgres(tmp_path, stream
             result_preview_max_bytes=4096,
             result_ttl_hours=1,
         )
-        api = SqlExecuteController(
+        direct_sql = DirectSqlService(
             settings,
             sessions,
             NoResultUpload(),
@@ -115,6 +116,7 @@ async def test_native_deadline_records_failed_query_in_postgres(tmp_path, stream
             ScopeGuard(),
             DuckDBExecutor(settings),
         )
+        api = SqlExecuteController(direct_sql)
         body = SqlExecuteRequest(
             dataset_id=dataset,
             sql=(

@@ -16,7 +16,7 @@ The [visual walkthrough](interface-tour.md) follows the interface from sign-in t
 
 ## Work with the library
 
-Use the [Library guide](library.md) to navigate workspaces, projects and folders, filter a listing and inspect a resource. Before an import, check [supported files and formats](intake-formats.md). The [versions and lineage guide](lineage.md) explains recorded revisions and the source of a document or dataset value.
+Use the [Library guide](library.md) to navigate workspaces, projects and folders, filter a listing and inspect a resource. Before an import, check [supported files and formats](intake-formats.md). To keep a mixed folder up to date, follow [Synchronize a Google Drive or SharePoint folder](user-journeys.md#synchronize-a-google-drive-or-sharepoint-folder). The [versions and lineage guide](lineage.md) explains recorded revisions and the source of a document or dataset value.
 
 ## Ask a question and check the evidence
 

@@ -43,95 +43,92 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"passed"`, `"failed"`, `"needs_setup"`, `"unverified"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "title": "Id",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "ownership": {
+      "const": "deployment",
+      "title": "Ownership",
+      "type": "string"
+    },
+    "read_only": {
+      "const": true,
+      "title": "Read Only",
+      "type": "boolean"
+    },
+    "provider": {
+      "anyOf": [
+        {
           "type": "string"
         },
-        "ownership": {
-          "const": "deployment",
-          "title": "Ownership",
-          "type": "string"
-        },
-        "read_only": {
-          "const": true,
-          "title": "Read Only",
-          "type": "boolean"
-        },
-        "provider": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Provider"
-        },
-        "model_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Model Id"
-        },
-        "configured": {
-          "title": "Configured",
-          "type": "boolean"
-        },
-        "available": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Available"
-        },
-        "status": {
-          "enum": [
-            "passed",
-            "failed",
-            "needs_setup",
-            "unverified"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "reason": {
-          "title": "Reason",
-          "type": "string"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "id",
-        "ownership",
-        "read_only",
-        "configured",
-        "available",
-        "status",
-        "reason"
       ],
-      "title": "ModelConnection",
-      "type": "object"
+      "default": null,
+      "title": "Provider"
+    },
+    "model_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Model Id"
+    },
+    "configured": {
+      "title": "Configured",
+      "type": "boolean"
+    },
+    "available": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Available"
+    },
+    "status": {
+      "enum": [
+        "passed",
+        "failed",
+        "needs_setup",
+        "unverified"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "reason": {
+      "title": "Reason",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "ownership",
+    "read_only",
+    "configured",
+    "available",
+    "status",
+    "reason"
+  ],
+  "title": "ModelConnection",
+  "type": "object"
+}
+```

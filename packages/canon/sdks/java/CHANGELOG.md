@@ -6,6 +6,26 @@ The SDK uses CalVer (`YY.MM.Patch`). Breaking changes are signalled
 in the entry header and the **Breaking** section, not in the version
 number (CalVer has no "major" axis to bump).
 
+## Unreleased
+
+### Breaking
+
+- Require Spring Boot 4.0.10 and Spring Framework 7.0.11 for this source build.
+  Java 25 remains required; Boot 3.5 consumers must upgrade their platform.
+
+### Fixed
+
+- Allow automatic client creation when the app has only Boot 4's
+  Jackson 3 mapper. The SDK's fallback Jackson 2 mapper stays private.
+- Honor the synchronous builder's Jackson 2 mapper for HTTP message conversion,
+  including when Jackson 3 is present. Reactive JSON and SSE continue to use
+  the supplied Jackson 2 mapper.
+
+### Security
+
+- Use Boot-managed dependency versions, including Framework 7.0.11, which
+  contains fixes for CVE-2026-47890, CVE-2026-47892, and CVE-2026-59393.
+
 ## [26.10.5] - 2026-10-17
 
 ### Changed

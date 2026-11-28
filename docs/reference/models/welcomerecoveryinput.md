@@ -48,52 +48,49 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Exact value: `true`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "expected_generation": {
-          "minimum": 0,
-          "title": "Expected Generation",
-          "type": "integer"
-        },
-        "contact_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Contact Id",
-          "type": "string"
-        },
-        "expected_contact_revision": {
-          "minimum": 1,
-          "title": "Expected Contact Revision",
-          "type": "integer"
-        },
-        "reason": {
-          "const": "recipient_reported_not_received",
-          "title": "Reason",
-          "type": "string"
-        },
-        "acknowledge_possible_duplicate": {
-          "const": true,
-          "title": "Acknowledge Possible Duplicate",
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "expected_generation",
-        "contact_id",
-        "expected_contact_revision",
-        "reason",
-        "acknowledge_possible_duplicate"
-      ],
-      "title": "WelcomeRecoveryInput",
-      "type": "object"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "expected_generation": {
+      "minimum": 0,
+      "title": "Expected Generation",
+      "type": "integer"
+    },
+    "contact_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Contact Id",
+      "type": "string"
+    },
+    "expected_contact_revision": {
+      "minimum": 1,
+      "title": "Expected Contact Revision",
+      "type": "integer"
+    },
+    "reason": {
+      "const": "recipient_reported_not_received",
+      "title": "Reason",
+      "type": "string"
+    },
+    "acknowledge_possible_duplicate": {
+      "const": true,
+      "title": "Acknowledge Possible Duplicate",
+      "type": "boolean"
     }
-    ```
+  },
+  "required": [
+    "expected_generation",
+    "contact_id",
+    "expected_contact_revision",
+    "reason",
+    "acknowledge_possible_duplicate"
+  ],
+  "title": "WelcomeRecoveryInput",
+  "type": "object"
+}
+```

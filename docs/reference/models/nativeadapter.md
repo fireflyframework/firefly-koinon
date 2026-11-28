@@ -40,54 +40,51 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Exact value: `"unverified"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "ownership": {
-          "const": "deployment",
-          "title": "Ownership",
-          "type": "string"
-        },
-        "read_only": {
-          "const": true,
-          "title": "Read Only",
-          "type": "boolean"
-        },
-        "model_class": {
-          "title": "Model Class",
-          "type": "string"
-        },
-        "provider_identity": {
-          "title": "Provider Identity",
-          "type": "string"
-        },
-        "profile_status": {
-          "const": "unverified",
-          "title": "Profile Status",
-          "type": "string"
-        },
-        "reason": {
-          "title": "Reason",
-          "type": "string"
-        }
-      },
-      "required": [
-        "ownership",
-        "read_only",
-        "model_class",
-        "provider_identity",
-        "profile_status",
-        "reason"
-      ],
-      "title": "NativeAdapter",
-      "type": "object"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "ownership": {
+      "const": "deployment",
+      "title": "Ownership",
+      "type": "string"
+    },
+    "read_only": {
+      "const": true,
+      "title": "Read Only",
+      "type": "boolean"
+    },
+    "model_class": {
+      "title": "Model Class",
+      "type": "string"
+    },
+    "provider_identity": {
+      "title": "Provider Identity",
+      "type": "string"
+    },
+    "profile_status": {
+      "const": "unverified",
+      "title": "Profile Status",
+      "type": "string"
+    },
+    "reason": {
+      "title": "Reason",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "ownership",
+    "read_only",
+    "model_class",
+    "provider_identity",
+    "profile_status",
+    "reason"
+  ],
+  "title": "NativeAdapter",
+  "type": "object"
+}
+```

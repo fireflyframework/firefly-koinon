@@ -38,58 +38,55 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - anyOf branch 1 (`string`): Maximum length: `80`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "value": {
-          "anyOf": [
-            {
-              "maximum": 9007199254740991,
-              "minimum": 0,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Value"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "value": {
+      "anyOf": [
+        {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
         },
-        "status": {
-          "enum": [
-            "observed",
-            "partial",
-            "unavailable"
-          ],
-          "title": "Status",
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Value"
+    },
+    "status": {
+      "enum": [
+        "observed",
+        "partial",
+        "unavailable"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "reason": {
+      "anyOf": [
+        {
+          "maxLength": 80,
           "type": "string"
         },
-        "reason": {
-          "anyOf": [
-            {
-              "maxLength": 80,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Reason"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "status"
       ],
-      "title": "ObservedCount",
-      "type": "object"
+      "default": null,
+      "title": "Reason"
     }
-    ```
+  },
+  "required": [
+    "status"
+  ],
+  "title": "ObservedCount",
+  "type": "object"
+}
+```

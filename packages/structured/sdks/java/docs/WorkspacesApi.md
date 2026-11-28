@@ -6,7 +6,7 @@ All URIs are relative to *http://localhost*
 |------------- | ------------- | -------------|
 | [**create**](WorkspacesApi.md#create) | **POST** /api/v1/workspaces | Create a workspace; tenant comes from &#x60;&#x60;X-Tenant-Id&#x60;&#x60; header. |
 | [**listWorkspaces**](WorkspacesApi.md#listWorkspaces) | **GET** /api/v1/workspaces | Search/filter workspaces for the caller&#39;s tenant. |
-| [**purge**](WorkspacesApi.md#purge) | **DELETE** /api/v1/workspaces/{workspace_id}:purge | Purge a workspace: mark PURGING + walk + delete all blobs. |
+| [**purgeAccepted**](WorkspacesApi.md#purgeaccepted) | **DELETE** /api/v1/workspaces/{workspace_id}:purge | Purge a workspace: mark PURGING + walk + delete all blobs. |
 | [**read**](WorkspacesApi.md#read) | **GET** /api/v1/workspaces/{workspace_id} | Fetch a single workspace by id. Returns 404 if not found. |
 | [**readBySlug**](WorkspacesApi.md#readBySlug) | **GET** /api/v1/workspaces/by-slug/{slug} | Fetch a workspace by its &#x60;&#x60;(tenant_id, slug)&#x60;&#x60; natural key. |
 | [**update**](WorkspacesApi.md#update) | **PUT** /api/v1/workspaces/{workspace_id} | Sparse-update a workspace. Only fields present in body are changed. |
@@ -192,9 +192,9 @@ public class Example {
 | **200** | Successful response |  -  |
 
 
-## purge
+## purgeAccepted
 
-> purge(workspaceId, xTenantId, xWorkspaceId, xCorrelationId, idempotencyKey)
+> Mono&lt;Map&lt;String, Object&gt;&gt; purgeAccepted(workspaceId, xTenantId, xWorkspaceId, xCorrelationId, idempotencyKey)
 
 Purge a workspace: mark PURGING + walk + delete all blobs.
 
@@ -203,46 +203,19 @@ Returns 202 Accepted with a tombstone placeholder.
 ### Example
 
 ```java
-// Import classes:
 import com.firefly.flyquery.ApiClient;
-import com.firefly.flyquery.ApiException;
-import com.firefly.flyquery.Configuration;
-import com.firefly.flyquery.auth.*;
-import com.firefly.flyquery.models.*;
 import com.firefly.flyquery.api.WorkspacesApi;
+import java.time.Duration;
+import java.util.Map;
 
 public class Example {
     public static void main(String[] args) {
-        ApiClient defaultClient = Configuration.getDefaultApiClient();
-        defaultClient.setBasePath("http://localhost");
-        
-        // Configure API key authorization: WorkspaceContext
-        ApiKeyAuth WorkspaceContext = (ApiKeyAuth) defaultClient.getAuthentication("WorkspaceContext");
-        WorkspaceContext.setApiKey("YOUR API KEY");
-        // Uncomment the following line to set a prefix for the API key, e.g. "Token" (defaults to null)
-        //WorkspaceContext.setApiKeyPrefix("Token");
-
-        // Configure API key authorization: TenantContext
-        ApiKeyAuth TenantContext = (ApiKeyAuth) defaultClient.getAuthentication("TenantContext");
-        TenantContext.setApiKey("YOUR API KEY");
-        // Uncomment the following line to set a prefix for the API key, e.g. "Token" (defaults to null)
-        //TenantContext.setApiKeyPrefix("Token");
-
-        WorkspacesApi apiInstance = new WorkspacesApi(defaultClient);
-        String workspaceId = "workspaceId_example"; // String | 
-        String xTenantId = "acme-corp"; // String | Tenant slug. Required on every non-agent endpoint -- bounds the row-level security policy and appears in every audit event. Must match the JWT tenant claim if Authorization is also present.
-        String xWorkspaceId = "00000000-0000-0000-0000-000000000001"; // String | Workspace identifier. Accepts either the workspace UUID or its slug -- the slug form lets SDKs avoid carrying UUIDs around. Used to scope every query, ingest, and schema KB operation.
-        UUID xCorrelationId = UUID.fromString("550e8400-e29b-41d4-a716-446655440000"); // UUID | Optional client-supplied correlation id. The service uses this in every log line and downstream call. If absent the service mints a new UUID and echoes it in the response header.
-        String idempotencyKey = "ingest-2026-05-23-abc123"; // String | Optional client-supplied idempotency key for mutating operations. The first request with a key persists its result; subsequent requests with the same key + same tenant return the cached response. Keys expire after 24h.
-        try {
-            apiInstance.purge(workspaceId, xTenantId, xWorkspaceId, xCorrelationId, idempotencyKey);
-        } catch (ApiException e) {
-            System.err.println("Exception when calling WorkspacesApi#purge");
-            System.err.println("Status code: " + e.getCode());
-            System.err.println("Reason: " + e.getResponseBody());
-            System.err.println("Response headers: " + e.getResponseHeaders());
-            e.printStackTrace();
-        }
+        ApiClient client = new ApiClient();
+        client.setBasePath(System.getenv("FLYQUERY_URL"));
+        WorkspacesApi api = new WorkspacesApi(client);
+        Map<String, Object> result = api.purgeAccepted(System.getenv("FLYQUERY_WORKSPACE_ID"), System.getenv("FLYQUERY_TENANT_ID"), System.getenv("FLYQUERY_WORKSPACE_ID"), null, null)
+            .block(Duration.ofSeconds(15));
+        System.out.println(result);
     }
 }
 ```
@@ -260,7 +233,7 @@ public class Example {
 
 ### Return type
 
-null (empty response body)
+**Map&lt;String, Object&gt;**
 
 ### Authorization
 
@@ -269,7 +242,7 @@ null (empty response body)
 ### HTTP request headers
 
 - **Content-Type**: Not defined
-- **Accept**: Not defined
+- **Accept**: application/json
 
 
 ### HTTP response details
@@ -533,3 +506,9 @@ public class Example {
 | **200** | Successful response |  -  |
 | **422** | Validation Error |  -  |
 
+
+## Compatible response accessors
+
+### purge
+
+Use `purgeAccepted` to read the JSON object, or `purgeAcceptedWithHttpInfo` to read its body, status, and headers. Existing `purge` and `purgeWithHttpInfo` calls retain their `Void` body contract and original parameters. The HTTP-info method preserves status and headers. `purgeWithResponseSpec` still exposes the raw response.

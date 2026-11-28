@@ -35,6 +35,8 @@ async def test_postgres_concurrent_owner_admission_is_serialized_across_threads(
     from contextlib import suppress
     from uuid import uuid4
 
+    from flycanon.config import CanonSettings
+    from flyquery.config import FlyquerySettings
     from pyfly.container.scanner import scan_package
     from pyfly.context import ApplicationContext
     from pyfly.core import Config
@@ -68,7 +70,14 @@ async def test_postgres_concurrent_owner_admission_is_serialized_across_threads(
             }
         )
     )
-    for package in ("koinon.catalog", "koinon.assistants", "koinon.operations"):
+    context.container.register_instance(CanonSettings, CanonSettings(answer_mode="rag"))
+    context.container.register_instance(FlyquerySettings, FlyquerySettings())
+    for package in (
+        "koinon.catalog",
+        "koinon.organization_knowledge",
+        "koinon.assistants",
+        "koinon.operations",
+    ):
         scan_package(package, context.container)
     await context.start()
     try:
@@ -118,11 +127,11 @@ async def test_postgres_concurrent_owner_admission_is_serialized_across_threads(
             ),
             10,
         )
-        assert reads == [0, 1], "The second count must follow the first transaction's committed admission"
         accepted = [result for result in results if isinstance(result, dict)]
         denied = [result for result in results if isinstance(result, ConflictException)]
         assert len(accepted) == len(denied) == 1, results
         assert denied[0].code == "QUEUE_LIMIT_REACHED"
+        assert reads == [0, 1], "The second count must follow the first transaction's committed admission"
         async with context.get_bean(SessionProvider).unit(read_only=True):
             assert await original(service.runs, tenant, subject) == 1
         histories = [await service.messages(subject, tenant, thread["id"]) for thread in threads]

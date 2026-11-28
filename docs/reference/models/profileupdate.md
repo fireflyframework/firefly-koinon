@@ -29,67 +29,65 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "initialize_only": {
-          "default": false,
-          "title": "Initialize Only",
-          "type": "boolean"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "initialize_only": {
+      "default": false,
+      "title": "Initialize Only",
+      "type": "boolean"
+    },
+    "display_name": {
+      "anyOf": [
+        {
+          "type": "string"
         },
-        "display_name": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Display Name"
-        },
-        "locale": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Locale"
-        },
-        "time_zone": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Time Zone"
-        },
-        "response_language": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Response Language"
+        {
+          "type": "null"
         }
-      },
-      "title": "ProfileUpdate",
-      "type": "object"
+      ],
+      "default": null,
+      "title": "Display Name"
+    },
+    "locale": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Locale"
+    },
+    "time_zone": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Time Zone"
+    },
+    "response_language": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Response Language"
     }
-    ```
+  },
+  "title": "ProfileUpdate",
+  "type": "object"
+}
+```

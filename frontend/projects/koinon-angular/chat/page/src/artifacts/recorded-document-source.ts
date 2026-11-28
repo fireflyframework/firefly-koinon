@@ -4,23 +4,29 @@ import {
   ChangeDetectionStrategy,
   Component,
   EventEmitter,
-  Input,
-  OnChanges,
+  computed,
+  effect,
+  input,
+  untracked,
   OnDestroy,
   Output,
   PendingTasks,
   inject,
 } from '@angular/core';
 import {
+  KoinonFacade,
   KoinonButton,
   KoinonIcon,
-  KoinonSidePanel,
   KoinonSkeleton,
   KoinonTextPipe,
-} from '@fireflyframework/koinon-angular';
-import type { SourceReference } from '@fireflyframework/koinon-sdk';
-import { KoinonRecordedDocumentSourceState } from './recorded-document-source-state';
-import { registerKoinonSpanish } from '@fireflyframework/koinon-angular/workbench';
+} from '@fireflyframework/koinon-angular/workbench/core';
+import { KoinonSidePanel } from '@fireflyframework/koinon-angular/workbench/panels';
+import type { RecordedDocumentReadInput } from '@fireflyframework/koinon-sdk';
+import {
+  KoinonRecordedDocumentSourceState,
+  type RecordedSourceSelection,
+} from './recorded-document-source-state';
+import { registerKoinonSpanish } from '@fireflyframework/koinon-angular/workbench/core';
 import { RECORDED_SOURCE_SPANISH } from './recorded-source-spanish';
 
 registerKoinonSpanish(RECORDED_SOURCE_SPANISH);
@@ -33,19 +39,34 @@ registerKoinonSpanish(RECORDED_SOURCE_SPANISH);
   styleUrl: './recorded-document-source.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class KoinonRecordedDocumentSource implements OnChanges, OnDestroy {
-  @Input() open = false;
-  @Input() source: SourceReference | null = null;
+export class KoinonRecordedDocumentSource implements OnDestroy {
+  readonly open = input(false);
+  readonly selection = input<RecordedSourceSelection | null>(null);
   @Output() closed = new EventEmitter<void>();
   readonly state = inject(KoinonRecordedDocumentSourceState);
   private readonly tasks = inject(PendingTasks);
-  ngOnChanges() {
-    if (this.open && this.source) this.tasks.run(() => this.state.open(this.source!));
-    else this.state.clear();
+  private readonly facade = inject(KoinonFacade);
+  private readonly readContext = computed<RecordedDocumentReadInput['context'] | null>(() => {
+    const origin = this.selection()?.origin;
+    return origin?.kind === 'share'
+      ? { ...origin, reader_source_connections: this.facade.readerSources() }
+      : (origin ?? null);
+  });
+
+  constructor() {
+    effect(() => {
+      const selection = this.open() ? this.selection() : null;
+      const context = selection ? this.readContext() : null;
+      untracked(() => {
+        if (selection) this.tasks.run(() => this.state.open(selection.source, context));
+        else this.state.clear();
+      });
+    });
   }
   retry() {
-    const source = this.state.source();
-    if (source) this.tasks.run(() => this.state.open(source));
+    const selection = this.selection();
+    const context = this.readContext();
+    if (selection && this.open()) this.tasks.run(() => this.state.open(selection.source, context));
   }
   close() {
     this.state.clear();

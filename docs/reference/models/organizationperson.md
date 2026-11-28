@@ -66,224 +66,221 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"not_observed"`, `"current"`, `"unavailable"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Id"
-        },
-        "profile_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Profile Id"
-        },
-        "display_name": {
-          "title": "Display Name",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "anyOf": [
+        {
           "type": "string"
         },
-        "avatar_url": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Avatar Url"
-        },
-        "avatar_version": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Avatar Version"
-        },
-        "job_title": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Job Title"
-        },
-        "unit": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/OrganizationUnitSummary"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "department": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/OrganizationUnitSummary"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "manager": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/OrganizationPersonReference"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "manager_unavailable": {
-          "default": false,
-          "title": "Manager Unavailable",
-          "type": "boolean"
-        },
-        "revision": {
-          "default": 0,
-          "maximum": 2147483647,
-          "minimum": 0,
-          "title": "Revision",
-          "type": "integer"
-        },
-        "source": {
-          "default": "unassigned",
-          "enum": [
-            "unassigned",
-            "manual",
-            "provider"
-          ],
-          "title": "Source",
-          "type": "string"
-        },
-        "provider_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Provider Id"
-        },
-        "provider_name": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Provider Name"
-        },
-        "managed_fields": {
-          "items": {
-            "enum": [
-              "job_title",
-              "unit_id",
-              "manager_id"
-            ],
-            "type": "string"
-          },
-          "title": "Managed Fields",
-          "type": "array"
-        },
-        "observed_at": {
-          "anyOf": [
-            {
-              "format": "date-time",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Observed At"
-        },
-        "updated_at": {
-          "anyOf": [
-            {
-              "format": "date-time",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Updated At"
-        },
-        "observation_status": {
-          "default": "not_observed",
-          "enum": [
-            "not_observed",
-            "current",
-            "unavailable"
-          ],
-          "title": "Observation Status",
-          "type": "string"
-        },
-        "presentation": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/CorporatePresentationSummary"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "display_name"
       ],
-      "title": "OrganizationPerson",
-      "type": "object"
+      "default": null,
+      "title": "Id"
+    },
+    "profile_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Profile Id"
+    },
+    "display_name": {
+      "title": "Display Name",
+      "type": "string"
+    },
+    "avatar_url": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Avatar Url"
+    },
+    "avatar_version": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Avatar Version"
+    },
+    "job_title": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Job Title"
+    },
+    "unit": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/OrganizationUnitSummary"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "department": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/OrganizationUnitSummary"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "manager": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/OrganizationPersonReference"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "manager_unavailable": {
+      "default": false,
+      "title": "Manager Unavailable",
+      "type": "boolean"
+    },
+    "revision": {
+      "default": 0,
+      "maximum": 2147483647,
+      "minimum": 0,
+      "title": "Revision",
+      "type": "integer"
+    },
+    "source": {
+      "default": "unassigned",
+      "enum": [
+        "unassigned",
+        "manual",
+        "provider"
+      ],
+      "title": "Source",
+      "type": "string"
+    },
+    "provider_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Provider Id"
+    },
+    "provider_name": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Provider Name"
+    },
+    "managed_fields": {
+      "items": {
+        "enum": [
+          "job_title",
+          "unit_id",
+          "manager_id"
+        ],
+        "type": "string"
+      },
+      "title": "Managed Fields",
+      "type": "array"
+    },
+    "observed_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Observed At"
+    },
+    "updated_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Updated At"
+    },
+    "observation_status": {
+      "default": "not_observed",
+      "enum": [
+        "not_observed",
+        "current",
+        "unavailable"
+      ],
+      "title": "Observation Status",
+      "type": "string"
+    },
+    "presentation": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CorporatePresentationSummary"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     }
-    ```
+  },
+  "required": [
+    "display_name"
+  ],
+  "title": "OrganizationPerson",
+  "type": "object"
+}
+```

@@ -31,55 +31,52 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Additional properties: [`JsonValue`](jsonvalue.md)
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "kind": {
-          "title": "Kind",
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "kind": {
+      "title": "Kind",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "parent_id": {
+      "anyOf": [
+        {
           "type": "string"
         },
-        "name": {
-          "title": "Name",
-          "type": "string"
-        },
-        "parent_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Parent Id"
-        },
-        "description": {
-          "default": "",
-          "title": "Description",
-          "type": "string"
-        },
-        "metadata": {
-          "additionalProperties": {
-            "$ref": "#/$defs/JsonValue"
-          },
-          "title": "Metadata",
-          "type": "object"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "kind",
-        "name"
       ],
-      "title": "CatalogCreate",
+      "default": null,
+      "title": "Parent Id"
+    },
+    "description": {
+      "default": "",
+      "title": "Description",
+      "type": "string"
+    },
+    "metadata": {
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      },
+      "title": "Metadata",
       "type": "object"
     }
-    ```
+  },
+  "required": [
+    "kind",
+    "name"
+  ],
+  "title": "CatalogCreate",
+  "type": "object"
+}
+```

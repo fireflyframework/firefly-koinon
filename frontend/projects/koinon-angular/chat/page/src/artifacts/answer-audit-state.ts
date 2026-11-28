@@ -1,7 +1,7 @@
 // Copyright 2026 Firefly Software Foundation
 // SPDX-License-Identifier: Apache-2.0
 import { Injectable, OnDestroy, computed, effect, inject, signal } from '@angular/core';
-import { KoinonClientContext, KoinonFacade } from '@fireflyframework/koinon-angular';
+import { KoinonClientContext, KoinonFacade } from '@fireflyframework/koinon-angular/workbench/core';
 import {
   KoinonError,
   type AnswerAudit,
@@ -18,6 +18,7 @@ interface AuditSelection {
   messageId: string;
   runId: string;
   final: boolean;
+  onActivityDenied?: (threadId: string) => void;
 }
 @Injectable()
 export class KoinonAnswerAuditState implements OnDestroy {
@@ -125,13 +126,14 @@ export class KoinonAnswerAuditState implements OnDestroy {
   ngOnDestroy() {
     this.clear();
   }
-  async open(threadId: string, message: ChatMessage) {
+  async open(threadId: string, message: ChatMessage, onActivityDenied?: (threadId: string) => void) {
     this.clear();
     if (!threadId || !message.id || !this.facade.tenantId() || this.facade.authRequired()) return;
     this.scope = this.scopeKey();
     this.selection = {
       threadId,
       messageId: message.id,
+      onActivityDenied,
       runId: message.run_id ?? '',
       final: ['completed', 'failed', 'cancelled'].includes(message.status),
     };
@@ -233,8 +235,15 @@ export class KoinonAnswerAuditState implements OnDestroy {
         throw Error('The recorded activity page is incomplete. Try again.');
       this.activity.set(value);
     } catch (error) {
-      if (this.current(epoch, controller))
-        this.activityError.set(this.failure(error, 'Recorded activity could not be loaded.'));
+      if (!this.current(epoch, controller)) return;
+      if (error instanceof KoinonError && (error.status === 401 || error.status === 403)) {
+        this.auditAbort?.abort();
+        this.auditPending.set(false);
+        this.audit.set(null);
+        this.activity.set(null);
+        selection.onActivityDenied?.(selection.threadId);
+      }
+      this.activityError.set(this.failure(error, 'Recorded activity could not be loaded.'));
     } finally {
       if (this.activityAbort === controller && epoch === this.epoch)
         this.activityPending.set(false);

@@ -98,6 +98,7 @@ tasks:
 
   sdk:python:
     desc: Regenerate the Python SDK from openapi.json
+    deps: [sdk:generator]
     cmds:
       # NOTE: pyproject.toml metadata (authors, description, urls) is
       # preserved across regeneration by .openapi-generator-ignore.
@@ -111,18 +112,28 @@ tasks:
       # hand-curated README + pyproject + LICENSE + examples/.
       - rm -rf sdks/python/flyquery_sdk/api
       - rm -rf sdks/python/flyquery_sdk/models
-      - rm -rf sdks/python/docs
-      - npx -y @openapitools/openapi-generator-cli generate
+      - python3 scripts/preserve_history_clients.py python sdks/python --prune-docs
+      - java -jar target/sdk-tools/openapi-generator-cli-7.22.0.jar generate
           -i openapi.json
           -g python
           -o sdks/python
           --package-name flyquery_sdk
           --additional-properties=packageVersion=26.10.4,projectName=flyquery-sdk,library=asyncio
           --skip-validate-spec
-      - cd sdks/python && uv pip install --system --quiet . || true
+      - python3 scripts/preserve_history_clients.py python sdks/python
+
+  sdk:generator:
+    desc: Download and verify the shared SDK generator
+    cmds:
+      - mkdir -p target/sdk-tools
+      - curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https'
+          --output target/sdk-tools/openapi-generator-cli-7.22.0.jar
+          https://repo.maven.apache.org/maven2/org/openapitools/openapi-generator-cli/7.22.0/openapi-generator-cli-7.22.0.jar
+      - echo '3f1e6ce5c6ad4f15242c6170ab43aad4bad771622617eeece4a7d4f72ffaf329  target/sdk-tools/openapi-generator-cli-7.22.0.jar' | shasum -a 256 -c -
 
   sdk:java:
-    desc: Regenerate the Java SDK from openapi.json (Java 25 + Spring Boot 3.5.9 + WebFlux)
+    desc: Regenerate the Java SDK from openapi.json (Java 25 + Spring Boot 4 + WebFlux)
+    deps: [sdk:generator]
     cmds:
       # Remove stale package trees from earlier generator runs (older
       # versions used org.* / io.* package roots) AND the current
@@ -131,10 +142,9 @@ tasks:
       - rm -rf sdks/java/src/main/java/org sdks/java/src/main/java/io
       - rm -rf sdks/java/src/main/java/com/firefly/flyquery/api
       - rm -rf sdks/java/src/main/java/com/firefly/flyquery/model
-      - rm -rf sdks/java/src/test/java/com/firefly/flyquery/api
-      - rm -rf sdks/java/src/test/java/com/firefly/flyquery/model
-      - rm -rf sdks/java/docs sdks/java/api
-      - npx -y @openapitools/openapi-generator-cli generate
+      - python3 scripts/preserve_history_clients.py java sdks/java --prune-docs
+      - rm -rf sdks/java/api
+      - java -jar target/sdk-tools/openapi-generator-cli-7.22.0.jar generate
           -i openapi.json
           -g java
           -o sdks/java
@@ -144,3 +154,4 @@ tasks:
           --model-package com.firefly.flyquery.model
           --additional-properties=artifactId=flyquery-sdk,groupId=com.firefly,artifactVersion=26.10.4,library=webclient,dateLibrary=java8,java8=true,useJakartaEe=true
           --skip-validate-spec
+      - python3 scripts/preserve_history_clients.py java sdks/java

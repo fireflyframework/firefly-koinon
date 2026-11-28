@@ -49,63 +49,60 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"direct"`, `"transitive"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "kind": {
-          "const": "keycloak",
-          "title": "Kind",
-          "type": "string"
-        },
-        "issuer": {
-          "maxLength": 2048,
-          "title": "Issuer",
-          "type": "string"
-        },
-        "client_id": {
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "kind": {
+      "const": "keycloak",
+      "title": "Kind",
+      "type": "string"
+    },
+    "issuer": {
+      "maxLength": 2048,
+      "title": "Issuer",
+      "type": "string"
+    },
+    "client_id": {
+      "maxLength": 255,
+      "minLength": 1,
+      "title": "Client Id",
+      "type": "string"
+    },
+    "directory_client_id": {
+      "anyOf": [
+        {
           "maxLength": 255,
           "minLength": 1,
-          "title": "Client Id",
           "type": "string"
         },
-        "directory_client_id": {
-          "anyOf": [
-            {
-              "maxLength": 255,
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Directory Client Id"
-        },
-        "membership_mode": {
-          "default": "direct",
-          "enum": [
-            "direct",
-            "transitive"
-          ],
-          "title": "Membership Mode",
-          "type": "string"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "kind",
-        "issuer",
-        "client_id"
       ],
-      "title": "KeycloakSettings",
-      "type": "object"
+      "default": null,
+      "title": "Directory Client Id"
+    },
+    "membership_mode": {
+      "default": "direct",
+      "enum": [
+        "direct",
+        "transitive"
+      ],
+      "title": "Membership Mode",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "kind",
+    "issuer",
+    "client_id"
+  ],
+  "title": "KeycloakSettings",
+  "type": "object"
+}
+```

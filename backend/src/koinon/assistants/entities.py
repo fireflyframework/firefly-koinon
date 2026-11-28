@@ -21,12 +21,14 @@ from sqlalchemy.sql.expression import Grouping
 
 from koinon.answers.guards import release_guards
 from koinon.assistants.history.entities import ChatFolder
+from koinon.workers.row_lock_schema import executor_lockable
 
 
 def now() -> datetime:
     return datetime.now(UTC)
 
 
+@executor_lockable
 class Provider(Base):
     __tablename__ = "koinon_providers"
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
@@ -112,6 +114,7 @@ class ChatRun(Base):
     agent_revision: Mapped[int] = mapped_column()
     provider_revision: Mapped[int] = mapped_column()
     knowledge_settings_snapshot: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    reader_source_selection: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     scope: Mapped[dict] = mapped_column(JSON, default=dict)
     client_request_id: Mapped[str] = mapped_column(String(255))
     payload_hash: Mapped[str] = mapped_column(String(64))

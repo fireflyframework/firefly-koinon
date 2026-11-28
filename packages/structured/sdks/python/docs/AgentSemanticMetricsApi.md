@@ -6,7 +6,7 @@ Method | HTTP request | Description
 ------------- | ------------- | -------------
 [**create**](AgentSemanticMetricsApi.md#create) | **POST** /api/v1/agent/semantic/metrics | Create a metric in DRAFT (agent-tier).
 [**get_metric**](AgentSemanticMetricsApi.md#get_metric) | **GET** /api/v1/agent/semantic/metrics/{metric_id} | Fetch a single metric (agent-tier).
-[**history**](AgentSemanticMetricsApi.md#history) | **GET** /api/v1/agent/semantic/metrics/{metric_id}/history | Return version history for a metric (agent-tier).
+[**history**](AgentSemanticMetricsApi.md#history) | **GET** /api/v1/agent/semantic/metrics/{metric_id}/history | Return metric versions in chronological order.
 [**list_metrics**](AgentSemanticMetricsApi.md#list_metrics) | **GET** /api/v1/agent/semantic/metrics | List metrics for the caller&#39;s workspace (agent-tier).
 [**publish**](AgentSemanticMetricsApi.md#publish) | **POST** /api/v1/agent/semantic/metrics/{metric_id}:publish | Publish a metric (agent-tier).
 [**retire**](AgentSemanticMetricsApi.md#retire) | **POST** /api/v1/agent/semantic/metrics/{metric_id}:retire | Retire a metric (agent-tier).
@@ -180,9 +180,9 @@ Name | Type | Description  | Notes
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
 # **history**
-> PaginatedSemanticVersionRead history(metric_id, x_agent_token, x_correlation_id=x_correlation_id)
+> PaginatedSemanticVersionRead history(metric_id, x_agent_token, x_correlation_id=x_correlation_id, limit=limit, offset=offset)
 
-Return version history for a metric (agent-tier).
+Return metric versions in chronological order.
 
 ### Example
 
@@ -218,10 +218,12 @@ async with flyquery_sdk.ApiClient(configuration) as api_client:
     metric_id = 'metric_id_example' # str | 
     x_agent_token = 'fqt_live_aBcDeF1234567890aBcDeF1234567890' # str | Machine-to-machine bearer token. Replaces X-Tenant-Id and X-Workspace-Id on agent-tier endpoints -- the token's claims encode the tenant + workspace + scopes. Issue via ``POST /api/v1/agent-tokens``.
     x_correlation_id = UUID('550e8400-e29b-41d4-a716-446655440000') # UUID | Optional client-supplied correlation id. The service uses this in every log line and downstream call. If absent the service mints a new UUID and echoes it in the response header. (optional)
+    limit = 56 # int |  (optional)
+    offset = 0 # int |  (optional) (default to 0)
 
     try:
-        # Return version history for a metric (agent-tier).
-        api_response = await api_instance.history(metric_id, x_agent_token, x_correlation_id=x_correlation_id)
+        # Return metric versions in chronological order.
+        api_response = await api_instance.history(metric_id, x_agent_token, x_correlation_id=x_correlation_id, limit=limit, offset=offset)
         print("The response of AgentSemanticMetricsApi->history:\n")
         pprint(api_response)
     except Exception as e:
@@ -238,6 +240,8 @@ Name | Type | Description  | Notes
  **metric_id** | **str**|  | 
  **x_agent_token** | **str**| Machine-to-machine bearer token. Replaces X-Tenant-Id and X-Workspace-Id on agent-tier endpoints -- the token&#39;s claims encode the tenant + workspace + scopes. Issue via &#x60;&#x60;POST /api/v1/agent-tokens&#x60;&#x60;. | 
  **x_correlation_id** | **UUID**| Optional client-supplied correlation id. The service uses this in every log line and downstream call. If absent the service mints a new UUID and echoes it in the response header. | [optional] 
+ **limit** | **int**|  | [optional]
+ **offset** | **int**|  | [optional] [default to 0]
 
 ### Return type
 

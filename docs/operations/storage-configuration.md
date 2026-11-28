@@ -83,7 +83,7 @@ A bound attachment profile cannot change in a running instance. A restart with a
 
 ## S3
 
-The retained synchronous adapter remains available. The new queued document file-reference transport is qualified for local development, Azure and GCS; S3 does not yet implement that pinned file port. Do not advertise queued 128 MiB support from this legacy profile.
+Canon can ingest queued documents into a versioned S3 bucket. Each file reference identifies the exact object version that Canon wrote. On retry, Canon reuses an existing object only after verifying its bytes and retention. Set up the installation marker and retention policy before enabling folder ingestion. See [Historical reads of synchronized documents](#historical-reads-of-synchronized-documents).
 
 ```yaml
 koinon:
@@ -116,6 +116,57 @@ Document/private profiles support `s3_endpoint_url` for an explicitly selected S
 The structured S3 profile uses the `s3://bucket/prefix` root. Its shipped factory passes the root and signing TTL to the retained adapter; it does not expose the document/private profile's separate endpoint, region or KMS fields. Do not invent `s3_bucket`, `s3_endpoint_url` or credential keys under this structured profile and expect them to configure that factory.
 
 The retained structured adapter performs `head_bucket` and attempts `create_bucket` after a head failure. Pre-provision and qualify the intended bucket and metadata permissions; do not grant bucket provisioning authority merely to work around denied access. The document/private S3 adapters do not provision buckets. Native document S3 constructs a boto3 client when its store is built, so credential-chain resolution may occur then. Private S3 resolves its client lazily. These distinctions matter for startup, IAM and emulator qualification.
+
+### Test synchronized originals with local MinIO
+
+Google Drive and SharePoint provide the source folders. When a worker processes a file, it reserves an original in PostgreSQL and writes the bytes to a separate versioned bucket with S3 Object Lock. The worker can recover that version after a restart, including when the upload succeeds but its response is lost. The cloud connectors and the retained-original store have separate ports and credentials.
+
+Run the backend storage tests from the repository root with Docker running and uv installed. The backend lockfile includes the synchronous and asynchronous S3 clients in the `minio-tests` dependency group. The fixture builds the repository's pinned MinIO image, binds it to a random loopback port, enables Object Lock on a disposable bucket and stops the container when the module finishes.
+
+```bash
+uv run --project backend --locked --extra dev --group minio-tests \
+  python -m pytest -q backend/tests/storage/test_version_retention_minio.py
+```
+
+For worker recovery tests, set `KOINON_CONTENT_SOURCES_TEST_PG_URL` to the administrator connection URL for a disposable PostgreSQL instance on `127.0.0.1` with an explicit port. Use the project's PostgreSQL image with the native extensions. The fixture creates per-test databases and roles and keeps them for inspection until you remove the disposable instance.
+
+```bash
+uv run --project backend --locked --extra dev --group minio-tests python -m pytest -q \
+  backend/tests/integrations/content_sources/test_retained_originals.py \
+  backend/tests/integrations/content_sources/test_replacement_retained_originals.py
+```
+
+To reuse a previously built fixture image across test modules, set `FLYQUERY_TEST_MINIO_IMAGE` to its local tag. Each module still starts an isolated MinIO server. These tests exercise version recovery and permissions against local MinIO. Production storage permissions and retention need verification against the selected deployment.
+
+### Historical reads of synchronized documents
+
+When Canon serves an earlier publication, it verifies the exact object versions for that
+publication and checks the reader's current authorization. Configure the document S3 profile
+with versioning and Object Lock in compliance mode. Use the same endpoint, region, bucket and
+prefix for ingestion and reads. Koinon includes all four in the storage identity.
+
+1. With a provisioning identity, write a UTF-8 JSON object to
+   `<prefix>/.koinon/installation`. Give it exactly two fields, `account` (a printable account
+   identifier of 1–128 characters) and `installation` (the canonical lowercase UUID for this
+   installation). Keep the complete object within 1,024 bytes.
+2. Record the version ID returned by the store and the lowercase SHA-256 digest of the
+   **exact bytes uploaded**. Set `koinon.storage.documents.s3_installation_version` and
+   `koinon.storage.documents.s3_installation_sha256` to those values.
+3. Give the reader `s3:GetObject`, `s3:GetObjectVersion` and `s3:GetObjectRetention`
+   on the document prefix. Restrict marker writes to provisioning. Configure compliance
+   retention for the marker, originals and derived artifacts for as long as those publications
+   must remain readable, with enough time left to finish verification.
+4. Set the same document storage profile on the API and on the process that executes claimed
+   files. If the supervisor uses a configuration file, set `KOINON_CLAIMED_CONFIG_FILE` to the
+   executor's own file. Give the executor the reader permissions above and `s3:PutObject` on
+   the document data keys. Use a read-only identity for the API. Provision the separate
+   retained-original store for folder sync as described above. See [Worker configuration](workers.md).
+
+Replacing the marker changes the storage identity. Keep it stable across restarts. A missing
+version, changed marker or insufficient retention prevents the historical read. To check a
+deployment, publish a document, replace its contents, then read the earlier publication as an
+authorized reader and confirm it returns the original text. Revoke the reader's access and
+confirm the same historical read is denied.
 
 ## Azure Blob Storage
 

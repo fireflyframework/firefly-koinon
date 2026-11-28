@@ -39,58 +39,55 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Maximum length: `120`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "role": {
-          "enum": [
-            "viewer",
-            "analyst",
-            "editor",
-            "operator",
-            "admin"
-          ],
-          "title": "Role",
-          "type": "string"
-        },
-        "workspace_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Workspace Id"
-        },
-        "expires_in_hours": {
-          "default": 24,
-          "maximum": 168,
-          "minimum": 1,
-          "title": "Expires In Hours",
-          "type": "integer"
-        },
-        "label": {
-          "default": "",
-          "maxLength": 120,
-          "title": "Label",
-          "type": "string"
-        }
-      },
-      "required": [
-        "role"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "role": {
+      "enum": [
+        "viewer",
+        "analyst",
+        "editor",
+        "operator",
+        "admin"
       ],
-      "title": "InvitationInput",
-      "type": "object"
+      "title": "Role",
+      "type": "string"
+    },
+    "workspace_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Workspace Id"
+    },
+    "expires_in_hours": {
+      "default": 24,
+      "maximum": 168,
+      "minimum": 1,
+      "title": "Expires In Hours",
+      "type": "integer"
+    },
+    "label": {
+      "default": "",
+      "maxLength": 120,
+      "title": "Label",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "role"
+  ],
+  "title": "InvitationInput",
+  "type": "object"
+}
+```

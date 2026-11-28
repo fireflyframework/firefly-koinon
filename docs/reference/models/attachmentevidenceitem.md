@@ -33,67 +33,65 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "title": "Id",
-          "type": "string"
-        },
-        "filename": {
-          "title": "Filename",
-          "type": "string"
-        },
-        "media_type": {
-          "title": "Media Type",
-          "type": "string"
-        },
-        "sha256": {
-          "title": "Sha256",
-          "type": "string"
-        },
-        "revision": {
-          "title": "Revision",
-          "type": "integer"
-        },
-        "complete": {
-          "title": "Complete",
-          "type": "boolean"
-        },
-        "chunk_ids": {
-          "items": {
-            "type": "string"
-          },
-          "title": "Chunk Ids",
-          "type": "array"
-        },
-        "total_chunks": {
-          "title": "Total Chunks",
-          "type": "integer"
-        },
-        "warnings": {
-          "items": {
-            "type": "string"
-          },
-          "title": "Warnings",
-          "type": "array"
-        }
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "filename": {
+      "title": "Filename",
+      "type": "string"
+    },
+    "media_type": {
+      "title": "Media Type",
+      "type": "string"
+    },
+    "sha256": {
+      "title": "Sha256",
+      "type": "string"
+    },
+    "revision": {
+      "title": "Revision",
+      "type": "integer"
+    },
+    "complete": {
+      "title": "Complete",
+      "type": "boolean"
+    },
+    "chunk_ids": {
+      "items": {
+        "type": "string"
       },
-      "required": [
-        "id",
-        "filename",
-        "media_type",
-        "sha256",
-        "revision",
-        "complete",
-        "chunk_ids",
-        "total_chunks",
-        "warnings"
-      ],
-      "title": "AttachmentEvidenceItem",
-      "type": "object"
+      "title": "Chunk Ids",
+      "type": "array"
+    },
+    "total_chunks": {
+      "title": "Total Chunks",
+      "type": "integer"
+    },
+    "warnings": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "filename",
+    "media_type",
+    "sha256",
+    "revision",
+    "complete",
+    "chunk_ids",
+    "total_chunks",
+    "warnings"
+  ],
+  "title": "AttachmentEvidenceItem",
+  "type": "object"
+}
+```

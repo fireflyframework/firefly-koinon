@@ -291,55 +291,109 @@ async def test_direct_sql_uses_retained_ast_classifier_before_resolving_an_execu
         )
 
 
-async def test_direct_sql_returns_original_answer_contract_with_trusted_native_request():
+async def test_direct_sql_uses_scanned_native_service_when_legacy_routes_are_disabled(tmp_path):
     from uuid import uuid4
 
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    from flyquery.config import FlyquerySettings
     from flyquery.core.services.datasets.dataset_service import DatasetService
+    from flyquery.core.services.execution.ast_classifier import AstClassifier
+    from flyquery.core.services.execution.duckdb_executor import DuckDBExecutor
+    from flyquery.core.services.execution.scope_guard import ScopeGuard
+    from flyquery.core.services.query.query_repository import QueryRepository
+    from flyquery.core.services.storage.object_store import ObjectStore
+    from flyquery.core.services.tables.schema_snapshot_repository import SchemaSnapshotRepository
+    from flyquery.core.services.tables.table_repository import TableRepository
+    from flyquery.core.services.workspaces.workspace_service import WorkspaceService
+    from flyquery.data import StructuredSessionBinding
     from flyquery.interfaces.query import AnswerResponse
-    from flyquery.interfaces.sql_execute import SqlExecuteResponse
-    from flyquery.web.controllers.sql_execute_controller import SqlExecuteController
+    from flyquery.web.conventions.context import current_tenant_context
+    from pyfly.context import ApplicationContext
+    from pyfly.core import Config
+    from pyfly.kernel import ForbiddenException
+    from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
     from koinon.knowledge.adapters import NativeDomains
-    from koinon.web.legacy_security import trusted_legacy_context
+    from koinon.web.projection import register_optional_domain
 
-    workspace_id, dataset_id = str(uuid4()), str(uuid4())
-    datasets = SimpleNamespace(
-        get=AsyncMock(return_value={"id": dataset_id, "tenant_id": "north", "workspace_id": workspace_id})
-    )
+    workspace, dataset, table, snapshot = [uuid4() for _ in range(4)]
+    pq.write_table(pa.table({"modules": [43, 29]}), tmp_path / "shipments.parquet")
+    table_row = {
+        "name": "shipments",
+        "table_id": table,
+        "snapshot_id": snapshot,
+        "parquet_object_key": "shipments.parquet",
+    }
 
-    async def execute(request, body):
-        context = trusted_legacy_context(request)
-        assert context.actor == "issuer|analyst" and context.tenant_id == "north"
-        assert context.workspace_id == workspace_id and str(body.dataset_id) == dataset_id
-        return SqlExecuteResponse(
-            query_id=uuid4(),
-            sql=body.sql,
-            ast_classification="SELECT",
-            execution_status="OK",
-            preview=[{"total": 12}],
-            row_count=1,
-            elapsed_ms=2,
-        )
+    class SnapshotMetadataSession(AsyncSession):
+        async def execute(self, statement, params=None, **options):
+            assert params["ds"] == dataset and params["names"] == ["shipments"]
+            assert current_tenant_context().actor == "issuer|analyst"
+            return SimpleNamespace(mappings=lambda: [table_row])
 
-    executor = SimpleNamespace(execute=execute)
-    registered = {DatasetService: datasets, SqlExecuteController: executor}
-    container = SimpleNamespace(
-        contains_type=lambda cls: cls in registered,
-        resolve=lambda cls: registered[cls],
-        registered_types=lambda: [],
+    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'metadata.db'}")
+    sessions = async_sessionmaker(engine, class_=SnapshotMetadataSession)
+
+    policy = {"allow_direct_sql": True}
+    queries = SimpleNamespace(create_query=AsyncMock(return_value=uuid4()), upsert_result=AsyncMock())
+    context = ApplicationContext(Config({}))
+    register_optional_domain(context, "flyquery", "structured", controllers=False)
+    settings = SimpleNamespace(
+        duckdb_memory_limit="256MB",
+        default_row_cap=100,
+        default_statement_timeout_ms=5000,
+        object_store_base=str(tmp_path),
+        result_preview_max_bytes=4096,
+        result_ttl_hours=1,
     )
-    result = await NativeDomains(container, admission=WorkAdmission(WorkAdmissionSettings())).query(
-        tenant_id="north",
-        workspace_id=workspace_id,
-        dataset_id=dataset_id,
-        dataset_allowlist={dataset_id},
-        question="",
-        conversation_id=None,
-        sql="SELECT 12 AS total",
-        actor="issuer|analyst",
+    bindings = {
+        FlyquerySettings: settings,
+        AstClassifier: AstClassifier(),
+        ScopeGuard: ScopeGuard(),
+        DuckDBExecutor: DuckDBExecutor(settings),
+        ObjectStore: SimpleNamespace(put=AsyncMock()),
+        QueryRepository: queries,
+        DatasetService: SimpleNamespace(
+            get=AsyncMock(return_value={"id": dataset, "tenant_id": "north", "workspace_id": workspace})
+        ),
+        WorkspaceService: SimpleNamespace(get=AsyncMock(return_value=policy)),
+        TableRepository: SimpleNamespace(
+            list_kinds_for_dataset_by_names=AsyncMock(
+                return_value=[{"name": "shipments", "kind": "UPLOADED"}]
+            )
+        ),
+        SchemaSnapshotRepository: object(),
+    }
+    for kind, value in bindings.items():
+        context.container.register_instance(kind, value, name=f"structured.{kind.__module__}.{kind.__name__}")
+    context.container.register_instance(
+        StructuredSessionBinding, StructuredSessionBinding(sessions), name="structured.sessions"
     )
-    assert AnswerResponse.model_validate(result).preview == [{"total": 12}]
-    assert "chart_hint" in result
+    domains = NativeDomains(context.container, admission=WorkAdmission(WorkAdmissionSettings()))
+    query = {
+        "tenant_id": "north",
+        "workspace_id": str(workspace),
+        "dataset_id": str(dataset),
+        "dataset_allowlist": {str(dataset)},
+        "question": "",
+        "conversation_id": None,
+        "sql": "SELECT SUM(modules) AS total FROM shipments",
+        "actor": "issuer|analyst",
+    }
+    try:
+        result = await domains.query(**query)
+        assert AnswerResponse.model_validate(result).preview == [{"total": 72}]
+        assert "chart_hint" in result
+        assert queries.create_query.await_args.kwargs["dataset_id"] == dataset
+
+        policy["allow_direct_sql"] = False
+        with pytest.raises(ForbiddenException) as denied:
+            await domains.query(**query)
+        assert denied.value.code == "direct_sql_forbidden"
+        assert queries.create_query.await_count == 1
+    finally:
+        await engine.dispose()
 
 
 async def test_canonical_dataset_query_borrows_only_read_authority_even_for_an_administrator():
@@ -370,7 +424,8 @@ async def test_canonical_dataset_query_borrows_only_read_authority_even_for_an_a
         return {"query_id": str(uuid4()), "execution_status": "OK", "sql": "SELECT 1", "snapshot_pins": {}}
 
     @asynccontextmanager
-    async def unit(*, settings_overrides=None):
+    async def unit(*, settings_overrides=None, with_conversation=False):
+        assert not with_conversation
         yield SimpleNamespace(pipeline=SimpleNamespace(answer=answer))
 
     services = {DatasetService: datasets, StructuredQueryRuntimeFactory: SimpleNamespace(unit=unit)}

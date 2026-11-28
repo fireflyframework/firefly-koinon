@@ -12,11 +12,13 @@ from pyfly.kernel import InvalidRequestException, ServiceUnavailableException
 from pyfly.security.context import SecurityContext
 from pyfly.security.context_holder import SecurityContextHolder
 
+from koinon.assistants.audit_dtos import NativeReadReceipt
 from koinon.assistants.lifecycle import timestamp
 from koinon.assistants.memory.egress import MemoryEgress
 from koinon.assistants.memory.egress_dtos import MemoryConversationSnapshot
 from koinon.assistants.memory.projections import MemoryOutputCapture
 from koinon.assistants.service import AssistantService
+from koinon.assistants.source_reads import current_history_reader, source_history
 from koinon.catalog.errors import AccessDenied
 from koinon.evidence.dtos import ConversationMessage, ConversationSnapshot, Presentation, SourceReference
 from koinon.evidence.ports import ConversationOutputPort, ConversationSnapshotPort
@@ -40,8 +42,30 @@ class ConversationSnapshots(ConversationSnapshotPort, ConversationOutputPort):
         self.assistants, self.tokens = assistants, tokens
         self.egress = egress
 
+    @staticmethod
+    def check_output_identity(
+        selected_role,
+        selected_text_sha256,
+        selected_result_ids,
+        selected_source_ids,
+        *,
+        role,
+        text_sha256,
+        result_ids,
+        source_ids,
+    ):
+        """Shared retained-output policy over hashes and exact identity sets only."""
+        if (
+            selected_role != role
+            or selected_text_sha256 != text_sha256
+            or set(selected_result_ids) != set(result_ids)
+            or set(selected_source_ids) != set(source_ids)
+        ):
+            raise AccessDenied("Conversation output changed", code="EVIDENCE_RELEASE_REQUIRED")
+
     # Final memory/output checks own fresh primary units; do not retain an enclosing connection.
     @transactional(propagation=Propagation.NOT_SUPPORTED, read_only=True, read_from_primary=True)
+    @source_history(transfer=True)
     async def authorize_output(
         self,
         subject: str,
@@ -50,6 +74,7 @@ class ConversationSnapshots(ConversationSnapshotPort, ConversationOutputPort):
         message_ids: list[str],
         *,
         snapshot: ConversationSnapshot | None = None,
+        reader_subject: str | None = None,
     ) -> None:
         issuer, _, sub = subject.partition("|")
         # The caller separately checks the transfer reader. This port checks the recorded owner
@@ -101,16 +126,23 @@ class ConversationSnapshots(ConversationSnapshotPort, ConversationOutputPort):
                     "Generate this response again from verifiable sources before using it",
                     code="EVIDENCE_RELEASE_REQUIRED",
                 )
-            if selected is not None and (
-                selected.text != message.text
-                or set(selected.result_ids) != {pin.id for pin in release.result_pins}
-                or set(selected.source_ids) != {source.id for source in release.source_refs}
-            ):
-                raise AccessDenied("Conversation output changed", code="EVIDENCE_RELEASE_REQUIRED")
+            if selected is not None:
+                self.check_output_identity(
+                    selected.role,
+                    hashlib.sha256(selected.text.encode()).hexdigest(),
+                    selected.result_ids,
+                    selected.source_ids,
+                    role=message.role,
+                    text_sha256=hashlib.sha256(message.text.encode()).hexdigest(),
+                    result_ids=tuple(pin.id for pin in release.result_pins),
+                    source_ids=tuple(source.id for source in release.source_refs),
+                )
 
     async def _origin(self, subject, tenant_id, run):
         await self.assistants.validate_scope(subject, tenant_id, run.scope)
-        await self.assistants.authorize_results(subject, tenant_id, run.id)
+        await self.assistants.authorize_results(
+            subject, tenant_id, run.id, reader_subject=current_history_reader(subject)
+        )
         if not run.access_token_id:
             return
         repository = self.tokens.get()
@@ -136,7 +168,33 @@ class ConversationSnapshots(ConversationSnapshotPort, ConversationOutputPort):
             SecurityContext(user_id=sub, attributes={"iss": issuer, "sub": sub, "koinon_token_id": token.id})
         ):
             await self.assistants.validate_scope(subject, tenant_id, run.scope)
-            await self.assistants.authorize_results(subject, tenant_id, run.id)
+            await self.assistants.authorize_results(
+                subject, tenant_id, run.id, reader_subject=current_history_reader(subject)
+            )
+
+    async def _observed_assets(self, subject, tenant_id, result, assets):
+        rows = result.payload.get("native_reads", [])
+        if not isinstance(rows, list) or len(rows) > 512:
+            raise AccessDenied("Native evidence is unavailable", code="EVIDENCE_UNAVAILABLE")
+        workspaces = {}
+        for row in rows:
+            try:
+                read = NativeReadReceipt.model_validate(row)
+            except ValueError as exc:
+                raise AccessDenied("Native evidence is unavailable", code="EVIDENCE_UNAVAILABLE") from exc
+            if (
+                read.result_id != result.id
+                or read.generation_id != result.payload.get("generation_id")
+                or read.tenant_id != tenant_id
+                or read.entity_id not in assets
+            ):
+                raise AccessDenied("Native evidence is outside the result scope", code="EVIDENCE_UNAVAILABLE")
+            if read.entity_id not in workspaces:
+                entry = await self.assistants.catalog.get(subject, tenant_id, read.entity_id)
+                workspaces[read.entity_id] = entry.workspace_id
+            if read.workspace_id != workspaces[read.entity_id]:
+                raise AccessDenied("Native evidence workspace has changed", code="EVIDENCE_UNAVAILABLE")
+        return set(workspaces)
 
     async def _sources(self, subject, tenant_id, run, message):
         from koinon.answers.receipts import verified_release
@@ -192,7 +250,9 @@ class ConversationSnapshots(ConversationSnapshotPort, ConversationOutputPort):
                     raise AccessDenied(
                         "Source provenance is unavailable", code="EVIDENCE_UNAVAILABLE"
                     ) from exc
-                if {value.asset_id for value in values} != assets:
+                cited = {value.asset_id for value in values}
+                observed = await self._observed_assets(subject, tenant_id, result, assets)
+                if cited | observed != assets or (observed - cited and release is None):
                     raise AccessDenied(
                         "Source provenance exceeds the recorded scope", code="EVIDENCE_UNAVAILABLE"
                     )
@@ -230,6 +290,7 @@ class ConversationSnapshots(ConversationSnapshotPort, ConversationOutputPort):
         return tuple(references[key] for key in sorted(references)), tuple(result_ids), complete
 
     @transactional(propagation=Propagation.NOT_SUPPORTED, read_only=True, read_from_primary=True)
+    @source_history()
     async def snapshot(
         self, subject: str, tenant_id: str, thread_id: str, message_ids: list[str]
     ) -> ConversationSnapshot:

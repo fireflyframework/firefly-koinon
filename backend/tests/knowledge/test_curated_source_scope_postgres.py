@@ -17,11 +17,49 @@ from koinon.evidence.dtos import SourceReference
 from koinon.knowledge.adapters import NativeDomains, native_scope
 from koinon.knowledge.document_part_receipts import verify_part_sources
 
-pytestmark = pytest.mark.skipif(not os.getenv("KOINON_CURATED_SCOPE_POSTGRES_URL"), reason="owned PostgreSQL")
+
+@pytest.fixture(scope="module")
+def curated_database_urls(tmp_path_factory):
+    from sqlalchemy.engine import make_url
+
+    from tests.historical_postgres import deployed_test_roles, historical_control_database
+
+    native = os.getenv("KOINON_CURATED_SCOPE_POSTGRES_URL")
+    primary = os.getenv("KOINON_CURATED_SCOPE_PRIMARY_URL")
+    if native or primary:
+        if not native:
+            pytest.fail("The curated primary URL requires its corresponding Canon URL")
+        canon = make_url(native)
+        if not (
+            canon.host == "127.0.0.1"
+            and canon.port == 18783
+            and not canon.query
+            and (canon.database or "").startswith("koinon_index_qualification_curated_")
+        ):
+            pytest.fail("Curated PostgreSQL fixtures require their dedicated owned database")
+        if primary:
+            target = make_url(primary)
+            if (target.host, target.port, target.database) != (
+                canon.host,
+                canon.port,
+                canon.database,
+            ) or target.query:
+                pytest.fail("Primary consent fixtures require the same dedicated owned PostgreSQL database")
+        yield native, primary
+        return
+    with (
+        historical_control_database("koinon_curated_", "head") as engine,
+        deployed_test_roles(engine, tmp_path_factory.mktemp("curated-roles")) as roles,
+    ):
+        yield tuple(
+            roles[key].set(drivername="postgresql+asyncpg").render_as_string(hide_password=False)
+            for key in ("KOINON_CANON_DATABASE_URL", "KOINON_DATABASE_URL")
+        )
 
 
 @pytest.fixture
-async def pg_scope(tmp_path):
+async def pg_scope(tmp_path, curated_database_urls):
+    from flycanon.core.services.sources.lineage.service import DocumentLineage
     from flycanon.core.services.storage.local_fs import LocalFsObjectStore
     from flycanon.core.services.storage.object_store import ObjectStore
     from flycanon.data import TenantGucCustomizer
@@ -34,16 +72,8 @@ async def pg_scope(tmp_path):
     )
     from flycanon.models.entities.workspace import Workspace
     from flycanon.models.repositories import SourceRepository
-    from sqlalchemy.engine import make_url
 
-    url = os.environ["KOINON_CURATED_SCOPE_POSTGRES_URL"]
-    target = make_url(url)
-    if not (
-        target.host == "127.0.0.1"
-        and target.port == 18783
-        and (target.database or "").startswith("koinon_index_qualification_curated_")
-    ):
-        pytest.fail("Curated PostgreSQL fixtures require their dedicated owned database")
+    url, _ = curated_database_urls
     registry = DataSourceRegistry.for_config(
         Config(
             {
@@ -61,14 +91,19 @@ async def pg_scope(tmp_path):
     registry.add_customizer(TenantGucCustomizer("canon"), datasource="canon")
     datasource = registry.get("canon")
     store = LocalFsObjectStore(str(tmp_path))
-    sources = SourceRepository(datasource.sessionmaker)
 
     class Domains(NativeDomains):
-        def __init__(self):
-            pass
+        def __init__(self, datasource, extra=None):
+            sources = SourceRepository(datasource.sessionmaker)
+            self.services = {
+                SourceRepository: sources,
+                ObjectStore: store,
+                DocumentLineage: DocumentLineage(sources, store),
+                **(extra or {}),
+            }
 
         def _resolve(self, kind):
-            return {SourceRepository: sources, ObjectStore: store}[kind]
+            return self.services[kind]
 
     tenant, source_workspace, destination_workspace = (str(uuid4()) for _ in range(3))
     for workspace in (source_workspace, destination_workspace):
@@ -180,7 +215,8 @@ async def pg_scope(tmp_path):
         yield SimpleNamespace(
             registry=registry,
             datasource=datasource,
-            domains=Domains(),
+            domains=Domains(datasource),
+            bind_domains=Domains,
             tenant=tenant,
             workspace=destination_workspace,
             reference=reference,

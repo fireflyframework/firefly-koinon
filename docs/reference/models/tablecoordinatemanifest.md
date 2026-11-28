@@ -151,278 +151,275 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Each item: Minimum: `0`
 - Each item: Maximum: `9007199254740991`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "dataset_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Dataset Id",
-          "type": "string"
-        },
-        "table_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Table Id",
-          "type": "string"
-        },
-        "native_dataset_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Native Dataset Id",
-          "type": "string"
-        },
-        "native_table_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Native Table Id",
-          "type": "string"
-        },
-        "snapshot_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Snapshot Id",
-          "type": "string"
-        },
-        "status": {
-          "enum": [
-            "complete",
-            "partial",
-            "not_recorded"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "index_base": {
-          "default": 0,
-          "maximum": 0,
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "dataset_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Dataset Id",
+      "type": "string"
+    },
+    "table_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Table Id",
+      "type": "string"
+    },
+    "native_dataset_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Native Dataset Id",
+      "type": "string"
+    },
+    "native_table_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Native Table Id",
+      "type": "string"
+    },
+    "snapshot_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Snapshot Id",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "complete",
+        "partial",
+        "not_recorded"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "index_base": {
+      "default": 0,
+      "maximum": 0,
+      "minimum": 0,
+      "title": "Index Base",
+      "type": "integer"
+    },
+    "row_count": {
+      "anyOf": [
+        {
+          "maximum": 9007199254740991,
           "minimum": 0,
-          "title": "Index Base",
           "type": "integer"
         },
-        "row_count": {
-          "anyOf": [
-            {
-              "maximum": 9007199254740991,
-              "minimum": 0,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Row Count"
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Row Count"
+    },
+    "column_count": {
+      "anyOf": [
+        {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
         },
-        "column_count": {
-          "anyOf": [
-            {
-              "maximum": 9007199254740991,
-              "minimum": 0,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Column Count"
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Column Count"
+    },
+    "artifact_id": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
         },
-        "artifact_id": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Artifact Id"
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Artifact Id"
+    },
+    "run_id": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
         },
-        "run_id": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Run Id"
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Run Id"
+    },
+    "input_sha256": {
+      "anyOf": [
+        {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
         },
-        "input_sha256": {
-          "anyOf": [
-            {
-              "pattern": "^[a-f0-9]{64}$",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Input Sha256"
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Input Sha256"
+    },
+    "mapping_sha256": {
+      "anyOf": [
+        {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
         },
-        "mapping_sha256": {
-          "anyOf": [
-            {
-              "pattern": "^[a-f0-9]{64}$",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Mapping Sha256"
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Mapping Sha256"
+    },
+    "source_format": {
+      "anyOf": [
+        {
+          "maxLength": 512,
+          "minLength": 1,
+          "type": "string"
         },
-        "source_format": {
-          "anyOf": [
-            {
-              "maxLength": 512,
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Source Format"
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Source Format"
+    },
+    "source_variant": {
+      "anyOf": [
+        {
+          "maxLength": 512,
+          "minLength": 1,
+          "type": "string"
         },
-        "source_variant": {
-          "anyOf": [
-            {
-              "maxLength": 512,
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Source Variant"
+    },
+    "row_kind": {
+      "anyOf": [
+        {
+          "enum": [
+            "record",
+            "sheet_row",
+            "json_array",
+            "jsonl_record",
+            "single_object"
           ],
-          "default": null,
-          "title": "Source Variant"
+          "type": "string"
         },
-        "row_kind": {
-          "anyOf": [
-            {
-              "enum": [
-                "record",
-                "sheet_row",
-                "json_array",
-                "jsonl_record",
-                "single_object"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Row Kind"
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Row Kind"
+    },
+    "source_sheet": {
+      "anyOf": [
+        {
+          "maxLength": 512,
+          "minLength": 1,
+          "type": "string"
         },
-        "source_sheet": {
-          "anyOf": [
-            {
-              "maxLength": 512,
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Source Sheet"
-        },
-        "source_path": {
-          "default": [],
-          "items": {
-            "anyOf": [
-              {
-                "maxLength": 4096,
-                "type": "string"
-              },
-              {
-                "maximum": 9007199254740991,
-                "minimum": 0,
-                "type": "integer"
-              }
-            ]
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Source Sheet"
+    },
+    "source_path": {
+      "default": [],
+      "items": {
+        "anyOf": [
+          {
+            "maxLength": 4096,
+            "type": "string"
           },
-          "maxItems": 64,
-          "title": "Source Path",
-          "type": "array"
-        },
-        "parser_decisions": {
-          "default": [],
-          "items": {
-            "$ref": "#/$defs/CoordinateParserDecision"
-          },
-          "maxItems": 128,
-          "title": "Parser Decisions",
-          "type": "array"
-        },
-        "dependencies": {
-          "default": [],
-          "items": {
-            "$ref": "#/$defs/CoordinateDependency"
-          },
-          "maxItems": 128,
-          "title": "Dependencies",
-          "type": "array"
-        },
-        "reason_code": {
-          "anyOf": [
-            {
-              "maxLength": 512,
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Reason Code"
-        },
-        "rejected_source_rows": {
-          "default": [],
-          "items": {
+          {
             "maximum": 9007199254740991,
             "minimum": 0,
             "type": "integer"
-          },
-          "maxItems": 1024,
-          "title": "Rejected Source Rows",
-          "type": "array"
-        }
+          }
+        ]
       },
-      "required": [
-        "dataset_id",
-        "table_id",
-        "native_dataset_id",
-        "native_table_id",
-        "snapshot_id",
-        "status"
+      "maxItems": 64,
+      "title": "Source Path",
+      "type": "array"
+    },
+    "parser_decisions": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/CoordinateParserDecision"
+      },
+      "maxItems": 128,
+      "title": "Parser Decisions",
+      "type": "array"
+    },
+    "dependencies": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/CoordinateDependency"
+      },
+      "maxItems": 128,
+      "title": "Dependencies",
+      "type": "array"
+    },
+    "reason_code": {
+      "anyOf": [
+        {
+          "maxLength": 512,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
       ],
-      "title": "TableCoordinateManifest",
-      "type": "object"
+      "default": null,
+      "title": "Reason Code"
+    },
+    "rejected_source_rows": {
+      "default": [],
+      "items": {
+        "maximum": 9007199254740991,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "maxItems": 1024,
+      "title": "Rejected Source Rows",
+      "type": "array"
     }
-    ```
+  },
+  "required": [
+    "dataset_id",
+    "table_id",
+    "native_dataset_id",
+    "native_table_id",
+    "snapshot_id",
+    "status"
+  ],
+  "title": "TableCoordinateManifest",
+  "type": "object"
+}
+```

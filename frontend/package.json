@@ -1,6 +1,6 @@
 {
   "name": "firefly-koinon-workspace",
-  "version": "26.11.12",
+  "version": "26.11.13",
   "scripts": {
     "ng": "ng",
     "start": "ng serve management",
@@ -17,6 +17,7 @@
     "prestart": "npm run build:library",
     "preview": "node scripts/preview.mjs",
     "smoke:consumer": "npm run build && node scripts/smoke-consumer.mjs",
+    "test:consumer": "node --test scripts/smoke-consumer.test.mjs",
     "build:library": "npm run sync:brand && npm run sync:locale && ng build koinon-angular",
     "build:catalog": "npm run build:library && ng build catalog",
     "sync:locale": "node scripts/sync-workbench-locale.mjs",
@@ -56,7 +57,7 @@
     "ng-packagr": "^22.2.0",
     "prettier": "^3.8.1",
     "typescript": "~6.0.2",
-    "typescript-eslint": "8.71.0",
+    "typescript-eslint": "8.73.0",
     "vitest": "^5.0.0"
   },
   "license": "Apache-2.0",

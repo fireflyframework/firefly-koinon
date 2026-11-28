@@ -30,48 +30,45 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"public"`, `"confidential"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "client_id": {
-          "title": "Client Id",
-          "type": "string"
-        },
-        "name": {
-          "title": "Name",
-          "type": "string"
-        },
-        "scopes": {
-          "items": {
-            "type": "string"
-          },
-          "title": "Scopes",
-          "type": "array"
-        },
-        "client_auth": {
-          "enum": [
-            "public",
-            "confidential"
-          ],
-          "title": "Client Auth",
-          "type": "string"
-        }
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "client_id": {
+      "title": "Client Id",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "scopes": {
+      "items": {
+        "type": "string"
       },
-      "required": [
-        "client_id",
-        "name",
-        "scopes",
-        "client_auth"
+      "title": "Scopes",
+      "type": "array"
+    },
+    "client_auth": {
+      "enum": [
+        "public",
+        "confidential"
       ],
-      "title": "McpRegisteredClient",
-      "type": "object"
+      "title": "Client Auth",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "client_id",
+    "name",
+    "scopes",
+    "client_auth"
+  ],
+  "title": "McpRegisteredClient",
+  "type": "object"
+}
+```

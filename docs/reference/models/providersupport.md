@@ -31,72 +31,70 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "title": "Id",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "native_supported": {
+      "title": "Native Supported",
+      "type": "boolean"
+    },
+    "exposed": {
+      "title": "Exposed",
+      "type": "boolean"
+    },
+    "kind": {
+      "anyOf": [
+        {
           "type": "string"
         },
-        "native_supported": {
-          "title": "Native Supported",
-          "type": "boolean"
-        },
-        "exposed": {
-          "title": "Exposed",
-          "type": "boolean"
-        },
-        "kind": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Kind"
-        },
-        "api": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Api"
-        },
-        "model_class": {
-          "title": "Model Class",
-          "type": "string"
-        },
-        "reason": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Reason"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "id",
-        "native_supported",
-        "exposed",
-        "model_class"
       ],
-      "title": "ProviderSupport",
-      "type": "object"
+      "default": null,
+      "title": "Kind"
+    },
+    "api": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Api"
+    },
+    "model_class": {
+      "title": "Model Class",
+      "type": "string"
+    },
+    "reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reason"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "native_supported",
+    "exposed",
+    "model_class"
+  ],
+  "title": "ProviderSupport",
+  "type": "object"
+}
+```

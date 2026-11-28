@@ -30,62 +30,59 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - anyOf branch 1 (`string`): Allowed values: `"queued"`, `"running"`, `"completed"`, `"failed"`, `"cancelled"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "event_cursor": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Event Cursor"
-        },
-        "run_id": {
-          "title": "Run Id",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "event_cursor": {
+      "anyOf": [
+        {
           "type": "string"
         },
-        "message_id": {
-          "title": "Message Id",
-          "type": "string"
-        },
-        "status": {
-          "anyOf": [
-            {
-              "enum": [
-                "queued",
-                "running",
-                "completed",
-                "failed",
-                "cancelled"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Status"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "run_id",
-        "message_id"
       ],
-      "title": "ChatRun",
-      "type": "object"
+      "default": null,
+      "title": "Event Cursor"
+    },
+    "run_id": {
+      "title": "Run Id",
+      "type": "string"
+    },
+    "message_id": {
+      "title": "Message Id",
+      "type": "string"
+    },
+    "status": {
+      "anyOf": [
+        {
+          "enum": [
+            "queued",
+            "running",
+            "completed",
+            "failed",
+            "cancelled"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Status"
     }
-    ```
+  },
+  "required": [
+    "run_id",
+    "message_id"
+  ],
+  "title": "ChatRun",
+  "type": "object"
+}
+```

@@ -33,52 +33,50 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "retrieval_top_k": {
-          "$ref": "#/$defs/KnowledgeIntegerBounds"
-        },
-        "retrieval_per_query_k": {
-          "$ref": "#/$defs/KnowledgeIntegerBounds"
-        },
-        "retrieval_rrf_k": {
-          "$ref": "#/$defs/KnowledgeIntegerBounds"
-        },
-        "query_expansion_n": {
-          "$ref": "#/$defs/KnowledgeIntegerBounds"
-        },
-        "answer_top_k": {
-          "$ref": "#/$defs/KnowledgeIntegerBounds"
-        },
-        "rlm_max_iters": {
-          "$ref": "#/$defs/KnowledgeIntegerBounds"
-        },
-        "rlm_sub_budget": {
-          "$ref": "#/$defs/KnowledgeIntegerBounds"
-        },
-        "rlm_max_depth": {
-          "$ref": "#/$defs/KnowledgeIntegerBounds"
-        },
-        "rlm_self_consistency": {
-          "$ref": "#/$defs/KnowledgeIntegerBounds"
-        }
-      },
-      "required": [
-        "retrieval_top_k",
-        "retrieval_per_query_k",
-        "retrieval_rrf_k",
-        "query_expansion_n",
-        "answer_top_k",
-        "rlm_max_iters",
-        "rlm_sub_budget",
-        "rlm_max_depth",
-        "rlm_self_consistency"
-      ],
-      "title": "DocumentKnowledgeBounds",
-      "type": "object"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "retrieval_top_k": {
+      "$ref": "#/$defs/KnowledgeIntegerBounds"
+    },
+    "retrieval_per_query_k": {
+      "$ref": "#/$defs/KnowledgeIntegerBounds"
+    },
+    "retrieval_rrf_k": {
+      "$ref": "#/$defs/KnowledgeIntegerBounds"
+    },
+    "query_expansion_n": {
+      "$ref": "#/$defs/KnowledgeIntegerBounds"
+    },
+    "answer_top_k": {
+      "$ref": "#/$defs/KnowledgeIntegerBounds"
+    },
+    "rlm_max_iters": {
+      "$ref": "#/$defs/KnowledgeIntegerBounds"
+    },
+    "rlm_sub_budget": {
+      "$ref": "#/$defs/KnowledgeIntegerBounds"
+    },
+    "rlm_max_depth": {
+      "$ref": "#/$defs/KnowledgeIntegerBounds"
+    },
+    "rlm_self_consistency": {
+      "$ref": "#/$defs/KnowledgeIntegerBounds"
     }
-    ```
+  },
+  "required": [
+    "retrieval_top_k",
+    "retrieval_per_query_k",
+    "retrieval_rrf_k",
+    "query_expansion_n",
+    "answer_top_k",
+    "rlm_max_iters",
+    "rlm_sub_budget",
+    "rlm_max_depth",
+    "rlm_self_consistency"
+  ],
+  "title": "DocumentKnowledgeBounds",
+  "type": "object"
+}
+```

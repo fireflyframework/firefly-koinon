@@ -1,0 +1,13 @@
+plugins { id 'java' }
+repositories {
+    mavenLocal()
+    mavenCentral()
+}
+java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }
+dependencies {
+    implementation 'com.firefly:flyquery-sdk:26.10.4'
+    testImplementation enforcedPlatform('org.junit:junit-bom:5.14.3')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+test { useJUnitPlatform() }

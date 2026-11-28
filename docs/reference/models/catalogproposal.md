@@ -62,104 +62,101 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - anyOf branch 1 (`string`): Format: `"date-time"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "title": "Id",
-          "type": "string"
-        },
-        "run_id": {
-          "title": "Run Id",
-          "type": "string"
-        },
-        "kind": {
-          "const": "catalog",
-          "default": "catalog",
-          "title": "Kind",
-          "type": "string"
-        },
-        "status": {
-          "enum": [
-            "pending",
-            "applied",
-            "cancelled"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "revision": {
-          "minimum": 1,
-          "title": "Revision",
-          "type": "integer"
-        },
-        "asset_id": {
-          "title": "Asset Id",
-          "type": "string"
-        },
-        "before": {
-          "$ref": "#/$defs/CatalogProposalBefore"
-        },
-        "changes": {
-          "$ref": "#/$defs/CatalogProposalPatch"
-        },
-        "expected_catalog_digest": {
-          "pattern": "^[a-f0-9]{64}$",
-          "title": "Expected Catalog Digest",
-          "type": "string"
-        },
-        "created_at": {
-          "format": "date-time",
-          "title": "Created At",
-          "type": "string"
-        },
-        "applied_at": {
-          "anyOf": [
-            {
-              "format": "date-time",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Applied At"
-        },
-        "cancelled_at": {
-          "anyOf": [
-            {
-              "format": "date-time",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Cancelled At"
-        }
-      },
-      "required": [
-        "id",
-        "run_id",
-        "status",
-        "revision",
-        "asset_id",
-        "before",
-        "changes",
-        "expected_catalog_digest",
-        "created_at"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "run_id": {
+      "title": "Run Id",
+      "type": "string"
+    },
+    "kind": {
+      "const": "catalog",
+      "default": "catalog",
+      "title": "Kind",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "pending",
+        "applied",
+        "cancelled"
       ],
-      "title": "CatalogProposal",
-      "type": "object"
+      "title": "Status",
+      "type": "string"
+    },
+    "revision": {
+      "minimum": 1,
+      "title": "Revision",
+      "type": "integer"
+    },
+    "asset_id": {
+      "title": "Asset Id",
+      "type": "string"
+    },
+    "before": {
+      "$ref": "#/$defs/CatalogProposalBefore"
+    },
+    "changes": {
+      "$ref": "#/$defs/CatalogProposalPatch"
+    },
+    "expected_catalog_digest": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Expected Catalog Digest",
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "applied_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Applied At"
+    },
+    "cancelled_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Cancelled At"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "run_id",
+    "status",
+    "revision",
+    "asset_id",
+    "before",
+    "changes",
+    "expected_catalog_digest",
+    "created_at"
+  ],
+  "title": "CatalogProposal",
+  "type": "object"
+}
+```

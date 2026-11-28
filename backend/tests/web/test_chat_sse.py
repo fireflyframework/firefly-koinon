@@ -4,9 +4,10 @@
 
 import json
 
-from conftest import ISSUER, bearer
+import pytest
 
 from koinon.answers.receipts import legacy_notice
+from tests.web.http_fixtures import ISSUER, bearer
 
 
 async def seed(context, *, terminal=True):
@@ -36,6 +37,7 @@ def test_legacy_sse_masks_unsealed_text_and_retains_cursors_and_security_headers
     assert client.get(url, headers={**bearer(), "Last-Event-ID": "3"}).text == ""
 
 
+@pytest.mark.parametrize("client", [{"database": "postgresql"}], indirect=True)
 def test_sealed_unicode_response_is_released_once_and_last_event_cursor_does_not_drop_it(client):
     from koinon.answers.dtos import EvidenceAnswerPlan
     from koinon.assistants.queue import AssistantQueue

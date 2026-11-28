@@ -589,7 +589,7 @@ for (const width of [1440, 390]) {
       .getByRole('button', { name: 'View uploads', exact: true })
       .click();
     const inbox = page.locator('ffk-library-retained-uploads-panel');
-    await inbox.getByRole('button', { name: 'Inspect upload queue-batch', exact: true }).click();
+    await inbox.getByRole('button', { name: /^Inspect upload queue-batch(?:$|\s)/ }).click();
     await expect(inbox).toContainText('review.docx');
     state.advance('succeeded');
     await expect(inbox.getByText('Processing completed', { exact: true }).first()).toBeVisible({

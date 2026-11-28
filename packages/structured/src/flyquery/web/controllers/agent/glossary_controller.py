@@ -41,6 +41,7 @@ from starlette.requests import Request
 from starlette.responses import Response
 
 from flyquery.core.services.auth.agent_token_service import AgentTokenService
+from flyquery.core.services.glossary.authored import authoring_options
 from flyquery.core.services.glossary.glossary_service import GlossaryService
 from flyquery.interfaces.glossary import (
     GlossaryTermCreate,
@@ -97,7 +98,7 @@ class AgentGlossaryController:
         await self._verify(http_request, _SCOPE_AUTHOR)
         ctx = tenant_context_from_request(http_request)
         ws = uuid.UUID(str(ctx.workspace_id))
-        row = await self._service.create(ctx.tenant_id, ws, body)
+        row = await self._service.create(ctx.tenant_id, ws, body, **authoring_options(http_request))
         return GlossaryTermRead.model_validate(row)
 
     @get_mapping("")
@@ -135,7 +136,10 @@ class AgentGlossaryController:
         await self._verify(http_request, _SCOPE_AUTHOR)
         expected = expected_glossary_revision(http_request)
         row = await self._service.update(
-            term_id, body, **({"expected_updated_at": expected} if expected is not None else {})
+            term_id,
+            body,
+            **({"expected_updated_at": expected} if expected is not None else {}),
+            **authoring_options(http_request),
         )
         return GlossaryTermRead.model_validate(row)
 
@@ -143,11 +147,14 @@ class AgentGlossaryController:
     async def delete(self, http_request: Request, term_id: PathVar[uuid.UUID]) -> Response:
         """Hard-delete a glossary term (agent-tier)."""
         await self._verify(http_request, _SCOPE_AUTHOR)
-        term = await self._service.get(term_id)
-        if term is None:
-            raise ResourceNotFound(f"glossary term {term_id!r} not found")
+        if not authoring_options(http_request):
+            term = await self._service.get(term_id)
+            if term is None:
+                raise ResourceNotFound(f"glossary term {term_id!r} not found")
         expected = expected_glossary_revision(http_request)
         await self._service.delete(
-            term_id, **({"expected_updated_at": expected} if expected is not None else {})
+            term_id,
+            **({"expected_updated_at": expected} if expected is not None else {}),
+            **authoring_options(http_request),
         )
         return Response(status_code=204)

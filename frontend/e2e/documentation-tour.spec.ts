@@ -5,7 +5,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import officeFormats from './office-format-capabilities.json';
-import { openAdministration, mockService } from './fixtures';
+import { accountMenuNames, openAdministration, mockService } from './fixtures';
 const output = process.env['KOINON_DOCS_CAPTURES']
   ? resolve(process.env['KOINON_DOCS_CAPTURES'])
   : resolve(__dirname, '../../../../outputs/documentation-tour');
@@ -66,7 +66,7 @@ test('captures the library, upload, settings and profile walkthrough', async ({ 
   await openAdministration(page, 'Settings');
   await expect(page.locator('ffk-knowledge-overview').getByRole('heading', { name: 'Knowledge & AI', exact: true })).toBeVisible();
   await capture(page, 'organization-settings');
-  await page.getByRole('button', { name: 'Account menu', exact: true }).click();
+  await page.getByRole('button', { name: accountMenuNames.en }).click();
   await page.getByRole('menuitem', { name: 'Your account', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Display name', exact: true })).toHaveValue(
     'Alex Rivera',
@@ -108,7 +108,7 @@ test('captures writable and organization token setup without creating secrets', 
   });
   await page.goto('/library');
   await page.getByRole('button', { name: 'Research operations', exact: true }).click();
-  await page.getByRole('button', { name: 'Account menu', exact: true }).click();
+  await page.getByRole('button', { name: accountMenuNames.en }).click();
   await page.getByRole('menuitem', { name: 'API tokens', exact: true }).click();
   await page.getByRole('button', { name: 'Create a token', exact: true }).click();
   await page

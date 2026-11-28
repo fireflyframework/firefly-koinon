@@ -29,52 +29,50 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "share": {
-          "$ref": "#/$defs/Share"
-        },
-        "messages": {
-          "items": {
-            "$ref": "#/$defs/ConversationMessage"
-          },
-          "title": "Messages",
-          "type": "array"
-        },
-        "sources": {
-          "items": {
-            "$ref": "#/$defs/SourceReference"
-          },
-          "title": "Sources",
-          "type": "array"
-        },
-        "source_manifest_complete": {
-          "title": "Source Manifest Complete",
-          "type": "boolean"
-        },
-        "identity": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/ConversationIdentity"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        }
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "share": {
+      "$ref": "#/$defs/Share"
+    },
+    "messages": {
+      "items": {
+        "$ref": "#/$defs/ConversationMessage"
       },
-      "required": [
-        "share",
-        "messages",
-        "sources",
-        "source_manifest_complete"
+      "title": "Messages",
+      "type": "array"
+    },
+    "sources": {
+      "items": {
+        "$ref": "#/$defs/SourceReference"
+      },
+      "title": "Sources",
+      "type": "array"
+    },
+    "source_manifest_complete": {
+      "title": "Source Manifest Complete",
+      "type": "boolean"
+    },
+    "identity": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ConversationIdentity"
+        },
+        {
+          "type": "null"
+        }
       ],
-      "title": "SharedConversation",
-      "type": "object"
+      "default": null
     }
-    ```
+  },
+  "required": [
+    "share",
+    "messages",
+    "sources",
+    "source_manifest_complete"
+  ],
+  "title": "SharedConversation",
+  "type": "object"
+}
+```

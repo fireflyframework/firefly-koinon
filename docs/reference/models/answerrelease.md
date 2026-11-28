@@ -101,143 +101,140 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Format: `"date-time"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "version": {
-          "const": 1,
-          "default": 1,
-          "title": "Version",
-          "type": "integer"
-        },
-        "policy_version": {
-          "default": "knowledge-only-v1",
-          "enum": [
-            "knowledge-only-v1",
-            "knowledge-only-v2"
-          ],
-          "title": "Policy Version",
-          "type": "string"
-        },
-        "run_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Run Id",
-          "type": "string"
-        },
-        "message_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Message Id",
-          "type": "string"
-        },
-        "tenant_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Tenant Id",
-          "type": "string"
-        },
-        "generation_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Generation Id"
-        },
-        "publication_sequence": {
-          "minimum": 1,
-          "title": "Publication Sequence",
-          "type": "integer"
-        },
-        "outcome": {
-          "enum": [
-            "grounded",
-            "refused",
-            "review_required",
-            "product_help"
-          ],
-          "title": "Outcome",
-          "type": "string"
-        },
-        "text_sha256": {
-          "pattern": "^[a-f0-9]{64}$",
-          "title": "Text Sha256",
-          "type": "string"
-        },
-        "citations_sha256": {
-          "pattern": "^[a-f0-9]{64}$",
-          "title": "Citations Sha256",
-          "type": "string"
-        },
-        "artifacts_sha256": {
-          "pattern": "^[a-f0-9]{64}$",
-          "title": "Artifacts Sha256",
-          "type": "string"
-        },
-        "policy_sha256": {
-          "pattern": "^[a-f0-9]{64}$",
-          "title": "Policy Sha256",
-          "type": "string"
-        },
-        "fact_ids": {
-          "default": [],
-          "items": {
-            "type": "string"
-          },
-          "maxItems": 80,
-          "title": "Fact Ids",
-          "type": "array"
-        },
-        "result_pins": {
-          "default": [],
-          "items": {
-            "$ref": "#/$defs/ResultPin"
-          },
-          "maxItems": 100,
-          "title": "Result Pins",
-          "type": "array"
-        },
-        "source_refs": {
-          "default": [],
-          "items": {
-            "$ref": "#/$defs/SourceReference"
-          },
-          "maxItems": 500,
-          "title": "Source Refs",
-          "type": "array"
-        },
-        "created_at": {
-          "format": "date-time",
-          "title": "Created At",
-          "type": "string"
-        }
-      },
-      "required": [
-        "run_id",
-        "message_id",
-        "tenant_id",
-        "publication_sequence",
-        "outcome",
-        "text_sha256",
-        "citations_sha256",
-        "artifacts_sha256",
-        "policy_sha256",
-        "created_at"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "version": {
+      "const": 1,
+      "default": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "policy_version": {
+      "default": "knowledge-only-v1",
+      "enum": [
+        "knowledge-only-v1",
+        "knowledge-only-v2"
       ],
-      "title": "AnswerRelease",
-      "type": "object"
+      "title": "Policy Version",
+      "type": "string"
+    },
+    "run_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Run Id",
+      "type": "string"
+    },
+    "message_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Message Id",
+      "type": "string"
+    },
+    "tenant_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Tenant Id",
+      "type": "string"
+    },
+    "generation_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Generation Id"
+    },
+    "publication_sequence": {
+      "minimum": 1,
+      "title": "Publication Sequence",
+      "type": "integer"
+    },
+    "outcome": {
+      "enum": [
+        "grounded",
+        "refused",
+        "review_required",
+        "product_help"
+      ],
+      "title": "Outcome",
+      "type": "string"
+    },
+    "text_sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Text Sha256",
+      "type": "string"
+    },
+    "citations_sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Citations Sha256",
+      "type": "string"
+    },
+    "artifacts_sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Artifacts Sha256",
+      "type": "string"
+    },
+    "policy_sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Policy Sha256",
+      "type": "string"
+    },
+    "fact_ids": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 80,
+      "title": "Fact Ids",
+      "type": "array"
+    },
+    "result_pins": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/ResultPin"
+      },
+      "maxItems": 100,
+      "title": "Result Pins",
+      "type": "array"
+    },
+    "source_refs": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/SourceReference"
+      },
+      "maxItems": 500,
+      "title": "Source Refs",
+      "type": "array"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "run_id",
+    "message_id",
+    "tenant_id",
+    "publication_sequence",
+    "outcome",
+    "text_sha256",
+    "citations_sha256",
+    "artifacts_sha256",
+    "policy_sha256",
+    "created_at"
+  ],
+  "title": "AnswerRelease",
+  "type": "object"
+}
+```

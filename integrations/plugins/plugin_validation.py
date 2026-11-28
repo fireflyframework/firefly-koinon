@@ -44,19 +44,70 @@ def read_json(root: Path, name: str):
     return json.loads(path.read_text())
 
 
-def validate_package(root: Path):
-    if root.is_symlink():
-        raise ValueError("Plugin roots must not be symlinks")
+_HOST_COMPONENTS = {
+    "skills": {".claude-plugin/plugin.json"},
+    "claude": {".claude-plugin/plugin.json", ".mcp.json"},
+    "portable": {"mcp.json"},
+    "gemini": {"gemini-extension.json"},
+    "registered-app": {".app.json"},
+}
+
+
+def validate_inventory(root: Path, expected_variant: str | None) -> None:
+    if root.is_symlink() or not root.is_dir():
+        raise ValueError("Plugin roots must be regular directories")
+    skill_root = ROOT.parent / "mcp-desktop/skills"
+    skills = {
+        "skills/" + path.relative_to(skill_root).as_posix(): path
+        for path in skill_root.rglob("*")
+        if path.is_file()
+    }
+    common = {
+        "plugin.json",
+        "LICENSE",
+        "NOTICE",
+        "README.md",
+        "SOURCES.json",
+        "assets/icon.png",
+        "assets/icon-dark.png",
+        *skills,
+    }
+    files = set()
+    directories = set()
     total = 0
     for count, path in enumerate(root.rglob("*"), start=1):
         if count > 200:
             raise ValueError("Package inventory exceeds its bound")
+        name = path.relative_to(root).as_posix()
         if path.is_symlink():
             raise ValueError("Package symlinks are not supported")
-        if path.is_file():
-            total += path.stat().st_size
-            if total > 8 * 1024 * 1024:
-                raise ValueError("Package bytes exceed their bound")
+        if path.is_dir():
+            directories.add(name)
+            continue
+        if not path.is_file():
+            raise ValueError("Only regular plugin files are supported")
+        total += path.stat().st_size
+        if total > 8 * 1024 * 1024:
+            raise ValueError("Package bytes exceed their bound")
+        files.add(name)
+        if name in skills and path.read_bytes() != skills[name].read_bytes():
+            raise ValueError("Packaged skills must match the canonical instructions")
+    profiles = (
+        _HOST_COMPONENTS.values()
+        if expected_variant is None
+        else [_HOST_COMPONENTS[expected_variant]]
+    )
+    if not any(files == common | components for components in profiles):
+        raise ValueError("Unexpected or missing plugin component")
+    expected_dirs = {
+        str(parent) for name in files for parent in PurePosixPath(name).parents
+    }
+    if directories - expected_dirs:
+        raise ValueError("Unexpected plugin directory")
+
+
+def validate_package(root: Path, *, expected_variant: str | None = None):
+    validate_inventory(root, expected_variant)
     report = {"plugin_schema": "valid", "connection": "separate"}
     manifest = read_json(root, "plugin.json")
     schema("plugin.schema.json").validate(manifest)
@@ -68,6 +119,8 @@ def validate_package(root: Path):
     for key in ("composerIcon", "logo"):
         if key in interface:
             inside(root, interface[key])
+    if (root / ".app.json").exists() != ("apps" in extension):
+        raise ValueError("The application mapping must match its manifest declaration")
     if "apps" in extension:
         if extension["apps"] != "./.app.json":
             raise ValueError(
@@ -158,4 +211,45 @@ def validate_package(root: Path):
             }
         )
         report["connection"] = "provided_public_oauth_client"
+    if (root / "gemini-extension.json").exists():
+        gemini = read_json(root, "gemini-extension.json")
+        if (
+            set(gemini) != {"name", "version", "description", "mcpServers"}
+            or gemini["name"] != manifest["name"]
+            or gemini["version"] != manifest["version"]
+            or gemini["description"] != manifest["description"]
+            or not isinstance(gemini["mcpServers"], dict)
+            or set(gemini["mcpServers"]) != {"koinon"}
+        ):
+            raise ValueError("Use the canonical inert Gemini extension manifest")
+        server = gemini["mcpServers"]["koinon"]
+        if not isinstance(server, dict) or set(server) != {"httpUrl", "oauth"}:
+            raise ValueError("Only Gemini Streamable HTTP OAuth transport is supported")
+        auth = server["oauth"]
+        if (
+            not isinstance(auth, dict)
+            or set(auth) != {"enabled", "clientId", "redirectUri", "scopes"}
+            or auth["enabled"] is not True
+            or not isinstance(auth["redirectUri"], str)
+        ):
+            raise ValueError(
+                "Use an explicit public OAuth client and registered callback"
+            )
+        DeploymentProfile.model_validate(
+            {
+                "name": "validation",
+                "server_url": server["httpUrl"],
+                "public_client_id": auth["clientId"],
+                "callback_port": 1,
+                "scopes": auth["scopes"],
+                "gemini_redirect_uri": auth["redirectUri"],
+            }
+        )
+        report.update(
+            {
+                "connection": "provided_public_oauth_client",
+                "gemini_manifest": "documented_strict_structure",
+                "installed_host_acceptance": "not_performed",
+            }
+        )
     return report

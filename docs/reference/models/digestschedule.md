@@ -27,7 +27,7 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 ### local_time
 
-- Pattern: <code>&#34;&#94;&#40;&#63;&#58;&#91;01&#93;&#91;0&#45;9&#93;&#124;2&#91;0&#45;3&#93;&#41;&#58;&#91;0&#45;5&#93;&#91;0&#45;9&#93;&#36;&#34;</code>
+- Pattern: `"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"`
 
 ### weekday
 
@@ -39,39 +39,36 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Minimum: `1`
 - Maximum: `31`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "local_time": {
-          "default": "09:00",
-          "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$",
-          "title": "Local Time",
-          "type": "string"
-        },
-        "weekday": {
-          "default": 0,
-          "maximum": 6,
-          "minimum": 0,
-          "title": "Weekday",
-          "type": "integer"
-        },
-        "day_of_month": {
-          "default": 1,
-          "maximum": 31,
-          "minimum": 1,
-          "title": "Day Of Month",
-          "type": "integer"
-        }
-      },
-      "title": "DigestSchedule",
-      "type": "object"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "local_time": {
+      "default": "09:00",
+      "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$",
+      "title": "Local Time",
+      "type": "string"
+    },
+    "weekday": {
+      "default": 0,
+      "maximum": 6,
+      "minimum": 0,
+      "title": "Weekday",
+      "type": "integer"
+    },
+    "day_of_month": {
+      "default": 1,
+      "maximum": 31,
+      "minimum": 1,
+      "title": "Day Of Month",
+      "type": "integer"
     }
-    ```
+  },
+  "title": "DigestSchedule",
+  "type": "object"
+}
+```

@@ -20,13 +20,19 @@ from flycanon.core.services.sources.lineage.ports import (
 )
 from flycanon.models.entities.source import SourceRow
 from flycanon.models.entities.source_lineage import source_events, source_extractions, source_parts
+from flycanon.models.repositories.lineage.projection_journal import SqlProjectionJournal
 from flycanon.models.repositories.lineage.statements import TABLES, conditions, statement
+from flycanon.models.repositories.native_writers import claim_source_writes
 from flycanon.models.repositories.source_repository import SourceRepository
 
 
 class NativeLineageUnit:
     def __init__(self, session: AsyncSession):
         self._session = session
+        self.projections = SqlProjectionJournal(session)
+
+    async def claim_source(self, scope: DocumentScope, source_id: str) -> None:
+        await claim_source_writes(self._session, scope.tenant_id, scope.workspace_id, [source_id])
 
     async def first(self, query: LineageQuery) -> LineageRecord | None:
         row = (await self._session.execute(statement(query))).mappings().first()

@@ -9,21 +9,67 @@ Use the linked wire models for field constraints. Operation metadata does not en
 
 ## On this page
 
-- [Catalog list](#catalogcontroller-catalog-list) (GET)
-- [Catalog create](#catalogcontroller-catalog-create) (POST)
-- [Catalog get](#catalogcontroller-catalog-get) (GET)
-- [Catalog patch](#catalogcontroller-catalog-patch) (PATCH)
-- [Catalog archive](#catalogcontroller-catalog-archive) (POST)
-- [Catalog restore](#catalogcontroller-catalog-restore) (POST)
-- [Catalog delete](#catalogcontroller-catalog-delete) (DELETE)
-- [Move](#cataloghierarchycontroller-move) (POST)
-- [Get](#catalogproposalcontroller-get) (GET)
-- [Confirm](#catalogproposalcontroller-confirm) (POST)
-- [Cancel](#catalogproposalcontroller-cancel) (POST)
+- [Catalog browse (CatalogController)](#catalogcontroller-catalog-browse) (POST)
+- [Catalog list (CatalogController)](#catalogcontroller-catalog-list) (GET)
+- [Catalog create (CatalogController)](#catalogcontroller-catalog-create) (POST)
+- [Catalog get (CatalogController)](#catalogcontroller-catalog-get) (GET)
+- [Catalog patch (CatalogController)](#catalogcontroller-catalog-patch) (PATCH)
+- [Catalog archive (CatalogController)](#catalogcontroller-catalog-archive) (POST)
+- [Catalog restore (CatalogController)](#catalogcontroller-catalog-restore) (POST)
+- [Catalog delete (CatalogController)](#catalogcontroller-catalog-delete) (DELETE)
+- [Move (CatalogHierarchyController)](#cataloghierarchycontroller-move) (POST)
+- [Catalog get read (CatalogReadController)](#catalogreadcontroller-catalog-get-read) (POST)
+- [Get (CatalogProposalController)](#catalogproposalcontroller-get) (GET)
+- [Confirm (CatalogProposalController)](#catalogproposalcontroller-confirm) (POST)
+- [Cancel (CatalogProposalController)](#catalogproposalcontroller-cancel) (POST)
+
+<!-- operation: CatalogController.catalog_browse -->
+<a id="catalogcontroller-catalog-browse"></a>
+
+## Catalog browse (CatalogController)
+
+```http
+POST /api/v1/tenants/{tenant_id}/catalog/browse
+```
+
+Contract operation: `CatalogController.catalog_browse`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `browse_catalog` |
+| TypeScript | `catalog.browse` |
+| Java | `client.catalog.browse` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `body` | body | `Valid[Body[CatalogBrowseInput]]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | [`CatalogBrowseInput`](../models/catalogbrowseinput.md) |
+| Response schema | [`CatalogBrowseOutput`](../models/catalogbrowseoutput.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
 
 <!-- operation: CatalogController.catalog_list -->
 <a id="catalogcontroller-catalog-list"></a>
-## Catalog list
+
+## Catalog list (CatalogController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/catalog
@@ -39,21 +85,21 @@ Contract operation: `CatalogController.catalog_list`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
-| `kind` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
-| `parent_id` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
-| `workspace_id` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
-| `project_id` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
+| `kind` | query | `QueryParam[str` &#124; `None]` | No | `null` |
+| `parent_id` | query | `QueryParam[str` &#124; `None]` | No | `null` |
+| `workspace_id` | query | `QueryParam[str` &#124; `None]` | No | `null` |
+| `project_id` | query | `QueryParam[str` &#124; `None]` | No | `null` |
 | `include_archived` | query | `QueryParam[bool]` | No | `false` |
 | `view` | query | `QueryParam[str]` | No | `"raw"` |
 | `q` | query | `QueryParam[str]` | No | `""` |
-| `status` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
-| `format` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
-| `tag` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
+| `status` | query | `QueryParam[str` &#124; `None]` | No | `null` |
+| `format` | query | `QueryParam[str` &#124; `None]` | No | `null` |
+| `tag` | query | `QueryParam[str` &#124; `None]` | No | `null` |
 | `page` | query | `QueryParam[int]` | No | `1` |
 | `page_size` | query | `QueryParam[int]` | No | `100` |
 | `sort` | query | `QueryParam[str]` | No | `"name"` |
@@ -68,7 +114,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -78,7 +124,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: CatalogController.catalog_create -->
 <a id="catalogcontroller-catalog-create"></a>
-## Catalog create
+
+## Catalog create (CatalogController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/catalog
@@ -94,7 +141,7 @@ Contract operation: `CatalogController.catalog_create`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -110,7 +157,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `201` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -120,7 +167,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: CatalogController.catalog_get -->
 <a id="catalogcontroller-catalog-get"></a>
-## Catalog get
+
+## Catalog get (CatalogController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/catalog/{entry_id}
@@ -136,7 +184,7 @@ Contract operation: `CatalogController.catalog_get`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -152,7 +200,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -162,7 +210,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: CatalogController.catalog_patch -->
 <a id="catalogcontroller-catalog-patch"></a>
-## Catalog patch
+
+## Catalog patch (CatalogController)
 
 ```http
 PATCH /api/v1/tenants/{tenant_id}/catalog/{entry_id}
@@ -178,7 +227,7 @@ Contract operation: `CatalogController.catalog_patch`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -195,7 +244,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -205,7 +254,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: CatalogController.catalog_archive -->
 <a id="catalogcontroller-catalog-archive"></a>
-## Catalog archive
+
+## Catalog archive (CatalogController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/catalog/{entry_id}/archive
@@ -221,13 +271,13 @@ Contract operation: `CatalogController.catalog_archive`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
 | `entry_id` | path | `PathVar[str]` | Yes | Not specified |
-| `expected_updated_at` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
+| `expected_updated_at` | query | `QueryParam[str` &#124; `None]` | No | `null` |
 
 ### Request and response
 
@@ -238,7 +288,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -248,7 +298,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: CatalogController.catalog_restore -->
 <a id="catalogcontroller-catalog-restore"></a>
-## Catalog restore
+
+## Catalog restore (CatalogController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/catalog/{entry_id}/restore
@@ -264,13 +315,13 @@ Contract operation: `CatalogController.catalog_restore`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
 | `entry_id` | path | `PathVar[str]` | Yes | Not specified |
-| `expected_updated_at` | query | <code>QueryParam&#91;str &#124; None&#93;</code> | No | `null` |
+| `expected_updated_at` | query | `QueryParam[str` &#124; `None]` | No | `null` |
 
 ### Request and response
 
@@ -281,7 +332,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -291,7 +342,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: CatalogController.catalog_delete -->
 <a id="catalogcontroller-catalog-delete"></a>
-## Catalog delete
+
+## Catalog delete (CatalogController)
 
 ```http
 DELETE /api/v1/tenants/{tenant_id}/catalog/{entry_id}
@@ -307,7 +359,7 @@ Contract operation: `CatalogController.catalog_delete`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -323,7 +375,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `204` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -333,7 +385,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: CatalogHierarchyController.move -->
 <a id="cataloghierarchycontroller-move"></a>
-## Move
+
+## Move (CatalogHierarchyController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/catalog/{entry_id}/move
@@ -349,7 +402,7 @@ Contract operation: `CatalogHierarchyController.move`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -366,7 +419,51 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: CatalogReadController.catalog_get_read -->
+<a id="catalogreadcontroller-catalog-get-read"></a>
+
+## Catalog get read (CatalogReadController)
+
+```http
+POST /api/v1/tenants/{tenant_id}/catalog/{entry_id}/read
+```
+
+Contract operation: `CatalogReadController.catalog_get_read`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `read_catalog_entry` |
+| TypeScript | `catalog.read` |
+| Java | `client.catalog.read` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `entry_id` | path | `PathVar[str]` | Yes | Not specified |
+| `body` | body | `Valid[Body[ReaderReadInput]]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | [`ReaderReadInput`](../models/readerreadinput.md) |
+| Response schema | [`CatalogEntry`](../models/catalogentry.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -376,7 +473,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: CatalogProposalController.get -->
 <a id="catalogproposalcontroller-get"></a>
-## Get
+
+## Get (CatalogProposalController)
 
 ```http
 GET /api/v1/tenants/{tenant_id}/chat/runs/{run_id}/proposals/{proposal_id}
@@ -392,7 +490,7 @@ Contract operation: `CatalogProposalController.get`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -409,7 +507,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -419,7 +517,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: CatalogProposalController.confirm -->
 <a id="catalogproposalcontroller-confirm"></a>
-## Confirm
+
+## Confirm (CatalogProposalController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/chat/runs/{run_id}/proposals/{proposal_id}/confirm
@@ -435,7 +534,7 @@ Contract operation: `CatalogProposalController.confirm`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -453,7 +552,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 
@@ -463,7 +562,8 @@ Authentication and resource bounds still apply. See [request behavior](../sdk-ap
 
 <!-- operation: CatalogProposalController.cancel -->
 <a id="catalogproposalcontroller-cancel"></a>
-## Cancel
+
+## Cancel (CatalogProposalController)
 
 ```http
 POST /api/v1/tenants/{tenant_id}/chat/runs/{run_id}/proposals/{proposal_id}/cancel
@@ -479,7 +579,7 @@ Contract operation: `CatalogProposalController.cancel`.
 
 ### Parameters
 
-These are the declared path, query and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
 
 | Name | Location | Declared type | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -497,7 +597,7 @@ These are the declared path, query and body arguments. Multipart and binary inpu
 | Success status | `200` |
 | Declared encoding | `application/json` |
 
-Encoding identifies the upload, stream or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
 
 ### Headers
 

@@ -37,88 +37,85 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"eligible"`, `"already_has_access"`, `"unavailable"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "recipient_ref": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Recipient Ref"
-        },
-        "display_name": {
-          "title": "Display Name",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "recipient_ref": {
+      "anyOf": [
+        {
           "type": "string"
         },
-        "email": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Email"
-        },
-        "provider_label": {
-          "title": "Provider Label",
-          "type": "string"
-        },
-        "delivery_address_status": {
-          "enum": [
-            "verified_directory",
-            "missing",
-            "unverified",
-            "unavailable"
-          ],
-          "title": "Delivery Address Status",
-          "type": "string"
-        },
-        "eligibility": {
-          "enum": [
-            "eligible",
-            "already_has_access",
-            "unavailable"
-          ],
-          "title": "Eligibility",
-          "type": "string"
-        },
-        "eligibility_reason": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Eligibility Reason"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "recipient_ref",
-        "display_name",
-        "email",
-        "provider_label",
-        "delivery_address_status",
-        "eligibility"
       ],
-      "title": "DirectoryRecipient",
-      "type": "object"
+      "title": "Recipient Ref"
+    },
+    "display_name": {
+      "title": "Display Name",
+      "type": "string"
+    },
+    "email": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Email"
+    },
+    "provider_label": {
+      "title": "Provider Label",
+      "type": "string"
+    },
+    "delivery_address_status": {
+      "enum": [
+        "verified_directory",
+        "missing",
+        "unverified",
+        "unavailable"
+      ],
+      "title": "Delivery Address Status",
+      "type": "string"
+    },
+    "eligibility": {
+      "enum": [
+        "eligible",
+        "already_has_access",
+        "unavailable"
+      ],
+      "title": "Eligibility",
+      "type": "string"
+    },
+    "eligibility_reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Eligibility Reason"
     }
-    ```
+  },
+  "required": [
+    "recipient_ref",
+    "display_name",
+    "email",
+    "provider_label",
+    "delivery_address_status",
+    "eligibility"
+  ],
+  "title": "DirectoryRecipient",
+  "type": "object"
+}
+```

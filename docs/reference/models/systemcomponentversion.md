@@ -39,66 +39,63 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - anyOf branch 1 (`string`): Maximum length: `64`
 - anyOf branch 1 (`string`): Pattern: `"^[A-Za-z0-9.!+_-]+$"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "enum": [
-            "backend",
-            "documents",
-            "structured",
-            "storage",
-            "python-sdk",
-            "framework"
-          ],
-          "title": "Id",
-          "type": "string"
-        },
-        "distribution": {
-          "enum": [
-            "firefly-koinon",
-            "firefly-koinon-documents",
-            "firefly-koinon-structured",
-            "firefly-koinon-storage",
-            "firefly-koinon-sdk",
-            "pyfly"
-          ],
-          "title": "Distribution",
-          "type": "string"
-        },
-        "version": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "pattern": "^[A-Za-z0-9.!+_-]+$",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Version"
-        },
-        "available": {
-          "title": "Available",
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "id",
-        "distribution",
-        "available"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "enum": [
+        "backend",
+        "documents",
+        "structured",
+        "storage",
+        "python-sdk",
+        "framework"
       ],
-      "title": "SystemComponentVersion",
-      "type": "object"
+      "title": "Id",
+      "type": "string"
+    },
+    "distribution": {
+      "enum": [
+        "firefly-koinon",
+        "firefly-koinon-documents",
+        "firefly-koinon-structured",
+        "firefly-koinon-storage",
+        "firefly-koinon-sdk",
+        "pyfly"
+      ],
+      "title": "Distribution",
+      "type": "string"
+    },
+    "version": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9.!+_-]+$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Version"
+    },
+    "available": {
+      "title": "Available",
+      "type": "boolean"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "distribution",
+    "available"
+  ],
+  "title": "SystemComponentVersion",
+  "type": "object"
+}
+```

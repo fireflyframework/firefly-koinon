@@ -30,55 +30,52 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"document"`, `"dataset"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "mode": {
-          "enum": [
-            "document",
-            "dataset"
-          ],
-          "title": "Mode",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "mode": {
+      "enum": [
+        "document",
+        "dataset"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "extensions": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Extensions",
+      "type": "array"
+    },
+    "available": {
+      "title": "Available",
+      "type": "boolean"
+    },
+    "reason": {
+      "anyOf": [
+        {
           "type": "string"
         },
-        "extensions": {
-          "items": {
-            "type": "string"
-          },
-          "title": "Extensions",
-          "type": "array"
-        },
-        "available": {
-          "title": "Available",
-          "type": "boolean"
-        },
-        "reason": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Reason"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "mode",
-        "extensions",
-        "available"
       ],
-      "title": "UploadFormat",
-      "type": "object"
+      "default": null,
+      "title": "Reason"
     }
-    ```
+  },
+  "required": [
+    "mode",
+    "extensions",
+    "available"
+  ],
+  "title": "UploadFormat",
+  "type": "object"
+}
+```

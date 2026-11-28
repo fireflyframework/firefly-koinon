@@ -6,16 +6,16 @@ Read representation of a flyquery_semantic_versions row.  Field names follow the
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**compiled_sql_template** | **str** |  | 
-**created_at** | **datetime** |  | 
-**created_by** | **str** |  | 
-**definition_yaml** | **str** |  | 
-**id** | **UUID** |  | 
-**kind** | **str** |  | 
-**parent_id** | **UUID** |  | 
-**tenant_id** | **str** |  | 
-**version** | **int** |  | 
-**workspace_id** | **UUID** |  | 
+**compiled_sql_template** | **str** |  |
+**created_at** | **datetime** |  |
+**created_by** | **str** |  |
+**definition_yaml** | **str** |  |
+**id** | **UUID** |  |
+**kind** | **str** |  |
+**metric_id** | **UUID** |  |
+**tenant_id** | **str** |  |
+**version_number** | **int** |  |
+**workspace_id** | **UUID** |  |
 
 ## Example
 
@@ -37,3 +37,7 @@ semantic_version_read_from_dict = SemanticVersionRead.from_dict(semantic_version
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)
 
 
+
+## Compatibility accessors
+
+The response uses `metric_id` and `version_number`. Existing accessors for `parent_id` and `version` continue to address those values. Deserialization accepts both property names and serialization uses the canonical names.

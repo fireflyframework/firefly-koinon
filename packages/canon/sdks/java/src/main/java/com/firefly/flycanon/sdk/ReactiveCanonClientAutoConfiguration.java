@@ -15,6 +15,7 @@
 package com.firefly.flycanon.sdk;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -57,7 +58,7 @@ public class ReactiveCanonClientAutoConfiguration {
     @ConditionalOnProperty(prefix = "flycanon", name = "reactive-auto-configure", havingValue = "true")
     public ReactiveCanonClient reactiveCanonClient(
             CanonClientProperties properties,
-            ObjectMapper objectMapper) {
+            ObjectProvider<ObjectMapper> objectMapper) {
         return ReactiveCanonClient.builder()
                 .baseUrl(properties.getBaseUrl())
                 .apiKey(properties.getApiKey())
@@ -66,7 +67,7 @@ public class ReactiveCanonClientAutoConfiguration {
                 .correlationId(properties.getCorrelationId())
                 .agentToken(properties.getAgentToken())
                 .timeout(properties.getTimeout())
-                .objectMapper(objectMapper)
+                .objectMapper(objectMapper.getIfAvailable())
                 .build();
     }
 }

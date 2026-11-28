@@ -25,11 +25,12 @@ cloud-specific service names.
 | Approved external services | Operator-admitted model/embedding endpoints and source connectors; use explicit credentials and egress policy. |
 | Operations services | Protected encryption keys, backups and a configured telemetry collector. Telemetry must exclude prompts, tokens, credentials and source payloads by default. |
 
-The shared dependencies are logical boundaries: use the same PostgreSQL service
-with separate roles where appropriate, or separate databases when your operation
-requires it. The diagram does not require Kubernetes, a particular identity
-provider or a cloud. Local development may keep processes on one host; production
-replicas need shared persistent services and independent lifecycle supervision.
+Folder synchronization requires the Koinon catalog, Canon and Structured to share one
+PostgreSQL database. The API and workers connect through their assigned roles. When
+Koinon records a file as processed, PostgreSQL holds the corresponding document or
+dataset version stable through commit. This allows a restarted worker to verify the
+same version. Operators can scale the API and workers independently against this
+database and the shared object store. See [schema and role changes](../operations/migrations.md).
 
 ### Process roles and release boundaries
 

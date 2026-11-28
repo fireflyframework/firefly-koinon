@@ -88,7 +88,7 @@ public class AgentTablesApi {
         headerParams.add("X-Agent-Token", apiClient.parameterToString(xAgentToken));
         if (xCorrelationId != null)
         headerParams.add("X-Correlation-Id", apiClient.parameterToString(xCorrelationId));
-        final String[] localVarAccepts = { 
+        final String[] localVarAccepts = {
             "application/json"
         };
         final List<MediaType> localVarAccept = apiClient.selectHeaderAccept(localVarAccepts);
@@ -179,7 +179,7 @@ public class AgentTablesApi {
         headerParams.add("X-Agent-Token", apiClient.parameterToString(xAgentToken));
         if (xCorrelationId != null)
         headerParams.add("X-Correlation-Id", apiClient.parameterToString(xCorrelationId));
-        final String[] localVarAccepts = { 
+        final String[] localVarAccepts = {
             "application/json"
         };
         final List<MediaType> localVarAccept = apiClient.selectHeaderAccept(localVarAccepts);
@@ -273,7 +273,7 @@ public class AgentTablesApi {
         headerParams.add("X-Agent-Token", apiClient.parameterToString(xAgentToken));
         if (xCorrelationId != null)
         headerParams.add("X-Correlation-Id", apiClient.parameterToString(xCorrelationId));
-        final String[] localVarAccepts = { 
+        final String[] localVarAccepts = {
             "application/json"
         };
         final List<MediaType> localVarAccept = apiClient.selectHeaderAccept(localVarAccepts);

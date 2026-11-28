@@ -14,11 +14,14 @@ import sqlalchemy as sa
 from pyfly.data.transaction import TransactionSynchronizationAdapter
 from pyfly.kernel import ConflictException
 
+from flyquery.native_writers import claim_dataset_writes
+
 JOBS = sa.table(
     "flyquery_ingest_jobs",
     sa.column("id", sa.Uuid),
     sa.column("tenant_id", sa.String),
     sa.column("workspace_id", sa.Uuid),
+    sa.column("dataset_id", sa.Uuid),
     sa.column("status", sa.String),
     sa.column("attempts", sa.Integer),
     sa.column("started_at", sa.DateTime(timezone=True)),
@@ -40,6 +43,7 @@ class IngestLease:
     attempts: int
     started_at: datetime
     expires_at: datetime
+    dataset_id: UUID | None = None
 
     def predicate(self):
         return sa.and_(
@@ -110,6 +114,9 @@ async def _check(connection, *, write=True):
 
 
 async def fence_ingest_transaction(connection):
+    lease = current_ingest_lease()
+    if lease is not None and lease.dataset_id is not None and not connection.info.get("read_only", False):
+        await claim_dataset_writes(connection, lease.tenant_id, lease.workspace_id, [lease.dataset_id])
     return (
         _Fence(connection)
         if await _check(connection, write=not connection.info.get("read_only", False))

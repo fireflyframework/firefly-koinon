@@ -14,6 +14,8 @@ from pyfly.data.transaction import Isolation, Propagation, TransactionTemplate
 from koinon.assistants.entities import ChatRun
 from koinon.corporate_identity.entities import CorporateProvider
 from koinon.corporate_profiles.entities import CorporateProfileSnapshot
+from koinon.integrations.content_sources.mapping_entities import SourceMapping
+from koinon.integrations.content_sources.sync_entities import SourceSyncRun
 from koinon.jobs.entities import Job
 from koinon.knowledge.bulk.entities import BulkBatch, BulkItem
 from koinon.knowledge.bulk.settings import BulkSettings
@@ -34,6 +36,7 @@ QueueName = Literal[
     "communications",
     "bulk_intake",
     "bulk_query",
+    "source_sync",
 ]
 _MAX_ROWS = 100000
 
@@ -266,6 +269,39 @@ def queue_specifications(now, settings, *, canon=None, structured=None, bulk=Non
         Job.attempts < Job.max_attempts,
     )
     active = sa.and_(Job.status == "running", Job.lease_until > now)
+    runs = SourceSyncRun.__table__.join(
+        SourceMapping,
+        sa.and_(
+            SourceMapping.id == SourceSyncRun.mapping_id, SourceMapping.tenant_id == SourceSyncRun.tenant_id
+        ),
+    ).join(
+        Job,
+        sa.and_(
+            Job.id == SourceSyncRun.job_id,
+            Job.tenant_id == SourceSyncRun.tenant_id,
+            Job.resource_id == SourceSyncRun.mapping_id,
+        ),
+    )
+    live_run = sa.and_(
+        Job.kind == "content.source.reconcile",
+        SourceSyncRun.status.in_(("queued", "running", "reconciling")),
+    )
+    append(
+        "source_sync",
+        "primary",
+        runs,
+        sa.and_(
+            live_run,
+            Job.status.in_(("queued", "running")),
+            Job.available_at <= now,
+            Job.attempts < Job.max_attempts,
+            sa.or_(Job.lease_until.is_(None), Job.lease_until <= now),
+        ),
+        sa.and_(live_run, active, Job.worker_id.is_not(None)),
+        Job.attempts > 0,
+        Job.created_at,
+        1,
+    )
     indexes = Job.__table__.join(KnowledgeIndex, KnowledgeIndex.job_id == Job.id)
     relevant = sa.and_(
         Job.kind == "knowledge.index", KnowledgeIndex.status.in_(("queued", "building", "awaiting_index"))

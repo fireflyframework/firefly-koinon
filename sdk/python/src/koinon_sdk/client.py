@@ -6,7 +6,7 @@ from datetime import datetime
 from types import TracebackType
 from typing import Any, Literal, Self, Unpack, cast
 from urllib.parse import quote
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import httpx
 from pydantic import BaseModel, JsonValue, SecretStr, TypeAdapter
@@ -30,6 +30,7 @@ from koinon_sdk.availability import (
     ProcessingResponse,
 )
 from koinon_sdk.bulk_client import BulkClientMixin
+from koinon_sdk.catalog_browse import CatalogBrowseInput, CatalogBrowseOutput
 from koinon_sdk.communications_client import CommunicationsClientMixin
 from koinon_sdk.connection_filters import (
     AttachmentChunkFilter,
@@ -42,6 +43,7 @@ from koinon_sdk.connection_filters import (
     IndexScope,
     ShareFilter,
 )
+from koinon_sdk.content_sources_client import ContentSourcesClientMixin
 from koinon_sdk.contracts import (
     AgentFilter,
     AuditFilter,
@@ -62,7 +64,9 @@ from koinon_sdk.contracts import (
     MembershipFilter,
     MemberUpdate,
     QueryContext,
+    QueryRequest,
     SearchContext,
+    SearchRequest,
     StatusFilter,
     ThreadFilter,
     ThreadPatch,
@@ -101,6 +105,8 @@ from koinon_sdk.document_history import (
 from koinon_sdk.evidence import EvidenceManifest
 from koinon_sdk.exports import (
     Export,
+    ExportBrowseInput,
+    ExportBrowsePage,
     ExportCreate,
     ExportPage,
     ExportReview,
@@ -116,6 +122,12 @@ from koinon_sdk.external_file_reviews import (
 )
 from koinon_sdk.external_reviews import ExternalReviewDecision, ExternalReviewInput, ExternalReviewView
 from koinon_sdk.glossary import GlossaryPage, GlossaryTermCreate, GlossaryTermRead, GlossaryTermUpdate
+from koinon_sdk.history_browse import (
+    HistoryBrowseInput,
+    HistoryBrowsePage,
+    MessageBrowseInput,
+    MessageBrowsePage,
+)
 from koinon_sdk.identity import (
     IdentityActivation,
     IdentityGroupPage,
@@ -150,6 +162,13 @@ from koinon_sdk.mcp_applications import (
     McpOAuthClientPatch,
     McpOAuthClientReadiness,
     McpOAuthClientRevision,
+)
+from koinon_sdk.mode_transitions import (
+    KnowledgeModeCurrentView,
+    KnowledgeModeRecoveryPage,
+    KnowledgeModeRevisionInput,
+    KnowledgeModeTargetPage,
+    KnowledgeModeTransitionView,
 )
 from koinon_sdk.models import (
     AgentConfiguration,
@@ -207,6 +226,8 @@ from koinon_sdk.organization_filters import (
 from koinon_sdk.organization_knowledge import (
     OrganizationKnowledgeSettings,
     OrganizationKnowledgeSettingsInput,
+    WorkspaceQueryAccess,
+    WorkspaceQueryAccessInput,
 )
 from koinon_sdk.organization_people import (
     OrganizationDirectorySettings,
@@ -226,8 +247,12 @@ from koinon_sdk.platform_health import PlatformHealth, SystemInformation
 from koinon_sdk.proposals import CatalogProposal, ProposalConfirmation, ProposalRevision
 from koinon_sdk.provenance import TableProvenance, TableSnapshotPage
 from koinon_sdk.query_batch_client import QueryBatchClientMixin
+from koinon_sdk.reader_reads_client import ReaderReadsMixin
+from koinon_sdk.recorded_evidence import RecordedDocumentReadInput
 from koinon_sdk.sharing import (
     Share,
+    ShareBrowseInput,
+    ShareBrowsePage,
     ShareCreate,
     SharedConversation,
     SharePage,
@@ -244,7 +269,13 @@ class ApiError(Exception):
         self.transaction_id = request_id
 
 
-class KoinonClient(BulkClientMixin, QueryBatchClientMixin, CommunicationsClientMixin):
+class KoinonClient(
+    BulkClientMixin,
+    QueryBatchClientMixin,
+    CommunicationsClientMixin,
+    ContentSourcesClientMixin,
+    ReaderReadsMixin,
+):
     def __init__(
         self,
         base_url: str,
@@ -321,6 +352,12 @@ class KoinonClient(BulkClientMixin, QueryBatchClientMixin, CommunicationsClientM
         )
 
     async def _request(self, method: str, path: str, **kwargs: Any) -> Any:
+        if kwargs.pop("api_version", None) == 2:
+            base = self._http.base_url
+            base_path = base.path.rstrip("/")
+            if not base_path.endswith(("/api/v1", "/api/v2")):
+                raise ValueError("Folder methods require a base URL ending in /api/v1 or /api/v2")
+            path = str(base.copy_with(path=base_path[:-1] + "2/" + path.lstrip("/")))
         headers = dict(kwargs.pop("headers", {}))
         headers.update(await self._headers())
         response = await self._http.request(method, path, headers=headers, **kwargs)
@@ -427,12 +464,18 @@ class KoinonClient(BulkClientMixin, QueryBatchClientMixin, CommunicationsClientM
         )
 
     async def _download(
-        self, path: str, *, params: dict[str, str] | None = None, if_none_match: str | None = None
+        self,
+        path: str,
+        *,
+        params: dict[str, str] | None = None,
+        if_none_match: str | None = None,
+        method: str = "GET",
+        json: Any = None,
     ) -> BinaryDownload:
         headers = await self._headers()
         if if_none_match is not None:
             headers["If-None-Match"] = if_none_match
-        response = await self._http.get(path, headers=headers, params=params)
+        response = await self._http.request(method, path, headers=headers, params=params, json=json)
         if response.status_code != 304:
             await self._check(response)
         disposition = response.headers.get("Content-Disposition", "")
@@ -573,6 +616,11 @@ class KoinonClient(BulkClientMixin, QueryBatchClientMixin, CommunicationsClientM
             )
         )
 
+    async def browse_catalog(self, tenant_id: str, value: CatalogBrowseInput) -> CatalogBrowseOutput:
+        return CatalogBrowseOutput.model_validate(
+            await self._request("POST", self._tenant(tenant_id) + "/catalog/browse", json=self._input(value))
+        )
+
     async def catalog(self, tenant_id: str, **filters: Unpack[CatalogFilter]) -> Page[CatalogEntry]:
         return Page[CatalogEntry].model_validate(
             await self._request("GET", self._tenant(tenant_id) + "/catalog", params=filters)
@@ -673,7 +721,9 @@ class KoinonClient(BulkClientMixin, QueryBatchClientMixin, CommunicationsClientM
     async def search(self, tenant_id: str, question: str, **context: Unpack[SearchContext]) -> SearchResponse:
         return SearchResponse.model_validate(
             await self._request(
-                "POST", self._tenant(tenant_id) + "/search", json={"question": question, **context}
+                "POST",
+                self._tenant(tenant_id) + "/search",
+                json=self._input(SearchRequest(question=question, **context)),
             )
         )
 
@@ -684,7 +734,7 @@ class KoinonClient(BulkClientMixin, QueryBatchClientMixin, CommunicationsClientM
             await self._request(
                 "POST",
                 self._tenant(tenant_id) + "/query",
-                json={"dataset_id": dataset_id, "question": question, **context},
+                json=self._input(QueryRequest(dataset_id=dataset_id, question=question, **context)),
             )
         )
 
@@ -1847,6 +1897,28 @@ class KoinonClient(BulkClientMixin, QueryBatchClientMixin, CommunicationsClientM
             )
         )
 
+    async def workspace_query_access(self, tenant_id: str, workspace_id: str) -> WorkspaceQueryAccess:
+        path = (
+            self._tenant(tenant_id)
+            + "/workspaces/"
+            + quote(workspace_id, safe="")
+            + "/knowledge/query-access"
+        )
+        return WorkspaceQueryAccess.model_validate(await self._request("GET", path))
+
+    async def update_workspace_query_access(
+        self, tenant_id: str, workspace_id: str, value: WorkspaceQueryAccessInput
+    ) -> WorkspaceQueryAccess:
+        path = (
+            self._tenant(tenant_id)
+            + "/workspaces/"
+            + quote(workspace_id, safe="")
+            + "/knowledge/query-access"
+        )
+        return WorkspaceQueryAccess.model_validate(
+            await self._request("PUT", path, json=value.model_dump(mode="json"))
+        )
+
     async def organization_knowledge_settings(self, tenant_id: str) -> OrganizationKnowledgeSettings:
         return OrganizationKnowledgeSettings.model_validate(
             await self._request("GET", self._tenant(tenant_id) + "/knowledge/settings")
@@ -1859,6 +1931,94 @@ class KoinonClient(BulkClientMixin, QueryBatchClientMixin, CommunicationsClientM
             await self._request(
                 "PUT",
                 self._tenant(tenant_id) + "/knowledge/settings",
+                json=value.model_dump(mode="json", exclude_unset=True),
+            )
+        )
+
+    async def create_knowledge_mode_transition(
+        self, tenant_id: str, value: OrganizationKnowledgeSettingsInput, *, idempotency_key: str
+    ) -> KnowledgeModeTransitionView:
+        return KnowledgeModeTransitionView.model_validate(
+            await self._request(
+                "POST",
+                self._tenant(tenant_id) + "/knowledge/settings/transitions",
+                json=value.model_dump(mode="json", exclude_unset=True),
+                headers={"Idempotency-Key": idempotency_key},
+            )
+        )
+
+    async def current_knowledge_mode_transition(self, tenant_id: str) -> KnowledgeModeCurrentView:
+        return KnowledgeModeCurrentView.model_validate(
+            await self._request(
+                "GET",
+                self._tenant(tenant_id) + "/knowledge/settings/transitions/current",
+            )
+        )
+
+    async def knowledge_mode_transition(
+        self, tenant_id: str, transition_id: str
+    ) -> KnowledgeModeTransitionView:
+        return KnowledgeModeTransitionView.model_validate(
+            await self._request(
+                "GET",
+                self._tenant(tenant_id) + "/knowledge/settings/transitions/" + quote(transition_id, safe=""),
+            )
+        )
+
+    async def knowledge_mode_targets(
+        self, tenant_id: str, transition_id: str, *, after: str | None = None, limit: int = 50
+    ) -> KnowledgeModeTargetPage:
+        params = {"limit": limit, **({"after": after} if after is not None else {})}
+        return KnowledgeModeTargetPage.model_validate(
+            await self._request(
+                "GET",
+                self._tenant(tenant_id)
+                + "/knowledge/settings/transitions/"
+                + quote(transition_id, safe="")
+                + "/targets",
+                params=params,
+            )
+        )
+
+    async def knowledge_mode_recoveries(
+        self, tenant_id: str, transition_id: str, *, after: str | None = None, limit: int = 50
+    ) -> KnowledgeModeRecoveryPage:
+        params = {"limit": limit, **({"after": after} if after is not None else {})}
+        return KnowledgeModeRecoveryPage.model_validate(
+            await self._request(
+                "GET",
+                self._tenant(tenant_id)
+                + "/knowledge/settings/transitions/"
+                + quote(transition_id, safe="")
+                + "/recoveries",
+                params=params,
+            )
+        )
+
+    async def cancel_knowledge_mode_transition(
+        self, tenant_id: str, transition_id: str, value: KnowledgeModeRevisionInput
+    ) -> KnowledgeModeTransitionView:
+        return KnowledgeModeTransitionView.model_validate(
+            await self._request(
+                "POST",
+                self._tenant(tenant_id)
+                + "/knowledge/settings/transitions/"
+                + quote(transition_id, safe="")
+                + "/cancel",
+                json=value.model_dump(mode="json", exclude_unset=True),
+            )
+        )
+
+    async def retry_knowledge_mode_transition(
+        self, tenant_id: str, transition_id: str, value: KnowledgeModeRevisionInput
+    ) -> KnowledgeModeTransitionView:
+        return KnowledgeModeTransitionView.model_validate(
+            await self._request(
+                "POST",
+                self._tenant(tenant_id)
+                + "/knowledge/settings/transitions/"
+                + quote(transition_id, safe="")
+                + "/retry",
                 json=value.model_dump(mode="json", exclude_unset=True),
             )
         )
@@ -2260,6 +2420,11 @@ class KoinonClient(BulkClientMixin, QueryBatchClientMixin, CommunicationsClientM
             await self._request("POST", self._tenant(tenant_id) + "/exports", json=self._input(value))
         )
 
+    async def browse_exports(self, tenant_id: str, value: ExportBrowseInput) -> ExportBrowsePage:
+        return ExportBrowsePage.model_validate(
+            await self._request("POST", self._tenant(tenant_id) + "/exports/browse", json=self._input(value))
+        )
+
     async def exports(self, tenant_id: str, **filters: Unpack[ExportFilter]) -> ExportPage:
         return ExportPage.model_validate(
             await self._request("GET", self._tenant(tenant_id) + "/exports", params=filters)
@@ -2288,6 +2453,29 @@ class KoinonClient(BulkClientMixin, QueryBatchClientMixin, CommunicationsClientM
             await self._request("POST", self._tenant(tenant_id) + "/shares", json=self._input(value))
         )
 
+    async def browse_shares(self, tenant_id: str, value: ShareBrowseInput) -> ShareBrowsePage:
+        return ShareBrowsePage.model_validate(
+            await self._request("POST", self._tenant(tenant_id) + "/shares/browse", json=self._input(value))
+        )
+
+    async def browse_threads(self, tenant_id: str, value: HistoryBrowseInput) -> HistoryBrowsePage:
+        return HistoryBrowsePage.model_validate(
+            await self._request(
+                "POST", self._tenant(tenant_id) + "/chat/threads/browse", json=self._input(value)
+            )
+        )
+
+    async def browse_messages(
+        self, tenant_id: str, thread_id: str, value: MessageBrowseInput
+    ) -> MessageBrowsePage:
+        return MessageBrowsePage.model_validate(
+            await self._request(
+                "POST",
+                self._tenant(tenant_id) + "/chat/threads/" + quote(thread_id, safe="") + "/messages/browse",
+                json=self._input(value),
+            )
+        )
+
     async def shares(self, tenant_id: str, **filters: Unpack[ShareFilter]) -> SharePage:
         return SharePage.model_validate(
             await self._request("GET", self._tenant(tenant_id) + "/shares", params=filters)
@@ -2305,6 +2493,15 @@ class KoinonClient(BulkClientMixin, QueryBatchClientMixin, CommunicationsClientM
         return EvidenceManifest.model_validate(
             await self._request(
                 "POST", self._tenant(tenant_id) + "/evidence/conversations", json=self._input(value)
+            )
+        )
+
+    async def read_recorded_document(
+        self, tenant_id: str, value: RecordedDocumentReadInput
+    ) -> DocumentPartContent:
+        return DocumentPartContent.model_validate(
+            await self._request(
+                "POST", self._tenant(tenant_id) + "/evidence/recorded-document/read", json=self._input(value)
             )
         )
 
@@ -2364,15 +2561,36 @@ class KoinonClient(BulkClientMixin, QueryBatchClientMixin, CommunicationsClientM
             headers["If-Match"] = '"' + expected_updated_at + '"'
         return headers
 
+    def _glossary_write_headers(
+        self,
+        tenant_id: str,
+        workspace_id: str,
+        idempotency_key: str | None,
+        expected_updated_at: str | None = None,
+    ) -> dict[str, str]:
+        key = str(uuid4()) if idempotency_key is None else idempotency_key
+        if idempotency_key is not None and str(UUID(key)) != key:
+            raise ValueError("Supply a canonical UUID Idempotency-Key")
+        return {
+            **self._glossary_headers(tenant_id, workspace_id, expected_updated_at),
+            "Idempotency-Key": key,
+        }
+
     async def create_glossary_term(
-        self, tenant_id: str, workspace_id: str, value: GlossaryTermCreate, *, agent: bool = False
+        self,
+        tenant_id: str,
+        workspace_id: str,
+        value: GlossaryTermCreate,
+        *,
+        agent: bool = False,
+        idempotency_key: str | None = None,
     ) -> GlossaryTermRead:
         return GlossaryTermRead.model_validate(
             await self._request(
                 "POST",
                 self._glossary_path(agent=agent),
                 json=self._input(value),
-                headers=self._glossary_headers(tenant_id, workspace_id),
+                headers=self._glossary_write_headers(tenant_id, workspace_id, idempotency_key),
             )
         )
 
@@ -2385,13 +2603,16 @@ class KoinonClient(BulkClientMixin, QueryBatchClientMixin, CommunicationsClientM
         *,
         expected_updated_at: str,
         agent: bool = False,
+        idempotency_key: str | None = None,
     ) -> GlossaryTermRead:
         return GlossaryTermRead.model_validate(
             await self._request(
                 "PUT",
                 self._glossary_path(term_id, agent=agent),
                 json=self._input(value),
-                headers=self._glossary_headers(tenant_id, workspace_id, expected_updated_at),
+                headers=self._glossary_write_headers(
+                    tenant_id, workspace_id, idempotency_key, expected_updated_at
+                ),
             )
         )
 
@@ -2403,11 +2624,14 @@ class KoinonClient(BulkClientMixin, QueryBatchClientMixin, CommunicationsClientM
         *,
         expected_updated_at: str,
         agent: bool = False,
+        idempotency_key: str | None = None,
     ) -> None:
         await self._request(
             "DELETE",
             self._glossary_path(term_id, agent=agent),
-            headers=self._glossary_headers(tenant_id, workspace_id, expected_updated_at),
+            headers=self._glossary_write_headers(
+                tenant_id, workspace_id, idempotency_key, expected_updated_at
+            ),
         )
 
     async def glossary_terms(

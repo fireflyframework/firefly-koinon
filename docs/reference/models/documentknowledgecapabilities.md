@@ -50,74 +50,71 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Exact value: `"RLM_DOCUMENT_VIEWS_REQUIRED"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "description": "Feature availability; model/provider readiness requires separate installation qualification.",
-      "properties": {
-        "answer_modes": {
-          "items": {
-            "enum": [
-              "rag",
-              "rlm"
-            ],
-            "type": "string"
-          },
-          "title": "Answer Modes",
-          "type": "array"
-        },
-        "rlm_curated_knowledge_supported": {
-          "title": "Rlm Curated Knowledge Supported",
-          "type": "boolean"
-        },
-        "rlm_curated_knowledge_reason": {
-          "anyOf": [
-            {
-              "const": "KNOWLEDGE_RLM_UNQUALIFIED",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Rlm Curated Knowledge Reason"
-        },
-        "rlm_model_role": {
-          "const": "documents.rlm",
-          "title": "Rlm Model Role",
-          "type": "string"
-        },
-        "rlm_recorded_views_required": {
-          "const": true,
-          "title": "Rlm Recorded Views Required",
-          "type": "boolean"
-        },
-        "rlm_recorded_views_reason": {
-          "const": "RLM_DOCUMENT_VIEWS_REQUIRED",
-          "title": "Rlm Recorded Views Reason",
-          "type": "string"
-        },
-        "bounds": {
-          "$ref": "#/$defs/DocumentKnowledgeBounds"
-        }
+```json
+{
+  "additionalProperties": false,
+  "description": "Feature availability; model/provider readiness requires separate installation qualification.",
+  "properties": {
+    "answer_modes": {
+      "items": {
+        "enum": [
+          "rag",
+          "rlm"
+        ],
+        "type": "string"
       },
-      "required": [
-        "answer_modes",
-        "rlm_curated_knowledge_supported",
-        "rlm_curated_knowledge_reason",
-        "rlm_model_role",
-        "rlm_recorded_views_required",
-        "rlm_recorded_views_reason",
-        "bounds"
+      "title": "Answer Modes",
+      "type": "array"
+    },
+    "rlm_curated_knowledge_supported": {
+      "title": "Rlm Curated Knowledge Supported",
+      "type": "boolean"
+    },
+    "rlm_curated_knowledge_reason": {
+      "anyOf": [
+        {
+          "const": "KNOWLEDGE_RLM_UNQUALIFIED",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
       ],
-      "title": "DocumentKnowledgeCapabilities",
-      "type": "object"
+      "title": "Rlm Curated Knowledge Reason"
+    },
+    "rlm_model_role": {
+      "const": "documents.rlm",
+      "title": "Rlm Model Role",
+      "type": "string"
+    },
+    "rlm_recorded_views_required": {
+      "const": true,
+      "title": "Rlm Recorded Views Required",
+      "type": "boolean"
+    },
+    "rlm_recorded_views_reason": {
+      "const": "RLM_DOCUMENT_VIEWS_REQUIRED",
+      "title": "Rlm Recorded Views Reason",
+      "type": "string"
+    },
+    "bounds": {
+      "$ref": "#/$defs/DocumentKnowledgeBounds"
     }
-    ```
+  },
+  "required": [
+    "answer_modes",
+    "rlm_curated_knowledge_supported",
+    "rlm_curated_knowledge_reason",
+    "rlm_model_role",
+    "rlm_recorded_views_required",
+    "rlm_recorded_views_reason",
+    "bounds"
+  ],
+  "title": "DocumentKnowledgeCapabilities",
+  "type": "object"
+}
+```

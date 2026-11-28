@@ -48,7 +48,6 @@ ISSUER = "https://authority-fixture.invalid"
 SUBJECT = ISSUER + "|principal"
 TOKEN_ID = "a" * 32
 TOKEN = "koinon_pat_" + TOKEN_ID + "." + "b" * 43
-NOW = datetime.now(UTC)
 
 
 class NoProvider:
@@ -58,6 +57,7 @@ class NoProvider:
 
 @pytest.fixture
 async def authority(tmp_path):
+    seeded_at = datetime.now(UTC)
     urls = {name: "sqlite+aiosqlite:///" + str(tmp_path / (name + ".db")) for name in ("primary", "replica")}
     tables = [
         Tenant.__table__,
@@ -98,9 +98,9 @@ async def authority(tmp_path):
                         "token_hash": hashlib.sha256(TOKEN.encode()).hexdigest(),
                         "prefix": "fixture",
                         "scopes": ["catalog:read", "members:write", "audit:read"],
-                        "expires_at": NOW + timedelta(hours=1),
-                        "revoked_at": None if stale else NOW,
-                        "last_used_at": NOW,
+                        "expires_at": seeded_at + timedelta(hours=1),
+                        "revoked_at": None if stale else seeded_at,
+                        "last_used_at": seeded_at,
                     },
                 )
                 await connection.execute(
@@ -143,8 +143,8 @@ async def authority(tmp_path):
                         "policy_revision": 1,
                         "mapping_revision": 1,
                         "active": stale,
-                        "observed_at": NOW,
-                        "expires_at": NOW + timedelta(hours=1),
+                        "observed_at": seeded_at,
+                        "expires_at": seeded_at + timedelta(hours=1),
                     },
                 )
         finally:
@@ -213,7 +213,12 @@ async def authority(tmp_path):
             get(PersonalTokenRepository), local_catalog, TokenSettings(), NoProvider()
         )
         yield SimpleNamespace(
-            ctx=ctx, managed=managed_catalog, catalog=local_catalog, restriction=restriction, tokens=tokens
+            seeded_at=seeded_at,
+            ctx=ctx,
+            managed=managed_catalog,
+            catalog=local_catalog,
+            restriction=restriction,
+            tokens=tokens,
         )
     finally:
         await ctx.stop()
@@ -270,8 +275,8 @@ async def test_primary_writer_keeps_its_uncommitted_membership_and_credential(au
                 token_hash=hashlib.sha256(token.encode()).hexdigest(),
                 prefix="fixture",
                 scopes=["catalog:read"],
-                expires_at=NOW + timedelta(hours=1),
-                last_used_at=NOW,
+                expires_at=authority.seeded_at + timedelta(hours=1),
+                last_used_at=authority.seeded_at,
             )
         )
         await authority.catalog.authorize(SUBJECT, "tenant", "members:write")

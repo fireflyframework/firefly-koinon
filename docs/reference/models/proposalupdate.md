@@ -33,41 +33,38 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Minimum: `2`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "title": "Id",
-          "type": "string"
-        },
-        "status": {
-          "enum": [
-            "applied",
-            "cancelled"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "revision": {
-          "minimum": 2,
-          "title": "Revision",
-          "type": "integer"
-        }
-      },
-      "required": [
-        "id",
-        "status",
-        "revision"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "applied",
+        "cancelled"
       ],
-      "title": "ProposalUpdate",
-      "type": "object"
+      "title": "Status",
+      "type": "string"
+    },
+    "revision": {
+      "minimum": 2,
+      "title": "Revision",
+      "type": "integer"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "status",
+    "revision"
+  ],
+  "title": "ProposalUpdate",
+  "type": "object"
+}
+```

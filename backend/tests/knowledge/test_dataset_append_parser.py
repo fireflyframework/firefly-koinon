@@ -1,75 +1,63 @@
 # Copyright 2026 Firefly Software Foundation
 # SPDX-License-Identifier: Apache-2.0
-from contextlib import asynccontextmanager
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
 
+from tests.knowledge.test_source_structured_runtime import source_database as source_database
+from tests.knowledge.test_source_structured_runtime import structured_database as structured_database
 
-async def test_append_name_collision_never_changes_existing_native_table(monkeypatch):
+
+@pytest.mark.integration
+async def test_append_name_collision_never_changes_existing_native_table(structured_database):
     from flyquery.core.services.ingestion.stages import parse
+    from flyquery.models.entities import File, Table
     from pyfly.kernel import ConflictException
-    from sqlalchemy import text
-    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from sqlalchemy import select, update
 
-    engine = create_async_engine("sqlite+aiosqlite://")
-    factory = async_sessionmaker(engine)
-    old, old_file, dataset, workspace = [uuid4() for _ in range(4)]
-    async with engine.begin() as connection:
-        await connection.execute(
-            text(
-                "CREATE TABLE flyquery_tables(id TEXT,tenant_id TEXT,workspace_id TEXT,"
-                "dataset_id TEXT,source_file_id TEXT,name TEXT,qualified_name TEXT,sheet_or_json_path TEXT,"
-                "kind TEXT,UNIQUE(dataset_id,name))"
+    fixture = structured_database
+    original, incoming = uuid4(), uuid4()
+    async with fixture.source.engine.begin() as connection:
+        for file_id in (original, incoming):
+            await connection.execute(
+                File.__table__.insert().values(
+                    id=file_id,
+                    tenant_id="retained",
+                    workspace_id=fixture.workspace,
+                    dataset_id=fixture.dataset,
+                    original_filename="orders.csv",
+                    file_format="csv",
+                    size_bytes=42,
+                    content_hash_sha256="a" * 64,
+                    object_store_key=str(file_id),
+                    uploaded_by="owner",
+                )
             )
-        )
         await connection.execute(
-            text(
-                "INSERT INTO flyquery_tables VALUES(:id,'north',:workspace,:dataset,"
-                ":file,'orders','sales.orders',NULL,'UPLOADED')"
-            ),
-            dict(id=str(old), workspace=str(workspace), dataset=str(dataset), file=str(old_file)),
+            update(Table).where(Table.id == fixture.table).values(source_file_id=original)
         )
 
-    @asynccontextmanager
-    async def unit(*args, **kwargs):
-        async with factory.begin() as session:
-
-            class Parameters:
-                async def execute(self, statement, values):
-                    return await session.execute(
-                        statement,
-                        {
-                            key: str(value) if hasattr(value, "hex") else value
-                            for key, value in values.items()
-                        },
-                    )
-
-            yield Parameters()
-
-    monkeypatch.setattr(parse, "infrastructure_unit", unit)
-    try:
-        with pytest.raises(ConflictException) as error:
-            await parse._insert_table(
-                table_id=uuid4(),
-                tenant_id="north",
-                workspace_id=workspace,
-                dataset_id=dataset,
-                source_file_id=uuid4(),
-                name="orders",
-                qualified_name="sales.orders",
-                sheet_or_json_path=None,
-                session_factory=factory,
-                append_only=True,
-            )
-        assert error.value.code == "DATASET_APPEND_TABLE_EXISTS"
-        async with factory() as session:
-            rows = (await session.execute(text("SELECT id,source_file_id FROM flyquery_tables"))).all()
-        assert rows == [(str(old), str(old_file))]
-    finally:
-        await engine.dispose()
+    with pytest.raises(ConflictException) as error:
+        await parse._insert_table(
+            table_id=uuid4(),
+            tenant_id="retained",
+            workspace_id=fixture.workspace,
+            dataset_id=fixture.dataset,
+            source_file_id=incoming,
+            name="orders",
+            qualified_name="orders",
+            sheet_or_json_path=None,
+            session_factory=fixture.source.sessionmaker,
+            append_only=True,
+        )
+    assert error.value.code == "DATASET_APPEND_TABLE_EXISTS"
+    async with fixture.source.engine.connect() as connection:
+        rows = await connection.execute(
+            select(Table.id, Table.source_file_id).where(Table.dataset_id == fixture.dataset)
+        )
+        assert rows.all() == [(fixture.table, original)]
 
 
 @pytest.mark.parametrize("table_limit", [1, 128])

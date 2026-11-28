@@ -39,115 +39,112 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Additional properties: [`AuthorSummary`](authorsummary.md)
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "summaries": {
-          "additionalProperties": {
-            "$ref": "#/$defs/CatalogSummary"
-          },
-          "title": "Summaries",
-          "type": "object"
-        },
-        "page": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Page"
-        },
-        "size": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Size"
-        },
-        "page_size": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Page Size"
-        },
-        "pages": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Pages"
-        },
-        "next_cursor": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Next Cursor"
-        },
-        "actors": {
-          "additionalProperties": {
-            "$ref": "#/$defs/AuthorSummary"
-          },
-          "title": "Actors",
-          "type": "object"
-        },
-        "items": {
-          "items": {
-            "$ref": "#/$defs/ChatMessage"
-          },
-          "title": "Items",
-          "type": "array"
-        },
-        "total": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Total"
-        }
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "summaries": {
+      "additionalProperties": {
+        "$ref": "#/$defs/CatalogSummary"
       },
-      "required": [
-        "items"
-      ],
-      "title": "Page[ChatMessage]",
+      "title": "Summaries",
       "type": "object"
+    },
+    "page": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Page"
+    },
+    "size": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Size"
+    },
+    "page_size": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Page Size"
+    },
+    "pages": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Pages"
+    },
+    "next_cursor": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Next Cursor"
+    },
+    "actors": {
+      "additionalProperties": {
+        "$ref": "#/$defs/AuthorSummary"
+      },
+      "title": "Actors",
+      "type": "object"
+    },
+    "items": {
+      "items": {
+        "$ref": "#/$defs/ChatMessage"
+      },
+      "title": "Items",
+      "type": "array"
+    },
+    "total": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Total"
     }
-    ```
+  },
+  "required": [
+    "items"
+  ],
+  "title": "Page[ChatMessage]",
+  "type": "object"
+}
+```

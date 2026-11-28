@@ -29,35 +29,32 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Minimum items: `1`
 - Maximum items: `128`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "source": {
-          "$ref": "#/$defs/ExternalFileCatalogEntry"
-        },
-        "assets": {
-          "items": {
-            "$ref": "#/$defs/ExternalFileCatalogEntry"
-          },
-          "maxItems": 128,
-          "minItems": 1,
-          "title": "Assets",
-          "type": "array"
-        }
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "source": {
+      "$ref": "#/$defs/ExternalFileCatalogEntry"
+    },
+    "assets": {
+      "items": {
+        "$ref": "#/$defs/ExternalFileCatalogEntry"
       },
-      "required": [
-        "source",
-        "assets"
-      ],
-      "title": "ExternalFileReceipt",
-      "type": "object"
+      "maxItems": 128,
+      "minItems": 1,
+      "title": "Assets",
+      "type": "array"
     }
-    ```
+  },
+  "required": [
+    "source",
+    "assets"
+  ],
+  "title": "ExternalFileReceipt",
+  "type": "object"
+}
+```

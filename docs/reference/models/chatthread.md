@@ -35,84 +35,81 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"default"`, `"manual"`, `"ai"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "revision": {
-          "title": "Revision",
-          "type": "integer"
-        },
-        "title_source": {
-          "enum": [
-            "default",
-            "manual",
-            "ai"
-          ],
-          "title": "Title Source",
-          "type": "string"
-        },
-        "folder_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Folder Id"
-        },
-        "archived_at": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Archived At"
-        },
-        "id": {
-          "title": "Id",
-          "type": "string"
-        },
-        "title": {
-          "title": "Title",
-          "type": "string"
-        },
-        "scope": {
-          "$ref": "#/$defs/KnowledgeScope"
-        },
-        "created_at": {
-          "title": "Created At",
-          "type": "string"
-        },
-        "updated_at": {
-          "title": "Updated At",
-          "type": "string"
-        }
-      },
-      "required": [
-        "revision",
-        "title_source",
-        "folder_id",
-        "archived_at",
-        "id",
-        "title",
-        "scope",
-        "created_at",
-        "updated_at"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "revision": {
+      "title": "Revision",
+      "type": "integer"
+    },
+    "title_source": {
+      "enum": [
+        "default",
+        "manual",
+        "ai"
       ],
-      "title": "ChatThread",
-      "type": "object"
+      "title": "Title Source",
+      "type": "string"
+    },
+    "folder_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Folder Id"
+    },
+    "archived_at": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Archived At"
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "title": {
+      "title": "Title",
+      "type": "string"
+    },
+    "scope": {
+      "$ref": "#/$defs/KnowledgeScope"
+    },
+    "created_at": {
+      "title": "Created At",
+      "type": "string"
+    },
+    "updated_at": {
+      "title": "Updated At",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "revision",
+    "title_source",
+    "folder_id",
+    "archived_at",
+    "id",
+    "title",
+    "scope",
+    "created_at",
+    "updated_at"
+  ],
+  "title": "ChatThread",
+  "type": "object"
+}
+```

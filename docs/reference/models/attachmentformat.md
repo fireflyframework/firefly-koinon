@@ -30,48 +30,45 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"document"`, `"image"`, `"bundle"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "kind": {
-          "enum": [
-            "document",
-            "image",
-            "bundle"
-          ],
-          "title": "Kind",
-          "type": "string"
-        },
-        "media_type": {
-          "title": "Media Type",
-          "type": "string"
-        },
-        "extensions": {
-          "items": {
-            "type": "string"
-          },
-          "title": "Extensions",
-          "type": "array"
-        },
-        "extraction": {
-          "$ref": "#/$defs/AttachmentObservation"
-        }
-      },
-      "required": [
-        "kind",
-        "media_type",
-        "extensions",
-        "extraction"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "kind": {
+      "enum": [
+        "document",
+        "image",
+        "bundle"
       ],
-      "title": "AttachmentFormat",
-      "type": "object"
+      "title": "Kind",
+      "type": "string"
+    },
+    "media_type": {
+      "title": "Media Type",
+      "type": "string"
+    },
+    "extensions": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Extensions",
+      "type": "array"
+    },
+    "extraction": {
+      "$ref": "#/$defs/AttachmentObservation"
     }
-    ```
+  },
+  "required": [
+    "kind",
+    "media_type",
+    "extensions",
+    "extraction"
+  ],
+  "title": "AttachmentFormat",
+  "type": "object"
+}
+```

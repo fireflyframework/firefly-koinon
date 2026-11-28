@@ -2,7 +2,7 @@
 import {registerKoinonSpanish} from '@fireflyframework/koinon-angular/workbench/core';
 import {PANEL_SPANISH} from '../foundations/panel-spanish.generated';
 import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
-import { JsonPipe } from '@angular/common';
+import { JsonPipe, NgTemplateOutlet } from '@angular/common';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import type { KoinonWorkbench } from '../koinon-angular';
 import { KoinonTextPipe } from '@fireflyframework/koinon-angular/workbench/core';
@@ -20,11 +20,11 @@ import { KoinonFormField } from '@fireflyframework/koinon-angular/workbench/pane
 import { KoinonCitationPanel } from '@fireflyframework/koinon-angular/workbench/panels';
 import { KoinonPagination } from '../molecules/pagination';
 import { KoinonSearchField } from '../molecules/search-field';
-registerKoinonSpanish(PANEL_SPANISH);
+registerKoinonSpanish({...PANEL_SPANISH, 'Sync from an account':'Sincronizar desde una cuenta','Your original files stay unchanged.':'Tus archivos originales no se modifican.', 'Create space': 'Crear espacio', 'Create project': 'Crear proyecto', 'Create folder': 'Crear carpeta'});
 @Component({
   selector: 'ffk-workbench-dialogs',
   imports: [
-    JsonPipe,
+    JsonPipe, NgTemplateOutlet,
     CdkTrapFocus,
     KoinonTextPipe,
     KoinonAccountPanel,

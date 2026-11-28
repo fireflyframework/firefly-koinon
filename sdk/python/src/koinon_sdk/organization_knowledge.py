@@ -3,7 +3,7 @@
 """Generated wire fields.
 
 Source: backend/src/koinon/organization_knowledge/dtos.py
-SHA256: 64403e72d42ed99ca8b54e35e108b3d94a71df2334b042dde5d8ddeef63644d5
+SHA256: bcae9c672eea30704dccd4db93cfc0fcbe780972093d73423aa99917651dd2d9
 
 Server authorization and semantic validation remain authoritative.
 """
@@ -127,3 +127,15 @@ class OrganizationKnowledgeSnapshot(KnowledgePolicyValue):
     documents: DocumentKnowledgeSettings
     structured: StructuredKnowledgeSettings
     digest: str = Field(pattern="^[a-f0-9]{64}$")
+
+
+class WorkspaceQueryAccessInput(KnowledgePolicyValue):
+    allow_direct_sql: bool = Field(strict=True)
+    expected_revision: int = Field(ge=0, strict=True)
+
+
+class WorkspaceQueryAccess(KnowledgePolicyValue):
+    tenant_id: str
+    workspace_id: str
+    allow_direct_sql: bool
+    revision: int = Field(ge=0)

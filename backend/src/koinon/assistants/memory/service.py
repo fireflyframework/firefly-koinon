@@ -2,16 +2,16 @@
 # SPDX-License-Identifier: Apache-2.0
 """Generation-bound personal context with immutable, flattened authorization dependencies."""
 
-import json
 from collections import OrderedDict
-from dataclasses import asdict, replace
+from dataclasses import replace
 
+from pydantic import ValidationError
 from pydantic_ai.messages import ModelRequest, ModelResponse, TextPart, UserPromptPart
 from pyfly.agentic.memory import ConversationMemory
 from pyfly.container import Provider, service
 from pyfly.data.relational.sqlalchemy import transactional
 from pyfly.data.transaction import Isolation, Propagation
-from pyfly.kernel import ConflictException, InvalidRequestException
+from pyfly.kernel import ConflictException, InvalidRequestException, PayloadTooLargeException
 from pyfly.security.context_holder import SecurityContextHolder
 
 from koinon import __version__
@@ -21,6 +21,11 @@ from koinon.assistants.memory.authority_mappers import MemoryAuthorityStamp
 from koinon.assistants.memory.authority_repository import ChatMemoryAuthorityRepository
 from koinon.assistants.memory.dtos import MemoryDependency, MemoryManifest, MemoryReceipt, MemoryResultPin
 from koinon.assistants.memory.entities import ChatMemoryManifest
+from koinon.assistants.memory.integrity import (
+    decode_manifest,
+    original_attachment_digest,
+    verified_dependency_results,
+)
 from koinon.assistants.memory.mappers import digest, historical_text, normalized_scope, receipt, text_digest
 from koinon.assistants.memory.ports import ChatMemoryAccess
 from koinon.assistants.memory.projections import MemoryCurrentEvidence
@@ -31,8 +36,23 @@ from koinon.catalog.errors import AccessDenied
 from koinon.catalog.service import ROLE_PERMISSIONS, CatalogService
 from koinon.evidence.dtos import SourceReference
 from koinon.evidence.ports import SourceResolverPort
+from koinon.integrations.content_sources.errors import SourceError
+from koinon.integrations.content_sources.read_service import SourceReader
+from koinon.knowledge.source_integrity import SourceOccurrences, unique_sources
 from koinon.organization_chat.memory_policy import effective_memory_policy
 from koinon.security.authority import PRIMARY_POLICY_UNIT
+
+
+def memory_deployment_digest(max_history_messages: int, max_history_tokens: int) -> str:
+    return digest(
+        [
+            __version__,
+            1,
+            max_history_messages,
+            max_history_tokens,
+            {key: sorted(value) for key, value in ROLE_PERMISSIONS.items()},
+        ]
+    )
 
 
 def unavailable():
@@ -51,21 +71,15 @@ class PersonalConversationMemory(ChatMemoryAccess):
         catalog: CatalogService,
         settings: AssistantSettings,
         sources: Provider[SourceResolverPort | None],
+        source_reader: Provider[SourceReader | None] | None = None,
     ):
         self.repository, self.authority_repository = repository, authority
         self.assistants, self.catalog, self.settings, self.sources = assistants, catalog, settings, sources
+        self.source_reader = source_reader
         self._current_admissions: OrderedDict[tuple[str, str, str | None, str], None] = OrderedDict()
 
     def deployment_digest(self):
-        return digest(
-            [
-                __version__,
-                1,
-                self.settings.max_history_messages,
-                self.settings.max_history_tokens,
-                {key: sorted(value) for key, value in ROLE_PERMISSIONS.items()},
-            ]
-        )
+        return memory_deployment_digest(self.settings.max_history_messages, self.settings.max_history_tokens)
 
     async def context(self, subject, tenant_id, thread_id):
         current = await self.repository.context(subject, tenant_id, thread_id)
@@ -94,30 +108,7 @@ class PersonalConversationMemory(ChatMemoryAccess):
 
     @staticmethod
     def decode(row: ChatMemoryManifest) -> MemoryManifest:
-        if digest(row.manifest_json) != row.manifest_sha256:
-            raise unavailable()
-        value = MemoryManifest.model_validate_json(json.dumps(row.manifest_json))
-        if (
-            value.generation_id,
-            value.run_id,
-            value.tenant_id,
-            value.subject,
-            value.thread_id,
-            value.folder_id,
-            value.scope_sha256,
-            value.policy_version,
-        ) != (
-            row.generation_id,
-            row.run_id,
-            row.tenant_id,
-            row.subject,
-            row.thread_id,
-            row.folder_id,
-            row.scope_sha256,
-            row.policy_version,
-        ):
-            raise unavailable()
-        return value
+        return decode_manifest(row)
 
     async def result_window(self, run):
         rows = await self.repository.result_window(run.id)
@@ -143,64 +134,26 @@ class PersonalConversationMemory(ChatMemoryAccess):
     )
     async def validate_sources(self, value: MemoryManifest) -> None:
         assistants = self.assistants.get()
-        thread, folder, policy, revision = await self.context(value.subject, value.tenant_id, value.thread_id)
-        if (
-            thread.folder_id != value.folder_id
-            or (folder.revision if folder else None) != value.folder_revision
-            or revision != value.organization_policy_revision
-            or policy != value.effective_policy
-        ):
-            raise unavailable()
-        if value.mode == "personal_project" and (
-            folder is None or not folder.memory_enabled or not policy.allow_project_memory
-        ):
-            raise unavailable()
-        await assistants.validate_scope(
-            value.subject, value.tenant_id, (await assistants.runs.find_by_id(value.run_id)).scope
-        )
+        await self._validate_memory_policy(value)
+        run_scope = (await assistants.runs.find_by_id(value.run_id)).scope
+        await assistants.validate_scope(value.subject, value.tenant_id, run_scope)
         selected = {
             item.run_id: item
             for item in await self.repository.selected(
                 value.subject, value.tenant_id, tuple(ref.run_id for ref in value.dependencies)
             )
         }
+        occurrences = SourceOccurrences()
         for ref in value.dependencies:
             candidate = selected.get(ref.run_id)
-            if (
-                candidate is None
-                or candidate.thread_id != ref.thread_id
-                or normalized_scope(candidate.scope)
-                != normalized_scope((await assistants.runs.find_by_id(value.run_id)).scope)
-            ):
+            if candidate is None:
                 raise unavailable()
-            if candidate.thread_id != value.thread_id and (
-                value.mode != "personal_project"
-                or candidate.folder_id != value.folder_id
-                or candidate.private_thread
-            ):
-                raise unavailable()
-            if (
-                candidate.user_message_id,
-                text_digest(candidate.user_text),
-                candidate.answer_message_id,
-                text_digest(candidate.answer_text),
-                digest(normalized_scope(candidate.scope)),
-            ) != (
-                ref.user_message_id,
-                ref.user_sha256,
-                ref.answer_message_id,
-                ref.answer_sha256,
-                ref.scope_sha256,
-            ):
-                raise unavailable()
-            await assistants.validate_scope(value.subject, value.tenant_id, candidate.scope)
+            self._validate_candidate(value, ref, candidate, run_scope)
             run = await assistants.scoped(assistants.runs, value.tenant_id, ref.run_id)
             rows = await self.result_window(run)
             if rows is None:
                 raise unavailable()
-            await assistants.authorize_results(
-                value.subject, value.tenant_id, ref.run_id, require_memory=False, result_rows=rows
-            )
+            refs = await self._authorize_source_dependency(value, ref, candidate.scope, rows)
             if (
                 len(rows) > 128
                 or tuple(
@@ -212,14 +165,6 @@ class PersonalConversationMemory(ChatMemoryAccess):
                 raise unavailable()
             generation = await self.repository.generation(ref.run_id)
             if (generation.id if generation else None) != ref.generation_id:
-                raise unavailable()
-            access = assistants._attachment_access()
-            refs = (
-                await access.for_run(value.subject, value.tenant_id, ref.thread_id, ref.run_id)
-                if access
-                else ()
-            )
-            if digest([asdict(item) for item in refs]) != ref.attachment_sha256:
                 raise unavailable()
             if ref.answer_included and not await self.answer_proven(
                 value.subject, value.tenant_id, rows, refs
@@ -239,12 +184,13 @@ class PersonalConversationMemory(ChatMemoryAccess):
                     for row in evidence_rows
                 ):
                     raise unavailable()
-                references = tuple(
-                    {
-                        source["id"]: SourceReference.model_validate(source)
+                references = unique_sources(
+                    (
+                        SourceReference.model_validate(source)
                         for row in evidence_rows
                         for source in row.payload["source_manifest"].get("sources", [])
-                    }.values()
+                    ),
+                    aggregate=occurrences,
                 )
                 resolver = self.sources.get()
                 if not references or resolver is None:
@@ -254,6 +200,90 @@ class PersonalConversationMemory(ChatMemoryAccess):
                     item.availability == "unverified" for item in verified
                 ):
                     raise unavailable()
+
+    async def _validate_memory_policy(self, value, *, context_identity=None):
+        from koinon.assistants.proposal_sources import identity_policy
+
+        if context_identity is not None or identity_policy(value.subject, value.tenant_id) is not None:
+            context = context_identity
+            if context is None:
+                context = await self.repository.proposal_context(
+                    value.subject, value.tenant_id, value.thread_id
+                )
+            if context is None or context.deleted_at is not None or context.archived_at is not None:
+                raise unavailable()
+            if context.folder_id and (
+                context.folder_exists is None
+                or context.folder_subject != value.subject
+                or context.folder_tenant_id != value.tenant_id
+            ):
+                raise unavailable()
+            folder_id, folder_revision = context.folder_id, context.folder_revision
+            folder_exists, memory_enabled = context.folder_exists is not None, context.memory_enabled
+            policy = effective_memory_policy(context.memory_policy_json, self.settings)
+            revision = context.organization_revision or 0
+        else:
+            thread, folder, policy, revision = await self.context(
+                value.subject, value.tenant_id, value.thread_id
+            )
+            folder_id, folder_revision = thread.folder_id, folder.revision if folder else None
+            folder_exists, memory_enabled = folder is not None, folder.memory_enabled if folder else False
+        if (
+            folder_id != value.folder_id
+            or folder_revision != value.folder_revision
+            or revision != value.organization_policy_revision
+            or policy != value.effective_policy
+        ):
+            raise unavailable()
+        if value.mode == "personal_project" and (
+            not folder_exists or not memory_enabled or not policy.allow_project_memory
+        ):
+            raise unavailable()
+
+    @staticmethod
+    def _validate_candidate(value, ref, candidate, run_scope):
+        if (
+            candidate is None
+            or candidate.thread_id != ref.thread_id
+            or normalized_scope(candidate.scope) != normalized_scope(run_scope)
+        ):
+            raise unavailable()
+        if candidate.thread_id != value.thread_id and (
+            value.mode != "personal_project"
+            or candidate.folder_id != value.folder_id
+            or candidate.private_thread
+        ):
+            raise unavailable()
+        if (
+            candidate.user_message_id,
+            candidate.user_sha256 if hasattr(candidate, "user_sha256") else text_digest(candidate.user_text),
+            candidate.answer_message_id,
+            candidate.answer_sha256
+            if hasattr(candidate, "answer_sha256")
+            else text_digest(candidate.answer_text),
+            digest(normalized_scope(candidate.scope)),
+        ) != (
+            ref.user_message_id,
+            ref.user_sha256,
+            ref.answer_message_id,
+            ref.answer_sha256,
+            ref.scope_sha256,
+        ):
+            raise unavailable()
+
+    async def _authorize_source_dependency(self, value, ref, scope, rows):
+        assistants = self.assistants.get()
+        await assistants.validate_scope(value.subject, value.tenant_id, scope)
+        await assistants.authorize_results(
+            value.subject, value.tenant_id, ref.run_id, require_memory=False, result_rows=rows
+        )
+        access = assistants._attachment_access()
+        refs = (
+            await access.for_run(value.subject, value.tenant_id, ref.thread_id, ref.run_id) if access else ()
+        )
+        if original_attachment_digest(refs) != ref.attachment_sha256:
+            raise unavailable()
+        return refs
 
     async def answer_proven(self, subject, tenant_id, rows, refs) -> bool:
         from koinon.answers.receipts import verified_release
@@ -285,26 +315,36 @@ class PersonalConversationMemory(ChatMemoryAccess):
             for row in evidence
         ):
             return False
-        sources = tuple(
-            {
-                item["id"]: SourceReference.model_validate(item)
-                for row in evidence
-                for item in row.payload["source_manifest"].get("sources", [])
-            }.values()
-        )
         resolver = self.sources.get()
-        if not sources or resolver is None:
+        if resolver is None:
             return False
         try:
+            sources = unique_sources(
+                SourceReference.model_validate(item)
+                for row in evidence
+                for item in row.payload["source_manifest"].get("sources", [])
+            )
+            if not sources:
+                return False
             resolved = await resolver.resolve(subject, tenant_id, sources)
-        except (AccessDenied, InvalidRequestException, ConflictException):
+        except (
+            AccessDenied,
+            InvalidRequestException,
+            ConflictException,
+            PayloadTooLargeException,
+            ValidationError,
+        ):
             return False
         return {item.id for item in resolved} == {item.id for item in sources} and all(
             item.availability != "unverified" for item in resolved
         )
 
-    async def authorize(self, subject: str, tenant_id: str, run_id: str, *, captures=()):
-        return (await self.authorize_many(subject, tenant_id, (run_id,), captures=captures))[run_id]
+    async def authorize(self, subject: str, tenant_id: str, run_id: str, *, captures=(), reader_subject=None):
+        return (
+            await self.authorize_many(
+                subject, tenant_id, (run_id,), captures=captures, reader_subject=reader_subject
+            )
+        )[run_id]
 
     async def query_context(self, subject: str, tenant_id: str, run_id: str) -> dict:
         generation = await self.repository.generation(run_id)
@@ -374,6 +414,8 @@ class PersonalConversationMemory(ChatMemoryAccess):
             and policy.max_history_messages > 0
             and not attachment_refs
         )
+        reader = self.source_reader.get() if self.source_reader is not None else None
+        source_operation = None
         candidates = (
             ()
             if budget <= 0 or policy.max_history_messages == 0
@@ -384,8 +426,33 @@ class PersonalConversationMemory(ChatMemoryAccess):
                 folder_id=folder.id if folder else None,
                 project_enabled=project,
                 limit=80,
+                **({"identities_only": True} if reader else {}),
             )
         )
+        if reader is not None:
+            admitted = []
+            for candidate_id in candidates:
+                try:
+                    checked = await reader.runs(
+                        subject, run.tenant_id, (candidate_id,), operation=source_operation
+                    )
+                except SourceError as error:
+                    if error.code == "size_exceeded":
+                        raise
+                    continue
+                except AccessDenied:
+                    continue
+                source_operation = checked
+                admitted.append(candidate_id)
+            candidates = await self.repository.candidates(
+                subject,
+                run.tenant_id,
+                run,
+                folder_id=folder.id if folder else None,
+                project_enabled=project,
+                limit=80,
+                allowed_run_ids=tuple(admitted),
+            )
         selected = []
         dependencies = {}
         project_turns = 0
@@ -460,7 +527,7 @@ class PersonalConversationMemory(ChatMemoryAccess):
                         )
                         for item in sorted(rows, key=lambda item: item.id)
                     ),
-                    attachment_sha256=digest([asdict(item) for item in refs]),
+                    attachment_sha256=original_attachment_digest(refs),
                     origin_token_id=old.access_token_id,
                 )
                 prospective = {**dependencies, **{item.run_id: item for item in extra}, ref.run_id: ref}
@@ -560,6 +627,8 @@ class PersonalConversationMemory(ChatMemoryAccess):
                     created_at=value.created_at,
                 )
             )
+        if source_operation is not None:
+            await source_operation.release()
         return messages
 
     @transactional(
@@ -567,36 +636,25 @@ class PersonalConversationMemory(ChatMemoryAccess):
     )
     async def validate_replay(self, value: MemoryManifest) -> None:
         """Read stored answers under current source bounds, independent of future-memory consent."""
-        from types import SimpleNamespace
 
         assistants = self.assistants.get()
         await assistants.validate_scope(value.subject, value.tenant_id, value.knowledge_scope)
         identifiers = tuple(sorted({pin.id for ref in value.dependencies for pin in ref.result_pins}))
         if len(identifiers) > 1024:
             raise AccessDenied("Request a smaller conversation page", code="MEMORY_PAGE_TOO_WIDE")
-        indexed = {row.id: row for row in await self.repository.pinned_results(identifiers)}
-        for ref in value.dependencies:
-            rows = []
-            for pin in ref.result_pins:
-                result = indexed.get(pin.id)
-                if (
-                    result is None
-                    or result.run_id != ref.run_id
-                    or digest({"kind": result.kind, "payload": result.payload}) != pin.sha256
-                ):
-                    raise unavailable()
-                rows.append(result)
-            origin = SimpleNamespace(access_token_id=ref.origin_token_id, scope=value.knowledge_scope)
-            await assistants.origin_authority(value.subject, value.tenant_id, origin, rows)
-            for row in rows:
-                for asset_id in row.payload.get("asset_ids", []):
-                    await self.catalog.get(value.subject, value.tenant_id, asset_id)
-            sources = tuple(
-                {
-                    source["id"]: SourceReference.model_validate(source)
+        verified = verified_dependency_results(
+            value, tuple(await self.repository.pinned_results(identifiers))
+        )
+        occurrences = SourceOccurrences()
+        for ref, rows in zip(value.dependencies, verified, strict=True):
+            await self._authorize_replay_dependency(value, ref, rows)
+            sources = unique_sources(
+                (
+                    SourceReference.model_validate(source)
                     for row in rows
                     for source in row.payload.get("source_manifest", {}).get("sources", [])
-                }.values()
+                ),
+                aggregate=occurrences,
             )
             if sources:
                 resolver = self.sources.get()
@@ -608,6 +666,77 @@ class PersonalConversationMemory(ChatMemoryAccess):
                 ):
                     raise unavailable()
 
+    async def _authorize_replay_dependency(self, value, ref, rows, *, identities_only=False):
+        from types import SimpleNamespace
+
+        from koinon.assistants.proposal_sources import identity_policy
+
+        identity = identity_policy(value.subject, value.tenant_id)
+        entry_reader = (
+            self.catalog.get_identity if identities_only or identity is not None else self.catalog.get
+        )
+        origin = SimpleNamespace(access_token_id=ref.origin_token_id, scope=value.knowledge_scope)
+        await self.assistants.get().origin_authority(
+            value.subject, value.tenant_id, origin, rows, identities_only=identities_only
+        )
+        for row in rows:
+            for asset_id in row.payload.get("asset_ids", []):
+                await entry_reader(value.subject, value.tenant_id, asset_id)
+
+    async def _authorize_proposal_identity(self, proof, subject, tenant_id, run_id):
+        """Complete real shared policies before any memory integrity body is selected."""
+        from koinon.assistants.proposal_sources import check_memory_proof, observe_memory_credentials
+
+        check_memory_proof(proof)
+        value, evidence = await self.repository.proposal_authority(subject, tenant_id, run_id)
+        await observe_memory_credentials(proof, (value,) if value is not None else ())
+        await self.validate_current(subject, tenant_id, (evidence,))
+        if value is None or not value.has_turns:
+            return
+        assistants = self.assistants.get()
+        if value.historical:
+            await assistants.validate_scope(subject, tenant_id, value.knowledge_scope)
+            identifiers = tuple(sorted({pin.id for ref in value.dependencies for pin in ref.result_pins}))
+            indexed = {
+                row.id: row
+                for row in await self.repository.proposal_pinned_results(subject, tenant_id, identifiers)
+            }
+            for ref in value.dependencies:
+                rows = []
+                for pin in ref.result_pins:
+                    row = indexed.get(pin.id)
+                    if row is None or row.run_id != ref.run_id:
+                        raise unavailable()
+                    rows.append(row)
+                await self._authorize_replay_dependency(value, ref, rows)
+        else:
+            await self._validate_memory_policy(value)
+            await assistants.validate_scope(subject, tenant_id, evidence.scope)
+            identifiers = tuple(dict.fromkeys(ref.run_id for ref in value.dependencies))
+            selected = {
+                row.run_id: row
+                for row in await self.repository.proposal_candidates(subject, tenant_id, identifiers)
+            }
+            current = {}
+            for start in range(0, len(identifiers), 51):
+                current.update(
+                    {
+                        row.run_id: row
+                        for row in await self.repository.proposal_current_evidence(
+                            subject, tenant_id, identifiers[start : start + 51]
+                        )
+                    }
+                )
+            for ref in value.dependencies:
+                candidate = selected.get(ref.run_id)
+                if candidate is None:
+                    raise unavailable()
+                self._validate_candidate(value, ref, candidate, evidence.scope)
+                rows = current[ref.run_id].results
+                if len(rows) > 128:
+                    raise unavailable()
+                await self._authorize_source_dependency(value, ref, candidate.scope, rows)
+
     @transactional(
         datasource="primary", propagation=Propagation.REQUIRED, read_only=True, read_from_primary=True
     )
@@ -615,7 +744,7 @@ class PersonalConversationMemory(ChatMemoryAccess):
         from types import SimpleNamespace
 
         assistants = self.assistants.get()
-        await assistants.thread(subject, tenant_id, evidence.thread_id)
+        await assistants.thread_identity(subject, tenant_id, evidence.thread_id)
         await assistants.validate_scope(subject, tenant_id, evidence.scope)
         for row in evidence.results:
             for asset_id in row.payload.get("asset_ids", []):
@@ -623,9 +752,22 @@ class PersonalConversationMemory(ChatMemoryAccess):
         origin = SimpleNamespace(access_token_id=evidence.origin_token_id, scope=evidence.scope)
         await assistants.origin_authority(subject, tenant_id, origin, evidence.results, include_run=False)
 
-    async def authorize_result(self, subject, tenant_id, run_id, result_id, expected_sha256):
+    async def authorize_result(
+        self, subject, tenant_id, run_id, result_id, expected_sha256, *, reader_subject=None
+    ):
         from koinon.assistants.memory.projections import MemoryCurrentResult
 
+        reader = self.source_reader.get() if self.source_reader is not None else None
+        source_operation = (
+            await reader.runs(
+                reader_subject or subject,
+                tenant_id,
+                (run_id,),
+                **({"owner": subject} if reader_subject else {}),
+            )
+            if reader
+            else None
+        )
         record = await self.repository.result_context(subject, tenant_id, run_id, result_id)
         if record is None:
             raise unavailable()
@@ -693,6 +835,8 @@ class PersonalConversationMemory(ChatMemoryAccess):
         )
         if before != authorized or authorized != after:
             raise unavailable()
+        if source_operation is not None:
+            await source_operation.release()
 
     @transactional(
         name=PRIMARY_POLICY_UNIT,
@@ -703,6 +847,33 @@ class PersonalConversationMemory(ChatMemoryAccess):
         read_from_primary=True,
     )
     async def authorize_fixed(
+        self,
+        subject,
+        tenant_id,
+        values,
+        evidence,
+        *,
+        historical=(),
+        result=False,
+        validate=None,
+        captures=(),
+        observation=None,
+        checks=None,
+    ):
+        return await self._authorize_local(
+            subject,
+            tenant_id,
+            values,
+            evidence,
+            historical=historical,
+            result=result,
+            validate=validate,
+            captures=captures,
+            observation=observation,
+            checks=checks,
+        )
+
+    async def _authorize_local(
         self,
         subject,
         tenant_id,
@@ -754,7 +925,7 @@ class PersonalConversationMemory(ChatMemoryAccess):
     async def validate_current(self, subject, tenant_id, values):
         assistants = self.assistants.get()
         for value in values:
-            await assistants.thread(subject, tenant_id, value.thread_id)
+            await assistants.thread_identity(subject, tenant_id, value.thread_id)
             await assistants.validate_scope(subject, tenant_id, value.scope)
             await assistants.authorize_results(
                 subject, tenant_id, value.run_id, require_memory=False, result_rows=value.results
@@ -777,12 +948,51 @@ class PersonalConversationMemory(ChatMemoryAccess):
             output.append(replace(value, results=rows, asset_ids=tuple(sorted(assets))))
         return tuple(output)
 
-    async def authorize_many(self, subject: str, tenant_id: str, run_ids: tuple[str, ...], *, captures=()):
+    async def authorize_many(
+        self, subject: str, tenant_id: str, run_ids: tuple[str, ...], *, captures=(), reader_subject=None
+    ):
         identifiers = tuple(dict.fromkeys(run_ids))
         if not identifiers:
             return {}
         if len(identifiers) > 51:
             raise AccessDenied("Request a smaller conversation page", code="MEMORY_PAGE_TOO_WIDE")
+        from koinon.assistants.run_sources import consume_memory_admission
+
+        reader = self.source_reader.get() if self.source_reader is not None else None
+        queue_admitted = await consume_memory_admission(
+            reader_subject or subject, tenant_id, identifiers, captures=captures, reader=reader
+        )
+        from koinon.assistants.proposal_sources import (
+            check_memory_proof,
+            observe_memory_credentials,
+            register_memory_recheck,
+        )
+        from koinon.assistants.proposal_sources import (
+            consume_memory_admission as consume_proposal_admission,
+        )
+
+        proposal_proof = (
+            None
+            if queue_admitted
+            else await consume_proposal_admission(
+                reader_subject or subject, tenant_id, identifiers, captures=captures, reader=reader
+            )
+        )
+        if proposal_proof is not None:
+            from koinon.assistants.proposal_sources import complete_local_authority
+
+            await self._authorize_proposal_identity(proposal_proof, subject, tenant_id, identifiers[0])
+            complete_local_authority(proposal_proof)
+        source_operation = (
+            await reader.runs(
+                reader_subject or subject,
+                tenant_id,
+                identifiers,
+                **({"owner": subject} if reader_subject else {}),
+            )
+            if reader and not queue_admitted and proposal_proof is None
+            else None
+        )
         rows = await self.repository.active_manifests(subject, tenant_id, identifiers)
         if {row[0] for row in rows} != set(identifiers):
             raise unavailable()
@@ -801,9 +1011,18 @@ class PersonalConversationMemory(ChatMemoryAccess):
             values.append(value)
             stored[value.generation_id] = (row.manifest_sha256, historical)
         evidence = await self.current_evidence(subject, tenant_id, identifiers)
+        if proposal_proof is not None:
+            await observe_memory_credentials(proposal_proof, values)
         context = SecurityContextHolder.get_context()
         caller = context.attributes.get("koinon_token_id") if context else None
-        before = await self.authority_repository.observe_many(
+        if proposal_proof is not None:
+            check_memory_proof(proposal_proof)
+        observe = (
+            self.authority_repository.observe_bound
+            if proposal_proof is not None
+            else self.authority_repository.observe_many
+        )
+        before = await observe(
             tuple(values),
             self.catalog.effective_membership_rows(),
             caller,
@@ -827,9 +1046,10 @@ class PersonalConversationMemory(ChatMemoryAccess):
                 validations.append(value)
                 if historical:
                     historical_ids.append(value.generation_id)
-        changed = not admitted or bool(validations)
+        changed = proposal_proof is not None or not admitted or bool(validations)
         if changed:
-            authorized = await self.authorize_fixed(
+            authorize = self._authorize_local if proposal_proof is not None else self.authorize_fixed
+            authorized = await authorize(
                 subject,
                 tenant_id,
                 tuple(values),
@@ -842,7 +1062,7 @@ class PersonalConversationMemory(ChatMemoryAccess):
                 raise unavailable()
         current = before
         if changed:
-            current = await self.authority_repository.observe_many(
+            current = await observe(
                 tuple(values),
                 self.catalog.effective_membership_rows(),
                 caller,
@@ -872,4 +1092,28 @@ class PersonalConversationMemory(ChatMemoryAccess):
                 historical=historical,
                 availability=current[value.generation_id].availability if historical else None,
             )
+        if source_operation is not None:
+            await source_operation.release()
+        if proposal_proof is not None:
+            dependency_state = await self.repository.proposal_dependency_state(proposal_proof, tuple(values))
+
+            async def recheck():
+                check_memory_proof(proposal_proof)
+                current_evidence = await self.current_evidence(subject, tenant_id, identifiers)
+                await self._authorize_local(
+                    subject,
+                    tenant_id,
+                    tuple(values),
+                    current_evidence,
+                    historical=tuple(historical_ids),
+                    captures=captures,
+                    checks=tuple(value.generation_id for value in values),
+                )
+                final_state = await self.repository.proposal_dependency_state(proposal_proof, tuple(values))
+                if final_state != dependency_state:
+                    raise unavailable()
+
+            origins = {value.origin_token_id for value in values}
+            origins.update(ref.origin_token_id for value in values for ref in value.dependencies)
+            register_memory_recheck(proposal_proof, recheck, origins)
         return output

@@ -2,7 +2,7 @@
 import { test, expect, type Page, type Locator } from '@playwright/test';
 import { readFile, mkdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import { mockService } from './fixtures';
+import { accountMenuNames, mockService } from './fixtures';
 async function installation(page: Page) {
   await mockService(page);
   const brand = {
@@ -62,7 +62,7 @@ test('failed logout session notice uses the selected installation font', async (
   await page.route('**/logout', (route) => route.fulfill({ status: 503, json: {} }));
   await page.route('**/auth/me', (route) => route.fulfill({ json: { authenticated: true } }));
   await page.goto('/library');
-  await page.getByRole('button', { name: 'Account menu', exact: true }).click();
+  await page.getByRole('button', { name: accountMenuNames.en }).click();
   await page.getByRole('menuitem', { name: 'Sign out', exact: true }).click();
   await page.getByRole('dialog', { name: 'Sign out?', exact: true }).getByRole('button', { name: 'Sign out', exact: true }).click();
   await usesInter(
@@ -79,13 +79,13 @@ test('successful logout returns to the installation-branded sign-in screen', asy
     if (signedOut) await route.fulfill({ status: 401, json: { detail: 'Sign in' } });
     else await route.fallback();
   });
-  await page.route('**/auth/me', (route) => route.fulfill({ status: 401, json: {} }));
+  await page.route('**/auth/me', (route) => signedOut ? route.fulfill({ status: 401, json: {} }) : route.fallback());
   await page.route('**/logout', (route) => {
     signedOut = true;
     return route.fulfill({ status: 204 });
   });
   await page.goto('/library');
-  await page.getByRole('button', { name: 'Account menu', exact: true }).click();
+  await page.getByRole('button', { name: accountMenuNames.en }).click();
   await page.getByRole('menuitem', { name: 'Sign out', exact: true }).click();
   await page.getByRole('dialog', { name: 'Sign out?', exact: true }).getByRole('button', { name: 'Sign out', exact: true }).click();
   await usesInter(

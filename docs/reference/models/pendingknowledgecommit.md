@@ -44,47 +44,44 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Exact value: `"commit_outcome_unresolved"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "status": {
-          "const": "pending",
-          "default": "pending",
-          "title": "Status",
-          "type": "string"
-        },
-        "operation_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Operation Id",
-          "type": "string"
-        },
-        "intent_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Intent Id",
-          "type": "string"
-        },
-        "reason": {
-          "const": "commit_outcome_unresolved",
-          "default": "commit_outcome_unresolved",
-          "title": "Reason",
-          "type": "string"
-        }
-      },
-      "required": [
-        "operation_id",
-        "intent_id"
-      ],
-      "title": "PendingKnowledgeCommit",
-      "type": "object"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "status": {
+      "const": "pending",
+      "default": "pending",
+      "title": "Status",
+      "type": "string"
+    },
+    "operation_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Operation Id",
+      "type": "string"
+    },
+    "intent_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Intent Id",
+      "type": "string"
+    },
+    "reason": {
+      "const": "commit_outcome_unresolved",
+      "default": "commit_outcome_unresolved",
+      "title": "Reason",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "operation_id",
+    "intent_id"
+  ],
+  "title": "PendingKnowledgeCommit",
+  "type": "object"
+}
+```

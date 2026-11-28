@@ -15,6 +15,7 @@ async function assistantFixture(
     audit?: boolean;
     multipleAgents?: boolean;
     answerActions?: boolean;
+    moreActivity?: boolean;
     helpLanguage?: 'en' | 'es';
     helpText?: string;
     stream?: { url: string; completed: () => boolean };
@@ -198,8 +199,8 @@ async function assistantFixture(
         items: options.helpLanguage ? [] : activities,
         page: 1,
         page_size: 25,
-        total: options.helpLanguage ? 0 : activities.length,
-        pages: 1,
+        total: options.moreActivity ? 26 : options.helpLanguage ? 0 : activities.length,
+        pages: options.moreActivity ? 2 : 1,
       });
     if (path.endsWith('/agents'))
       return json({
@@ -442,7 +443,7 @@ async function assistantFixture(
   });
   return { resultReads, submittedAgents };
 }
-async function ask(page: Page) {
+async function submitQuestion(page: Page) {
   await page.goto('/library');
   await expect(page.locator('ffk-shell .topbar')).toBeVisible();
   const menu = page.getByRole('button', { name: 'Open navigation', exact: true });
@@ -452,6 +453,10 @@ async function ask(page: Page) {
     .getByRole('textbox', { name: 'Message koinon' })
     .fill('Compare service activity by region and show the policy source.');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
+}
+
+async function ask(page: Page) {
+  await submitQuestion(page);
   await expect(
     page.getByText(
       'North has 18 service cases; South has 12. The policy assigns review to the service owner.',
@@ -461,6 +466,162 @@ async function ask(page: Page) {
   await expect(page.getByRole('heading', { name: 'Service review', exact: true })).toBeVisible();
   await expect(page.locator('.chat-error')).toHaveCount(0);
 }
+test('recovers busy message and event reads without repeating the submitted question', async ({
+  page,
+}) => {
+  await assistantFixture(page);
+  let submissions = 0;
+  let busyMessages = 0;
+  const eventCursors: (string | undefined)[] = [];
+  await page.route('**/bff/api/v1/tenants/*/chat/**', async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (request.method() === 'POST' && path.endsWith('/runs')) submissions++;
+    if (request.method() === 'GET' && submissions === 1) {
+      const events = path.endsWith('/events');
+      if (events) eventCursors.push(request.headers()['last-event-id']);
+      if (
+        (path.endsWith('/messages') && busyMessages++ === 0) ||
+        (events && eventCursors.length === 1)
+      ) {
+        return route.fulfill({
+          status: 409,
+          json: { code: 'CONVERSATION_READ_BUSY', message: 'History is busy' },
+        });
+      }
+    }
+    return route.fallback();
+  });
+  await ask(page);
+  expect(submissions).toBe(1);
+  expect(busyMessages).toBeGreaterThan(1);
+  expect(eventCursors).toHaveLength(2);
+  expect(eventCursors[1]).toBe(eventCursors[0]);
+});
+
+test('offers a keyboard retry after busy reads exhaust without resubmitting the question', async ({
+  page,
+}) => {
+  await assistantFixture(page);
+  let submissions = 0;
+  let messageReads = 0;
+  await page.route('**/bff/api/v1/tenants/*/chat/**', async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (request.method() === 'POST' && path.endsWith('/runs')) submissions++;
+    if (
+      request.method() === 'GET' &&
+      path.endsWith('/messages') &&
+      submissions &&
+      ++messageReads <= 3
+    )
+      return route.fulfill({
+        status: 409,
+        json: { code: 'CONVERSATION_READ_BUSY', detail: 'History is busy' },
+      });
+    return route.fallback();
+  });
+  await submitQuestion(page);
+  const retry = page.getByRole('alert').getByRole('button', { name: 'Retry', exact: true });
+  await expect(retry).toBeVisible();
+  expect(messageReads).toBe(3);
+  await retry.focus();
+  await retry.press('Enter');
+  await expect(
+    page.getByText(
+      'North has 18 service cases; South has 12. The policy assigns review to the service owner.',
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await expect(retry).toHaveCount(0);
+  expect(submissions).toBe(1);
+});
+
+test('clears the displayed answer when its next history read is denied', async ({ page }) => {
+  await assistantFixture(page);
+  await ask(page);
+  const evidence = page.getByRole('cell', { name: 'North', exact: true });
+  await expect(evidence).toBeVisible();
+  await page.route('**/chat/threads/*/messages*', route =>
+    route.fulfill({ status: 403, json: { code: 'FORBIDDEN', detail: 'Read permission revoked' } }),
+  );
+  await page.getByRole('textbox', { name: 'Message koinon' }).fill('Follow up');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Read permission revoked' })).toBeVisible();
+  await expect(page.getByText(
+    'North has 18 service cases; South has 12. The policy assigns review to the service owner.',
+    { exact: true },
+  )).toHaveCount(0);
+  await expect(evidence).toHaveCount(0);
+});
+
+for (const outcome of ['conversation revoked', 'answer withdrawn', 'activity denied', 'service unavailable'] as const) {
+  test(`updates an open answer audit after paging reports ${outcome}`, async ({ page }) => {
+    await assistantFixture(page, { audit: true, moreActivity: true });
+    await ask(page);
+    await page.getByRole('button', { name: 'Audit', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Answer audit', exact: true });
+    await dialog.getByRole('tab', { name: 'Execution', exact: true }).click();
+    const row = dialog.getByText('Read 2 returned rows', { exact: true });
+    await expect(row).toBeVisible();
+    await page.route('**/chat/runs/run-one/activity?**', route =>
+      route.fulfill({ status: outcome === 'service unavailable' ? 503 : 403,
+        json: { detail: 'Activity could not be read' } }),
+    );
+    if (outcome === 'conversation revoked')
+      await page.route('**/chat/threads/*/messages*', route =>
+        route.fulfill({ status: 403, json: { detail: 'Conversation access revoked' } }),
+      );
+    if (outcome === 'answer withdrawn')
+      await page.route('**/chat/threads/*/messages*', route =>
+        route.fulfill({ json: { items: [], next_cursor: null } }),
+      );
+    await dialog.getByRole('button', { name: 'Next', exact: true }).press('Enter');
+    const answer = page.getByText(
+      'North has 18 service cases; South has 12. The policy assigns review to the service owner.',
+      { exact: true },
+    );
+    if (outcome === 'conversation revoked' || outcome === 'answer withdrawn') {
+      await expect(answer).toHaveCount(0);
+      await expect(row).toHaveCount(0);
+    } else {
+      await expect(dialog.getByText('Activity could not be read', { exact: true })).toBeVisible();
+      if (outcome === 'activity denied') await expect(row).toHaveCount(0);
+      else await expect(row).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(answer).toBeVisible();
+    }
+  });
+}
+
+for (const status of [401, 403]) {
+  test(`keeps a ${status} read denial final after submitting a question`, async ({ page }) => {
+    await assistantFixture(page);
+    let submissions = 0;
+    let messageReads = 0;
+    await page.route('**/bff/api/v1/tenants/*/chat/**', async (route) => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname;
+      if (request.method() === 'POST' && path.endsWith('/runs')) submissions++;
+      if (request.method() === 'GET' && path.endsWith('/messages') && submissions) {
+        messageReads++;
+        return route.fulfill({
+          status,
+          json: { code: 'CONVERSATION_READ_CHANGED', detail: 'Read denied' },
+        });
+      }
+      return route.fallback();
+    });
+    await submitQuestion(page);
+    if (status === 403)
+      await expect(page.getByRole('alert').filter({ hasText: 'Read denied' })).toBeVisible();
+    else await expect(page.getByRole('button', { name: /sign in/i }).first()).toBeVisible();
+    await expect(page.locator('.chat-error').getByRole('button', { name: 'Retry' })).toHaveCount(0);
+    expect(messageReads).toBe(1);
+    expect(submissions).toBe(1);
+  });
+}
+
 test('persists a question and renders registered Angular evidence from authorized result records', async ({
   page,
 }) => {

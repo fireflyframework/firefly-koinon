@@ -1,7 +1,7 @@
 // Copyright 2026 Firefly Software Foundation
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from '@playwright/test';
-import { openAdministration,  mockService } from './fixtures';
+import { accountMenuNames, openAdministration,  mockService } from './fixtures';
 test('primary navigation shares the header and knowledge search appears only in Library', async ({
   page,
 }) => {
@@ -35,7 +35,7 @@ for (const width of [1440, 1024, 820])
     await page.setViewportSize({ width, height: 800 });
     await mockService(page);
     await page.goto('/library');
-    const avatar = page.getByRole('button', { name: 'Account menu', exact: true });
+    const avatar = page.getByRole('button', { name: accountMenuNames.en });
     await expect(avatar).toBeVisible();
     const frame = (await avatar.boundingBox())!;
     expect(frame.width).toBeGreaterThanOrEqual(40);
@@ -94,7 +94,7 @@ test('authenticated avatar loads and a failed image falls back to readable initi
     route.fulfill({ contentType: 'image/png', body: Buffer.from(png, 'base64') }),
   );
   await page.goto('/library');
-  const avatar = page.getByRole('button', { name: 'Account menu', exact: true });
+  const avatar = page.getByRole('button', { name: accountMenuNames.en });
   await expect(avatar.locator('img')).toBeVisible();
   expect(await avatar.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(
     16,
@@ -134,7 +134,7 @@ test('mobile Library keeps the avatar beside the logo and the search below', asy
   const header = page.locator('ffk-shell .topbar'),
     logo = (await header.locator('.brand').boundingBox())!,
     avatar = (await header
-      .getByRole('button', { name: 'Account menu', exact: true })
+      .getByRole('button', { name: accountMenuNames.en })
       .boundingBox())!,
     search = (await header
       .getByRole('searchbox', { name: 'Search your knowledge', exact: true })

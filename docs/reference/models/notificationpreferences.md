@@ -53,147 +53,144 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"user"`, `"organization"`, `"installation"`, `"default"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "admin_summaries_available": {
-          "default": false,
-          "title": "Admin Summaries Available",
-          "type": "boolean"
-        },
-        "admin_summaries_enabled": {
-          "default": false,
-          "title": "Admin Summaries Enabled",
-          "type": "boolean"
-        },
-        "revision": {
-          "title": "Revision",
-          "type": "integer"
-        },
-        "rules": {
-          "items": {
-            "$ref": "#/$defs/NotificationPreferenceRule"
-          },
-          "title": "Rules",
-          "type": "array"
-        },
-        "digest": {
-          "enum": [
-            "off",
-            "daily",
-            "weekly",
-            "monthly"
-          ],
-          "title": "Digest",
-          "type": "string"
-        },
-        "allowed_digests": {
-          "items": {
-            "enum": [
-              "off",
-              "daily",
-              "weekly",
-              "monthly"
-            ],
-            "type": "string"
-          },
-          "title": "Allowed Digests",
-          "type": "array"
-        },
-        "locale": {
-          "title": "Locale",
-          "type": "string"
-        },
-        "time_zone": {
-          "title": "Time Zone",
-          "type": "string"
-        },
-        "schedule": {
-          "$ref": "#/$defs/DigestSchedule"
-        },
-        "next_run_at": {
-          "anyOf": [
-            {
-              "format": "date-time",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Next Run At"
-        },
-        "next_run_local": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Next Run Local"
-        },
-        "admin_summaries": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Admin Summaries"
-        },
-        "notification_locale": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Notification Locale"
-        },
-        "effective_locale": {
-          "default": "en-US",
-          "title": "Effective Locale",
-          "type": "string"
-        },
-        "locale_origin": {
-          "default": "default",
-          "enum": [
-            "user",
-            "organization",
-            "installation",
-            "default"
-          ],
-          "title": "Locale Origin",
-          "type": "string"
-        }
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "admin_summaries_available": {
+      "default": false,
+      "title": "Admin Summaries Available",
+      "type": "boolean"
+    },
+    "admin_summaries_enabled": {
+      "default": false,
+      "title": "Admin Summaries Enabled",
+      "type": "boolean"
+    },
+    "revision": {
+      "title": "Revision",
+      "type": "integer"
+    },
+    "rules": {
+      "items": {
+        "$ref": "#/$defs/NotificationPreferenceRule"
       },
-      "required": [
-        "revision",
-        "rules",
-        "digest",
-        "allowed_digests",
-        "locale",
-        "time_zone"
+      "title": "Rules",
+      "type": "array"
+    },
+    "digest": {
+      "enum": [
+        "off",
+        "daily",
+        "weekly",
+        "monthly"
       ],
-      "title": "NotificationPreferences",
-      "type": "object"
+      "title": "Digest",
+      "type": "string"
+    },
+    "allowed_digests": {
+      "items": {
+        "enum": [
+          "off",
+          "daily",
+          "weekly",
+          "monthly"
+        ],
+        "type": "string"
+      },
+      "title": "Allowed Digests",
+      "type": "array"
+    },
+    "locale": {
+      "title": "Locale",
+      "type": "string"
+    },
+    "time_zone": {
+      "title": "Time Zone",
+      "type": "string"
+    },
+    "schedule": {
+      "$ref": "#/$defs/DigestSchedule"
+    },
+    "next_run_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Next Run At"
+    },
+    "next_run_local": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Next Run Local"
+    },
+    "admin_summaries": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Admin Summaries"
+    },
+    "notification_locale": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Notification Locale"
+    },
+    "effective_locale": {
+      "default": "en-US",
+      "title": "Effective Locale",
+      "type": "string"
+    },
+    "locale_origin": {
+      "default": "default",
+      "enum": [
+        "user",
+        "organization",
+        "installation",
+        "default"
+      ],
+      "title": "Locale Origin",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "revision",
+    "rules",
+    "digest",
+    "allowed_digests",
+    "locale",
+    "time_zone"
+  ],
+  "title": "NotificationPreferences",
+  "type": "object"
+}
+```

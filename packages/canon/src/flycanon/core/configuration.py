@@ -153,6 +153,8 @@ class CanonCoreConfiguration:
             "s3_prefix": "object_store_s3_prefix",
             "s3_endpoint_url": "object_store_s3_endpoint_url",
             "s3_region": "object_store_s3_region",
+            "s3_installation_version": "object_store_s3_installation_version",
+            "s3_installation_sha256": "object_store_s3_installation_sha256",
             "azure_account_url": "object_store_azure_account_url",
             "azure_container": "object_store_azure_container",
             "azure_prefix": "object_store_azure_prefix",
@@ -185,6 +187,10 @@ class CanonCoreConfiguration:
                 }
             )
             overrides.setdefault("object_store_max_object_bytes", 256 * 1024**2)
+        claimed = config is not None and config.get("koinon.process.role") == "claimed"
+        if claimed:
+            # Scoped queries reuse the ordinary native role in a claimed item process.
+            overrides.update(_env_file=None, datasource_name="canon", admin_datasource_name="canon")
         settings = CanonSettings(**overrides)
         if (
             config is not None
@@ -469,7 +475,12 @@ class CanonCoreConfiguration:
             if settings.query_expansion_enabled
             else None
         )
+        from flycanon.models.repositories.projection_reader import SqlProjectionReader
+
         return RetrievalService(
+            projection_reader=SqlProjectionReader(source_repository)
+            if corpus_context.search_projection
+            else None,
             context=corpus_context,
             embeddings=embedding_service,
             source_repository=source_repository,

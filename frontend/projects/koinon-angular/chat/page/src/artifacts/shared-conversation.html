@@ -104,6 +104,7 @@
 <ffk-source-drawer
   [open]="sourcePanel()"
   [manifest]="manifest()"
+  [shareOrigin]="shareOrigin()"
   (closed)="sourcePanel.set(false)"
   (resourceRequested)="resource($event)"
 />

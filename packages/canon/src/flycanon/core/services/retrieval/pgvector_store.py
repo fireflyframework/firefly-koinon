@@ -78,6 +78,7 @@ from pyfly.agentic.vectorstores.pgvector_store import (
 )
 from pyfly.agentic.vectorstores.scoped import parse_scope_namespace
 from pyfly.agentic.vectorstores.types import SearchFilter, SearchResult, VectorDocument
+from pyfly.data.transaction.context import current_state
 
 from flycanon.core.agents.model_bindings import current_scope
 from flycanon.core.services.embeddings.embedding_sets import (
@@ -185,6 +186,11 @@ class RlsPgVectorVectorStore(PgVectorVectorStore):
         # create. One attempt per set per process: the statement is idempotent
         # but it is also a round trip, and on a non-owner role it warns.
         self._indexed_sets: set[str] = set()
+
+    @property
+    def supports_source_publication(self) -> bool:
+        """The deployed publication triggers protect this specific vector relation."""
+        return self._table == "canon_chunk_vectors"
 
     # -- the embedding set in force ----------------------------------------
 
@@ -508,7 +514,10 @@ class RlsPgVectorVectorStore(PgVectorVectorStore):
                 """,
                 rows,
             )
-        await self.ensure_set_index(binding, namespace=namespace)
+        # A joined document transaction still holds its vector-table write lock.
+        # An index build here would upgrade that lock against other publishers.
+        if self._manager is None or current_state().target(self._manager.datasource) is None:
+            await self.ensure_set_index(binding, namespace=namespace)
 
     async def _search(
         self,
@@ -516,6 +525,7 @@ class RlsPgVectorVectorStore(PgVectorVectorStore):
         top_k: int,
         namespace: str,
         filters: list[SearchFilter] | None,
+        candidates_only: bool = False,
     ) -> list[SearchResult]:
         """ANN over ONE set, with the cast the partial index is built on.
 
@@ -527,6 +537,9 @@ class RlsPgVectorVectorStore(PgVectorVectorStore):
         boot-time width refusal: a mis-scoped query is a failure, not a wrong
         answer, and pgvector enforces it rather than our code.
         """
+        from flycanon.core.services.query import provenance
+
+        candidates_only = candidates_only or provenance.candidate_mode()
         binding = self._binding()
         width = self._width(binding)
         if len(query_embedding) != width:
@@ -544,7 +557,7 @@ class RlsPgVectorVectorStore(PgVectorVectorStore):
             where.append(clause)
             params.extend(clause_params)
         sql = f"""
-            SELECT id, text, metadata,
+            SELECT id, {"" if candidates_only else "text, metadata,"}
                    1 - (embedding::{cast}({width}) <=> $1::{cast}({width})) AS score
             FROM {self._table}
             WHERE {" AND ".join(where)}
@@ -564,9 +577,9 @@ class RlsPgVectorVectorStore(PgVectorVectorStore):
             SearchResult(
                 document=VectorDocument(
                     id=str(rec["id"]),
-                    text=rec["text"],
+                    text="" if candidates_only else rec["text"],
                     embedding=None,
-                    metadata=_load_metadata(rec["metadata"]),
+                    metadata={} if candidates_only else _load_metadata(rec["metadata"]),
                     namespace=namespace,
                 ),
                 score=float(rec["score"]),

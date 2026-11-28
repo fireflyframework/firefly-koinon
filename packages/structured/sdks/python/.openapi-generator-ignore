@@ -1,9 +1,21 @@
 README.md
 .openapi-generator-ignore
 pyproject.toml
+# Keep the supported Python version and HTTP dependency floors across regeneration.
+requirements.txt
+test-requirements.txt
+setup.py
+# Keep the maintained CI dependency floors and action pins.
+.github/workflows/python.yml
 # Hand-written ergonomic wrapper -- mirror of the Java FlyqueryClient.
 flyquery_sdk/client.py
 flyquery_sdk/agent_read_client.py
+# The SDK keeps its behavioral tests in tests/. Skip generated test stubs.
+test/
 tests/
 LICENSE
 examples/
+# These pages contain verified, runnable agent-read examples.
+docs/AgentConversationsApi.md
+docs/AgentDatasetsApi.md
+docs/AgentTablesApi.md

@@ -3,6 +3,31 @@
 // Generated from source-backed standalone SDK wire schemas.
 import type {Json} from './types.js';
 
+export interface AcceptedFolderMappingPolicy {
+ "schema_version": 2;
+ "source_kind": "folder";
+ "connection_id": string;
+ "drive_id": string;
+ "root_id": string;
+ "destination": BulkDestination;
+ "recursive": boolean;
+ "removal_policy": "retire" | "pause_for_review";
+ "hierarchy"?: "preserve" | "flatten";
+ "excluded_ids"?: Array<string>;
+ "schedule"?: ManualSchedule | IntervalSchedule | CalendarSchedule;
+ "replacement_resolutions"?: Array<ReplacementResolutionInput>;
+ "processing_policy": AcceptedFolderProcessingPolicy;
+}
+export interface AcceptedFolderProcessingPolicy {
+ "kind": "by_file_type";
+ "routing_revision": string;
+ "included_formats": Array<string>;
+ "available_formats": Array<string>;
+ "routes": Array<FileProcessingRoute>;
+ "exports": Array<FileExportRoute>;
+ "processor_revisions": Record<string,string>;
+ "processing_revision": string;
+}
 export interface ActivityCoverage {
  "observed_since": string | null;
  "complete_window": boolean;
@@ -185,6 +210,12 @@ export interface AttachmentView {
 }
 export interface AuditValue {
 }
+export interface AuthorSummary {
+ "subject": string;
+ "display_name": string;
+ "avatar_data_url"?: string | null;
+ "avatar_version"?: string | null;
+}
 export interface AuthorizedApplication {
  "id": string;
  "client_id": string;
@@ -211,6 +242,7 @@ export interface AvailabilityCapability {
  "reason"?: string;
 }
 export interface AvailabilityRequest {
+ "reader_source_connections"?: Array<ReaderSourceSelection> | null;
  "asset_ids": Array<string>;
  "workspace_id"?: string | null;
 }
@@ -289,6 +321,54 @@ export interface BulkRecoveryAction {
  "expected_revision": number;
  "operation": "retry_processing" | "finalize_publication" | "acknowledge_commit";
 }
+export interface CalendarSchedule {
+ "kind": "calendar";
+ "timezone": string;
+ "time": string;
+ "weekdays"?: Array<number>;
+}
+export interface CatalogBrowseInput {
+ "parent_id"?: string | null;
+ "workspace_id"?: string | null;
+ "project_id"?: string | null;
+ "kind"?: string | null;
+ "include_archived"?: boolean;
+ "view"?: "raw" | "library";
+ "q"?: string;
+ "status"?: string | null;
+ "format"?: string | null;
+ "tag"?: string | null;
+ "page_size"?: number;
+ "sort"?: "name" | "kind" | "created_at" | "updated_at";
+ "order"?: "asc" | "desc";
+ "cursor"?: string | null;
+ "reader_source_connections"?: Array<ReaderSourceSelection> | null;
+}
+export interface CatalogBrowseOutput {
+ "items": Array<BrowseCatalogEntry>;
+ "actors": Record<string,AuthorSummary>;
+ "next_cursor": string | null;
+ "summaries"?: Record<string,BrowseCatalogSummary>;
+ "total"?: null;
+ "total_is_exact"?: false;
+}
+export interface BrowseCatalogEntry {
+ "created_by"?: string | null;
+ "updated_by"?: string | null;
+ "id": string;
+ "tenant_id": string;
+ "kind": string;
+ "name": string;
+ "parent_id"?: string | null;
+ "workspace_id"?: string | null;
+ "project_id"?: string | null;
+ "description"?: string;
+ "status": string;
+ "system_managed"?: boolean;
+ "metadata"?: Record<string,Json>;
+ "created_at": string;
+ "updated_at"?: string | null;
+}
 export interface CatalogProposal {
  "id": string;
  "run_id": string;
@@ -310,6 +390,19 @@ export interface CatalogProposalBefore {
 export interface CatalogProposalPatch {
  "name"?: string | null;
  "description"?: string | null;
+}
+export interface BrowseCatalogSummary {
+ "child_count"?: number | null;
+ "document_count"?: number | null;
+ "dataset_count"?: number | null;
+ "table_count"?: number | null;
+ "row_count"?: number | null;
+ "column_count"?: number | null;
+ "page_count"?: number | null;
+ "size_bytes"?: number | null;
+ "format"?: string | null;
+ "language"?: string | null;
+ "tags"?: Array<string>;
 }
 export interface BatchQueryClarificationFrame {
  "questions": Array<string>;
@@ -367,6 +460,7 @@ export interface CoordinateCellPosition {
  "column": number;
 }
 export interface CoordinateCellRequest {
+ "reader_source_connections"?: Array<ReaderSourceSelection> | null;
  "snapshot_id": string;
  "cells": Array<CoordinateCellPosition>;
 }
@@ -500,6 +594,14 @@ export interface DeliveryRecoveryOptions {
  "contact_revision"?: number | null;
  "possible_original_late_arrival"?: true;
 }
+export interface DocumentChunksReadInput {
+ "reader_source_connections"?: Array<ReaderSourceSelection> | null;
+ "offset"?: number;
+ "limit"?: number;
+ "page"?: number | null;
+ "section"?: string | null;
+ "q"?: string | null;
+}
 export interface DocumentEvidence {
  "kind"?: "document_passage";
  "source": SourceReference;
@@ -615,6 +717,12 @@ export interface DocumentPartSummary {
  "offset_basis"?: string | null;
  "created_at": string;
 }
+export interface DocumentPartsReadInput {
+ "reader_source_connections"?: Array<ReaderSourceSelection> | null;
+ "page"?: number;
+ "page_size"?: number;
+ "kind"?: "artifact" | "section" | "chunk" | "page" | null;
+}
 export interface DocumentVersion {
  "document_id": string;
  "catalog_source_id": string;
@@ -673,6 +781,19 @@ export interface Export {
  "truncated"?: boolean | null;
  "created_at": string;
  "expires_at": string;
+}
+export interface ExportBrowseInput {
+ "q"?: string;
+ "status"?: "all" | "ready" | "cancelled" | "expired";
+ "page_size"?: number;
+ "cursor"?: string | null;
+ "reader_source_connections"?: Array<ReaderSourceSelection> | null;
+}
+export interface ExportBrowsePage {
+ "items": Array<Export>;
+ "next_cursor"?: string | null;
+ "total"?: null;
+ "total_is_exact"?: false;
 }
 export interface ExportCreate {
  "review_id": string;
@@ -874,6 +995,12 @@ export interface FileBatchView {
  "created_at": string;
  "expires_at": string;
 }
+export interface FileExportRoute {
+ "source_mime": string;
+ "export_mime": string;
+ "format": string;
+ "mode": "document" | "dataset";
+}
 export interface FileItemPage {
  "items": Array<FileBatchItemView>;
  "total": number;
@@ -888,6 +1015,11 @@ export interface FileManifestItem {
  "size_bytes": number;
  "sha256": string;
 }
+export interface FileProcessingRoute {
+ "format": string;
+ "mode": "document" | "dataset";
+ "processor_revision": string;
+}
 export interface FileRecoveryView {
  "batch_id": string;
  "item_id": string;
@@ -900,6 +1032,284 @@ export interface FileRecoveryView {
  "checked_at": string | null;
  "job_status": "queued" | "running" | "succeeded" | "failed" | "cancelled" | "unknown";
  "original_receipt_state": "verified" | "unavailable" | "not_checked";
+}
+export interface FolderCapabilitiesOutput {
+ "accounts_available": boolean;
+ "inbound_only"?: true;
+ "synchronization_available": boolean;
+ "providers": Array<SourceProviderCapability>;
+ "modes": Array<"document" | "dataset">;
+ "formats": Array<SourceFormatCapability>;
+ "schedule": SourceScheduleCapability;
+ "validation_limits": SourceValidationLimits;
+ "processing"?: Array<SourceProcessingPresentation> | null;
+ "processing_unavailable_reason"?: "not_configured" | "unavailable" | null;
+ "folder_processing"?: FolderProcessingCapabilities | null;
+ "folder_creation_available"?: boolean;
+}
+export interface FolderExistingPolicyReviewInput {
+ "operation_id": string;
+ "schema_version": 2;
+ "source_kind": "folder";
+ "connection_id": string;
+ "drive_id": string;
+ "root_id": string;
+ "destination": BulkDestination;
+ "recursive": boolean;
+ "removal_policy": "retire" | "pause_for_review";
+ "hierarchy"?: "preserve" | "flatten";
+ "excluded_ids"?: Array<string>;
+ "schedule"?: ManualSchedule | IntervalSchedule | CalendarSchedule;
+ "replacement_resolutions"?: Array<ReplacementResolutionInput>;
+ "processing_policy": FolderProcessingPolicyInput;
+ "validation_id"?: string | null;
+ "expected_revision": number;
+}
+export interface FolderFilePublication {
+ "remote_version": string;
+ "published_at": string;
+ "searchable": boolean;
+}
+export interface FolderMappingOutput {
+ "schema_version": 2;
+ "id": string;
+ "revision": number;
+ "policy_revision": number | null;
+ "latest_review_revision": number;
+ "control_revision": number | null;
+ "connection_id": string;
+ "policy": AcceptedFolderMappingPolicy;
+ "presentation": SourceMappingPresentation;
+ "status": "reviewed" | "active" | "paused" | "reconnect_required" | "retired";
+ "next_run_at": string | null;
+ "can_pause": boolean;
+ "can_resume": boolean;
+ "can_retire": boolean;
+ "can_sync": boolean;
+ "operational"?: SourceMappingOperational | null;
+ "operational_unavailable_reason"?: "access_denied" | "reconnect_required" | "unavailable" | null;
+}
+export interface FolderMappingPage {
+ "items": Array<FolderMappingSummary | LegacyMappingSummary>;
+ "next_cursor": string | null;
+}
+export interface FolderMappingReviewInput {
+ "schema_version": 2;
+ "source_kind": "folder";
+ "connection_id": string;
+ "drive_id": string;
+ "root_id": string;
+ "destination": BulkDestination;
+ "recursive": boolean;
+ "removal_policy": "retire" | "pause_for_review";
+ "hierarchy"?: "preserve" | "flatten";
+ "excluded_ids"?: Array<string>;
+ "schedule"?: ManualSchedule | IntervalSchedule | CalendarSchedule;
+ "replacement_resolutions"?: Array<ReplacementResolutionInput>;
+ "processing_policy": FolderProcessingPolicyInput;
+}
+export interface FolderMappingSelection {
+ "schema_version": 2;
+ "source_kind": "folder";
+ "connection_id": string;
+ "drive_id": string;
+ "root_id": string;
+ "destination": BulkDestination;
+ "recursive": boolean;
+ "removal_policy": "retire" | "pause_for_review";
+ "hierarchy"?: "preserve" | "flatten";
+ "excluded_ids"?: Array<string>;
+ "schedule"?: ManualSchedule | IntervalSchedule | CalendarSchedule;
+ "replacement_resolutions"?: Array<ReplacementResolutionInput>;
+}
+export interface FolderMappingSummary {
+ "id": string;
+ "status": "reviewed" | "active" | "paused" | "reconnect_required" | "retired";
+ "connection_id": string;
+ "policy_revision": number | null;
+ "latest_review_revision": number;
+ "control_revision": number | null;
+ "next_run_at": string | null;
+ "presentation": SourceMappingPresentation;
+ "operational"?: SourceMappingOperational | null;
+ "operational_unavailable_reason"?: "access_denied" | "reconnect_required" | "unavailable" | null;
+ "schema_version": 2;
+ "policy": AcceptedFolderMappingPolicy;
+}
+export interface FolderMappingValidationInput {
+ "schema_version": 2;
+ "source_kind": "folder";
+ "connection_id": string;
+ "drive_id": string;
+ "root_id": string;
+ "destination": BulkDestination;
+ "recursive": boolean;
+ "removal_policy": "retire" | "pause_for_review";
+ "hierarchy"?: "preserve" | "flatten";
+ "excluded_ids"?: Array<string>;
+ "schedule"?: ManualSchedule | IntervalSchedule | CalendarSchedule;
+ "replacement_resolutions"?: Array<ReplacementResolutionInput>;
+ "processing_policy": FolderProcessingPolicyInput;
+ "operation_id": string;
+ "mapping_id"?: string | null;
+ "expected_revision"?: number | null;
+}
+export type FolderOperationReceipt = FolderPolicyReceipt | SourceControlReceipt;
+export interface FolderPolicyOperationOutput {
+ "schema"?: "koinon.source-policy-operation.v2";
+ "receipt_id": string;
+ "operation_id": string;
+ "action": "review" | "apply";
+ "mapping_id": string;
+ "policy_id": string;
+ "expected_policy_revision": number | null;
+ "result_policy_revision": number;
+ "review_digest": string;
+ "review_expires_at": string;
+ "disposition": "reviewed" | "accepted";
+}
+export interface FolderPolicyReceipt {
+ "kind"?: "policy";
+ "receipt": FolderPolicyOperationOutput;
+}
+export interface FolderPolicyReviewInput {
+ "operation_id": string;
+ "schema_version": 2;
+ "source_kind": "folder";
+ "connection_id": string;
+ "drive_id": string;
+ "root_id": string;
+ "destination": BulkDestination;
+ "recursive": boolean;
+ "removal_policy": "retire" | "pause_for_review";
+ "hierarchy"?: "preserve" | "flatten";
+ "excluded_ids"?: Array<string>;
+ "schedule"?: ManualSchedule | IntervalSchedule | CalendarSchedule;
+ "replacement_resolutions"?: Array<ReplacementResolutionInput>;
+ "processing_policy": FolderProcessingPolicyInput;
+ "validation_id"?: string | null;
+}
+export interface FolderPreviewItem {
+ "item_id": string;
+ "name": string;
+ "kind": string;
+ "version": string | null;
+ "filename": string;
+ "export_mime": string | null;
+ "reason": string | null;
+ "ancestry": Array<string>;
+ "relative_path": Array<string>;
+ "destination_relative_path": Array<string>;
+ "collision": "none" | "source_name" | "destination_name" | "local_edit";
+ "size_bytes": number | null;
+ "action": "create" | "replace" | "move" | "skip";
+ "resolved_mode"?: "document" | "dataset" | null;
+ "resolved_format"?: string | null;
+ "processing_revision"?: string | null;
+}
+export interface FolderProcessingCapabilities {
+ "routing_revision": string;
+ "routes": Array<FileProcessingRoute>;
+ "processing": Array<SourceProcessingPresentation>;
+ "exports": Array<FileExportRoute>;
+}
+export interface FolderProcessingPolicyInput {
+ "kind": "by_file_type";
+ "routing_revision": string;
+ "included_formats": Array<string>;
+}
+export interface FolderReviewPage {
+ "review_id": string;
+ "normalized_policy": AcceptedFolderMappingPolicy | MappingReviewInput;
+ "next_occurrence_at": string | null;
+ "validation_id"?: string | null;
+ "root_kind"?: "file" | "folder";
+ "policy_revision": number;
+ "review_digest": string;
+ "expires_at": string;
+ "items": Array<FolderPreviewItem>;
+ "next_cursor": string | null;
+ "enumeration_complete": boolean;
+ "total": number | null;
+ "observed_count": number | null;
+ "known_bytes": number | null;
+ "unknown_size_count": number | null;
+ "can_apply": boolean;
+ "destination": SourceDestinationPresentation;
+ "processing"?: Array<SourceProcessingPresentation> | null;
+ "processing_unavailable_reason"?: "not_configured" | "unavailable" | null;
+ "missing_processing_roles"?: Array<"documents.embedding" | "structured.embedding">;
+ "source_root"?: SourceReviewRootPresentation | null;
+}
+export interface FolderRunItem {
+ "id": string;
+ "object_id": string;
+ "generation": number;
+ "remote_version": string | null;
+ "kind": "file" | "folder" | "deleted" | "unknown";
+ "name": string;
+ "relative_path": Array<string>;
+ "status": "observed" | "downloading" | "processing" | "synchronized" | "searchable" | "skipped" | "conflict" | "retired" | "failed" | "indeterminate";
+ "error_code": string | null;
+ "source_id": string | null;
+ "asset_id": string | null;
+ "attempt_id": string | null;
+ "updated_at": string;
+ "last_publication"?: FolderFilePublication | null;
+ "resolved_mode"?: "document" | "dataset" | null;
+ "resolved_format"?: string | null;
+ "processing_revision"?: string | null;
+ "export_mime"?: string | null;
+}
+export interface FolderRunItemPage {
+ "items": Array<FolderRunItem>;
+ "next_cursor": string | null;
+}
+export interface FolderUpgradeItem {
+ "state": "pending" | "checking" | "retrying" | "verified" | "stopped" | "access_required" | "needs_review" | "expired" | "canceled";
+ "object_id": string | null;
+}
+export interface FolderUpgradeItemsOutput {
+ "items": Array<FolderUpgradeItem>;
+ "next_cursor": string | null;
+}
+export interface FolderUpgradeOutput {
+ "operation_id": string;
+ "state": "enumerating" | "verifying" | "ready" | "applied" | "needs_review" | "access_required" | "canceled" | "expired";
+ "total": number;
+ "verified": number;
+ "failed": number;
+ "sealed": boolean;
+ "updated_at": string;
+ "expires_at": string;
+ "issue"?: string | null;
+ "object_id"?: string | null;
+ "retry_after"?: number | null;
+}
+export interface FolderValidationItem {
+ "item_id": string;
+ "name": string;
+ "kind": "file" | "folder" | "shortcut";
+ "version": string | null;
+ "filename": string;
+ "export_mime": string | null;
+ "reason": string | null;
+ "relative_path": Array<string>;
+ "destination_relative_path": Array<string>;
+ "size_bytes": number | null;
+ "collision": "none" | "source_name" | "destination_name" | "local_edit";
+ "action": "create" | "replace" | "move" | "skip";
+ "resolved_mode"?: "document" | "dataset" | null;
+ "resolved_format"?: string | null;
+ "processing_revision"?: string | null;
+}
+export interface FolderValidationItemPage {
+ "validation_id": string;
+ "revision": number;
+ "items": Array<FolderValidationItem>;
+ "visible_count": number;
+ "next_cursor": string | null;
+ "total"?: number | null;
 }
 export interface Frozen {
 }
@@ -995,6 +1405,34 @@ export interface HealthSummary {
  "failed"?: number;
  "unknown"?: number;
  "disabled"?: number;
+}
+export interface HistoryBrowseInput {
+ "q"?: string;
+ "page_size"?: number;
+ "cursor"?: string | null;
+ "status"?: "active" | "archived" | "all";
+ "folder_id"?: string | null;
+ "workspace_id"?: string | null;
+ "project_id"?: string | null;
+ "unfiled"?: boolean;
+ "reader_source_connections"?: Array<ReaderSourceSelection> | null;
+}
+export interface HistoryBrowsePage {
+ "items": Array<HistoryThreadOutput>;
+ "next_cursor"?: string | null;
+ "total"?: null;
+ "total_is_exact"?: false;
+}
+export interface HistoryThreadOutput {
+ "id": string;
+ "title": string;
+ "title_source": "default" | "manual" | "ai";
+ "revision": number;
+ "folder_id": string | null;
+ "archived_at": string | null;
+ "scope": BrowseKnowledgeScope;
+ "created_at": string;
+ "updated_at": string;
 }
 export interface IdentityActivation {
  "expected_revision": number;
@@ -1153,6 +1591,10 @@ export interface IndexRevisionInput {
  "expected_revision": number;
 }
 export type Input = Record<string,never>;
+export interface IntervalSchedule {
+ "kind": "interval";
+ "seconds": number;
+}
 export type JsonValue = Json;
 export interface KeycloakCredential {
  "kind": "keycloak";
@@ -1312,11 +1754,112 @@ export interface KnowledgeItemView {
  "serving_version"?: number | null;
  "selected_version": KnowledgeVersionView;
 }
+export interface KnowledgeModeCurrentView {
+ "transition": KnowledgeModeTransitionView | null;
+}
+export interface KnowledgeModeIndexRecovery {
+ "index_id": string;
+ "job_id": string | null;
+ "state": "in_progress" | "required" | "resolved";
+ "activation_job_id": string;
+ "activation_lease_until": string | null;
+ "index_status": string;
+ "native_pointer_state"?: "target" | "previous" | "other" | "unavailable";
+ "expected_revision"?: number | null;
+ "expected_active_id"?: string | null;
+ "expected_connection_revision"?: number | null;
+ "actions": Array<"finish" | "restore_previous">;
+ "message": string;
+}
+export interface KnowledgeModeRecoveryPage {
+ "items": Array<KnowledgeModeRecoveryReceipt>;
+ "next_cursor": string | null;
+}
+export interface KnowledgeModeRecoveryReceipt {
+ "index_id": string;
+ "job_id": string | null;
+ "state": "in_progress" | "required" | "resolved";
+ "activation_job_id": string;
+ "activation_lease_until": string | null;
+ "index_status": string;
+ "native_pointer_state"?: "target" | "previous" | "other" | "unavailable";
+ "expected_revision"?: number | null;
+ "expected_active_id"?: string | null;
+ "expected_connection_revision"?: number | null;
+ "actions": Array<"finish" | "restore_previous">;
+ "message": string;
+ "receipt_id": string;
+ "attempt_revision": number;
+ "resolution_revision": number;
+ "resolution": "pending" | "finished" | "restored" | "aborted";
+ "native_index_id": string;
+ "provider_id": string;
+ "model_id": string;
+ "workspace_id": string;
+ "native_workspace_id": string;
+}
+export interface KnowledgeModeRevisionInput {
+ "expected_revision": number;
+}
+export interface KnowledgeModeTargetPage {
+ "items": Array<KnowledgeModeTargetView>;
+ "next_cursor": string | null;
+}
+export interface KnowledgeModeTargetView {
+ "id": string;
+ "kind": "workspace" | "document" | "curated";
+ "catalog_id": string;
+ "workspace_id": string;
+ "status": "queued" | "prepared" | "ready" | "waiting" | "failed" | "excluded";
+ "error_code"?: string | null;
+ "message"?: string | null;
+ "action"?: "reprocess_document" | "inspect_document_job" | "keep_rag" | "inspect_source_integrity" | "inspect_source_limits" | "restart_preparation" | "retry_preparation" | "configure_models" | "inspect_preparation" | "inspect_index_job" | "reconcile_index" | null;
+ "index_id"?: string | null;
+ "job_id"?: string | null;
+ "job_status"?: string | null;
+ "index_recovery"?: KnowledgeModeIndexRecovery | null;
+ "lease_until"?: string | null;
+ "source_version_id"?: string | null;
+ "ingestion_extraction_id"?: string | null;
+ "view_extraction_id"?: string | null;
+ "raw_sha256"?: string | null;
+ "raw_bytes"?: number | null;
+ "normalized_sha256"?: string | null;
+ "parts"?: number | null;
+ "text_bytes"?: number | null;
+}
+export interface KnowledgeModeTransitionView {
+ "id": string;
+ "tenant_id": string;
+ "job_id": string;
+ "revision": number;
+ "base_revision": number;
+ "base_digest": string;
+ "active_mode": "rag" | "rlm";
+ "requested_mode": "rag" | "rlm";
+ "requested_settings": OrganizationKnowledgeSettingsInput;
+ "status": "queued" | "running" | "failed" | "cancelled" | "superseded" | "succeeded";
+ "stage": "discovery" | "preflight" | "repair_views" | "prepare_indexes" | "verify" | "activate";
+ "counters": Record<string,number>;
+ "stage_milliseconds": Record<string,number>;
+ "pending_index_recoveries"?: number;
+ "progress_reason"?: "knowledge_changed" | null;
+ "error_code": string | null;
+ "error": string | null;
+ "created_at": string;
+ "updated_at": string;
+}
 export interface KnowledgeNumberBounds {
  "minimum": number;
  "maximum": number;
 }
 export type KnowledgePolicyValue = Record<string,never>;
+export interface BrowseKnowledgeScope {
+ "workspace_id"?: string | null;
+ "project_id"?: string | null;
+ "collection_id"?: string | null;
+ "asset_ids"?: Array<string> | null;
+}
 export interface KnowledgeVersionView {
  "item_id": string;
  "version": number;
@@ -1330,6 +1873,81 @@ export interface KnowledgeVersionView {
  "operation_id": string;
  "author_subject": string;
  "committed_at": string;
+}
+export interface LegacyMappingOutput {
+ "id": string;
+ "revision": number;
+ "policy_revision": number | null;
+ "latest_review_revision": number;
+ "control_revision": number | null;
+ "connection_id": string;
+ "policy": MappingReviewInput;
+ "presentation": SourceMappingPresentation;
+ "status": "reviewed" | "active" | "paused" | "reconnect_required" | "retired";
+ "next_run_at": string | null;
+ "can_pause": boolean;
+ "can_resume": boolean;
+ "can_retire": boolean;
+ "can_sync": boolean;
+ "operational"?: SourceMappingOperational | null;
+ "operational_unavailable_reason"?: "access_denied" | "reconnect_required" | "unavailable" | null;
+ "schema_version": 1;
+ "compatibility": "legacy_file" | "legacy_single_mode";
+}
+export interface LegacyMappingSummary {
+ "id": string;
+ "status": "reviewed" | "active" | "paused" | "reconnect_required" | "retired";
+ "connection_id": string;
+ "policy_revision": number | null;
+ "latest_review_revision": number;
+ "control_revision": number | null;
+ "next_run_at": string | null;
+ "presentation": SourceMappingPresentation;
+ "operational"?: SourceMappingOperational | null;
+ "operational_unavailable_reason"?: "access_denied" | "reconnect_required" | "unavailable" | null;
+ "schema_version": 1;
+ "compatibility": "legacy_file" | "legacy_single_mode";
+ "policy": MappingReviewInput;
+}
+export interface LineageReadInput {
+ "reader_source_connections"?: Array<ReaderSourceSelection> | null;
+ "asset_id"?: string | null;
+}
+export interface ManualSchedule {
+ "kind"?: "manual";
+}
+export interface MappingReviewInput {
+ "connection_id": string;
+ "drive_id": string;
+ "root_id": string;
+ "destination": BulkDestination;
+ "recursive": boolean;
+ "removal_policy": "retire" | "pause_for_review";
+ "schema_version"?: 1;
+ "mode"?: "document" | "dataset";
+ "hierarchy"?: "preserve" | "flatten";
+ "excluded_ids"?: Array<string>;
+ "formats"?: Array<string>;
+ "schedule"?: ManualSchedule | IntervalSchedule | CalendarSchedule;
+ "replacement_resolutions"?: Array<ReplacementResolutionInput>;
+}
+export interface MappingReviewOutput {
+ "id": string;
+ "revision": number;
+ "status"?: "reviewed";
+ "expires_at": string;
+}
+export interface MappingSummary {
+ "id": string;
+ "status": "reviewed" | "active" | "paused" | "reconnect_required" | "retired";
+ "connection_id": string;
+ "policy_revision": number | null;
+ "latest_review_revision": number;
+ "control_revision": number | null;
+ "next_run_at": string | null;
+ "presentation": SourceMappingPresentation;
+ "operational"?: SourceMappingOperational | null;
+ "operational_unavailable_reason"?: "access_denied" | "reconnect_required" | "unavailable" | null;
 }
 export interface McpActivityCounts {
  "requests": ObservedCount;
@@ -1474,6 +2092,17 @@ export interface MemoryTurnReference {
 }
 export interface MemoryValue {
 }
+export interface MessageBrowseInput {
+ "page_size"?: number;
+ "cursor"?: string | null;
+ "reader_source_connections"?: Array<ReaderSourceSelection> | null;
+}
+export interface MessageBrowsePage {
+ "items": Array<Record<string,Json>>;
+ "next_cursor"?: string | null;
+ "total"?: null;
+ "total_is_exact"?: false;
+}
 export interface MessageSelection {
  "thread_id": string;
  "message_ids": Array<string>;
@@ -1484,6 +2113,13 @@ export interface ModelActivityCounts {
  "embedding_tokens": ObservedCount;
  "cost": ObservedCost;
  "external_client_consumption"?: "not_observed";
+}
+export interface NativeFailureProof {
+ "version_id": string;
+ "event_id": string;
+ "failed_at": string;
+ "attempt": number;
+ "attempt_started_at": string;
 }
 export interface NativeIndexChoice {
  "id": string;
@@ -1562,6 +2198,9 @@ export interface ObservedCount {
  "value"?: number | null;
  "status": "observed" | "partial" | "unavailable";
  "reason"?: string | null;
+}
+export interface OperationInput {
+ "operation_id": string;
 }
 export interface OrganizationBranding {
  "tenant_id": string;
@@ -1817,6 +2456,7 @@ export interface ProcessingActivity {
  "availability": AssetAvailability;
 }
 export interface ProcessingRequest {
+ "reader_source_connections"?: Array<ReaderSourceSelection> | null;
  "page"?: number;
  "page_size"?: number;
  "workspace_id"?: string | null;
@@ -1970,6 +2610,53 @@ export interface QueryResultExportInput {
  "format": "parquet" | "csv" | "jsonl";
  "csv_mode"?: "spreadsheet_safe" | "exact";
 }
+export interface ReaderPageInput {
+ "reader_source_connections"?: Array<ReaderSourceSelection> | null;
+ "page"?: number;
+ "page_size"?: number;
+}
+export interface ReaderReadInput {
+ "reader_source_connections"?: Array<ReaderSourceSelection> | null;
+}
+export interface ReaderSelectionInput {
+ "expected_revision": number;
+ "operation_id": string;
+ "connections": Array<ReaderSourceSelection>;
+}
+export interface ReaderSelectionOutput {
+ "revision": number;
+ "connections": Array<ReaderSourceSelection>;
+}
+export interface ReaderSourceSelection {
+ "provider": "sharepoint" | "onedrive" | "google_drive";
+ "external_tenant"?: string | null;
+ "connection_id": string;
+}
+export interface RecordedConversationContext {
+ "message_ids": Array<string>;
+ "kind": "conversation";
+ "thread_id": string;
+ "expected_manifest_revision": string;
+}
+export interface RecordedDocumentReadInput {
+ "source_reference_id": string;
+ "context": RecordedRunContext | RecordedConversationContext | RecordedShareContext;
+}
+export interface RecordedMessageSelection {
+ "message_ids": Array<string>;
+}
+export interface RecordedRunContext {
+ "kind": "run";
+ "run_id": string;
+ "message_id": string;
+}
+export interface RecordedShareContext {
+ "message_ids": Array<string>;
+ "kind": "share";
+ "share_id": string;
+ "expected_revision": string;
+ "reader_source_connections": Array<ReaderSourceSelection> | null;
+}
 export interface ReplaceDocument {
  "expected_source_version_id"?: string | null;
  "expected_extraction_id"?: string | null;
@@ -1985,6 +2672,19 @@ export interface ReplaceTable {
  "dataset_id": string;
  "table_id": string;
  "expected_snapshot_id": string;
+}
+export interface ReplacementMemberInput {
+ "new_locator": string;
+ "previous_table_id": string | null;
+}
+export interface ReplacementResolutionInput {
+ "object_id": string;
+ "remote_version": string;
+ "content_sha256": string;
+ "baseline_sha256": string;
+ "new_locator_set_sha256": string;
+ "replacements": Array<ReplacementMemberInput>;
+ "removed_table_ids"?: Array<string>;
 }
 export interface ResultColumn {
  "name": string;
@@ -2022,6 +2722,19 @@ export interface Share {
  "created_at": string;
  "expires_at": string;
  "revoked_at"?: string | null;
+}
+export interface ShareBrowseInput {
+ "q"?: string;
+ "status"?: "all" | "active" | "revoked" | "expired";
+ "page_size"?: number;
+ "cursor"?: string | null;
+ "reader_source_connections"?: Array<ReaderSourceSelection> | null;
+}
+export interface ShareBrowsePage {
+ "items": Array<Share>;
+ "next_cursor"?: string | null;
+ "total"?: null;
+ "total_is_exact"?: false;
 }
 export interface ShareCreate {
  "review_id": string;
@@ -2063,6 +2776,385 @@ export interface SharedConversation {
  "source_manifest_complete": boolean;
  "identity"?: ConversationIdentity | null;
 }
+export interface SnapshotHistoryReadInput {
+ "reader_source_connections"?: Array<ReaderSourceSelection> | null;
+ "cursor"?: string | null;
+ "page_size"?: number;
+}
+export interface SnapshotPageReadInput {
+ "reader_source_connections"?: Array<ReaderSourceSelection> | null;
+ "page"?: number;
+ "page_size"?: number;
+ "snapshot_id": string;
+}
+export interface SnapshotReadInput {
+ "reader_source_connections"?: Array<ReaderSourceSelection> | null;
+ "snapshot_id": string;
+}
+export interface SourceAccountOutput {
+ "provider": "sharepoint" | "onedrive" | "google_drive";
+ "subject": string;
+ "tenant_id": string | null;
+}
+export interface SourceAuthorizationCompletion {
+ "challenge_id": string;
+ "state": string;
+ "code": string;
+}
+export interface SourceAuthorizationInput {
+ "provider": "sharepoint" | "onedrive" | "google_drive";
+}
+export interface SourceAuthorizationOutput {
+ "connection_id": string;
+ "challenge_id": string;
+ "authorization_url": string;
+ "callback_uri": string;
+ "expires_at": string;
+}
+export interface SourceCapabilitiesOutput {
+ "accounts_available": boolean;
+ "inbound_only"?: true;
+ "synchronization_available": boolean;
+ "providers": Array<SourceProviderCapability>;
+ "modes": Array<"document" | "dataset">;
+ "formats": Array<SourceFormatCapability>;
+ "schedule": SourceScheduleCapability;
+ "validation_limits": SourceValidationLimits;
+ "processing"?: Array<SourceProcessingPresentation> | null;
+ "processing_unavailable_reason"?: "not_configured" | "unavailable" | null;
+}
+export interface SourceCheckFact {
+ "run_id": string;
+ "policy_revision": number;
+ "checked_at": string;
+ "kind": "full" | "changes";
+}
+export interface SourceCompletionFact {
+ "run_id": string;
+ "policy_revision": number;
+ "finished_at": string;
+ "outcome": "changes_applied" | "no_changes";
+}
+export interface SourceConnectionOutput {
+ "id": string;
+ "provider": "sharepoint" | "onedrive" | "google_drive";
+ "status": "pending" | "connected" | "reconnect_required" | "disconnected";
+ "revision": number;
+ "account": SourceAccountOutput | null;
+ "display_name"?: string | null;
+ "display_address"?: string | null;
+ "display_address_verified"?: boolean;
+ "synchronization_available"?: boolean;
+}
+export interface SourceConnectionPage {
+ "items": Array<SourceConnectionOutput>;
+ "next_cursor": string | null;
+ "synchronization_available"?: boolean;
+}
+export interface SourceConnectionRevision {
+ "expected_revision": number;
+}
+export interface SourceControlInput {
+ "operation_id": string;
+ "expected_revision": number;
+}
+export interface SourceControlOutput {
+ "operation_id": string;
+ "receipt_id": string;
+ "action": "sync" | "pause" | "resume" | "cancel" | "retry" | "retire";
+ "control_revision": number;
+ "run_id"?: string | null;
+ "disposition": "queued" | "paused" | "active" | "stopping" | "reconciling" | "retired";
+}
+export interface SourceControlReceipt {
+ "kind"?: "control";
+ "receipt": SourceControlOutput;
+}
+export interface SourceDestinationPresentation {
+ "segments": Array<SourceDestinationSegment>;
+}
+export interface SourceDestinationSegment {
+ "id": string;
+ "kind": string;
+ "name": string;
+}
+export interface SourceDiscoveredMember {
+ "locator": string;
+ "name": string;
+ "ambiguous": boolean;
+}
+export interface SourceExcludedItem {
+ "item_id": string;
+ "name": string;
+ "kind": "file" | "folder" | "shortcut";
+ "relative_path": Array<string>;
+}
+export interface SourceExcludedItemPage {
+ "items": Array<SourceExcludedItem>;
+ "next_cursor"?: string | null;
+}
+export interface SourceExistingPolicyReviewInput {
+ "operation_id": string;
+ "connection_id": string;
+ "drive_id": string;
+ "root_id": string;
+ "destination": BulkDestination;
+ "recursive": boolean;
+ "removal_policy": "retire" | "pause_for_review";
+ "schema_version"?: 1;
+ "mode"?: "document" | "dataset";
+ "hierarchy"?: "preserve" | "flatten";
+ "excluded_ids"?: Array<string>;
+ "formats"?: Array<string>;
+ "schedule"?: ManualSchedule | IntervalSchedule | CalendarSchedule;
+ "replacement_resolutions"?: Array<ReplacementResolutionInput>;
+ "validation_id"?: string | null;
+ "expected_revision": number;
+}
+export interface SourceFolderPage {
+ "folder": SourceItemOutput;
+ "items": Array<SourceItemOutput>;
+ "next_cursor": string | null;
+}
+export interface SourceFormatCapability {
+ "extension": string;
+ "mode": "document" | "dataset";
+}
+export interface SourceItemOutput {
+ "item_id": string;
+ "name": string;
+ "kind": "file" | "folder" | "shortcut";
+ "version": string | null;
+ "size_bytes": number | null;
+ "mime_type": string;
+ "parents": Array<string>;
+ "can_download": boolean | null;
+ "modified_at": string | null;
+}
+export interface SourceLocationOutput {
+ "id": string;
+ "name": string;
+ "kind": "site" | "drive";
+}
+export interface SourceLocationPage {
+ "items": Array<SourceLocationOutput>;
+ "next_cursor": string | null;
+}
+export interface SourceMappingOperational {
+ "observed_at": string;
+ "policy_revision": number;
+ "current_run": SourceRunReference | null;
+ "latest_run": SourceRunReference | null;
+ "last_complete_check": SourceCheckFact | null;
+ "last_successful_sync": SourceCompletionFact | null;
+ "next_check_at": string | null;
+ "schedule_state": "manual" | "scheduled" | "paused" | "retired" | "reconnect_required" | "unstarted";
+ "dispatch_retry_not_before": string | null;
+ "status_reason": "requires_attention" | "reconnect_required" | "dispatch_delayed" | "unknown_outcome" | null;
+}
+export interface SourceMappingOutput {
+ "id": string;
+ "revision": number;
+ "policy_revision": number | null;
+ "latest_review_revision": number;
+ "control_revision": number | null;
+ "connection_id": string;
+ "policy": MappingReviewInput;
+ "presentation": SourceMappingPresentation;
+ "status": "reviewed" | "active" | "paused" | "reconnect_required" | "retired";
+ "next_run_at": string | null;
+ "can_pause": boolean;
+ "can_resume": boolean;
+ "can_retire": boolean;
+ "can_sync": boolean;
+ "operational"?: SourceMappingOperational | null;
+ "operational_unavailable_reason"?: "access_denied" | "reconnect_required" | "unavailable" | null;
+}
+export interface SourceMappingPage {
+ "items": Array<SourceMappingSummary>;
+ "next_cursor": string | null;
+}
+export interface SourceMappingPresentation {
+ "source_root"?: SourceRootPresentation | null;
+ "destination"?: SourceDestinationPresentation | null;
+ "unavailable_reason"?: "access_denied" | "reconnect_required" | "unavailable" | null;
+}
+export interface SourceMappingSummary {
+ "id": string;
+ "status": "reviewed" | "active" | "paused" | "reconnect_required" | "retired";
+ "connection_id": string;
+ "policy_revision": number | null;
+ "latest_review_revision": number;
+ "control_revision": number | null;
+ "next_run_at": string | null;
+ "presentation": SourceMappingPresentation;
+ "operational"?: SourceMappingOperational | null;
+ "operational_unavailable_reason"?: "access_denied" | "reconnect_required" | "unavailable" | null;
+}
+export interface SourceMappingValidationAbandonInput {
+ "expected_revision": number;
+}
+export interface SourceMappingValidationContinueInput {
+ "expected_revision": number;
+ "continuation_token": string;
+}
+export interface SourceMappingValidationInput {
+ "connection_id": string;
+ "drive_id": string;
+ "root_id": string;
+ "destination": BulkDestination;
+ "recursive": boolean;
+ "removal_policy": "retire" | "pause_for_review";
+ "schema_version"?: 1;
+ "mode"?: "document" | "dataset";
+ "hierarchy"?: "preserve" | "flatten";
+ "excluded_ids"?: Array<string>;
+ "formats"?: Array<string>;
+ "schedule"?: ManualSchedule | IntervalSchedule | CalendarSchedule;
+ "replacement_resolutions"?: Array<ReplacementResolutionInput>;
+ "operation_id": string;
+ "mapping_id"?: string | null;
+ "expected_revision"?: number | null;
+}
+export interface SourceMappingValidationItem {
+ "item_id": string;
+ "name": string;
+ "kind": "file" | "folder" | "shortcut";
+ "version": string | null;
+ "filename": string;
+ "export_mime": string | null;
+ "reason": string | null;
+ "relative_path": Array<string>;
+ "destination_relative_path": Array<string>;
+ "size_bytes": number | null;
+ "collision": "none" | "source_name" | "destination_name" | "local_edit";
+ "action": "create" | "replace" | "move" | "skip";
+}
+export interface SourceMappingValidationItemPage {
+ "validation_id": string;
+ "revision": number;
+ "items": Array<SourceMappingValidationItem>;
+ "visible_count": number;
+ "next_cursor": string | null;
+ "total"?: number | null;
+}
+export interface SourceMappingValidationOutput {
+ "validation_id": string;
+ "revision": number;
+ "state": "scanning" | "verifying" | "checking_changes" | "complete" | "blocked" | "stale" | "cleaning" | "abandoned" | "expired";
+ "expires_at": string;
+ "continuation_token"?: string | null;
+ "enumeration_complete": boolean;
+ "observed_count"?: number | null;
+ "total"?: number | null;
+ "manifest_sha256"?: string | null;
+ "reason_code"?: "SOURCE_NAME_COLLISION" | "SOURCE_DESTINATION_COLLISION" | "SOURCE_LOCAL_EDIT" | "SOURCE_CHANGED" | "SOURCE_AUTHORITY_CHANGED" | "SOURCE_SCAN_LIMIT_EXCEEDED" | "SOURCE_VALIDATION_CAPACITY" | "SOURCE_UNAVAILABLE" | "SOURCE_VALIDATION_REFRESH_REQUIRED" | "SOURCE_INVALID_SELECTION" | null;
+}
+export interface SourcePolicyApplyInput {
+ "operation_id": string;
+ "expected_revision": number;
+ "review_id": string;
+ "review_digest": string;
+}
+export interface SourcePolicyOperationOutput {
+ "schema"?: "koinon.source-policy-operation.v1";
+ "receipt_id": string;
+ "operation_id": string;
+ "action": "review" | "apply";
+ "mapping_id": string;
+ "policy_id": string;
+ "expected_policy_revision": number | null;
+ "result_policy_revision": number;
+ "review_digest": string;
+ "review_expires_at": string;
+ "disposition": "reviewed" | "accepted";
+}
+export interface SourcePolicyReceipt {
+ "kind"?: "policy";
+ "receipt": SourcePolicyOperationOutput;
+}
+export interface SourcePolicyReviewInput {
+ "operation_id": string;
+ "connection_id": string;
+ "drive_id": string;
+ "root_id": string;
+ "destination": BulkDestination;
+ "recursive": boolean;
+ "removal_policy": "retire" | "pause_for_review";
+ "schema_version"?: 1;
+ "mode"?: "document" | "dataset";
+ "hierarchy"?: "preserve" | "flatten";
+ "excluded_ids"?: Array<string>;
+ "formats"?: Array<string>;
+ "schedule"?: ManualSchedule | IntervalSchedule | CalendarSchedule;
+ "replacement_resolutions"?: Array<ReplacementResolutionInput>;
+ "validation_id"?: string | null;
+}
+export interface SourcePreparationLimits {
+ "max_active_per_owner": number;
+ "max_scan_items": number;
+ "max_lifetime_seconds": number;
+ "lifetime_limited_by_session"?: true;
+}
+export interface SourcePreparationPage {
+ "items": Array<SourcePreparationSummary>;
+ "next_cursor": string | null;
+ "limits": SourcePreparationLimits;
+}
+export interface SourcePreparationSummary {
+ "validation_id": string;
+ "revision": number;
+ "state": "scanning" | "verifying" | "checking_changes" | "complete" | "blocked" | "stale" | "cleaning" | "abandoned" | "expired";
+ "created_at": string;
+ "expires_at": string;
+ "can_resume": boolean;
+ "can_abandon": boolean;
+ "same_session": boolean;
+ "recovery_reason": "different_session" | "expired" | "cleaning" | "blocked" | "unavailable" | null;
+}
+export interface SourcePreviewItem {
+ "item_id": string;
+ "name": string;
+ "kind": string;
+ "version": string | null;
+ "filename": string;
+ "export_mime": string | null;
+ "reason": string | null;
+ "ancestry": Array<string>;
+ "relative_path": Array<string>;
+ "destination_relative_path": Array<string>;
+ "collision": "none" | "source_name" | "destination_name" | "local_edit";
+ "size_bytes": number | null;
+ "action": "create" | "replace" | "move" | "skip";
+}
+export interface SourcePreviousMember {
+ "table_id": string;
+ "catalog_table_id": string;
+ "locator": string;
+ "name": string;
+}
+export interface SourceProcessingLimits {
+ "max_file_bytes"?: number | null;
+ "max_batch_bytes"?: number | null;
+ "max_expanded_bytes"?: number | null;
+ "max_processing_seconds"?: number | null;
+ "max_text_bytes"?: number | null;
+ "max_chunks"?: number | null;
+}
+export interface SourceProcessingPresentation {
+ "authority"?: "installation";
+ "revision": string;
+ "mode": "document" | "dataset";
+ "available": boolean;
+ "formats": Array<string>;
+ "limits": SourceProcessingLimits;
+}
+export interface SourceProviderCapability {
+ "provider": "sharepoint" | "onedrive" | "google_drive";
+ "display_name": string;
+ "consent_available": boolean;
+ "unavailable_reason": "disabled" | "not_configured" | null;
+}
 export interface SourceReference {
  "id": string;
  "asset_id": string;
@@ -2087,6 +3179,136 @@ export interface SourceReference {
  "quote"?: string | null;
  "current_revision"?: string | null;
  "availability"?: "available" | "changed" | "unverified";
+}
+export interface SourceReplacementPreview {
+ "object_id": string;
+ "remote_version": string;
+ "mapping_revision": number;
+ "processing_revision": string;
+ "content_sha256": string;
+ "baseline_sha256": string;
+ "new_locator_set_sha256": string;
+ "parser_fingerprint": string;
+ "previous_members": Array<SourcePreviousMember>;
+ "new_members": Array<SourceDiscoveredMember>;
+}
+export interface SourceReplacementPreviewInput {
+ "expected_revision": number;
+ "remote_version": string;
+}
+export interface SourceReviewPage {
+ "review_id": string;
+ "normalized_policy": MappingReviewInput;
+ "next_occurrence_at": string | null;
+ "validation_id"?: string | null;
+ "root_kind"?: "file" | "folder";
+ "policy_revision": number;
+ "review_digest": string;
+ "expires_at": string;
+ "items": Array<SourcePreviewItem>;
+ "next_cursor": string | null;
+ "enumeration_complete": boolean;
+ "total": number | null;
+ "observed_count": number | null;
+ "known_bytes": number | null;
+ "unknown_size_count": number | null;
+ "can_apply": boolean;
+ "destination": SourceDestinationPresentation;
+ "processing"?: SourceProcessingPresentation | null;
+ "processing_unavailable_reason"?: "not_configured" | "unavailable" | null;
+ "source_root"?: SourceReviewRootPresentation | null;
+}
+export interface SourceReviewRootPresentation {
+ "name": string;
+ "relative_path": Array<string>;
+ "item_id": string;
+ "kind": "file" | "folder";
+}
+export interface SourceRootPresentation {
+ "name": string;
+ "relative_path": Array<string>;
+}
+export interface SourceRunItem {
+ "id": string;
+ "object_id": string;
+ "generation": number;
+ "remote_version": string | null;
+ "kind": "file" | "folder" | "deleted" | "unknown";
+ "name": string;
+ "relative_path": Array<string>;
+ "status": "observed" | "downloading" | "processing" | "synchronized" | "searchable" | "skipped" | "conflict" | "retired" | "failed" | "indeterminate";
+ "error_code": string | null;
+ "source_id": string | null;
+ "asset_id": string | null;
+ "attempt_id": string | null;
+ "updated_at": string;
+}
+export interface SourceRunItemPage {
+ "items": Array<SourceRunItem>;
+ "next_cursor": string | null;
+}
+export interface SourceRunOutcomes {
+ "scope"?: "authorized_run";
+ "observed_at": string;
+ "complete": boolean;
+ "total": number | null;
+ "waiting": number;
+ "processing": number;
+ "searchable_files": number;
+ "synchronized_folders": number;
+ "skipped": number;
+ "retired": number;
+ "conflicted": number;
+ "failed": number;
+ "indeterminate": number;
+}
+export interface SourceRunOutput {
+ "id": string;
+ "mapping_id": string;
+ "policy_revision": number;
+ "control_revision": number;
+ "status": "queued" | "running" | "reconciling" | "reconnect_required" | "succeeded" | "partial" | "failed" | "cancelled";
+ "stopping": boolean;
+ "retry_of_run_id": string | null;
+ "counters": Record<string,number>;
+ "enumeration_complete": boolean;
+ "created_at": string;
+ "finished_at": string | null;
+ "can_cancel": boolean;
+ "can_retry": boolean;
+ "trigger_kind"?: "manual" | "interval" | "calendar" | "retry" | "unknown";
+ "updated_at"?: string | null;
+ "completion_outcome"?: "changes_applied" | "no_changes" | null;
+ "source_checked_at"?: string | null;
+ "retry_not_before"?: string | null;
+ "outcomes"?: SourceRunOutcomes | null;
+}
+export interface SourceRunPage {
+ "items": Array<SourceRunOutput>;
+ "next_cursor": string | null;
+}
+export interface SourceRunReference {
+ "id": string;
+ "status": "queued" | "running" | "reconciling" | "reconnect_required" | "succeeded" | "partial" | "failed" | "cancelled";
+ "created_at": string;
+ "finished_at": string | null;
+ "policy_revision": number;
+ "completion_outcome": "changes_applied" | "no_changes" | null;
+}
+export interface SourceScheduleCapability {
+ "min_interval_seconds": number;
+ "max_interval_seconds": number;
+ "calendar_timezones"?: "iana";
+ "max_calendar_weekdays"?: 7;
+}
+export interface SourceValidationLimits {
+ "max_scan_items": number;
+ "max_active_per_owner": number;
+ "max_active_per_tenant": number;
+ "max_records_per_tenant": number;
+ "max_retained_bytes_per_tenant": number;
+ "max_lifetime_seconds": number;
+ "lifetime_limited_by_session"?: true;
 }
 export interface SqlAttemptReceipt {
  "result_id": string;
@@ -2281,6 +3503,14 @@ export interface TableSnapshotPage {
  "has_previous": boolean;
  "current_snapshot_id": string | null;
 }
+export interface TableSnapshotReadPage {
+ "items": Array<TableSnapshotSummary>;
+ "next_cursor": string | null;
+ "total"?: null;
+ "pages"?: null;
+ "total_is_exact"?: false;
+ "current_snapshot_id"?: string | null;
+}
 export interface TableSnapshotSummary {
  "dataset_id": string;
  "table_id": string;
@@ -2327,6 +3557,9 @@ export interface UserStatementEvidence {
 export interface UserStatementOrigin {
  "kind": "user_statement";
 }
+export type VersionedExistingPolicyReviewInput = FolderExistingPolicyReviewInput | SourceExistingPolicyReviewInput;
+export type VersionedMappingOutput = FolderMappingOutput | LegacyMappingOutput;
+export type VersionedMappingValidationInput = FolderMappingValidationInput | SourceMappingValidationInput;
 export interface WelcomeRecoveryAcknowledgement {
  "original_delivery_id": string;
  "delivery_id": string;
@@ -2339,6 +3572,16 @@ export interface WelcomeRecoveryInput {
  "expected_contact_revision": number;
  "reason": "recipient_reported_not_received";
  "acknowledge_possible_duplicate": true;
+}
+export interface WorkspaceQueryAccess {
+ "tenant_id": string;
+ "workspace_id": string;
+ "allow_direct_sql": boolean;
+ "revision": number;
+}
+export interface WorkspaceQueryAccessInput {
+ "allow_direct_sql": boolean;
+ "expected_revision": number;
 }
 export type AttachmentStatus = AttachmentView["status"];
 export type AttachmentKind = AttachmentView["kind"];

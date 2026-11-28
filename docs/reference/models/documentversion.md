@@ -82,120 +82,117 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - anyOf branch 1 (`string`): Minimum length: `1`
 - anyOf branch 1 (`string`): Maximum length: `64`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "document_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Document Id",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "document_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Document Id",
+      "type": "string"
+    },
+    "catalog_source_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Catalog Source Id",
+      "type": "string"
+    },
+    "native_source_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Native Source Id",
+      "type": "string"
+    },
+    "source_version_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Source Version Id",
+      "type": "string"
+    },
+    "filename": {
+      "anyOf": [
+        {
+          "maxLength": 512,
           "type": "string"
         },
-        "catalog_source_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Catalog Source Id",
-          "type": "string"
-        },
-        "native_source_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Native Source Id",
-          "type": "string"
-        },
-        "source_version_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Source Version Id",
-          "type": "string"
-        },
-        "filename": {
-          "anyOf": [
-            {
-              "maxLength": 512,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Filename"
-        },
-        "media_type": {
-          "anyOf": [
-            {
-              "maxLength": 128,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Media Type"
-        },
-        "sha256": {
-          "pattern": "^[a-f0-9]{64}$",
-          "title": "Sha256",
-          "type": "string"
-        },
-        "byte_size": {
-          "minimum": 0,
-          "title": "Byte Size",
-          "type": "integer"
-        },
-        "actor": {
-          "anyOf": [
-            {
-              "maxLength": 512,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Actor"
-        },
-        "created_at": {
-          "format": "date-time",
-          "title": "Created At",
-          "type": "string"
-        },
-        "predecessor_source_version_id": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Predecessor Source Version Id"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "document_id",
-        "catalog_source_id",
-        "native_source_id",
-        "source_version_id",
-        "sha256",
-        "byte_size",
-        "created_at"
       ],
-      "title": "DocumentVersion",
-      "type": "object"
+      "default": null,
+      "title": "Filename"
+    },
+    "media_type": {
+      "anyOf": [
+        {
+          "maxLength": 128,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Media Type"
+    },
+    "sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Sha256",
+      "type": "string"
+    },
+    "byte_size": {
+      "minimum": 0,
+      "title": "Byte Size",
+      "type": "integer"
+    },
+    "actor": {
+      "anyOf": [
+        {
+          "maxLength": 512,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Actor"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "predecessor_source_version_id": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Predecessor Source Version Id"
     }
-    ```
+  },
+  "required": [
+    "document_id",
+    "catalog_source_id",
+    "native_source_id",
+    "source_version_id",
+    "sha256",
+    "byte_size",
+    "created_at"
+  ],
+  "title": "DocumentVersion",
+  "type": "object"
+}
+```

@@ -56,150 +56,147 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Format: `"date-time"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "title": "Id",
-          "type": "string"
-        },
-        "tenant_id": {
-          "title": "Tenant Id",
-          "type": "string"
-        },
-        "thread_id": {
-          "title": "Thread Id",
-          "type": "string"
-        },
-        "filename": {
-          "title": "Filename",
-          "type": "string"
-        },
-        "media_type": {
-          "title": "Media Type",
-          "type": "string"
-        },
-        "kind": {
-          "enum": [
-            "document",
-            "image",
-            "bundle"
-          ],
-          "title": "Kind",
-          "type": "string"
-        },
-        "size_bytes": {
-          "title": "Size Bytes",
-          "type": "integer"
-        },
-        "sha256": {
-          "title": "Sha256",
-          "type": "string"
-        },
-        "status": {
-          "enum": [
-            "storing",
-            "queued",
-            "extracting",
-            "ready",
-            "failed",
-            "cancelled",
-            "expired",
-            "deleted"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "revision": {
-          "title": "Revision",
-          "type": "integer"
-        },
-        "created_at": {
-          "format": "date-time",
-          "title": "Created At",
-          "type": "string"
-        },
-        "expires_at": {
-          "format": "date-time",
-          "title": "Expires At",
-          "type": "string"
-        },
-        "page_count": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Page Count"
-        },
-        "chunk_count": {
-          "title": "Chunk Count",
-          "type": "integer"
-        },
-        "progress": {
-          "$ref": "#/$defs/AttachmentProgress"
-        },
-        "error_code": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Error Code"
-        },
-        "error": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Error"
-        },
-        "warnings": {
-          "items": {
-            "type": "string"
-          },
-          "title": "Warnings",
-          "type": "array"
-        }
-      },
-      "required": [
-        "id",
-        "tenant_id",
-        "thread_id",
-        "filename",
-        "media_type",
-        "kind",
-        "size_bytes",
-        "sha256",
-        "status",
-        "revision",
-        "created_at",
-        "expires_at",
-        "chunk_count",
-        "progress"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "tenant_id": {
+      "title": "Tenant Id",
+      "type": "string"
+    },
+    "thread_id": {
+      "title": "Thread Id",
+      "type": "string"
+    },
+    "filename": {
+      "title": "Filename",
+      "type": "string"
+    },
+    "media_type": {
+      "title": "Media Type",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "document",
+        "image",
+        "bundle"
       ],
-      "title": "AttachmentView",
-      "type": "object"
+      "title": "Kind",
+      "type": "string"
+    },
+    "size_bytes": {
+      "title": "Size Bytes",
+      "type": "integer"
+    },
+    "sha256": {
+      "title": "Sha256",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "storing",
+        "queued",
+        "extracting",
+        "ready",
+        "failed",
+        "cancelled",
+        "expired",
+        "deleted"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "revision": {
+      "title": "Revision",
+      "type": "integer"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "expires_at": {
+      "format": "date-time",
+      "title": "Expires At",
+      "type": "string"
+    },
+    "page_count": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Page Count"
+    },
+    "chunk_count": {
+      "title": "Chunk Count",
+      "type": "integer"
+    },
+    "progress": {
+      "$ref": "#/$defs/AttachmentProgress"
+    },
+    "error_code": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Error Code"
+    },
+    "error": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Error"
+    },
+    "warnings": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "tenant_id",
+    "thread_id",
+    "filename",
+    "media_type",
+    "kind",
+    "size_bytes",
+    "sha256",
+    "status",
+    "revision",
+    "created_at",
+    "expires_at",
+    "chunk_count",
+    "progress"
+  ],
+  "title": "AttachmentView",
+  "type": "object"
+}
+```

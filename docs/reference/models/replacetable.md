@@ -50,54 +50,51 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Minimum length: `1`
 - Maximum length: `64`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "expected_revision": {
-          "minimum": 1,
-          "title": "Expected Revision",
-          "type": "integer"
-        },
-        "action": {
-          "const": "replace_table",
-          "title": "Action",
-          "type": "string"
-        },
-        "dataset_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Dataset Id",
-          "type": "string"
-        },
-        "table_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Table Id",
-          "type": "string"
-        },
-        "expected_snapshot_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Expected Snapshot Id",
-          "type": "string"
-        }
-      },
-      "required": [
-        "expected_revision",
-        "action",
-        "dataset_id",
-        "table_id",
-        "expected_snapshot_id"
-      ],
-      "title": "ReplaceTable",
-      "type": "object"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "expected_revision": {
+      "minimum": 1,
+      "title": "Expected Revision",
+      "type": "integer"
+    },
+    "action": {
+      "const": "replace_table",
+      "title": "Action",
+      "type": "string"
+    },
+    "dataset_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Dataset Id",
+      "type": "string"
+    },
+    "table_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Table Id",
+      "type": "string"
+    },
+    "expected_snapshot_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Expected Snapshot Id",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "expected_revision",
+    "action",
+    "dataset_id",
+    "table_id",
+    "expected_snapshot_id"
+  ],
+  "title": "ReplaceTable",
+  "type": "object"
+}
+```

@@ -3,11 +3,15 @@
 """Run durable conversations independently of the API and optional user interface."""
 
 import asyncio
+import logging
 from contextlib import suppress
 from uuid import uuid4
 
+from koinon.assistants.queue import AssistantQueueBusy
 from koinon.operations.settings import OperationalSettings
 from koinon.workers.admission import WorkAdmission, WorkAdmissionUnavailable
+
+logger = logging.getLogger(__name__)
 
 
 async def run_consumers(
@@ -30,9 +34,12 @@ async def run_consumers(
                     run = await queue.claim(identity)
                     if run is not None:
                         await executor.execute(run.id, identity)
+            except AssistantQueueBusy:
+                # The transaction rolled back. Poll normally after releasing the permit.
+                # A previously committed claim remains subject to the ordinary lease rules.
+                logger.info("Conversation worker is waiting for a database lock")
+                run = None
             except WorkAdmissionUnavailable:
-                if stop is not None and stop.is_set():
-                    return
                 run = None
             if run is None:
                 if stop is None:

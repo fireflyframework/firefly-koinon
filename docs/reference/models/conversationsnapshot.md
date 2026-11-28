@@ -75,102 +75,99 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Presentation identity recorded when the export or share review was created. Null means historical identity was not recorded; it never uses today's branding.
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "thread_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Thread Id",
-          "type": "string"
-        },
-        "tenant_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Tenant Id",
-          "type": "string"
-        },
-        "owner_subject": {
-          "maxLength": 512,
-          "minLength": 1,
-          "title": "Owner Subject",
-          "type": "string"
-        },
-        "title": {
-          "maxLength": 160,
-          "minLength": 1,
-          "title": "Title",
-          "type": "string"
-        },
-        "revision": {
-          "pattern": "^[a-f0-9]{64}$",
-          "title": "Revision",
-          "type": "string"
-        },
-        "messages": {
-          "items": {
-            "$ref": "#/$defs/ConversationMessage"
-          },
-          "maxItems": 200,
-          "minItems": 1,
-          "title": "Messages",
-          "type": "array"
-        },
-        "sources": {
-          "default": [],
-          "items": {
-            "$ref": "#/$defs/SourceReference"
-          },
-          "maxItems": 500,
-          "title": "Sources",
-          "type": "array"
-        },
-        "source_manifest_complete": {
-          "default": false,
-          "title": "Source Manifest Complete",
-          "type": "boolean"
-        },
-        "originating_token_ids": {
-          "default": [],
-          "items": {
-            "maxLength": 64,
-            "minLength": 1,
-            "type": "string"
-          },
-          "maxItems": 200,
-          "title": "Originating Token Ids",
-          "type": "array"
-        },
-        "identity": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/ConversationIdentity"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "Presentation identity recorded when the export or share review was created. Null means historical identity was not recorded; it never uses today's branding."
-        }
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "thread_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Thread Id",
+      "type": "string"
+    },
+    "tenant_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Tenant Id",
+      "type": "string"
+    },
+    "owner_subject": {
+      "maxLength": 512,
+      "minLength": 1,
+      "title": "Owner Subject",
+      "type": "string"
+    },
+    "title": {
+      "maxLength": 160,
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+    },
+    "revision": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Revision",
+      "type": "string"
+    },
+    "messages": {
+      "items": {
+        "$ref": "#/$defs/ConversationMessage"
       },
-      "required": [
-        "thread_id",
-        "tenant_id",
-        "owner_subject",
-        "title",
-        "revision",
-        "messages"
+      "maxItems": 200,
+      "minItems": 1,
+      "title": "Messages",
+      "type": "array"
+    },
+    "sources": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/SourceReference"
+      },
+      "maxItems": 500,
+      "title": "Sources",
+      "type": "array"
+    },
+    "source_manifest_complete": {
+      "default": false,
+      "title": "Source Manifest Complete",
+      "type": "boolean"
+    },
+    "originating_token_ids": {
+      "default": [],
+      "items": {
+        "maxLength": 64,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 200,
+      "title": "Originating Token Ids",
+      "type": "array"
+    },
+    "identity": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ConversationIdentity"
+        },
+        {
+          "type": "null"
+        }
       ],
-      "title": "ConversationSnapshot",
-      "type": "object"
+      "default": null,
+      "description": "Presentation identity recorded when the export or share review was created. Null means historical identity was not recorded; it never uses today's branding."
     }
-    ```
+  },
+  "required": [
+    "thread_id",
+    "tenant_id",
+    "owner_subject",
+    "title",
+    "revision",
+    "messages"
+  ],
+  "title": "ConversationSnapshot",
+  "type": "object"
+}
+```

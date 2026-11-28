@@ -103,6 +103,57 @@ class ExamplesRepository:
                 )
             return dict(row)
 
+    async def create_from_query(
+        self, *, query_id: uuid.UUID, actor: str, pins: tuple[tuple[str, str], ...], **fields: Any
+    ) -> None:
+        """Commit the draft and its complete model inputs in the query publication transaction."""
+        manifest = {
+            "schema": "koinon.structured-metadata-provenance.v1",
+            "complete": True,
+            "tables": [
+                {"dataset_id": str(fields["dataset_id"]), "table_id": table, "snapshot_id": snapshot}
+                for table, snapshot in pins
+            ],
+            "provenance_ids": [],
+            "query_ids": [str(query_id)],
+        }
+        async with infrastructure_unit(self._factory) as session:
+            draft = await self.create(**fields)
+            receipt = await session.execute(
+                sa.text("""
+                    WITH input AS (
+                        SELECT e.id, e.tenant_id, e.workspace_id, e.quality,
+                               public.koinon_metadata_payload('example', to_jsonb(e)) AS payload,
+                               CAST(:manifest AS jsonb) AS manifest, q.id AS query_id, CAST(:actor AS text) AS actor
+                        FROM flyquery_examples e JOIN flyquery_queries q
+                          ON (q.tenant_id, q.workspace_id, q.dataset_id) = (e.tenant_id, e.workspace_id, e.dataset_id)
+                        WHERE e.id = :example_id AND q.id = :query_id AND q.finalised_at IS NOT NULL
+                          AND e.citations_json = jsonb_build_object('query_id', q.id)
+                    )
+                    INSERT INTO flyquery_metadata_provenance
+                        (id, tenant_id, workspace_id, entity_kind, entity_id, payload_json, payload_sha256,
+                         manifest_json, manifest_sha256, created_by, producer_kind, producer_operation_id,
+                         producer_ordinal, producer_size, request_sha256)
+                    SELECT :receipt_id, tenant_id, workspace_id, 'example', id, payload,
+                           public.koinon_json_sha256(payload), manifest, public.koinon_json_sha256(manifest),
+                           actor, 'query', query_id, 0, 1, public.koinon_json_sha256(jsonb_build_object(
+                               'action', 'propose_example', 'actor', actor, 'query_id', query_id,
+                               'draft', payload - 'id', 'quality', quality, 'manifest', manifest))
+                    FROM input RETURNING id
+                """),
+                {
+                    "example_id": draft["id"],
+                    "query_id": query_id,
+                    "actor": actor,
+                    "receipt_id": uuid.uuid5(query_id, "automatic-example-provenance"),
+                    "manifest": json.dumps(manifest),
+                },
+            )
+            await session.execute(
+                sa.text("UPDATE flyquery_examples SET source_provenance_id=:receipt WHERE id=:id"),
+                {"receipt": receipt.scalar_one(), "id": draft["id"]},
+            )
+
     async def list(
         self,
         tenant_id: str,

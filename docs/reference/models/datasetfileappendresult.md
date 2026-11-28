@@ -46,64 +46,61 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Exact value: `"ready"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "dataset_id": {
-          "title": "Dataset Id",
-          "type": "string"
-        },
-        "file_version_id": {
-          "title": "File Version Id",
-          "type": "string"
-        },
-        "filename": {
-          "title": "Filename",
-          "type": "string"
-        },
-        "sha256": {
-          "pattern": "^[0-9a-f]{64}$",
-          "title": "Sha256",
-          "type": "string"
-        },
-        "byte_size": {
-          "minimum": 1,
-          "title": "Byte Size",
-          "type": "integer"
-        },
-        "table_ids": {
-          "items": {
-            "type": "string"
-          },
-          "maxItems": 128,
-          "minItems": 1,
-          "title": "Table Ids",
-          "type": "array"
-        },
-        "status": {
-          "const": "ready",
-          "title": "Status",
-          "type": "string"
-        }
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "dataset_id": {
+      "title": "Dataset Id",
+      "type": "string"
+    },
+    "file_version_id": {
+      "title": "File Version Id",
+      "type": "string"
+    },
+    "filename": {
+      "title": "Filename",
+      "type": "string"
+    },
+    "sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Sha256",
+      "type": "string"
+    },
+    "byte_size": {
+      "minimum": 1,
+      "title": "Byte Size",
+      "type": "integer"
+    },
+    "table_ids": {
+      "items": {
+        "type": "string"
       },
-      "required": [
-        "dataset_id",
-        "file_version_id",
-        "filename",
-        "sha256",
-        "byte_size",
-        "table_ids",
-        "status"
-      ],
-      "title": "DatasetFileAppendResult",
-      "type": "object"
+      "maxItems": 128,
+      "minItems": 1,
+      "title": "Table Ids",
+      "type": "array"
+    },
+    "status": {
+      "const": "ready",
+      "title": "Status",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "dataset_id",
+    "file_version_id",
+    "filename",
+    "sha256",
+    "byte_size",
+    "table_ids",
+    "status"
+  ],
+  "title": "DatasetFileAppendResult",
+  "type": "object"
+}
+```

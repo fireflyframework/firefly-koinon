@@ -75,101 +75,98 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Exact value: `"unverified"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "kind": {
-          "const": "external_proposal",
-          "default": "external_proposal",
-          "title": "Kind",
-          "type": "string"
-        },
-        "text": {
-          "maxLength": 262144,
-          "minLength": 1,
-          "title": "Text",
-          "type": "string"
-        },
-        "sha256": {
-          "pattern": "^[a-f0-9]{64}$",
-          "title": "Sha256",
-          "type": "string"
-        },
-        "submitted_by": {
-          "maxLength": 512,
-          "minLength": 1,
-          "title": "Submitted By",
-          "type": "string"
-        },
-        "credential_id": {
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "kind": {
+      "const": "external_proposal",
+      "default": "external_proposal",
+      "title": "Kind",
+      "type": "string"
+    },
+    "text": {
+      "maxLength": 262144,
+      "minLength": 1,
+      "title": "Text",
+      "type": "string"
+    },
+    "sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Sha256",
+      "type": "string"
+    },
+    "submitted_by": {
+      "maxLength": 512,
+      "minLength": 1,
+      "title": "Submitted By",
+      "type": "string"
+    },
+    "credential_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Credential Id",
+      "type": "string"
+    },
+    "application_id": {
+      "anyOf": [
+        {
           "maxLength": 64,
           "minLength": 1,
-          "title": "Credential Id",
           "type": "string"
         },
-        "application_id": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Application Id"
-        },
-        "source_receipt_ids": {
-          "default": [],
-          "items": {
-            "maxLength": 64,
-            "minLength": 1,
-            "type": "string"
-          },
-          "maxItems": 32,
-          "title": "Source Receipt Ids",
-          "type": "array"
-        },
-        "recorded_at": {
-          "format": "date-time",
-          "title": "Recorded At",
-          "type": "string"
-        },
-        "authority": {
-          "const": "unverified",
-          "default": "unverified",
-          "title": "Authority",
-          "type": "string"
-        },
-        "provider": {
-          "default": null,
-          "title": "Provider",
-          "type": "null"
-        },
-        "model": {
-          "default": null,
-          "title": "Model",
+        {
           "type": "null"
         }
-      },
-      "required": [
-        "text",
-        "sha256",
-        "submitted_by",
-        "credential_id",
-        "recorded_at"
       ],
-      "title": "ExternalProposalEvidence",
-      "type": "object"
+      "default": null,
+      "title": "Application Id"
+    },
+    "source_receipt_ids": {
+      "default": [],
+      "items": {
+        "maxLength": 64,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "title": "Source Receipt Ids",
+      "type": "array"
+    },
+    "recorded_at": {
+      "format": "date-time",
+      "title": "Recorded At",
+      "type": "string"
+    },
+    "authority": {
+      "const": "unverified",
+      "default": "unverified",
+      "title": "Authority",
+      "type": "string"
+    },
+    "provider": {
+      "default": null,
+      "title": "Provider",
+      "type": "null"
+    },
+    "model": {
+      "default": null,
+      "title": "Model",
+      "type": "null"
     }
-    ```
+  },
+  "required": [
+    "text",
+    "sha256",
+    "submitted_by",
+    "credential_id",
+    "recorded_at"
+  ],
+  "title": "ExternalProposalEvidence",
+  "type": "object"
+}
+```

@@ -28,7 +28,7 @@ firefly four-header wire contract
 | **Path** | [`sdks/python/`](./python/) | [`sdks/java/`](./java/) |
 | **Coordinates** | `flyquery-sdk` on PyPI | `com.firefly:flyquery-sdk` (Maven) |
 | **Latest version** | `26.5.12` | `26.5.12` |
-| **Runtime** | Python 3.9+ | Java 25 (LTS) + Spring Boot 3.5.9 |
+| **Runtime** | Python 3.10+ | Java 25 (LTS) + Spring Boot 4.0.10 |
 | **HTTP client** | `aiohttp` + `aiohttp-retry` (asyncio) | Spring WebFlux `WebClient` + Reactor Netty (reactive) |
 | **Model layer** | Pydantic v2 | Jackson |
 | **Streaming** | `async for` over `aiohttp` response body | `Flux<ServerSentEvent>` |

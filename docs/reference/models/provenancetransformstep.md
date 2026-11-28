@@ -78,109 +78,106 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Format: `"date-time"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Id",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Id",
+      "type": "string"
+    },
+    "ordinal": {
+      "maximum": 64,
+      "minimum": 1,
+      "title": "Ordinal",
+      "type": "integer"
+    },
+    "kind": {
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Kind",
+      "type": "string"
+    },
+    "implementation": {
+      "maxLength": 512,
+      "minLength": 1,
+      "title": "Implementation",
+      "type": "string"
+    },
+    "implementation_sha256": {
+      "anyOf": [
+        {
+          "pattern": "^[a-f0-9]{64}$",
           "type": "string"
         },
-        "ordinal": {
-          "maximum": 64,
-          "minimum": 1,
-          "title": "Ordinal",
-          "type": "integer"
-        },
-        "kind": {
-          "maxLength": 128,
-          "minLength": 1,
-          "title": "Kind",
-          "type": "string"
-        },
-        "implementation": {
-          "maxLength": 512,
-          "minLength": 1,
-          "title": "Implementation",
-          "type": "string"
-        },
-        "implementation_sha256": {
-          "anyOf": [
-            {
-              "pattern": "^[a-f0-9]{64}$",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Implementation Sha256"
-        },
-        "input_sha256": {
-          "anyOf": [
-            {
-              "pattern": "^[a-f0-9]{64}$",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Input Sha256"
-        },
-        "output_sha256": {
-          "anyOf": [
-            {
-              "pattern": "^[a-f0-9]{64}$",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Output Sha256"
-        },
-        "parameters": {
-          "additionalProperties": {
-            "$ref": "#/$defs/JsonValue"
-          },
-          "maxProperties": 64,
-          "title": "Parameters",
-          "type": "object"
-        },
-        "actor": {
-          "maxLength": 512,
-          "minLength": 1,
-          "title": "Actor",
-          "type": "string"
-        },
-        "recorded_at": {
-          "format": "date-time",
-          "title": "Recorded At",
-          "type": "string"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "id",
-        "ordinal",
-        "kind",
-        "implementation",
-        "actor",
-        "recorded_at"
       ],
-      "title": "ProvenanceTransformStep",
+      "default": null,
+      "title": "Implementation Sha256"
+    },
+    "input_sha256": {
+      "anyOf": [
+        {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Input Sha256"
+    },
+    "output_sha256": {
+      "anyOf": [
+        {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Output Sha256"
+    },
+    "parameters": {
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      },
+      "maxProperties": 64,
+      "title": "Parameters",
       "type": "object"
+    },
+    "actor": {
+      "maxLength": 512,
+      "minLength": 1,
+      "title": "Actor",
+      "type": "string"
+    },
+    "recorded_at": {
+      "format": "date-time",
+      "title": "Recorded At",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "ordinal",
+    "kind",
+    "implementation",
+    "actor",
+    "recorded_at"
+  ],
+  "title": "ProvenanceTransformStep",
+  "type": "object"
+}
+```

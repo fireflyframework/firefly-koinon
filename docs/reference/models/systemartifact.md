@@ -43,85 +43,82 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - anyOf branch 1 (`string`): Allowed values: `"text/plain"`, `"application/json"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "component": {
-          "enum": [
-            "backend",
-            "documents",
-            "structured",
-            "storage",
-            "python-sdk",
-            "framework"
-          ],
-          "title": "Component",
-          "type": "string"
-        },
-        "kind": {
-          "enum": [
-            "license",
-            "notice",
-            "sbom"
-          ],
-          "title": "Kind",
-          "type": "string"
-        },
-        "present": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Present"
-        },
-        "sha256": {
-          "anyOf": [
-            {
-              "pattern": "^[a-f0-9]{64}$",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Sha256"
-        },
-        "content_type": {
-          "anyOf": [
-            {
-              "enum": [
-                "text/plain",
-                "application/json"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Content Type"
-        }
-      },
-      "required": [
-        "component",
-        "kind"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "component": {
+      "enum": [
+        "backend",
+        "documents",
+        "structured",
+        "storage",
+        "python-sdk",
+        "framework"
       ],
-      "title": "SystemArtifact",
-      "type": "object"
+      "title": "Component",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "license",
+        "notice",
+        "sbom"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "present": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Present"
+    },
+    "sha256": {
+      "anyOf": [
+        {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Sha256"
+    },
+    "content_type": {
+      "anyOf": [
+        {
+          "enum": [
+            "text/plain",
+            "application/json"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Content Type"
     }
-    ```
+  },
+  "required": [
+    "component",
+    "kind"
+  ],
+  "title": "SystemArtifact",
+  "type": "object"
+}
+```

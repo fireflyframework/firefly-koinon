@@ -12,6 +12,17 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCES = {
+    "folder_sources": "backend/src/koinon/integrations/content_sources/mapping_v2_dtos.py",
+    "recorded_evidence": "backend/src/koinon/evidence/recorded_dtos.py",
+    "source_validation": "backend/src/koinon/integrations/content_sources/mapping_validation_dtos.py",
+    "source_mapping": "backend/src/koinon/integrations/content_sources/mapping_dtos.py",
+    "source_sync": "backend/src/koinon/integrations/content_sources/sync_dtos.py",
+    "document_reads": "backend/src/koinon/knowledge/document_history/read_dtos.py",
+    "provenance_reads": "backend/src/koinon/knowledge/provenance/read_dtos.py",
+    "history_browse": "backend/src/koinon/assistants/history/browse_dtos.py",
+    "reader_sources": "backend/src/koinon/integrations/content_sources/read_dtos.py",
+    "catalog_browse": "backend/src/koinon/catalog/browse_dtos.py",
+    "content_sources": "backend/src/koinon/integrations/content_sources/api_dtos.py",
     "platform_health": "backend/src/koinon/platform/dtos.py",
     "availability": "backend/src/koinon/knowledge/availability/dtos.py",
     "communications": "backend/src/koinon/communications/dtos.py",
@@ -29,6 +40,7 @@ SOURCES = {
     "external_reviews": "backend/src/koinon/knowledge/external_reviews/dtos.py",
     "organization_branding": "backend/src/koinon/organization_branding/dtos.py",
     "organization_knowledge": "backend/src/koinon/organization_knowledge/dtos.py",
+    "mode_transitions": "backend/src/koinon/organization_knowledge/transitions/dtos.py",
     "organization_chat": "backend/src/koinon/organization_chat/dtos.py",
     "authorized_applications": "backend/src/koinon/authorized_applications/dtos.py",
     "coordinates": "backend/src/koinon/knowledge/provenance/coordinate_dtos.py",
@@ -53,6 +65,10 @@ HEADER = (
 
 def render(source):
     tree = ast.parse(source.read_text())
+    if source.name == "browse_dtos.py" and source.parent.name == "catalog":
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Name) and node.id in {"CatalogEntryOutput", "MemberActor"}:
+                node.id = {"CatalogEntryOutput": "CatalogEntry", "MemberActor": "AuthorSummary"}[node.id]
     if source.parent.name == "evidence":
         for node in ast.walk(tree):
             if isinstance(node, ast.Name) and node.id == "Presentation":
@@ -65,6 +81,18 @@ def render(source):
         declarations.extend(node for node in tool_tree.body if isinstance(node, ast.Assign)
                             and any(isinstance(target, ast.Name) and target.id == "ToolName" for target in node.targets))
     scope_dependency = None
+    if source.name == "mapping_v2_dtos.py":
+        scope_dependency = source.with_name("export_formats.py")
+        aliases = ast.parse(scope_dependency.read_text())
+        declarations.append(next(
+            node for node in aliases.body if isinstance(node, ast.Assign)
+            and any(isinstance(target, ast.Name) and target.id == "ProcessingMode" for target in node.targets)
+        ))
+    if source.name == "recorded_dtos.py":
+        scope_dependency = ROOT / "backend/src/koinon/integrations/content_sources/read_dtos.py"
+        helper = ast.parse(scope_dependency.read_text())
+        declarations.extend(node for node in helper.body
+                            if isinstance(node, ast.FunctionDef) and node.name == "validate_selections")
     if source.name == "audit_dtos.py":
         scope_dependency = ROOT / "backend/src/koinon/evidence/rlm_scope.py"
         helper = ast.parse(scope_dependency.read_text())
@@ -86,6 +114,12 @@ def render(source):
         declarations.append(limit)
     inputs = {"StrictInput", "Input"}
     for node in tree.body:
+        if isinstance(node, ast.ClassDef) and node.name == "MappingCandidate":
+            continue
+        if source.parent.name == "content_sources" and source.name == "read_dtos.py" and isinstance(node, ast.ClassDef) and node.name not in {
+            "ReaderSourceSelection", "ReaderSelectionInput", "ReaderSelectionOutput", "ReaderReadInput", "ReaderPageInput"
+        }:
+            continue
         if source.parent.name == "memory" and isinstance(node, ast.ClassDef) and node.name not in {
             "MemoryValue", "MemoryTurnReference", "MemoryReceipt"
         }:
@@ -115,6 +149,8 @@ def render(source):
             )
             frozen = any(isinstance(item, ast.Assign) and isinstance(item.value, ast.Call) and any(keyword.arg == "frozen" and isinstance(keyword.value, ast.Constant) and keyword.value.value is True for keyword in item.value.keywords) for item in node.body)
             is_input = (
+                node.name == "ReaderSourceSelection"
+                or
                 node.name in inputs
                 or node.name.endswith("Input")
                 or (has_input_config and not frozen)
@@ -126,13 +162,15 @@ def render(source):
                 ast.Name(
                     id="InputModel" if is_input else "ResponseModel", ctx=ast.Load()
                 )
-                if base in {"StrictInput", "BaseModel"}
+                if base in {"StrictInput", "BaseModel"} or (source.name in {"mapping_dtos.py", "sync_dtos.py", "mapping_validation_dtos.py", "mapping_v2_dtos.py"} and base in {"Input", "Output"})
                 else original
                 for base, original in zip(bases, node.bases, strict=True)
             ]
             if source.parent.name == "external_reviews" and (node.name.endswith("Input") or node.name == "ExternalReviewDecision"):
                 node.bases = [ast.Name(id="InputModel", ctx=ast.Load())]
             if source.parent.name == "activity" and node.name == "ActivityWindow":
+                node.bases = [ast.Name(id="InputModel", ctx=ast.Load())]
+            if source.name == "recorded_dtos.py" and "Frozen" in bases:
                 node.bases = [ast.Name(id="InputModel", ctx=ast.Load())]
             original_body = copy.deepcopy(node.body)
             node.decorator_list = []
@@ -150,7 +188,9 @@ def render(source):
                     and isinstance(item, ast.Assign))
             ] or [ast.Pass()]
             preserved_validator = (
-                "coherent_corpus_scope" if source.name == "audit_dtos.py" and node.name == "RlmToolReceipt"
+                "distinct_messages" if source.name == "recorded_dtos.py" and node.name == "RecordedMessageSelection"
+                else "distinct_choices" if source.name == "recorded_dtos.py" and node.name == "RecordedShareContext"
+                else "coherent_corpus_scope" if source.name == "audit_dtos.py" and node.name == "RlmToolReceipt"
                 else "coherent_curated_support" if source.parent.name == "organization_knowledge"
                 and node.name == "DocumentKnowledgeCapabilities" else None
             )
@@ -215,17 +255,24 @@ def render(source):
     declared = {node.name for node in module.body if isinstance(node, ast.ClassDef)}
     declared.update(target.id for node in module.body if isinstance(node, ast.Assign) for target in node.targets if isinstance(target, ast.Name))
     names -= declared
+    available["koinon_sdk.bulk"] = ["Digest", "BulkDestination"]
+    available["koinon_sdk.source_mapping"] = ["MappingReviewInput", "ManualSchedule", "SourceSchedule", "ReplacementResolutionInput"]
+    available["koinon_sdk.source_validation"] = ["SourceMappingValidationInput", "SourceMappingValidationItem"]
+    available["koinon_sdk.source_sync"] = ["OperationInput", "SourceControlReceipt", "SourceDestinationPresentation", "SourceExistingPolicyReviewInput", "SourceMappingOperational", "SourceMappingOutput", "SourceMappingPresentation", "SourcePreviewItem", "SourceReviewRootPresentation", "SourceRunItem"]
+    available["koinon_sdk.content_sources"] = ["SourceProcessingPresentation", "SourceCapabilitiesOutput"]
+    available["koinon_sdk.provenance"] = ["TableSnapshotSummary"]
     available["koinon_sdk.communications"] = ["DeliveryStatus"]
+    available["koinon_sdk.reader_sources"] = ["ReaderSourceSelection", "ReaderReadInput", "ReaderPageInput"]
     available["koinon_sdk.activity"] = ["ActivitySummary", "ActivityWindow"]
     available["koinon_sdk.organization_branding"] = ["BrandingValues"]
     available["koinon_sdk.evidence"] = ["ConversationIdentity", "ConversationMessage", "Frozen", "Identifier", "Revision", "SourceReference", "StoredResult"]
     available["koinon_sdk.exports"] = ["Input", "MessageSelection"]
-    available["koinon_sdk.organization_knowledge"] = ["OrganizationKnowledgeSnapshot"]
+    available["koinon_sdk.organization_knowledge"] = ["OrganizationKnowledgeSnapshot", "OrganizationKnowledgeSettingsInput"]
     available["koinon_sdk.organization_chat"] = ["OrganizationMemoryPolicy"]
     available["koinon_sdk.memory"] = ["MemoryReceipt"]
     available["koinon_sdk.answer_release"] = ["AnswerRelease"]
     available["koinon_sdk.product_help"] = ["ProductHelpContext"]
-    available["koinon_sdk.models"] = ["ClarificationFrame", "UsageSummary"]
+    available["koinon_sdk.models"] = ["ClarificationFrame", "UsageSummary", "CatalogEntry", "CatalogSummary", "AuthorSummary", "KnowledgeScope"]
     available["koinon_sdk.corporate_profiles"] = [
         "CorporatePresentationSummary", "CorporateProfileFieldCapability", "CorporateProfileSyncPolicy"
     ]
@@ -292,6 +339,14 @@ def main():
             ) == ast.dump(ast.parse(content)), (
                 f"Stale generated SDK contract: {target.relative_to(ROOT)}"
             )
+        else:
+            target.write_text(content)
+    # Keep explicit versioned facades under the existing generation/parity gate.
+    from generate_folder_clients import render as render_folder_clients
+    for relative, content in render_folder_clients().items():
+        target = ROOT / relative
+        if args.check:
+            assert target.exists() and target.read_text() == content, f"Stale folder facade: {relative}"
         else:
             target.write_text(content)
 

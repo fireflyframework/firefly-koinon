@@ -16,7 +16,9 @@
 
 from __future__ import annotations
 
+import base64
 import os
+import secrets
 import subprocess
 from collections.abc import AsyncIterator, Iterator
 from contextlib import suppress
@@ -24,11 +26,17 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
+import psycopg
 import pytest
 import pytest_asyncio
-from docker.errors import ImageNotFound
+from docker.errors import DockerException, ImageNotFound
+from psycopg import sql
+from pyfly.data.relational import framework_schema
+from sqlalchemy import create_engine
+from sqlalchemy.engine import make_url
 from testcontainers.core.container import DockerContainer
 from testcontainers.core.image import DockerImage
+from testcontainers.core.wait_strategies import HttpWaitStrategy
 from testcontainers.core.waiting_utils import wait_for_logs
 from testcontainers.minio import MinioContainer
 from testcontainers.postgres import PostgresContainer
@@ -122,14 +130,18 @@ class AzuriteContainer(DockerContainer):
     """Thin wrapper around mcr.microsoft.com/azure-storage/azurite."""
 
     BLOB_PORT = 10000
-    # Well-known Azurite dev account + key
-    ACCOUNT_NAME = "devstoreaccount1"
-    ACCOUNT_KEY = "Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tiqIFBg=="
+    ACCOUNT_NAME = "flyquerytest"
 
     def __init__(self) -> None:
-        super().__init__("mcr.microsoft.com/azure-storage/azurite:latest")
+        super().__init__(
+            "mcr.microsoft.com/azure-storage/azurite:3.38.0"
+            "@sha256:c26024d62bf4a5b88a40968afd217234c00e1fc9a4790dc6105d1ca7979f6eec"
+        )
+        self.account_key = base64.b64encode(secrets.token_bytes(64)).decode("ascii")
+        self.with_env("AZURITE_ACCOUNTS", f"{self.ACCOUNT_NAME}:{self.account_key}")
         self.with_command("azurite-blob --blobHost 0.0.0.0 --blobPort 10000")
         self.with_exposed_ports(self.BLOB_PORT)
+        self.waiting_for(HttpWaitStrategy(self.BLOB_PORT).for_status_code(400).with_startup_timeout(30))
 
     def get_connection_string(self) -> str:
         host = self.get_container_host_ip()
@@ -137,35 +149,28 @@ class AzuriteContainer(DockerContainer):
         return (
             f"DefaultEndpointsProtocol=http;"
             f"AccountName={self.ACCOUNT_NAME};"
-            f"AccountKey={self.ACCOUNT_KEY};"
+            f"AccountKey={self.account_key};"
             f"BlobEndpoint=http://{host}:{port}/{self.ACCOUNT_NAME};"
         )
 
 
 @pytest.fixture(scope="session")
-def azurite_container() -> Iterator[Any]:
-    """Session-scoped Azurite testcontainer.
-
-    Yields ``None`` when Docker is unavailable so Azure tests can skip.
-    """
+def azurite_container() -> Iterator[AzuriteContainer]:
+    """Start a Blob emulator with an isolated account for this test session."""
     try:
-        with AzuriteContainer() as c:
-            wait_for_logs(c, "Azurite Blob service is successfully listening", timeout=30)
-            yield c
-    except Exception:  # pragma: no cover
-        yield None
+        container = AzuriteContainer()
+    except DockerException:
+        pytest.skip("Docker unavailable for the Azure Blob conformance fixture")
+    with container:
+        yield container
 
 
-def _build_urls(postgres_container: PostgresContainer) -> tuple[str, str, str]:
-    """Return (async_url, admin_url, app_url) from the container's sync URL."""
-    sync_url = postgres_container.get_connection_url()  # postgresql+psycopg2://...
-    async_url = sync_url.replace("+psycopg2", "+asyncpg").replace("+psycopg", "+asyncpg")
-    admin_url = sync_url.replace("+psycopg2", "+psycopg")
-    app_url = async_url.replace(
-        f"//{postgres_container.username}:{postgres_container.password}",
-        "//flyquery_app:flyquery_app",
+def _database_urls(postgres_container: PostgresContainer) -> tuple[str, str]:
+    base = make_url(postgres_container.get_connection_url())
+    return (
+        base.set(drivername="postgresql+asyncpg").render_as_string(hide_password=False),
+        base.set(drivername="postgresql+psycopg").render_as_string(hide_password=False),
     )
-    return async_url, admin_url, app_url
 
 
 @pytest.fixture(scope="session")
@@ -178,9 +183,46 @@ def run_migrations(
     of the order tests are collected. CRUD tests depend on it implicitly via
     the ``autouse`` ``configure_env`` fixture which pulls it in as a dependency.
     """
-    _, admin_url, _ = _build_urls(postgres_container)
+    _, admin_url = _database_urls(postgres_container)
     env = {**os.environ, "FLYQUERY_DATABASE_URL_ADMIN": admin_url}
     subprocess.run(["uv", "run", "alembic", "upgrade", "head"], check=True, env=env)
+
+    # The deployment bundle owns the shared PyFly schema. This fixture runs only
+    # Structured's migrations, so provision its cache and event bus on the owned container.
+    engine = create_engine(admin_url)
+    try:
+        framework_schema.framework_metadata.create_all(
+            engine,
+            tables=[
+                framework_schema.cache_entries_table(),
+                framework_schema.cache_windows_table(),
+                framework_schema.outbox_events_table(),
+                framework_schema.outbox_deliveries_table(),
+                framework_schema.outbox_consumers_table(),
+                framework_schema.outbox_dead_letters_table(),
+            ],
+        )
+    finally:
+        engine.dispose()
+
+
+@pytest.fixture(scope="session")
+def runtime_url(run_migrations: None, postgres_container: PostgresContainer) -> str:
+    # The migration creates a NOLOGIN group. Use its grants through a separate
+    # login, as a deployed service does, without granting ownership or BYPASSRLS.
+    base = make_url(postgres_container.get_connection_url())
+    login = "structured_test_runtime"
+    password = secrets.token_urlsafe(32)
+    with psycopg.connect(base.set(drivername="postgresql").render_as_string(hide_password=False)) as conn:
+        verifier = conn.pgconn.encrypt_password(password.encode(), login.encode(), b"scram-sha-256").decode()
+        conn.execute(
+            sql.SQL("CREATE ROLE {} LOGIN INHERIT NOSUPERUSER NOBYPASSRLS IN ROLE flyquery_app PASSWORD {}").format(
+                sql.Identifier(login), sql.Literal(verifier)
+            )
+        )
+    return base.set(drivername="postgresql+asyncpg", username=login, password=password).render_as_string(
+        hide_password=False
+    )
 
 
 @pytest.fixture(scope="session")
@@ -191,14 +233,14 @@ def session_env(
     minio_container: MinioContainer,
 ) -> None:
     """Set session-wide env vars so pyfly picks them up at startup."""
-    async_url, admin_url, app_url = _build_urls(postgres_container)
+    async_url, admin_url = _database_urls(postgres_container)
     redis_host = redis_container.get_container_host_ip()
     redis_port = redis_container.get_exposed_port(redis_container.port)
     redis_url = f"redis://{redis_host}:{redis_port}/0"
 
     # Use admin URL so pyfly's EDA / DDL infra startup has DDL rights.
     # Per-test RLS isolation uses the app-role URL (set in configure_env).
-    os.environ["FLYQUERY_DATABASE_URL"] = admin_url.replace("+psycopg", "+asyncpg")
+    os.environ["FLYQUERY_DATABASE_URL"] = async_url
     os.environ["FLYQUERY_DATABASE_URL_ADMIN"] = admin_url
     os.environ["FLYQUERY_REDIS_URL"] = redis_url
     os.environ["FLYQUERY_OBJECT_STORE"] = "local"
@@ -221,11 +263,13 @@ async def started_app(session_env: None) -> AsyncIterator[None]:
     Must be async and share the session event loop so asyncpg connection
     pools are bound to the same loop that runs the tests.
     """
-    from flyquery.main import _pyfly
+    with pytest.MonkeyPatch.context() as environment:
+        environment.setenv("PYFLY_AGENTIC_ENABLED", "true")
+        from flyquery.main import _pyfly
 
-    if not getattr(_pyfly.context, "_started", False):
-        await _pyfly.startup()
-    yield
+        if not getattr(_pyfly.context, "_started", False):
+            await _pyfly.startup()
+        yield
 
 
 @pytest.fixture(autouse=True)
@@ -235,9 +279,10 @@ def configure_env(
     redis_container: RedisContainer,
     minio_container: MinioContainer,
     started_app: None,
+    runtime_url: str,
 ) -> None:
-    async_url, admin_url, app_url = _build_urls(postgres_container)
-    monkeypatch.setenv("FLYQUERY_DATABASE_URL", async_url)
+    _, admin_url = _database_urls(postgres_container)
+    monkeypatch.setenv("FLYQUERY_DATABASE_URL", runtime_url)
     monkeypatch.setenv("FLYQUERY_DATABASE_URL_ADMIN", admin_url)
     redis_host = redis_container.get_container_host_ip()
     redis_port = redis_container.get_exposed_port(redis_container.port)
@@ -249,8 +294,3 @@ def configure_env(
     monkeypatch.setenv("AWS_ACCESS_KEY_ID", minio_container.access_key)
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", minio_container.secret_key)
     monkeypatch.setenv("FLYQUERY_RUN_MIGRATIONS", "false")
-    # After migration 0007 provisions flyquery_app (NOSUPERUSER), the runtime
-    # URL must authenticate as that role so RLS policies actually fire.
-    # The admin URL (BYPASSRLS) is kept in FLYQUERY_DATABASE_URL_ADMIN for
-    # migrations and seeding (memory: postgres_test_role_bypasses_rls).
-    monkeypatch.setenv("FLYQUERY_DATABASE_URL", app_url)

@@ -28,44 +28,41 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"invitation"`, `"workspace"`, `"access"`, `"none"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "kind": {
-          "enum": [
-            "invitation",
-            "workspace",
-            "access",
-            "none"
-          ],
-          "title": "Kind",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "kind": {
+      "enum": [
+        "invitation",
+        "workspace",
+        "access",
+        "none"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "id": {
+      "anyOf": [
+        {
           "type": "string"
         },
-        "id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Id"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "kind"
       ],
-      "title": "NotificationTarget",
-      "type": "object"
+      "default": null,
+      "title": "Id"
     }
-    ```
+  },
+  "required": [
+    "kind"
+  ],
+  "title": "NotificationTarget",
+  "type": "object"
+}
+```

@@ -2,11 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """A directory connection is optional; signed native login and local authority are not."""
 
-import importlib.util
 import time
 from datetime import UTC, datetime, timedelta
 from functools import partial
-from pathlib import Path
 from unittest.mock import AsyncMock
 from urllib.parse import parse_qs, urlencode, urlsplit
 
@@ -29,22 +27,17 @@ from koinon.corporate_identity.repositories import (
 )
 from koinon.corporate_identity.service import CorporateIdentityService
 from koinon.security.oidc import VerifiedOidcLoginHandler
+from tests.web import http_fixtures as native
 
 TID = "00000000-0000-4000-8000-000000000001"
 ISSUER = f"https://login.microsoftonline.com/{TID}/v2.0"
-spec = importlib.util.spec_from_file_location(
-    "optional_directory_native_http", Path(__file__).parents[1] / "web/conftest.py"
-)
-assert spec and spec.loader
-native = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(native)
-native.ISSUER = ISSUER
 
 
 @pytest.fixture
 def client(tmp_path, monkeypatch, request):
     import koinon.app
 
+    monkeypatch.setattr(native, "ISSUER", ISSUER)
     original = koinon.app.create_application
 
     def configured(values):

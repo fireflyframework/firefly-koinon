@@ -27,6 +27,9 @@ class KnowledgeScopePolicy:
     async def _validate_scope(
         self, subject: str, tenant_id: str, requested: dict, limit: dict | None = None
     ) -> dict:
+        from koinon.assistants.proposal_sources import identity_policy
+
+        identity_policy(subject, tenant_id)
         if set(requested) - SCOPE_FIELDS or (limit is not None and set(limit) - SCOPE_FIELDS):
             raise InvalidRequestException("Unsupported knowledge scope", code="INVALID_SCOPE")
         scope = {key: value for key, value in (limit or {}).items() if value is not None}
@@ -46,11 +49,21 @@ class KnowledgeScopePolicy:
                     raise AccessDenied("Selected knowledge exceeds the agent's scope", code="SCOPE_DENIED")
                 value = list(dict.fromkeys(value))
             scope[key] = value
-        await self.catalog._prefetch_ancestry(
-            tenant_id,
+        roots = tuple(
             [scope[key] for key in ("workspace_id", "project_id", "collection_id") if key in scope]
-            + scope.get("asset_ids", []),
+            + scope.get("asset_ids", [])
         )
+        graph = {
+            entry.id: entry
+            for entry in await self.catalog.authorized_identity_paths(subject, tenant_id, roots)
+        }
+
+        def entry_reader(identifier):
+            entry = graph.get(identifier)
+            if entry is None:
+                raise AccessDenied("Resource is not accessible in the selected context", code="ACCESS_DENIED")
+            return entry
+
         selected = []
         for key, kind in (
             ("workspace_id", "workspace"),
@@ -58,7 +71,7 @@ class KnowledgeScopePolicy:
             ("collection_id", "collection"),
         ):
             if key in scope:
-                entry = await self.catalog.get(subject, tenant_id, scope[key])
+                entry = entry_reader(scope[key])
                 allowed = {"collection", "corpus"} if kind == "collection" else {kind}
                 if entry.kind not in allowed:
                     raise InvalidRequestException(
@@ -66,7 +79,7 @@ class KnowledgeScopePolicy:
                     )
                 selected.append(entry)
         for entry_id in scope.get("asset_ids", []):
-            entry = await self.catalog.get(subject, tenant_id, entry_id)
+            entry = entry_reader(entry_id)
             if entry.kind not in {"document", "dataset", "knowledge_item"}:
                 raise InvalidRequestException(
                     "Choose documents, datasets, or committed knowledge", code="INVALID_SCOPE"
@@ -79,11 +92,7 @@ class KnowledgeScopePolicy:
                     raise InvalidRequestException("Knowledge ancestry is invalid", code="INVALID_SCOPE")
                 seen.add(current.id)
                 chain["collection" if current.kind == "corpus" else current.kind] = current.id
-                current = (
-                    await self.catalog.get(subject, tenant_id, current.parent_id)
-                    if current.parent_id
-                    else None
-                )
+                current = entry_reader(current.parent_id) if current.parent_id else None
             for key, kind in (
                 ("workspace_id", "workspace"),
                 ("project_id", "project"),

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 export interface RequestOptions {
+ apiVersion?: 2;
  body?: unknown;
  responseType?: 'json' | 'blob' | 'download';
  query?: Record<string, string | number | boolean | undefined>;
@@ -23,9 +24,22 @@ export interface FetchTransportOptions {
 }
 export class KoinonError extends Error {
  constructor(public readonly status: number, public readonly code: string, message: string,
-  public readonly requestId?: string, public readonly problem?: unknown) {
+  public readonly requestId?: string, public readonly problem?: unknown,
+  public readonly retryAfterMs?: number) {
   super(message); this.name = 'KoinonError';
  }
+}
+function retryAfterDelay(header: string | null): number | undefined {
+ if (header === null) return undefined;
+ const value=header.trim();
+ if (/^[0-9]+$/.test(value)) {
+  const delay=Number(value)*1000;
+  return Number.isSafeInteger(delay) && delay>=0 ? delay : undefined;
+ }
+ if (!/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4} \d{2}:\d{2}:\d{2} GMT$/.test(value)) return undefined;
+ const deadline=Date.parse(value);
+ if (!Number.isFinite(deadline) || new Date(deadline).toUTCString()!==value) return undefined;
+ return Math.max(0,deadline-Date.now());
 }
 export class FetchTransport implements KoinonTransport {
  private readonly baseUrl: string;
@@ -58,7 +72,12 @@ export class FetchTransport implements KoinonTransport {
   const init: RequestInit = {method, headers, redirect: 'error', credentials: this.options.credentials ?? 'include'};
   if (body !== undefined) init.body = body;
   if (options.signal) init.signal = options.signal;
-  const response = await this.fetcher(`${this.baseUrl}${path}${query.size ? '?' + query : ''}`, init);
+  let baseUrl = this.baseUrl;
+  if (options.apiVersion === 2) {
+   if (!/\/api\/v[12]$/.test(baseUrl)) throw new Error('Folder methods require a base URL ending in /api/v1 or /api/v2');
+   baseUrl = baseUrl.replace(/\/v[12]$/, '/v2');
+  }
+  const response = await this.fetcher(`${baseUrl}${path}${query.size ? '?' + query : ''}`, init);
   if (!response.ok && !(response.status === 304 && options.responseType === 'download')) {
    const payload: unknown = await response.json().catch(() => undefined);
    const envelope = payload && typeof payload === 'object' ? payload as Record<string, unknown> : {};
@@ -66,7 +85,8 @@ export class FetchTransport implements KoinonTransport {
    const reference = p['request_id'] ?? p['transactionId'] ?? p['transaction_id'];
    throw new KoinonError(response.status, String(p['code'] ?? 'HTTP_ERROR'),
     String(p['detail'] ?? p['message'] ?? p['title'] ?? `Request failed (${response.status})`),
-    typeof reference === 'string' ? reference : response.headers.get('X-Request-Id') ?? response.headers.get('X-Transaction-Id') ?? undefined, payload);
+    typeof reference === 'string' ? reference : response.headers.get('X-Request-Id') ?? response.headers.get('X-Transaction-Id') ?? undefined, payload,
+    retryAfterDelay(response.headers.get('Retry-After')));
   }
   return response;
  }

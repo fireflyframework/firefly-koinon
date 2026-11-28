@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
 
 from flycanon.core.services.sources.lineage.dtos import DocumentScope
+from flycanon.core.services.sources.lineage.projection_journal import ProjectionJournal
 from flycanon.models.entities.source import SourceRow
 
 type PublicationGuard = Callable[[], AbstractAsyncContextManager[None]]
@@ -28,6 +29,7 @@ class LineageQuery:
     limit: int | None = None
     offset: int | None = None
     lock: Literal["update", "share"] | None = None
+    projection: Literal["intake_receipt"] | None = None
 
 
 @dataclass(frozen=True)
@@ -41,6 +43,10 @@ class IngestionPartQuery:
 
 
 class LineageUnit(Protocol):
+    @property
+    def projections(self) -> ProjectionJournal: ...
+
+    async def claim_source(self, scope: DocumentScope, source_id: str) -> None: ...
     async def first(self, query: LineageQuery) -> LineageRecord | None: ...
     async def one(self, query: LineageQuery) -> LineageRecord: ...
     async def all(self, query: LineageQuery) -> Sequence[LineageRecord]: ...

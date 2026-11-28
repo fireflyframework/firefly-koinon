@@ -1,7 +1,7 @@
 // Copyright 2026 Firefly Software Foundation
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect, type Page } from '@playwright/test';
-import { mockService } from './fixtures';
+import { accountMenuNames, mockService } from './fixtures';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 async function setup(page: Page) {
@@ -51,7 +51,7 @@ for (const width of [1440, 390])
       }),
     );
     await page.goto('/library');
-    await page.getByRole('button', { name: 'Account menu', exact: true }).click();
+    await page.getByRole('button', { name: accountMenuNames.en }).click();
     await page.getByRole('menuitem', { name: 'Authorized applications', exact: true }).click();
     await page.getByRole('button', { name: 'Connect an app', exact: true }).click();
     await expect(page.getByRole('textbox', { name: 'MCP server URL', exact: true })).toHaveValue(
@@ -101,7 +101,7 @@ test('disabled MCP gives an operator action without suggesting an unusable conne
     }),
   );
   await page.goto('/library');
-  await page.getByRole('button', { name: 'Account menu', exact: true }).click();
+  await page.getByRole('button', { name: accountMenuNames.en }).click();
   await page.getByRole('menuitem', { name: 'Authorized applications', exact: true }).click();
   await page.getByRole('button', { name: 'Connect an app', exact: true }).click();
   await expect(
@@ -141,7 +141,7 @@ test('local listener URL explains desktop access without promising hosted connec
     }),
   );
   await page.goto('/library');
-  await page.getByRole('button', { name: 'Account menu', exact: true }).click();
+  await page.getByRole('button', { name: accountMenuNames.en }).click();
   await page.getByRole('menuitem', { name: 'Authorized applications', exact: true }).click();
   await page.getByRole('button', { name: 'Connect an app', exact: true }).click();
   const address = page.getByRole('textbox', { name: 'MCP server URL', exact: true });

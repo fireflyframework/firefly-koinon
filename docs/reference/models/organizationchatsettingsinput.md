@@ -34,46 +34,43 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Minimum: `0`
 - Maximum: `2147483646`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "default_agent_id": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Default Agent Id"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "default_agent_id": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "type": "string"
         },
-        "expected_revision": {
-          "maximum": 2147483646,
-          "minimum": 0,
-          "title": "Expected Revision",
-          "type": "integer"
-        },
-        "memory": {
-          "$ref": "#/$defs/OrganizationMemoryPolicyInput",
-          "default": null,
-          "title": "Memory"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "default_agent_id",
-        "expected_revision"
       ],
-      "title": "OrganizationChatSettingsInput",
-      "type": "object"
+      "title": "Default Agent Id"
+    },
+    "expected_revision": {
+      "maximum": 2147483646,
+      "minimum": 0,
+      "title": "Expected Revision",
+      "type": "integer"
+    },
+    "memory": {
+      "$ref": "#/$defs/OrganizationMemoryPolicyInput",
+      "default": null,
+      "title": "Memory"
     }
-    ```
+  },
+  "required": [
+    "default_agent_id",
+    "expected_revision"
+  ],
+  "title": "OrganizationChatSettingsInput",
+  "type": "object"
+}
+```

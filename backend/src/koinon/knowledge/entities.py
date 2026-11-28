@@ -6,7 +6,10 @@ from pyfly.data.relational.sqlalchemy import Base, UtcDateTime
 from sqlalchemy import JSON, ForeignKey, Index, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
+from koinon.workers.row_lock_schema import executor_lockable
 
+
+@executor_lockable
 class DomainBinding(Base):
     __tablename__ = "lattice_domain_bindings"
     __table_args__ = (

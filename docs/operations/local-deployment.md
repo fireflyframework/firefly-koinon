@@ -2,9 +2,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Start a local koinon environment
 
-This guide prepares a **new local development environment**. It does not adopt or reset an existing installation. The Compose template supplies PostgreSQL 17.11 with pgvector 0.8.7 and Keycloak 26.8.1. The native shared cache uses the primary PostgreSQL datasource. The API and conversation worker run separately on your machine; Angular is optional.
+This guide prepares a **new local development environment**. It does not adopt or reset an existing installation. The Compose template supplies PostgreSQL 17.12 with pgvector 0.8.7 and Keycloak 26.8.1. The native shared cache uses the primary PostgreSQL datasource. The API and conversation worker run separately on your machine; Angular is optional.
 
-The commands use a POSIX shell on Linux or macOS. On Windows, use a Linux environment such as WSL 2 with Docker integration and keep these paths in that environment. The Compose template was structurally checked; it was not executed during qualification. Equivalent private services were tested separately. See [qualification](qualification.md) for those boundaries.
+The commands use a POSIX shell on Linux or macOS. On Windows, use a Linux environment such as WSL 2 with Docker integration and keep these paths in that environment. The PostgreSQL Compose service was tested with an operator-owned credential directory on a native Linux filesystem. See [qualification](qualification.md) for those boundaries.
 
 ## 1. Install the backend environment
 
@@ -36,7 +36,7 @@ backend/.venv/bin/python deploy/generate_local_configuration.py "$KOINON_LOCAL_D
 export KOINON_SECRETS_DIR="$KOINON_LOCAL_DIR/secrets"
 ```
 
-The generator refuses an existing secret directory. It creates mode-0600 files in a mode-0700 directory, with separate database credentials, local identity credentials and an encryption master key. Keep this directory: generating another one is not a credential rotation or a recovery procedure.
+The generator creates an owner-only directory (mode 0700). Host credentials and environment files have mode 0600. The `compose/` subdirectory also has mode 0700. It contains read-only copies of the five credentials consumed by containers. Docker mounts each required file individually so the PostgreSQL and Keycloak service users can read their own credentials. Keep the entire directory private and retain it with your installation.
 
 Create explicit local roots for original documents, structured objects and private chat files:
 
@@ -103,6 +103,40 @@ backend/.venv/bin/python deploy/run.py --env-file "$KOINON_SECRETS_DIR/migration
 ```
 
 Migration authority stays in `migration.env`. API and worker commands below receive only `runtime.env`. Runtime startup validates the schema and does not run migrations. Read [schema and role changes](migrations.md) before upgrading retained data.
+
+### Upgrade an existing local installation
+
+Keep the existing volume and credential directory. With `KOINON_SECRETS_DIR` pointing to the original directory, prepare the Docker bind sources before updating the services.
+
+```sh
+backend/.venv/bin/python deploy/generate_local_configuration.py --stage-compose "$KOINON_SECRETS_DIR"
+docker compose -f deploy/compose.yaml up -d --build
+```
+
+Staging preserves every original credential. Repeating the command verifies that the copies match. If you intentionally rotated a credential, stop the services, move the existing `compose/` directory to a protected backup inside the same private directory, stage the new copies, then recreate the containers and check authentication. Rotate the corresponding database or identity credential as part of that procedure.
+
+The PostgreSQL health check authenticates the Keycloak database login over TCP. On an earlier Linux installation, an unreadable bootstrap file could leave this role without a password. If PostgreSQL reports a password authentication failure for `koinon_keycloak`, verify the role from the database container.
+
+```sh
+docker compose -f deploy/compose.yaml exec -T postgres \
+  psql -X -U koinon_migrator -d postgres -Atqc \
+  "SELECT rolpassword IS NULL FROM pg_authid WHERE rolname='koinon_keycloak'"
+```
+
+A result of `t` confirms the missing password. After backing up the database, restore that role's password from the existing generated credential. The command supplies it to the PostgreSQL client's password prompts through standard input.
+
+```sh
+docker compose -f deploy/compose.yaml exec -T postgres sh -eu <<'SH'
+password=$(cat /run/secrets/keycloak_database_password)
+: "${password:?Empty Keycloak database credential}"
+printf '%s\n' "$password" "$password" | psql -Xw -U koinon_migrator -d postgres \
+  -v ON_ERROR_STOP=1 -c '\password koinon_keycloak'
+SH
+docker compose -f deploy/compose.yaml up -d --wait postgres
+docker compose -f deploy/compose.yaml up -d keycloak
+```
+
+A result of `f` means the role already has a password. Check that you selected the credential directory for this volume. An empty result means the role is missing and requires investigation before repair.
 
 ## 4. Bootstrap the first administrator
 

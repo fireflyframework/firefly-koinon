@@ -31,6 +31,9 @@ def build_object_store(settings: CanonSettings) -> ObjectStore:
         return S3ObjectStore(
             bucket=settings.object_store_s3_bucket,
             prefix=settings.object_store_s3_prefix,
+            max_object_bytes=settings.object_store_max_object_bytes,
+            installation_version=settings.object_store_s3_installation_version,
+            installation_sha256=settings.object_store_s3_installation_sha256,
             endpoint_url=settings.object_store_s3_endpoint_url or None,
             region=settings.object_store_s3_region or None,
         )

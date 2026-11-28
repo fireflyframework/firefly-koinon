@@ -66,116 +66,113 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Format: `"date-time"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Id",
-          "type": "string"
-        },
-        "kind": {
-          "enum": [
-            "conversation",
-            "query_result"
-          ],
-          "title": "Kind",
-          "type": "string"
-        },
-        "format": {
-          "enum": [
-            "markdown",
-            "json",
-            "parquet",
-            "csv",
-            "jsonl"
-          ],
-          "title": "Format",
-          "type": "string"
-        },
-        "title": {
-          "title": "Title",
-          "type": "string"
-        },
-        "status": {
-          "enum": [
-            "ready",
-            "cancelled",
-            "expired"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "revision": {
-          "pattern": "^[a-f0-9]{64}$",
-          "title": "Revision",
-          "type": "string"
-        },
-        "completeness": {
-          "enum": [
-            "selected_messages",
-            "bounded",
-            "unknown"
-          ],
-          "title": "Completeness",
-          "type": "string"
-        },
-        "row_count": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Row Count"
-        },
-        "truncated": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Truncated"
-        },
-        "created_at": {
-          "format": "date-time",
-          "title": "Created At",
-          "type": "string"
-        },
-        "expires_at": {
-          "format": "date-time",
-          "title": "Expires At",
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "kind",
-        "format",
-        "title",
-        "status",
-        "revision",
-        "completeness",
-        "created_at",
-        "expires_at"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Id",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "conversation",
+        "query_result"
       ],
-      "title": "Export",
-      "type": "object"
+      "title": "Kind",
+      "type": "string"
+    },
+    "format": {
+      "enum": [
+        "markdown",
+        "json",
+        "parquet",
+        "csv",
+        "jsonl"
+      ],
+      "title": "Format",
+      "type": "string"
+    },
+    "title": {
+      "title": "Title",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "ready",
+        "cancelled",
+        "expired"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "revision": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Revision",
+      "type": "string"
+    },
+    "completeness": {
+      "enum": [
+        "selected_messages",
+        "bounded",
+        "unknown"
+      ],
+      "title": "Completeness",
+      "type": "string"
+    },
+    "row_count": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Row Count"
+    },
+    "truncated": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Truncated"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "expires_at": {
+      "format": "date-time",
+      "title": "Expires At",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "kind",
+    "format",
+    "title",
+    "status",
+    "revision",
+    "completeness",
+    "created_at",
+    "expires_at"
+  ],
+  "title": "Export",
+  "type": "object"
+}
+```

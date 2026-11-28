@@ -34,42 +34,39 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - anyOf branch 1 (`string`): Minimum length: `1`
 - anyOf branch 1 (`string`): Maximum length: `512`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "name": {
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "name": {
+      "maxLength": 512,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    },
+    "version": {
+      "anyOf": [
+        {
           "maxLength": 512,
           "minLength": 1,
-          "title": "Name",
           "type": "string"
         },
-        "version": {
-          "anyOf": [
-            {
-              "maxLength": 512,
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Version"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "name",
-        "version"
       ],
-      "title": "CoordinateDependency",
-      "type": "object"
+      "title": "Version"
     }
-    ```
+  },
+  "required": [
+    "name",
+    "version"
+  ],
+  "title": "CoordinateDependency",
+  "type": "object"
+}
+```

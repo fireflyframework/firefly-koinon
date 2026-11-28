@@ -29,50 +29,48 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "asset": {
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "asset": {
+      "$ref": "#/$defs/CatalogEntry"
+    },
+    "source": {
+      "anyOf": [
+        {
           "$ref": "#/$defs/CatalogEntry"
         },
-        "source": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/CatalogEntry"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "table": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/CatalogEntry"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "version": {
-          "$ref": "#/$defs/CatalogEntry"
-        },
-        "effects": {
-          "$ref": "#/$defs/ContentEffects"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "asset",
-        "version",
-        "effects"
       ],
-      "title": "ContentUpdate",
-      "type": "object"
+      "default": null
+    },
+    "table": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CatalogEntry"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "version": {
+      "$ref": "#/$defs/CatalogEntry"
+    },
+    "effects": {
+      "$ref": "#/$defs/ContentEffects"
     }
-    ```
+  },
+  "required": [
+    "asset",
+    "version",
+    "effects"
+  ],
+  "title": "ContentUpdate",
+  "type": "object"
+}
+```

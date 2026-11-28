@@ -40,42 +40,39 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Minimum length: `1`
 - Maximum length: `8000`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "client_item_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Client Item Id",
-          "type": "string"
-        },
-        "dataset_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Dataset Id",
-          "type": "string"
-        },
-        "question": {
-          "maxLength": 8000,
-          "minLength": 1,
-          "title": "Question",
-          "type": "string"
-        }
-      },
-      "required": [
-        "client_item_id",
-        "dataset_id",
-        "question"
-      ],
-      "title": "QueryManifestItem",
-      "type": "object"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "client_item_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Client Item Id",
+      "type": "string"
+    },
+    "dataset_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Dataset Id",
+      "type": "string"
+    },
+    "question": {
+      "maxLength": 8000,
+      "minLength": 1,
+      "title": "Question",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "client_item_id",
+    "dataset_id",
+    "question"
+  ],
+  "title": "QueryManifestItem",
+  "type": "object"
+}
+```

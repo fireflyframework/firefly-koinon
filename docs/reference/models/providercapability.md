@@ -31,60 +31,58 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "title": "Id",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "kind": {
+      "title": "Kind",
+      "type": "string"
+    },
+    "configured": {
+      "title": "Configured",
+      "type": "boolean"
+    },
+    "available": {
+      "title": "Available",
+      "type": "boolean"
+    },
+    "reason": {
+      "anyOf": [
+        {
           "type": "string"
         },
-        "name": {
-          "title": "Name",
-          "type": "string"
-        },
-        "kind": {
-          "title": "Kind",
-          "type": "string"
-        },
-        "configured": {
-          "title": "Configured",
-          "type": "boolean"
-        },
-        "available": {
-          "title": "Available",
-          "type": "boolean"
-        },
-        "reason": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Reason"
-        },
-        "capabilities": {
-          "items": {
-            "type": "string"
-          },
-          "title": "Capabilities",
-          "type": "array"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "id",
-        "name",
-        "kind",
-        "configured",
-        "available"
       ],
-      "title": "ProviderCapability",
-      "type": "object"
+      "default": null,
+      "title": "Reason"
+    },
+    "capabilities": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Capabilities",
+      "type": "array"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "name",
+    "kind",
+    "configured",
+    "available"
+  ],
+  "title": "ProviderCapability",
+  "type": "object"
+}
+```

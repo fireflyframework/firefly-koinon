@@ -27,50 +27,48 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "size": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Size"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "size": {
+      "anyOf": [
+        {
+          "type": "integer"
         },
-        "checked_out": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Checked Out"
-        },
-        "overflow": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Overflow"
+        {
+          "type": "null"
         }
-      },
-      "title": "PoolUsage",
-      "type": "object"
+      ],
+      "default": null,
+      "title": "Size"
+    },
+    "checked_out": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Checked Out"
+    },
+    "overflow": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Overflow"
     }
-    ```
+  },
+  "title": "PoolUsage",
+  "type": "object"
+}
+```

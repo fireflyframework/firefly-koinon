@@ -33,38 +33,35 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"retry_processing"`, `"finalize_publication"`, `"acknowledge_commit"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "expected_revision": {
-          "maximum": 2147483647,
-          "minimum": 1,
-          "title": "Expected Revision",
-          "type": "integer"
-        },
-        "operation": {
-          "enum": [
-            "retry_processing",
-            "finalize_publication",
-            "acknowledge_commit"
-          ],
-          "title": "Operation",
-          "type": "string"
-        }
-      },
-      "required": [
-        "expected_revision",
-        "operation"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "expected_revision": {
+      "maximum": 2147483647,
+      "minimum": 1,
+      "title": "Expected Revision",
+      "type": "integer"
+    },
+    "operation": {
+      "enum": [
+        "retry_processing",
+        "finalize_publication",
+        "acknowledge_commit"
       ],
-      "title": "BulkRecoveryAction",
-      "type": "object"
+      "title": "Operation",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "expected_revision",
+    "operation"
+  ],
+  "title": "BulkRecoveryAction",
+  "type": "object"
+}
+```

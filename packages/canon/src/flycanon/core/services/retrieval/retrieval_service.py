@@ -44,6 +44,12 @@ from flycanon.core.services.embeddings import (
 from flycanon.core.services.query import provenance
 from flycanon.core.services.retrieval import candidate_reuse, curated_corpus
 from flycanon.core.services.retrieval.corpus_factory import CorpusContext
+from flycanon.core.services.retrieval.projection_ports import ProjectionReader
+from flycanon.core.services.retrieval.projection_search import (
+    ProjectionSnapshot,
+    SearchProjectionUnavailable,
+    projection_snapshot,
+)
 from flycanon.models.repositories.chunk_repository import ChunkRepository
 from flycanon.models.repositories.knowledge_repository import KnowledgeRepository
 from flycanon.models.repositories.source_repository import SourceRepository
@@ -105,6 +111,7 @@ class RetrievalService:
         reranker_top_n: int = 20,
         query_expander: QueryExpander | None = None,
         query_expansion_n: int = 1,
+        projection_reader: ProjectionReader | None = None,
         embedding_sets: EmbeddingSetService | None = None,
         embedding_registry: EmbeddingRegistry | None = None,
     ) -> None:
@@ -113,6 +120,7 @@ class RetrievalService:
         # Set-aware query embedding. Both are optional so a test that wires a
         # mock corpus and a mock dense store keeps the pre-26.8.0 shape: no
         # sets, one embedder, the injected one.
+        self._projection_reader = projection_reader
         self._embedding_sets = embedding_sets
         self._embedding_registry = embedding_registry
         # (workspace, set) pairs already warned about, so the "this process is
@@ -159,8 +167,6 @@ class RetrievalService:
 
         source_ids = tuple(filters.source_ids) if filters is not None and filters.source_ids else None
 
-        from flycanon.core.services.retrieval.fusion import HybridRetriever
-
         # Which embedding space this workspace's corpus lives in, and the
         # embedder that can put a query into it. A workspace that has never
         # been indexed has no set; its dense half has nothing to return, so
@@ -171,6 +177,47 @@ class RetrievalService:
             if documents_enabled
             else (None, self._embeddings)
         )
+
+        profile = getattr(self._context, "search_projection", None)
+        selection = (
+            projection_snapshot(
+                profile, self._projection_reader, tenant_id, workspace_id, source_ids, binding
+            )
+            if documents_enabled and profile is not None
+            else contextlib.nullcontext(None)
+        )
+        async with selection as snapshot:
+            return await self._search_selected(
+                query=query,
+                tenant_id=tenant_id,
+                workspace_id=workspace_id,
+                top_k=top_k,
+                per_query_k=per_query_k,
+                filters=filters,
+                binding=binding,
+                embedder=embedder,
+                source_ids=source_ids if snapshot is None else tuple(snapshot.targets),
+                documents_enabled=documents_enabled
+                and (snapshot is None or any(t.record_count for t in snapshot.targets.values())),
+                snapshot=snapshot,
+            )
+
+    async def _search_selected(
+        self,
+        *,
+        query: str,
+        tenant_id: str,
+        workspace_id: str,
+        top_k: int | None,
+        per_query_k: int | None,
+        filters: RetrievalFilters | None,
+        binding: EmbeddingSetBinding | None,
+        embedder: EmbeddingService,
+        source_ids: Sequence[str] | None,
+        documents_enabled: bool,
+        snapshot: ProjectionSnapshot | None,
+    ) -> RetrievalResult:
+        from flycanon.core.services.retrieval.fusion import HybridRetriever
 
         # Scope-bound proxies. ``HybridRetriever`` calls
         # ``corpus.bm25_search(text, top_k=...)`` and
@@ -184,8 +231,9 @@ class RetrievalService:
             tenant_id=tenant_id,
             workspace_id=workspace_id,
             source_ids=source_ids,
+            candidates_only=snapshot is not None,
         )
-        scoped_vector_store = _ScopedVectorStore(
+        scoped_vector_store = snapshot or _ScopedVectorStore(
             self._context.vector_store,
             tenant_id=tenant_id,
             workspace_id=workspace_id,
@@ -199,6 +247,7 @@ class RetrievalService:
             vector_store=scoped_vector_store,  # type: ignore[arg-type]
             embedder=_EmbedderShim(embedder),  # type: ignore[arg-type]
             rrf_k=self._rrf_k,
+            projected=snapshot is not None,
         )
         effective_top_k = top_k or self._default_top_k
         effective_per_query_k = per_query_k or self._default_per_query_k
@@ -213,8 +262,7 @@ class RetrievalService:
             queries = await self._query_expander.expand(query, n=self._query_expansion_n)
             if len(queries) > 1:
                 logger.info(
-                    "query expansion query=%s variants=%d",
-                    query[:60],
+                    "query expansion variants=%d",
                     len(queries),
                 )
 
@@ -224,43 +272,71 @@ class RetrievalService:
         # ``search(vector, top_k, namespace)`` has nowhere to carry.
         async def retrieve_candidates():
             with bind_embedding_set(binding) if binding is not None else contextlib.nullcontext():
-                return await retriever.retrieve(
-                    queries,
-                    top_k_per_query=effective_per_query_k,
-                    top_k_final=effective_top_k * 3,  # widen for post-filter
-                ) if documents_enabled else []
+                return (
+                    await retriever.retrieve(
+                        queries,
+                        top_k_per_query=effective_per_query_k,
+                        top_k_final=effective_top_k * 3,  # widen for post-filter
+                    )
+                    if documents_enabled
+                    else []
+                )
 
         # Only deterministic document candidate work is shared. Current hydration,
         # curated publication reads and model/immutable evidence checks still run below.
-        if self._query_expander is None and self._reranker is None:
+        if snapshot is None and self._query_expander is None and self._reranker is None:
             connections = current_scope()
             borrowed = connections.embeddings.get("documents.embedding") if connections else None
             # The registry creates a fresh orchestration wrapper for each borrowed
             # provider. Compare the live immutable binding and its validated shape.
             embedding_identity = (
                 (
-                    id(borrowed), embedder.model, embedder.dimensions, embedder.zero_vector_on_failure,
-                    borrowed.embedding_model, borrowed.dimensions, borrowed.storage_dimensions,
-                    borrowed.space_id, id(borrowed.embedder),
-                    borrowed.embedder.model, borrowed.embedder.dimensions,
+                    id(borrowed),
+                    embedder.model,
+                    embedder.dimensions,
+                    embedder.zero_vector_on_failure,
+                    borrowed.embedding_model,
+                    borrowed.dimensions,
+                    borrowed.storage_dimensions,
+                    borrowed.space_id,
+                    id(borrowed.embedder),
+                    borrowed.embedder.model,
+                    borrowed.embedder.dimensions,
                 )
                 if type(embedder) is EmbeddingService and borrowed is not None
                 else embedder
             )
             key = (
-                tenant_id, workspace_id, query, effective_top_k, effective_per_query_k,
-                self._rrf_k, self._query_expansion_n, self._reranker_top_n, documents_enabled,
+                tenant_id,
+                workspace_id,
+                query,
+                effective_top_k,
+                effective_per_query_k,
+                self._rrf_k,
+                self._query_expansion_n,
+                self._reranker_top_n,
+                documents_enabled,
                 tuple(
                     tuple(value) if value is not None else None
                     for value in astuple(filters or RetrievalFilters())
                 ),
-                binding, embedding_identity,
-                *(id(resource) for resource in (
-                    self._context, self._context.corpus, self._context.vector_store,
-                    self._source_repo, self._chunk_repo, self._knowledge_repo,
-                    self._embedding_sets, self._embedding_registry,
-                )),
+                binding,
+                embedding_identity,
+                *(
+                    id(resource)
+                    for resource in (
+                        self._context,
+                        self._context.corpus,
+                        self._context.vector_store,
+                        self._source_repo,
+                        self._chunk_repo,
+                        self._knowledge_repo,
+                        self._embedding_sets,
+                        self._embedding_registry,
+                    )
+                ),
             )
+
             async def reload_candidates(ranking):
                 return await retriever.hydrate(
                     [(candidate.chunk_id, candidate.score) for candidate in ranking]
@@ -272,7 +348,11 @@ class RetrievalService:
         else:
             chunk_hits = await retrieve_candidates()
         # Hydrate with Postgres metadata + apply filters.
-        hydrated = await self._hydrate(chunk_hits)
+        hydrated = (
+            await self._hydrate(chunk_hits, snapshot=snapshot)
+            if snapshot is not None
+            else await self._hydrate(chunk_hits)
+        )
         if filters is not None:
             hydrated = list(self._apply_filters(hydrated, filters))
         curated = await curated_corpus.search(
@@ -295,6 +375,8 @@ class RetrievalService:
         # post-filter candidates and let it score; then trim to
         # ``effective_top_k``.
         if self._reranker is not None and hydrated:
+            if snapshot is not None:
+                await snapshot.validate()
             await provenance.before_model(
                 "rerank",
                 query + "\n" + "\n".join(h.content for h in hydrated[: self._reranker_top_n]),
@@ -310,10 +392,10 @@ class RetrievalService:
             hydrated = ranked + hydrated[len(ranked) :]
 
         hydrated = hydrated[:effective_top_k]
+        await provenance.authorize_document_pins(provenance.hit_pins(hydrated))
         elapsed_ms = int((time.perf_counter() - start) * 1000)
         logger.info(
-            "retrieval query=%s hits=%d elapsed_ms=%d",
-            query[:80],
+            "retrieval hits=%d elapsed_ms=%d",
             len(hydrated),
             elapsed_ms,
         )
@@ -380,9 +462,35 @@ class RetrievalService:
     # Hydration + filtering
     # ------------------------------------------------------------------
 
-    async def _hydrate(self, chunk_hits: Sequence[object]) -> list[Hit]:
+    async def _hydrate(self, chunk_hits: Sequence[object], *, snapshot=None) -> list[Hit]:
         chunk_ids = [getattr(h, "chunk_id", "") for h in chunk_hits]
-        chunk_rows = await self._chunk_repo.get_many(chunk_ids)
+        pins = None
+        if snapshot is not None or provenance.candidate_mode():
+            scope = provenance.current()
+            if scope is None and snapshot is None:
+                from pyfly.kernel import ServiceUnavailableException
+
+                raise ServiceUnavailableException(
+                    "Document candidate authority is required", code="EVIDENCE_UNAVAILABLE"
+                )
+            tenant, workspace = (
+                (snapshot.tenant, snapshot.workspace)
+                if snapshot is not None
+                else (scope.tenant_id, scope.workspace_id)
+            )
+            candidates = await self._chunk_repo.candidate_pins(
+                chunk_ids, tenant_id=tenant, workspace_id=workspace
+            )
+            if snapshot is not None:
+                snapshot.check_chunks(chunk_ids, candidates)
+            scores = {getattr(hit, "chunk_id", ""): float(getattr(hit, "score", 0.0)) for hit in chunk_hits}
+            candidates = tuple(replace(pin, score=scores[pin.chunk_id]) for pin in candidates)
+            pins = await provenance.admit_document_candidates(candidates)
+            chunk_rows = await self._chunk_repo.get_pinned_chunks(
+                pins, tenant_id=tenant, workspace_id=workspace
+            )
+        else:
+            chunk_rows = await self._chunk_repo.get_many(chunk_ids)
         rows = {row.id: row for row in chunk_rows}
         # Batch-resolve the source rows that the matched chunks belong
         # to so every hit can be enriched with filename / title /
@@ -404,8 +512,30 @@ class RetrievalService:
                 # The corpus has a chunk Postgres no longer knows about;
                 # skip rather than surface a half-resolved row.
                 continue
-            metadata = dict(getattr(hit, "metadata", {}) or {})
+            metadata = dict(
+                (row.metadata_json if snapshot is not None else getattr(hit, "metadata", {})) or {}
+            )
+            if pins is not None:
+                pin = next(pin for pin in pins if pin.chunk_id == chunk_id)
+                metadata.update(
+                    {
+                        key: value
+                        for key, value in (
+                            ("source_version_id", pin.source_version_id),
+                            ("extraction_id", pin.extraction_id),
+                            ("source_part_id", pin.source_part_id),
+                        )
+                        if value is not None
+                    }
+                )
             source = sources_by_id.get(row.source_id)
+            if snapshot is not None:
+                if source is None or (source.tenant_id, source.workspace_id) != (
+                    snapshot.tenant,
+                    snapshot.workspace,
+                ):
+                    raise SearchProjectionUnavailable()
+                metadata["source_kind"] = source.kind
             if source is not None:
                 metadata.setdefault("source_kind", source.kind)
                 if source.filename:
@@ -567,12 +697,19 @@ class _ScopedCorpus:
     """
 
     def __init__(
-        self, inner: object, *, tenant_id: str, workspace_id: str, source_ids: Sequence[str] | None = None
+        self,
+        inner: object,
+        *,
+        tenant_id: str,
+        workspace_id: str,
+        source_ids: Sequence[str] | None = None,
+        candidates_only: bool = False,
     ) -> None:
         self._inner = inner
         self._tenant_id = tenant_id
         self._workspace_id = workspace_id
         self._source_ids = source_ids
+        self._candidates_only = candidates_only
 
     async def bm25_search(self, query: str, *, top_k: int = 30):  # noqa: ANN201
         return await self._inner.bm25_search(  # type: ignore[attr-defined]
@@ -580,6 +717,7 @@ class _ScopedCorpus:
             top_k=top_k,
             tenant_id=self._tenant_id,
             workspace_id=self._workspace_id,
+            **({"candidates_only": True} if self._candidates_only else {}),
             **({"source_ids": self._source_ids} if self._source_ids is not None else {}),
         )
 

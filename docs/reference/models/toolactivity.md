@@ -39,108 +39,105 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"queued"`, `"running"`, `"completed"`, `"failed"`, `"cancelled"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "call_id": {
-          "title": "Call Id",
-          "type": "string"
-        },
-        "tool_name": {
-          "enum": [
-            "search_knowledge",
-            "inspect_schema",
-            "query_dataset",
-            "search_private_attachments",
-            "propose_catalog_update"
-          ],
-          "title": "Tool Name",
-          "type": "string"
-        },
-        "status": {
-          "enum": [
-            "queued",
-            "running",
-            "completed",
-            "failed",
-            "cancelled"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "occurred_at": {
-          "title": "Occurred At",
-          "type": "string"
-        },
-        "started_at": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Started At"
-        },
-        "finished_at": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Finished At"
-        },
-        "duration_ms": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Duration Ms"
-        },
-        "summary": {
-          "title": "Summary",
-          "type": "string"
-        },
-        "result_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Result Id"
-        }
-      },
-      "required": [
-        "call_id",
-        "tool_name",
-        "status",
-        "occurred_at",
-        "summary"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "call_id": {
+      "title": "Call Id",
+      "type": "string"
+    },
+    "tool_name": {
+      "enum": [
+        "search_knowledge",
+        "inspect_schema",
+        "query_dataset",
+        "search_private_attachments",
+        "propose_catalog_update"
       ],
-      "title": "ToolActivity",
-      "type": "object"
+      "title": "Tool Name",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "queued",
+        "running",
+        "completed",
+        "failed",
+        "cancelled"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "occurred_at": {
+      "title": "Occurred At",
+      "type": "string"
+    },
+    "started_at": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Started At"
+    },
+    "finished_at": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Finished At"
+    },
+    "duration_ms": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Duration Ms"
+    },
+    "summary": {
+      "title": "Summary",
+      "type": "string"
+    },
+    "result_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Result Id"
     }
-    ```
+  },
+  "required": [
+    "call_id",
+    "tool_name",
+    "status",
+    "occurred_at",
+    "summary"
+  ],
+  "title": "ToolActivity",
+  "type": "object"
+}
+```

@@ -2,7 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 from datetime import UTC, datetime, timedelta
 
-from conftest import bearer
+import pytest
+
+from tests.web.http_fixtures import bearer
 
 
 def create_token(client, scopes, **changes):
@@ -139,13 +141,13 @@ def test_expired_token_and_membership_revocation_apply_without_renewing_token(cl
     )
 
 
+@pytest.mark.parametrize("client", [{"database": "postgresql"}], indirect=True)
 def test_revoked_delegated_token_stops_durable_chat_before_any_model_call(client):
-    from conftest import ISSUER
-
     from koinon.assistants.execution import AssistantExecutor
     from koinon.assistants.queue import AssistantQueue
     from koinon.assistants.service import AssistantService
     from koinon.assistants.settings import AssistantSettings
+    from tests.web.http_fixtures import ISSUER
 
     context = client.native_app.state.context
 

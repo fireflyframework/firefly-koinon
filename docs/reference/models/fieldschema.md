@@ -33,79 +33,76 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"text"`, `"url"`, `"secret"`, `"string_list"`, `"select"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "options": {
-          "items": {
-            "$ref": "#/$defs/FieldOption"
-          },
-          "title": "Options",
-          "type": "array"
-        },
-        "name": {
-          "title": "Name",
-          "type": "string"
-        },
-        "label": {
-          "title": "Label",
-          "type": "string"
-        },
-        "type": {
-          "enum": [
-            "text",
-            "url",
-            "secret",
-            "string_list",
-            "select"
-          ],
-          "title": "Type",
-          "type": "string"
-        },
-        "required": {
-          "title": "Required",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "options": {
+      "items": {
+        "$ref": "#/$defs/FieldOption"
+      },
+      "title": "Options",
+      "type": "array"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "label": {
+      "title": "Label",
+      "type": "string"
+    },
+    "type": {
+      "enum": [
+        "text",
+        "url",
+        "secret",
+        "string_list",
+        "select"
+      ],
+      "title": "Type",
+      "type": "string"
+    },
+    "required": {
+      "title": "Required",
+      "type": "boolean"
+    },
+    "write_only": {
+      "anyOf": [
+        {
           "type": "boolean"
         },
-        "write_only": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Write Only"
-        },
-        "default": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Default"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "name",
-        "label",
-        "type",
-        "required"
       ],
-      "title": "FieldSchema",
-      "type": "object"
+      "default": null,
+      "title": "Write Only"
+    },
+    "default": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Default"
     }
-    ```
+  },
+  "required": [
+    "name",
+    "label",
+    "type",
+    "required"
+  ],
+  "title": "FieldSchema",
+  "type": "object"
+}
+```

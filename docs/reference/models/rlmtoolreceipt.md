@@ -36,7 +36,7 @@ Required means the key must be present. Nullable means its value may be `null`; 
 ## Model constraints
 
 - Additional properties: permitted
-- An action admits a nonempty combination of document and knowledge IDs, at most 500 total.  Identifiers are unique within each domain. Content use requires separate exact-version execution receipts.
+- An action admits a nonempty combination of document and knowledge IDs, at most 500 total. Identifiers are unique within each domain. Content use requires separate exact-version execution receipts.
 
 ## Field constraints
 
@@ -120,162 +120,159 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Minimum length: `1`
 - Maximum length: `32`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "description": "An action admits a nonempty combination of document and knowledge IDs, at most 500 total.\n\nIdentifiers are unique within each domain. Content use requires separate exact-version execution receipts.",
-      "properties": {
-        "result_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Result Id",
+```json
+{
+  "additionalProperties": true,
+  "description": "An action admits a nonempty combination of document and knowledge IDs, at most 500 total.\n\nIdentifiers are unique within each domain. Content use requires separate exact-version execution receipts.",
+  "properties": {
+    "result_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Result Id",
+      "type": "string"
+    },
+    "generation_id": {
+      "anyOf": [
+        {
           "type": "string"
         },
-        "generation_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Generation Id"
-        },
-        "tenant_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Tenant Id",
-          "type": "string"
-        },
-        "workspace_id": {
-          "description": "Admitted native execution workspace.",
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Workspace Id",
-          "type": "string"
-        },
-        "source_ids": {
-          "description": "Admitted native document source IDs; actual content use requires execution-read evidence.",
-          "items": {
-            "maxLength": 64,
-            "minLength": 1,
-            "type": "string"
-          },
-          "maxItems": 500,
-          "title": "Source Ids",
-          "type": "array"
-        },
-        "knowledge_item_ids": {
-          "description": "Admitted canonical knowledge item IDs; exact versions and content use have separate receipts.",
-          "items": {
-            "maxLength": 64,
-            "minLength": 1,
-            "type": "string"
-          },
-          "maxItems": 500,
-          "title": "Knowledge Item Ids",
-          "type": "array"
-        },
-        "tool_call_id": {
-          "maxLength": 256,
-          "minLength": 1,
-          "title": "Tool Call Id",
-          "type": "string"
-        },
-        "tool_name": {
-          "enum": [
-            "python",
-            "final_answer"
-          ],
-          "title": "Tool Name",
-          "type": "string"
-        },
-        "request_sha256": {
-          "pattern": "^[0-9a-f]{64}$",
-          "title": "Request Sha256",
-          "type": "string"
-        },
-        "schema_sha256": {
-          "pattern": "^[0-9a-f]{64}$",
-          "title": "Schema Sha256",
-          "type": "string"
-        },
-        "arguments_sha256": {
-          "pattern": "^[0-9a-f]{64}$",
-          "title": "Arguments Sha256",
-          "type": "string"
-        },
-        "result_sha256": {
-          "description": "SHA-256 of the actual ToolReturnPart JSON serialization, sorted keys, compact UTF-8.",
-          "pattern": "^[0-9a-f]{64}$",
-          "title": "Result Sha256",
-          "type": "string"
-        },
-        "result_kind": {
-          "description": "tool_return is preserved into subsequent SDK history. accepted_final and execution_failure seal the actual host result locally without asserting a subsequent provider delivery.",
-          "enum": [
-            "tool_return",
-            "accepted_final",
-            "execution_failure"
-          ],
-          "title": "Result Kind",
-          "type": "string"
-        },
-        "execution_sha256": {
-          "description": "SHA-256 of the exact public VM feed dataclass, sorted keys, compact UTF-8.",
-          "pattern": "^[0-9a-f]{64}$",
-          "title": "Execution Sha256",
-          "type": "string"
-        },
-        "outcome": {
-          "enum": [
-            "completed",
-            "rejected",
-            "failed",
-            "halted"
-          ],
-          "title": "Outcome",
-          "type": "string"
-        },
-        "execution_status": {
-          "maxLength": 32,
-          "minLength": 1,
-          "title": "Execution Status",
-          "type": "string"
-        },
-        "execution_state": {
-          "maxLength": 32,
-          "minLength": 1,
-          "title": "Execution State",
-          "type": "string"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "result_id",
-        "tenant_id",
-        "workspace_id",
-        "tool_call_id",
-        "tool_name",
-        "request_sha256",
-        "schema_sha256",
-        "arguments_sha256",
-        "result_sha256",
-        "result_kind",
-        "execution_sha256",
-        "outcome",
-        "execution_status",
-        "execution_state"
       ],
-      "title": "RlmToolReceipt",
-      "type": "object"
+      "default": null,
+      "title": "Generation Id"
+    },
+    "tenant_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Tenant Id",
+      "type": "string"
+    },
+    "workspace_id": {
+      "description": "Admitted native execution workspace.",
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Workspace Id",
+      "type": "string"
+    },
+    "source_ids": {
+      "description": "Admitted native document source IDs; actual content use requires execution-read evidence.",
+      "items": {
+        "maxLength": 64,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 500,
+      "title": "Source Ids",
+      "type": "array"
+    },
+    "knowledge_item_ids": {
+      "description": "Admitted canonical knowledge item IDs; exact versions and content use have separate receipts.",
+      "items": {
+        "maxLength": 64,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 500,
+      "title": "Knowledge Item Ids",
+      "type": "array"
+    },
+    "tool_call_id": {
+      "maxLength": 256,
+      "minLength": 1,
+      "title": "Tool Call Id",
+      "type": "string"
+    },
+    "tool_name": {
+      "enum": [
+        "python",
+        "final_answer"
+      ],
+      "title": "Tool Name",
+      "type": "string"
+    },
+    "request_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Request Sha256",
+      "type": "string"
+    },
+    "schema_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Schema Sha256",
+      "type": "string"
+    },
+    "arguments_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Arguments Sha256",
+      "type": "string"
+    },
+    "result_sha256": {
+      "description": "SHA-256 of the actual ToolReturnPart JSON serialization, sorted keys, compact UTF-8.",
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Result Sha256",
+      "type": "string"
+    },
+    "result_kind": {
+      "description": "tool_return is preserved into subsequent SDK history. accepted_final and execution_failure seal the actual host result locally without asserting a subsequent provider delivery.",
+      "enum": [
+        "tool_return",
+        "accepted_final",
+        "execution_failure"
+      ],
+      "title": "Result Kind",
+      "type": "string"
+    },
+    "execution_sha256": {
+      "description": "SHA-256 of the exact public VM feed dataclass, sorted keys, compact UTF-8.",
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Execution Sha256",
+      "type": "string"
+    },
+    "outcome": {
+      "enum": [
+        "completed",
+        "rejected",
+        "failed",
+        "halted"
+      ],
+      "title": "Outcome",
+      "type": "string"
+    },
+    "execution_status": {
+      "maxLength": 32,
+      "minLength": 1,
+      "title": "Execution Status",
+      "type": "string"
+    },
+    "execution_state": {
+      "maxLength": 32,
+      "minLength": 1,
+      "title": "Execution State",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "result_id",
+    "tenant_id",
+    "workspace_id",
+    "tool_call_id",
+    "tool_name",
+    "request_sha256",
+    "schema_sha256",
+    "arguments_sha256",
+    "result_sha256",
+    "result_kind",
+    "execution_sha256",
+    "outcome",
+    "execution_status",
+    "execution_state"
+  ],
+  "title": "RlmToolReceipt",
+  "type": "object"
+}
+```

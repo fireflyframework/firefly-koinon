@@ -5,6 +5,7 @@
 import base64
 import importlib.util
 import os
+import secrets
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -88,14 +89,18 @@ async def test_real_postgres_cli_provisions_durable_contact_and_queues_diagnosti
     assert base.host == "127.0.0.1" and base.port not in {None, 18783}
     suffix = uuid4().hex[:12]
     database, operator = "contact_cli_" + suffix, "contact_cli_op_" + suffix
+    operator_password = secrets.token_urlsafe(32)
     with psycopg.connect(uri, autocommit=True) as connection:
+        verifier = connection.pgconn.encrypt_password(
+            operator_password.encode(), operator.encode(), b"scram-sha-256"
+        ).decode()
         connection.execute(
             sql.SQL("CREATE DATABASE {}").format(sql.Identifier(database))
         )
         connection.execute(
             sql.SQL(
-                "CREATE ROLE {} LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS"
-            ).format(sql.Identifier(operator))
+                "CREATE ROLE {} LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD {}"
+            ).format(sql.Identifier(operator), sql.Literal(verifier))
         )
     target = base.set(database=database)
     owner_url = target.set(drivername="postgresql+asyncpg").render_as_string(
@@ -187,9 +192,10 @@ async def test_real_postgres_cli_provisions_durable_contact_and_queues_diagnosti
             "SELECT has_table_privilege(%s,'public.lattice_memberships','UPDATE'),has_table_privilege(%s,'public.koinon_communication_outbox','UPDATE'),has_column_privilege(%s,'public.koinon_operator_delivery_contacts','canonical_subject','UPDATE')",
             (operator,) * 3,
         ).fetchone() == (False, False, False)
-    operator_url = target.set(
-        drivername="postgresql+asyncpg", username=operator
-    ).render_as_string(hide_password=False)
+    operator_target = target.set(username=operator, password=operator_password)
+    operator_url = operator_target.set(drivername="postgresql+asyncpg").render_as_string(
+        hide_password=False
+    )
     context = create_application(
         configuration(operator_url, "validate"), role="api"
     ).state.context
@@ -235,7 +241,7 @@ async def test_real_postgres_cli_provisions_durable_contact_and_queues_diagnosti
         assert result["status"] == "queued"
         assert await cli.execute(context, arguments) == result
         with psycopg.connect(
-            target.set(drivername="postgresql", username=operator).render_as_string(
+            operator_target.set(drivername="postgresql").render_as_string(
                 hide_password=False
             )
         ) as connection:

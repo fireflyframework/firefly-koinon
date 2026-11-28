@@ -7,7 +7,7 @@
   <img src="../../docs/assets/brand/banner-light.svg" alt="flycanon by Firefly" width="100%">
 </picture>
 
-### **Java SDK quickstart** &nbsp;·&nbsp; Spring Boot 3.5.9 &nbsp;·&nbsp; Java 25
+### **Java SDK quickstart** &nbsp;·&nbsp; Spring Boot 4.0.10 &nbsp;·&nbsp; Java 25
 
 </div>
 
@@ -15,7 +15,7 @@
 
 Ten-minute tour of the Spring Boot Java client. Assumes the flycanon
 service is reachable on `http://localhost:8500` and you already have
-a Spring Boot 3.5.x application on Java 25.
+a Spring Boot 4.0.x app on Java 25.
 
 ## 1. Add the dependency
 
@@ -67,7 +67,7 @@ public class KnowledgeService {
 `submitSource` accepts ANY file format -- the service detects the
 media type from the magic bytes and routes the payload through the
 binary normaliser (Office to Markdown, archives expanded, images
-OCR'd, emails decomposed, ...).
+converted to text, and emails decomposed).
 
 ```java
 import com.firefly.flycanon.sdk.model.Models.SourceRecord;
@@ -153,7 +153,7 @@ try {
 ## Multi-tenant deployments
 
 For applications that need a different flycanon endpoint per
-tenant, disable the auto-wired bean and build clients on demand:
+tenant, turn off the auto-wired bean and build clients on demand:
 
 ```yaml
 flycanon:

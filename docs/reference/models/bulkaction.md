@@ -28,28 +28,25 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Minimum: `1`
 - Maximum: `2147483647`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "expected_revision": {
-          "maximum": 2147483647,
-          "minimum": 1,
-          "title": "Expected Revision",
-          "type": "integer"
-        }
-      },
-      "required": [
-        "expected_revision"
-      ],
-      "title": "BulkAction",
-      "type": "object"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "expected_revision": {
+      "maximum": 2147483647,
+      "minimum": 1,
+      "title": "Expected Revision",
+      "type": "integer"
     }
-    ```
+  },
+  "required": [
+    "expected_revision"
+  ],
+  "title": "BulkAction",
+  "type": "object"
+}
+```

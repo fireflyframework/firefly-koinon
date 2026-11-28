@@ -1,6 +1,6 @@
 <!-- Copyright 2026 Firefly Software Foundation SPDX-License-Identifier: Apache-2.0 -->
 <ffk-side-panel
-  [open]="open && !!state.source()"
+  [open]="open() && !!state.source()"
   [heading]="'Source used in this answer' | ffkText"
   (closed)="close()"
 >
@@ -28,11 +28,6 @@
       <section aria-label="Verified historical content">
         <h4>{{ 'Verified source content' | ffkText }}</h4>
         <div class="recorded-content">{{ content.text }}</div>
-      </section>
-    } @else if (source.quote) {
-      <section>
-        <h4>{{ 'Saved quotation' | ffkText }}</h4>
-        <blockquote>{{ source.quote }}</blockquote>
       </section>
     }
     <details class="version-details">

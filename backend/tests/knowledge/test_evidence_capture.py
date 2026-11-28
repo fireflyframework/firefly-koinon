@@ -238,10 +238,14 @@ async def test_verified_reranker_read_superset_is_retained_with_canonical_receip
         )
         hits = [
             SimpleNamespace(
-                chunk_id="chunk", source_id="native-source", content=native["content"], metadata={}
+                chunk_id="chunk", source_id="native-source", content=native["content"], metadata={}, score=0.9
             ),
             SimpleNamespace(
-                chunk_id="other-chunk", source_id="other-native-source", content="Inspected only", metadata={}
+                chunk_id="other-chunk",
+                source_id="other-native-source",
+                content="Inspected only",
+                metadata={},
+                score=0.8,
             ),
         ]
         with observe(

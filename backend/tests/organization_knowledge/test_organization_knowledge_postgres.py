@@ -183,7 +183,7 @@ async def pg_policy(native18):
             }
         )
     )
-    context.container.register_instance(CanonSettings, CanonSettings())
+    context.container.register_instance(CanonSettings, CanonSettings(answer_mode="rag"))
     context.container.register_instance(FlyquerySettings, FlyquerySettings())
     for package in ("koinon.catalog", "koinon.organization_knowledge"):
         scan_package(package, context.container)

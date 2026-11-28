@@ -16,7 +16,11 @@ services:
       - ./postgres/01-keycloak.sh:/docker-entrypoint-initdb.d/01-keycloak.sh:ro
     secrets: [database_admin_password, keycloak_database_password]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U koinon_migrator -d koinon"]
+      test:
+        - CMD-SHELL
+        - >-
+          PGPASSWORD="$$(cat /run/secrets/keycloak_database_password)"
+          psql -X --no-password -h postgres -U koinon_keycloak -d keycloak -Atqc 'SELECT 1' > /dev/null
       interval: 5s
       timeout: 3s
       retries: 30
@@ -44,14 +48,14 @@ services:
     mem_limit: 768m
 secrets:
   database_admin_password:
-    file: ${KOINON_SECRETS_DIR:?}/database_admin_password
+    file: ${KOINON_SECRETS_DIR:?}/compose/database_admin_password
   keycloak_database_password:
-    file: ${KOINON_SECRETS_DIR:?}/keycloak_database_password
+    file: ${KOINON_SECRETS_DIR:?}/compose/keycloak_database_password
   keycloak_admin_password:
-    file: ${KOINON_SECRETS_DIR:?}/keycloak_admin_password
+    file: ${KOINON_SECRETS_DIR:?}/compose/keycloak_admin_password
   demo_password:
-    file: ${KOINON_SECRETS_DIR:?}/demo_password
+    file: ${KOINON_SECRETS_DIR:?}/compose/demo_password
   oidc_client_secret:
-    file: ${KOINON_SECRETS_DIR:?}/oidc_client_secret
+    file: ${KOINON_SECRETS_DIR:?}/compose/oidc_client_secret
 volumes:
   postgres-data:

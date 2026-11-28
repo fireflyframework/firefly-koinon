@@ -34,90 +34,88 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "document_id": {
-          "title": "Document Id",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "document_id": {
+      "title": "Document Id",
+      "type": "string"
+    },
+    "source_id": {
+      "title": "Source Id",
+      "type": "string"
+    },
+    "native_source_id": {
+      "title": "Native Source Id",
+      "type": "string"
+    },
+    "source_version_id": {
+      "anyOf": [
+        {
           "type": "string"
         },
-        "source_id": {
-          "title": "Source Id",
-          "type": "string"
-        },
-        "native_source_id": {
-          "title": "Native Source Id",
-          "type": "string"
-        },
-        "source_version_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Source Version Id"
-        },
-        "extraction_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Extraction Id"
-        },
-        "items": {
-          "items": {
-            "$ref": "#/$defs/DocumentChunk"
-          },
-          "title": "Items",
-          "type": "array"
-        },
-        "offset": {
-          "title": "Offset",
-          "type": "integer"
-        },
-        "limit": {
-          "title": "Limit",
-          "type": "integer"
-        },
-        "total": {
-          "title": "Total",
-          "type": "integer"
-        },
-        "next_offset": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Next Offset"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "document_id",
-        "source_id",
-        "native_source_id",
-        "items",
-        "offset",
-        "limit",
-        "total"
       ],
-      "title": "DocumentChunks",
-      "type": "object"
+      "default": null,
+      "title": "Source Version Id"
+    },
+    "extraction_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Extraction Id"
+    },
+    "items": {
+      "items": {
+        "$ref": "#/$defs/DocumentChunk"
+      },
+      "title": "Items",
+      "type": "array"
+    },
+    "offset": {
+      "title": "Offset",
+      "type": "integer"
+    },
+    "limit": {
+      "title": "Limit",
+      "type": "integer"
+    },
+    "total": {
+      "title": "Total",
+      "type": "integer"
+    },
+    "next_offset": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Next Offset"
     }
-    ```
+  },
+  "required": [
+    "document_id",
+    "source_id",
+    "native_source_id",
+    "items",
+    "offset",
+    "limit",
+    "total"
+  ],
+  "title": "DocumentChunks",
+  "type": "object"
+}
+```

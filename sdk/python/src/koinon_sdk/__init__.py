@@ -84,6 +84,7 @@ from koinon_sdk.bulk_queries import (
     QueryBatchView,
     QueryManifestItem,
 )
+from koinon_sdk.catalog_browse import CatalogBrowseInput, CatalogBrowseOutput
 from koinon_sdk.client import (
     ApiError,
     KoinonClient,
@@ -236,6 +237,8 @@ from koinon_sdk.exact import (
 from koinon_sdk.exports import (
     ConversationExportInput,
     Export,
+    ExportBrowseInput,
+    ExportBrowsePage,
     ExportCreate,
     ExportPage,
     ExportReview,
@@ -313,6 +316,16 @@ from koinon_sdk.mcp_applications import (
     McpOAuthScope,
 )
 from koinon_sdk.memory import MemoryReceipt, MemoryTurnReference, MemoryValue
+from koinon_sdk.mode_transitions import (
+    KnowledgeModeCurrentView,
+    KnowledgeModeIndexRecovery,
+    KnowledgeModeRecoveryPage,
+    KnowledgeModeRecoveryReceipt,
+    KnowledgeModeRevisionInput,
+    KnowledgeModeTargetPage,
+    KnowledgeModeTargetView,
+    KnowledgeModeTransitionView,
+)
 from koinon_sdk.models import (
     AgentConfiguration,
     AgenticCapability,
@@ -429,6 +442,8 @@ from koinon_sdk.organization_knowledge import (
     StructuredKnowledgeBounds,
     StructuredKnowledgeCapabilities,
     StructuredKnowledgeSettings,
+    WorkspaceQueryAccess,
+    WorkspaceQueryAccessInput,
 )
 from koinon_sdk.organization_people import (
     OrganizationDirectorySettings,
@@ -478,6 +493,7 @@ from koinon_sdk.provenance import (
     TableSnapshotPage,
     TableSnapshotSummary,
 )
+from koinon_sdk.reader_sources import ReaderSelectionInput, ReaderSelectionOutput, ReaderSourceSelection
 from koinon_sdk.sharing import (
     Share,
     ShareCreate,
@@ -491,6 +507,21 @@ from koinon_sdk.streaming import (
 )
 
 __all__ = [
+    "CatalogBrowseInput",
+    "CatalogBrowseOutput",
+    "ExportBrowseInput",
+    "ExportBrowsePage",
+    "ReaderSelectionInput",
+    "ReaderSelectionOutput",
+    "ReaderSourceSelection",
+    "KnowledgeModeCurrentView",
+    "KnowledgeModeIndexRecovery",
+    "KnowledgeModeRecoveryPage",
+    "KnowledgeModeRecoveryReceipt",
+    "KnowledgeModeRevisionInput",
+    "KnowledgeModeTargetPage",
+    "KnowledgeModeTargetView",
+    "KnowledgeModeTransitionView",
     "AnswerPublication",
     "AnswerSelectionValidation",
     "ProductHelpContext",
@@ -522,6 +553,8 @@ __all__ = [
     "KnowledgeIntegerBounds",
     "KnowledgeNumberBounds",
     "OrganizationKnowledgeCapabilities",
+    "WorkspaceQueryAccess",
+    "WorkspaceQueryAccessInput",
     "OrganizationKnowledgeSettings",
     "OrganizationKnowledgeSettingsInput",
     "OrganizationKnowledgeSnapshot",

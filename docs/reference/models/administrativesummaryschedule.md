@@ -28,34 +28,31 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"daily"`, `"weekly"`, `"monthly"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "cadence": {
-          "enum": [
-            "daily",
-            "weekly",
-            "monthly"
-          ],
-          "title": "Cadence",
-          "type": "string"
-        },
-        "schedule": {
-          "$ref": "#/$defs/DigestSchedule"
-        }
-      },
-      "required": [
-        "cadence"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "cadence": {
+      "enum": [
+        "daily",
+        "weekly",
+        "monthly"
       ],
-      "title": "AdministrativeSummarySchedule",
-      "type": "object"
+      "title": "Cadence",
+      "type": "string"
+    },
+    "schedule": {
+      "$ref": "#/$defs/DigestSchedule"
     }
-    ```
+  },
+  "required": [
+    "cadence"
+  ],
+  "title": "AdministrativeSummarySchedule",
+  "type": "object"
+}
+```

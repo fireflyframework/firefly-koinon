@@ -8,6 +8,7 @@ from pyfly.data.relational.sqlalchemy import Base, UtcDateTime
 from sqlalchemy import DDL, JSON, CheckConstraint, ForeignKey, Index, String, Text, UniqueConstraint, event
 from sqlalchemy.orm import Mapped, mapped_column
 
+from koinon.bootstrap.entities import BootstrapIdentityGrant
 from koinon.catalog.entities import CatalogEntry, Membership, Tenant
 from koinon.corporate_identity.entities import CorporateProvider
 
@@ -201,7 +202,7 @@ class BootstrapContactRecord(Base):
     )
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     installation_id: Mapped[str] = mapped_column(ForeignKey(InstallationRecord.installation_id))
-    grant_id: Mapped[str] = mapped_column(ForeignKey("koinon_bootstrap_identity_grants.id"))
+    grant_id: Mapped[str] = mapped_column(ForeignKey(BootstrapIdentityGrant.id))
     identity_sha256: Mapped[str] = mapped_column(String(64))
     event_id: Mapped[str] = mapped_column(ForeignKey(OutboxRecord.id))
     contact_ciphertext: Mapped[str] = mapped_column(Text)

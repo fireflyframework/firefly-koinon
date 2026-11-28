@@ -7,9 +7,10 @@ from collections.abc import Sequence
 from typing import Any
 
 from pyfly.container import repository
-from pyfly.data.relational.sqlalchemy import Repository, transactional
+from pyfly.data.relational.sqlalchemy import Repository, UtcDateTime, transactional
 from pyfly.data.transaction import Isolation, Propagation
-from sqlalchemy import Text, case, cast, exists, func, literal, or_, select, union_all
+from sqlalchemy import Cast, Text, case, cast, exists, func, literal, or_, select, union_all
+from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import aliased
 from sqlalchemy.sql.selectable import FromClause
 
@@ -31,12 +32,27 @@ from koinon.tokens.entities import PersonalToken
 MAX_PAGE_RESULT_BYTES = 32 * 1024 * 1024
 
 
+class _InstantText(Cast):
+    """Render an authority timestamp in the protected origin query's UTC representation."""
+
+    inherit_cache = True
+
+
+@compiles(_InstantText, "postgresql")
+def _postgres_instant_text(element, compiler, **kwargs):
+    utc = func.timezone("UTC", element.clause)
+    return compiler.process(cast(utc, Text) + "+00", **kwargs)
+
+
 def row(tag: str, columns: Sequence[Any]):
     if len(columns) > 20:
         raise ValueError("Personal memory authority projection exceeds its bounded width")
     return select(
         literal(tag),
-        *(cast(value, Text) for value in columns),
+        *(
+            _InstantText(value, Text) if isinstance(value.type, UtcDateTime) else cast(value, Text)
+            for value in columns
+        ),
         *(literal(None, Text) for _ in range(20 - len(columns))),
     )
 
@@ -99,6 +115,102 @@ class ChatMemoryAuthorityRepository(Repository[ChatMemoryManifest, str]):
         additional_token_ids=(),
         release=None,
         additional_asset_ids=(),
+    ):
+        statements = self._observation_statements(
+            values,
+            members,
+            token_id,
+            deployment_sha256,
+            current_evidence,
+            captures,
+            egress_pins=egress_pins,
+            egress_manifests=egress_manifests,
+            reader_subject=reader_subject,
+            additional_token_ids=additional_token_ids,
+            release=release,
+            additional_asset_ids=additional_asset_ids,
+        )
+        session = self._require_session()
+        rows = (await session.execute(union_all(*statements).limit(32769))).all()
+        if release is not None:
+            active = [item for item in rows if item[0] == "egress_release"]
+            if len(active) != 1 or active[0][3] not in {"true", "True", "1"}:
+                raise AccessDenied("This transfer is no longer active", code="MEMORY_UNAVAILABLE")
+        if (
+            len(rows) > 32768
+            or sum(sum(len(value.encode()) for value in item if isinstance(value, str)) for item in rows)
+            > 32 * 1024 * 1024
+        ):
+            raise AccessDenied("Request a smaller conversation page", code="MEMORY_PAGE_TOO_WIDE")
+        if egress_pins is not None:
+            if any(item[0] == "egress_result" and item[4] is None for item in rows):
+                raise AccessDenied("Select fewer evidence-bearing messages", code="MEMORY_PAGE_TOO_WIDE")
+            actual = {
+                item[1]: digest({"kind": item[3], "payload": json.loads(item[4])})
+                for item in rows
+                if item[0] == "egress_result"
+            }
+            manifests = {item[1]: item[2] for item in rows if item[0] == "egress_manifest"}
+            if actual != egress_pins or manifests != (egress_manifests or {}):
+                raise AccessDenied("Conversation evidence changed before delivery", code="MEMORY_UNAVAILABLE")
+        return partition_material(rows, values, current_evidence)
+
+    @transactional(
+        datasource="primary", propagation=Propagation.REQUIRED, read_only=True, read_from_primary=True
+    )
+    async def recorded_current_stamp(
+        self,
+        members,
+        token_id,
+        deployment_sha256,
+        evidence,
+        *,
+        reader_subject=None,
+        additional_token_ids=(),
+        release=None,
+        additional_asset_ids=(),
+    ):
+        from koinon.assistants.memory.recorded_observation import recorded_ancestry, recorded_current_digest
+
+        assets = tuple(
+            sorted({asset for row in evidence for asset in row.asset_ids} | set(additional_asset_ids))
+        )
+        if not evidence:
+            raise AccessDenied("Recorded authority is unavailable", code="EVIDENCE_UNAVAILABLE")
+        ids = await recorded_ancestry(self._require_session(), evidence[0].tenant_id, assets)
+        statements = self._observation_statements(
+            (),
+            members,
+            token_id,
+            deployment_sha256,
+            evidence,
+            egress_pins={},
+            recorded_ancestry_ids=ids,
+            additional_asset_ids=additional_asset_ids,
+            reader_subject=reader_subject,
+            additional_token_ids=additional_token_ids,
+            release=release,
+        )
+        return await recorded_current_digest(
+            self._require_session(), statements, recipient=release is not None
+        )
+
+    def _observation_statements(
+        self,
+        values,
+        members: FromClause,
+        token_id: str | None,
+        deployment_sha256: str,
+        current_evidence=(),
+        captures=(),
+        *,
+        egress_pins=None,
+        egress_manifests=None,
+        reader_subject=None,
+        additional_token_ids=(),
+        release=None,
+        additional_asset_ids=(),
+        recorded_ancestry_ids=None,
     ):
         maximum = 200 if egress_pins is not None else 51
         if (not values and not current_evidence) or len(values) > maximum or len(current_evidence) > maximum:
@@ -190,7 +302,7 @@ class ChatMemoryAuthorityRepository(Repository[ChatMemoryManifest, str]):
             .join(ancestry, parent.id == ancestry.c.parent_id)
             .where(parent.tenant_id == tenant_id, ancestry.c.depth < 16)
         )
-        ids = select(ancestry.c.id)
+        ids = select(ancestry.c.id) if recorded_ancestry_ids is None else recorded_ancestry_ids
         clock = (
             func.statement_timestamp()
             if session.get_bind().dialect.name == "postgresql"
@@ -297,9 +409,22 @@ class ChatMemoryAuthorityRepository(Repository[ChatMemoryManifest, str]):
                     CatalogEntry.updated_at,
                 ],
             ).where(CatalogEntry.id.in_(ids), CatalogEntry.tenant_id == tenant_id),
-            row("binding", list(DomainBinding.__table__.columns)).where(
-                DomainBinding.catalog_id.in_(ids), DomainBinding.tenant_id == tenant_id
-            ),
+            row(
+                "binding",
+                [
+                    DomainBinding.id,
+                    DomainBinding.tenant_id,
+                    DomainBinding.catalog_id,
+                    DomainBinding.workspace_id,
+                    DomainBinding.domain,
+                    DomainBinding.entity_kind,
+                    DomainBinding.native_id,
+                    DomainBinding.native_workspace_id,
+                    DomainBinding.details_json,
+                    DomainBinding.created_by,
+                    DomainBinding.created_at,
+                ],
+            ).where(DomainBinding.catalog_id.in_(ids), DomainBinding.tenant_id == tenant_id),
             row("curated_state", list(CuratedCatalogState.__table__.columns)).where(
                 CuratedCatalogState.item_id.in_(asset_ids), CuratedCatalogState.tenant_id == tenant_id
             ),
@@ -557,26 +682,4 @@ class ChatMemoryAuthorityRepository(Repository[ChatMemoryManifest, str]):
             else:
                 raise AccessDenied("Conversation changed", code="MEMORY_UNAVAILABLE")
             statements.append(row("capture_check", [literal(capture.run_id), unchanged]))
-        rows = (await session.execute(union_all(*statements).limit(32769))).all()
-        if release is not None:
-            active = [item for item in rows if item[0] == "egress_release"]
-            if len(active) != 1 or active[0][3] not in {"true", "True", "1"}:
-                raise AccessDenied("This transfer is no longer active", code="MEMORY_UNAVAILABLE")
-        if (
-            len(rows) > 32768
-            or sum(sum(len(value.encode()) for value in item if isinstance(value, str)) for item in rows)
-            > 32 * 1024 * 1024
-        ):
-            raise AccessDenied("Request a smaller conversation page", code="MEMORY_PAGE_TOO_WIDE")
-        if egress_pins is not None:
-            if any(item[0] == "egress_result" and item[4] is None for item in rows):
-                raise AccessDenied("Select fewer evidence-bearing messages", code="MEMORY_PAGE_TOO_WIDE")
-            actual = {
-                item[1]: digest({"kind": item[3], "payload": json.loads(item[4])})
-                for item in rows
-                if item[0] == "egress_result"
-            }
-            manifests = {item[1]: item[2] for item in rows if item[0] == "egress_manifest"}
-            if actual != egress_pins or manifests != (egress_manifests or {}):
-                raise AccessDenied("Conversation evidence changed before delivery", code="MEMORY_UNAVAILABLE")
-        return partition_material(rows, values, current_evidence)
+        return statements

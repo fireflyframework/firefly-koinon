@@ -79,8 +79,8 @@ def authorize(client, **overrides):
     return client.get("/oauth2/mcp/authorize", params=params, follow_redirects=False)
 
 
-def consent(client):
-    response = authorize(client)
+def consent(client, **overrides):
+    response = authorize(client, **overrides)
     assert response.status_code == 200, response.text
     request_id = re.search(r'name="request_id" value="([^"]+)"', response.text)[1]
     return client.post(
@@ -119,13 +119,13 @@ def exchange(client, code, **overrides):
             client.cookies.jar.set_cookie(cookie)
 
 
-def registered(oauth, *, client_type="public"):
+def registered(oauth, *, client_type="public", callback="https://client.example/callback"):
     response = oauth.post(
         "/api/v1/tenants/north/mcp/oauth-clients",
         json={
             "name": "Organization research client",
             "client_type": client_type,
-            "redirect_uris": ["https://client.example/callback"],
+            "redirect_uris": [callback],
             "scopes": ["catalog:read", "knowledge:search"],
         },
         headers=bearer(),
@@ -389,6 +389,25 @@ def test_code_only_discovery_uses_configured_urls_and_never_claims_registration(
     assert "testserver" not in str(metadata)
 
 
+def test_issuer_relative_metadata_matches_canonical_stateless_discovery(oauth):
+    canonical = oauth.get("/.well-known/oauth-authorization-server/oauth2/mcp")
+    relative = oauth.get("/oauth2/mcp/.well-known/oauth-authorization-server")
+    assert relative.status_code == canonical.status_code == 200
+    assert relative.json() == canonical.json()
+    assert relative.headers["cache-control"] == canonical.headers["cache-control"] == "no-store"
+    assert "set-cookie" not in relative.headers
+    oauth.cookies.clear()
+    anonymous = oauth.get("/oauth2/mcp/.well-known/oauth-authorization-server")
+    assert anonymous.status_code == 200 and anonymous.json() == canonical.json()
+    assert "set-cookie" not in anonymous.headers
+
+
+def test_disabled_oauth_does_not_expose_issuer_relative_metadata(client):
+    canonical = client.get("/.well-known/oauth-authorization-server/oauth2/mcp")
+    relative = client.get("/oauth2/mcp/.well-known/oauth-authorization-server")
+    assert relative.status_code == canonical.status_code == 404
+
+
 def test_consent_code_exchange_and_existing_token_revocation(oauth):
     page = authorize(oauth)
     assert "Test Chat Client" in page.text and "Research" in page.text and "catalog:read" in page.text
@@ -460,9 +479,44 @@ def test_consent_requires_browser_session_and_csrf(oauth):
     assert response.status_code == 400
 
 
+def test_consent_policy_keeps_only_the_selected_registered_callback_path(oauth):
+    callback = "https://client.example/return;mobile?channel=desktop"
+    registration = registered(oauth, callback=callback)["client"]
+    page = authorize(oauth, client_id=registration["client_id"], redirect_uri=callback)
+    assert page.status_code == 200
+    policy = page.headers["content-security-policy"]
+    actions = [directive for directive in policy.split("; ") if directive.startswith("form-action ")]
+    assert actions == ["form-action 'self' https://client.example/return%3Bmobile"]
+    assert "channel=desktop" not in policy
+
+
+def test_ipv6_consent_navigates_to_the_registered_loopback_with_a_redeemable_code(oauth):
+    from html import unescape
+
+    callback = "http://[::1]:33441/return?channel=desktop"
+    client_id = registered(oauth, callback=callback)["client"]["client_id"]
+    params = {"client_id": client_id, "redirect_uri": callback}
+    page = authorize(oauth, **params)
+    assert "form-action 'self'" in page.headers["content-security-policy"].split("; ")
+    navigation = consent(oauth, **params)
+    assert navigation.status_code == 200
+    assert navigation.headers["referrer-policy"] == "no-referrer"
+    assert "no-store" in navigation.headers["cache-control"]
+    target = re.search(r'<meta http-equiv="refresh" content="0;url=([^"]+)">', navigation.text)[1]
+    assert f'href="{target}"' in navigation.text
+    parts = urlsplit(unescape(target))
+    assert (parts.scheme, parts.netloc, parts.path) == ("http", "[::1]:33441", "/return")
+    values = parse_qs(parts.query)
+    assert values["channel"] == ["desktop"]
+    assert values["state"] == ["client-state"]
+    assert exchange(oauth, values["code"][0], **params).status_code == 200
+
+
 def test_consent_assets_load_with_a_restrictive_same_origin_policy(oauth):
     page = authorize(oauth)
     assert page.status_code == 200
+    policy = page.headers["content-security-policy"].split("; ")
+    assert "form-action 'self' https://client.example/callback" in policy
     assert 'rel="stylesheet" href="/oauth2/mcp/style"' in page.text
     assert "style-src 'self'" in page.headers["content-security-policy"]
     assert "unsafe-inline" not in page.headers["content-security-policy"]

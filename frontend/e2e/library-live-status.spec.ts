@@ -81,6 +81,7 @@ for (const width of [1440, 390]) test(`automatically updates Library and an init
     await page.clock.runFor(300);
     if (directory) await page.screenshot({ path: `${directory}/library-status-dark-${width}.png`, animations: 'disabled' });
   }
+  if (width === 390) await page.getByText('Library actions', { exact: true }).press('Enter');
   await page.getByRole('button', { name: 'Uploads', exact: true }).click();
   const panel = page.locator('ffk-library-retained-uploads-panel');
   await expect(panel.getByText('No uploads yet', { exact: true })).toBeVisible();

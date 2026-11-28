@@ -54,7 +54,7 @@ from typing import Any
 
 from pyfly.data.relational.datasource_registry import DataSourceRegistry
 from pyfly.data.transaction import infrastructure_unit
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from flycanon.models.entities.candidate import CandidateRow
@@ -67,6 +67,7 @@ from flycanon.models.entities.knowledge_item import KnowledgeItemRow
 from flycanon.models.entities.knowledge_relation import KnowledgeRelationRow
 from flycanon.models.entities.knowledge_version import KnowledgeVersionRow
 from flycanon.models.repositories._engine import build_session_factory
+from flycanon.models.repositories.native_writers import claim_source_writes, source_writers_enforced
 
 #: ``(report key, mapped class)`` in the order the deletes must run:
 #: children before parents so the statement never trips a foreign key
@@ -130,7 +131,24 @@ class ScopePurgeRepository:
             raise ValueError("tenant_id and workspace_id are required to purge a scope")
         counts: dict[str, int] = {}
         async with infrastructure_unit(self._session_factory) as session:
+            roots = None
+            if await source_writers_enforced(session):
+                roots = (
+                    await session.scalars(
+                        select(KnowledgeChunkRow.source_id)
+                        .where(
+                            KnowledgeChunkRow.tenant_id == tenant_id,
+                            KnowledgeChunkRow.workspace_id == workspace_id,
+                        )
+                        .distinct()
+                    )
+                ).all()
+                if roots:
+                    await claim_source_writes(session, tenant_id, workspace_id, roots)
             for key, mapped in _PURGE_ORDER:
+                if mapped is KnowledgeChunkRow and roots is not None and not roots:
+                    counts[key] = 0
+                    continue
                 stmt = delete(mapped).where(
                     mapped.tenant_id == tenant_id,
                     mapped.workspace_id == workspace_id,

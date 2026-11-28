@@ -29,49 +29,46 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Minimum length: `1`
 - Maximum length: `512`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "name": {
-          "maxLength": 512,
-          "minLength": 1,
-          "title": "Name",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "name": {
+      "maxLength": 512,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    },
+    "value": {
+      "anyOf": [
+        {
           "type": "string"
         },
-        "value": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "integer"
-            },
-            {
-              "type": "number"
-            },
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Value"
+        {
+          "type": "integer"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "name",
-        "value"
       ],
-      "title": "CoordinateParserDecision",
-      "type": "object"
+      "title": "Value"
     }
-    ```
+  },
+  "required": [
+    "name",
+    "value"
+  ],
+  "title": "CoordinateParserDecision",
+  "type": "object"
+}
+```

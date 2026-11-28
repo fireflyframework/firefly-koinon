@@ -6,6 +6,9 @@ import threading
 from typing import Any
 
 from koinon_storage.client_lifecycle import ClientLifecycle
+from koinon_storage.cloud import validate_endpoint
+from koinon_storage.retained_s3 import RetainedS3Originals
+from koinon_storage.retention import RetainedOriginals
 from pyfly.context.lifecycle import pre_destroy
 
 from koinon.storage.ports import BlobTooLargeError, validate_key
@@ -42,6 +45,21 @@ class S3BlobStore:
                     ),
                 )
             return self._client
+
+    async def resolved_route(self) -> tuple[str, str]:
+        """Identify the endpoint and signing region selected by the actual SDK client."""
+        def resolve() -> tuple[str, str]:
+            metadata = self._sdk().meta
+            validate_endpoint(metadata.endpoint_url)
+            return metadata.endpoint_url, metadata.region_name
+
+        return await self._lifecycle.run(resolve)
+
+    def retained_originals(self) -> RetainedOriginals:
+        return RetainedS3Originals.for_sync_client(
+            self._sdk, self._lifecycle, self.settings.s3_bucket, self.settings.s3_prefix,
+            kms_key=self.settings.s3_kms_key_id, aes256=True, max_bytes=self.settings.max_object_bytes,
+        )
 
     def _key(self, key: str):
         key = validate_key(key)

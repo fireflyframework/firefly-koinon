@@ -36,40 +36,37 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Minimum: `1`
 - Maximum: `64`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "review_ids": {
-          "items": {
-            "maxLength": 64,
-            "minLength": 1,
-            "type": "string"
-          },
-          "maxItems": 25,
-          "minItems": 1,
-          "title": "Review Ids",
-          "type": "array"
-        },
-        "max_objects": {
-          "default": 32,
-          "maximum": 64,
-          "minimum": 1,
-          "title": "Max Objects",
-          "type": "integer"
-        }
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "review_ids": {
+      "items": {
+        "maxLength": 64,
+        "minLength": 1,
+        "type": "string"
       },
-      "required": [
-        "review_ids"
-      ],
-      "title": "ExternalFileCleanupInput",
-      "type": "object"
+      "maxItems": 25,
+      "minItems": 1,
+      "title": "Review Ids",
+      "type": "array"
+    },
+    "max_objects": {
+      "default": 32,
+      "maximum": 64,
+      "minimum": 1,
+      "title": "Max Objects",
+      "type": "integer"
     }
-    ```
+  },
+  "required": [
+    "review_ids"
+  ],
+  "title": "ExternalFileCleanupInput",
+  "type": "object"
+}
+```

@@ -144,6 +144,23 @@
     "finalize_publication",
     "acknowledge_commit"
   ],
+  "CalendarScheduleKind": [
+    "calendar"
+  ],
+  "CatalogBrowseInputView": [
+    "raw",
+    "library"
+  ],
+  "CatalogBrowseInputSort": [
+    "name",
+    "kind",
+    "created_at",
+    "updated_at"
+  ],
+  "CatalogBrowseInputOrder": [
+    "asc",
+    "desc"
+  ],
   "CatalogProposalKind": [
     "catalog"
   ],
@@ -410,6 +427,14 @@
     "brokered",
     "direct"
   ],
+  "EvidenceKind": [
+    "search",
+    "query",
+    "schema",
+    "lineage",
+    "attachment",
+    "proposal"
+  ],
   "ExportKind": [
     "conversation",
     "query_result"
@@ -430,6 +455,12 @@
     "selected_messages",
     "bounded",
     "unknown"
+  ],
+  "ExportBrowseInputStatus": [
+    "all",
+    "ready",
+    "cancelled",
+    "expired"
   ],
   "ExternalFileCleanupReviewStatus": [
     "purging",
@@ -625,6 +656,11 @@
     "partial",
     "unavailable"
   ],
+  "HistoryBrowseInputStatus": [
+    "active",
+    "archived",
+    "all"
+  ],
   "IdentityCheckStatus": [
     "unconfigured",
     "unknown",
@@ -659,6 +695,9 @@
   "IndexActivateInputRecovery": [
     "finish",
     "restore_previous"
+  ],
+  "IntervalScheduleKind": [
+    "interval"
   ],
   "InvitationStatus": [
     "pending",
@@ -696,6 +735,68 @@
     "security",
     "other"
   ],
+  "KnowledgeModeIndexRecoveryState": [
+    "in_progress",
+    "required",
+    "resolved"
+  ],
+  "KnowledgeModeIndexRecoveryNativePointerState": [
+    "target",
+    "previous",
+    "other",
+    "unavailable"
+  ],
+  "KnowledgeModeRecoveryReceiptResolution": [
+    "pending",
+    "finished",
+    "restored",
+    "aborted"
+  ],
+  "KnowledgeModeTargetViewKind": [
+    "workspace",
+    "document",
+    "curated"
+  ],
+  "KnowledgeModeTargetViewStatus": [
+    "queued",
+    "prepared",
+    "ready",
+    "waiting",
+    "failed",
+    "excluded"
+  ],
+  "KnowledgeModeTargetViewAction": [
+    "reprocess_document",
+    "inspect_document_job",
+    "keep_rag",
+    "inspect_source_integrity",
+    "inspect_source_limits",
+    "restart_preparation",
+    "retry_preparation",
+    "configure_models",
+    "inspect_preparation",
+    "inspect_index_job",
+    "reconcile_index"
+  ],
+  "KnowledgeModeTransitionViewStatus": [
+    "queued",
+    "running",
+    "failed",
+    "cancelled",
+    "superseded",
+    "succeeded"
+  ],
+  "KnowledgeModeTransitionViewStage": [
+    "discovery",
+    "preflight",
+    "repair_views",
+    "prepare_indexes",
+    "verify",
+    "activate"
+  ],
+  "KnowledgeModeTransitionViewProgressReason": [
+    "knowledge_changed"
+  ],
   "RoleKind": [
     "embedding",
     "generative"
@@ -715,6 +816,20 @@
   "KnowledgeVersionViewPublication": [
     "draft",
     "published"
+  ],
+  "ManualScheduleKind": [
+    "manual"
+  ],
+  "MappingReviewInputRemovalPolicy": [
+    "retire",
+    "pause_for_review"
+  ],
+  "MappingReviewInputHierarchy": [
+    "preserve",
+    "flatten"
+  ],
+  "MappingReviewOutputStatus": [
+    "reviewed"
   ],
   "McpConnectionDescriptorTransport": [
     "streamable-http"
@@ -957,6 +1072,17 @@
     "spreadsheet_safe",
     "exact"
   ],
+  "ReaderSourceSelectionProvider": [
+    "sharepoint",
+    "onedrive",
+    "google_drive"
+  ],
+  "RecordedRunContextKind": [
+    "run"
+  ],
+  "RecordedShareContextKind": [
+    "share"
+  ],
   "ReplaceDocumentAction": [
     "replace_document"
   ],
@@ -988,6 +1114,147 @@
   "ShareRecipientPolicy": [
     "organization_current_acl"
   ],
+  "ShareBrowseInputStatus": [
+    "all",
+    "active",
+    "revoked",
+    "expired"
+  ],
+  "SourceCapabilitiesOutputProcessingUnavailableReason": [
+    "not_configured",
+    "unavailable"
+  ],
+  "SourceCheckFactKind": [
+    "full",
+    "changes"
+  ],
+  "SourceCompletionFactOutcome": [
+    "changes_applied",
+    "no_changes"
+  ],
+  "SourceConnectionOutputStatus": [
+    "pending",
+    "connected",
+    "reconnect_required",
+    "disconnected"
+  ],
+  "SourceControlOutputAction": [
+    "sync",
+    "pause",
+    "resume",
+    "cancel",
+    "retry",
+    "retire"
+  ],
+  "SourceControlOutputDisposition": [
+    "queued",
+    "paused",
+    "active",
+    "stopping",
+    "reconciling",
+    "retired"
+  ],
+  "SourceControlReceiptKind": [
+    "control"
+  ],
+  "SourceExcludedItemKind": [
+    "file",
+    "folder",
+    "shortcut"
+  ],
+  "SourceLocationOutputKind": [
+    "site",
+    "drive"
+  ],
+  "SourceMappingOperationalScheduleState": [
+    "manual",
+    "scheduled",
+    "paused",
+    "retired",
+    "reconnect_required",
+    "unstarted"
+  ],
+  "SourceMappingOperationalStatusReason": [
+    "requires_attention",
+    "reconnect_required",
+    "dispatch_delayed",
+    "unknown_outcome"
+  ],
+  "SourceMappingOutputStatus": [
+    "reviewed",
+    "active",
+    "paused",
+    "reconnect_required",
+    "retired"
+  ],
+  "SourceMappingOutputOperationalUnavailableReason": [
+    "access_denied",
+    "reconnect_required",
+    "unavailable"
+  ],
+  "SourceMappingValidationItemCollision": [
+    "none",
+    "source_name",
+    "destination_name",
+    "local_edit"
+  ],
+  "SourceMappingValidationItemAction": [
+    "create",
+    "replace",
+    "move",
+    "skip"
+  ],
+  "SourceMappingValidationOutputState": [
+    "scanning",
+    "verifying",
+    "checking_changes",
+    "complete",
+    "blocked",
+    "stale",
+    "cleaning",
+    "abandoned",
+    "expired"
+  ],
+  "SourceMappingValidationOutputReasonCode": [
+    "SOURCE_NAME_COLLISION",
+    "SOURCE_DESTINATION_COLLISION",
+    "SOURCE_LOCAL_EDIT",
+    "SOURCE_CHANGED",
+    "SOURCE_AUTHORITY_CHANGED",
+    "SOURCE_SCAN_LIMIT_EXCEEDED",
+    "SOURCE_VALIDATION_CAPACITY",
+    "SOURCE_UNAVAILABLE",
+    "SOURCE_VALIDATION_REFRESH_REQUIRED",
+    "SOURCE_INVALID_SELECTION"
+  ],
+  "SourcePolicyOperationOutputSchema": [
+    "koinon.source-policy-operation.v1"
+  ],
+  "SourcePolicyOperationOutputAction": [
+    "review",
+    "apply"
+  ],
+  "SourcePolicyOperationOutputDisposition": [
+    "reviewed",
+    "accepted"
+  ],
+  "SourcePolicyReceiptKind": [
+    "policy"
+  ],
+  "SourcePreparationSummaryRecoveryReason": [
+    "different_session",
+    "expired",
+    "cleaning",
+    "blocked",
+    "unavailable"
+  ],
+  "SourceProcessingPresentationAuthority": [
+    "installation"
+  ],
+  "SourceProviderCapabilityUnavailableReason": [
+    "disabled",
+    "not_configured"
+  ],
   "SourceReferenceKind": [
     "document",
     "dataset",
@@ -997,6 +1264,51 @@
     "available",
     "changed",
     "unverified"
+  ],
+  "SourceReviewPageRootKind": [
+    "file",
+    "folder"
+  ],
+  "SourceRunItemKind": [
+    "file",
+    "folder",
+    "deleted",
+    "unknown"
+  ],
+  "SourceRunItemStatus": [
+    "observed",
+    "downloading",
+    "processing",
+    "synchronized",
+    "searchable",
+    "skipped",
+    "conflict",
+    "retired",
+    "failed",
+    "indeterminate"
+  ],
+  "SourceRunOutcomesScope": [
+    "authorized_run"
+  ],
+  "SourceRunOutputStatus": [
+    "queued",
+    "running",
+    "reconciling",
+    "reconnect_required",
+    "succeeded",
+    "partial",
+    "failed",
+    "cancelled"
+  ],
+  "SourceRunOutputTriggerKind": [
+    "manual",
+    "interval",
+    "calendar",
+    "retry",
+    "unknown"
+  ],
+  "SourceScheduleCapabilityCalendarTimezones": [
+    "iana"
   ],
   "SqlAttemptReceiptExecutionKind": [
     "imported_snapshot",
@@ -1111,12 +1423,46 @@
   "WelcomeRecoveryInputReason": [
     "recipient_reported_not_received"
   ],
-  "EvidenceKind": [
-    "search",
-    "query",
-    "schema",
-    "lineage",
-    "attachment",
-    "proposal"
+  "DocumentReplacementAcknowledgeChunkInvalidation": [
+    "true",
+    "false"
+  ],
+  "AcceptedFolderMappingPolicySourceKind": [
+    "folder"
+  ],
+  "AcceptedFolderProcessingPolicyKind": [
+    "by_file_type"
+  ],
+  "FolderPolicyOperationOutputSchema": [
+    "koinon.source-policy-operation.v2"
+  ],
+  "FolderReviewPageMissingProcessingRoles": [
+    "documents.embedding",
+    "structured.embedding"
+  ],
+  "FolderUpgradeItemState": [
+    "pending",
+    "checking",
+    "retrying",
+    "verified",
+    "stopped",
+    "access_required",
+    "needs_review",
+    "expired",
+    "canceled"
+  ],
+  "FolderUpgradeOutputState": [
+    "enumerating",
+    "verifying",
+    "ready",
+    "applied",
+    "needs_review",
+    "access_required",
+    "canceled",
+    "expired"
+  ],
+  "LegacyMappingOutputCompatibility": [
+    "legacy_file",
+    "legacy_single_mode"
   ]
 }

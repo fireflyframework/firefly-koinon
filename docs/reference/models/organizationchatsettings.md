@@ -38,71 +38,68 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"unconfigured"`, `"unavailable"`, `"disabled"`, `"needs_setup"`, `"unverified"`, `"ready"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "tenant_id": {
-          "title": "Tenant Id",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "tenant_id": {
+      "title": "Tenant Id",
+      "type": "string"
+    },
+    "default_agent_id": {
+      "anyOf": [
+        {
           "type": "string"
         },
-        "default_agent_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Default Agent Id"
-        },
-        "revision": {
-          "maximum": 2147483647,
-          "minimum": 0,
-          "title": "Revision",
-          "type": "integer"
-        },
-        "configured": {
-          "title": "Configured",
-          "type": "boolean"
-        },
-        "memory": {
-          "$ref": "#/$defs/OrganizationMemoryPolicy"
-        },
-        "can_run": {
-          "title": "Can Run",
-          "type": "boolean"
-        },
-        "status": {
-          "enum": [
-            "unconfigured",
-            "unavailable",
-            "disabled",
-            "needs_setup",
-            "unverified",
-            "ready"
-          ],
-          "title": "Status",
-          "type": "string"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "tenant_id",
-        "default_agent_id",
-        "revision",
-        "configured",
-        "can_run",
-        "status"
       ],
-      "title": "OrganizationChatSettings",
-      "type": "object"
+      "title": "Default Agent Id"
+    },
+    "revision": {
+      "maximum": 2147483647,
+      "minimum": 0,
+      "title": "Revision",
+      "type": "integer"
+    },
+    "configured": {
+      "title": "Configured",
+      "type": "boolean"
+    },
+    "memory": {
+      "$ref": "#/$defs/OrganizationMemoryPolicy"
+    },
+    "can_run": {
+      "title": "Can Run",
+      "type": "boolean"
+    },
+    "status": {
+      "enum": [
+        "unconfigured",
+        "unavailable",
+        "disabled",
+        "needs_setup",
+        "unverified",
+        "ready"
+      ],
+      "title": "Status",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "tenant_id",
+    "default_agent_id",
+    "revision",
+    "configured",
+    "can_run",
+    "status"
+  ],
+  "title": "OrganizationChatSettings",
+  "type": "object"
+}
+```

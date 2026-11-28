@@ -3,7 +3,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { mkdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { mockService, context as baseContext } from './fixtures';
+import { accountMenuNames, mockService, context as baseContext } from './fixtures';
 import { documents, structured } from './knowledge-behavior-fixture';
 const revision = 'a'.repeat(64),
   stamp = '2026-10-27T10:00:00Z';
@@ -548,7 +548,7 @@ async function artifactFixture(page: Page, rights = true, structuredOrigin = tru
 async function openChat(page: Page) {
   await page.goto('/library');
   await expect(
-    page.getByRole('button', { name: /^(Account menu|Menú de cuenta)$/, exact: true }),
+    page.getByRole('button', { name: accountMenuNames.both }),
   ).toBeVisible();
   const menu = page.getByRole('button', {
     name: /^(Open navigation|Abrir navegación)$/,
@@ -782,7 +782,10 @@ test('recipient share entry renders only the saved snapshot and can open its ver
   await expect(dialog.getByText(source.quote, { exact: true })).toBeVisible();
   await dialog.getByRole('button', { name: 'Open source', exact: true }).click();
   await expect(page.locator('ffk-shared-conversation')).toHaveCount(0);
-  expect(api.calls.some((row) => row.path.endsWith('/catalog/document-one'))).toBe(true);
+  await expect.poll(() => api.calls.filter((row) =>
+    row.method === 'POST' && row.path.endsWith('/catalog/document-one/read'),
+  ).map((row) => row.body)).toContainEqual({ reader_source_connections: null });
+  await expect(page.locator('ffk-inspector')).toContainText('Service operating policy.pdf');
 });
 for (const [code, status, title] of [
   ['SHARE_EXPIRED', 410, 'This share has expired.'],

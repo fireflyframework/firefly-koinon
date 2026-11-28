@@ -7,8 +7,7 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
-from alembic.migration import MigrationContext
-from alembic.operations import Operations
+from alembic import command
 from pyfly.data.relational.datasource_registry import DataSourceRegistry
 from pyfly.kernel import ConflictException
 from sqlalchemy import create_engine, text
@@ -26,34 +25,33 @@ from koinon.knowledge.bulk.repositories import BulkRepository
 from koinon.knowledge.entities import DomainBinding
 from koinon.knowledge.repositories import DomainBindingRepository
 from koinon.knowledge.service import KnowledgeFacade, KnowledgeSettings
+from tests.private_postgres_socket import owned_bulk_role
 
 pytestmark = pytest.mark.integration
 
 
-async def native_reader(bulk, bulk_url):
+@pytest.fixture
+def recovery_reader_role(request, bulk_url):
+    uri = make_url(bulk_url).set(drivername="postgresql").render_as_string(hide_password=False)
+    return owned_bulk_role(request, uri, "bulk_recovery_reader_")
+
+
+async def native_reader(bulk, bulk_url, role):
     from pathlib import Path
 
     from flycanon.core.services.sources.lineage.service import DocumentLineage
     from flycanon.data import TenantGucCustomizer
-    from flycanon.models.entities.source import SourceRow
     from flycanon.models.repositories.source_repository import SourceRepository
 
-    role = "bulk_recovery_reader_" + uuid4().hex[:12]
     root = Path(__file__).resolve().parents[4]
     engine = create_engine(make_url(bulk_url).set(drivername="postgresql+psycopg"))
     try:
+        migrate = load(root / "deploy/migrate.py", "bulk_recovery_canon_migrate")
+        with engine.connect() as connection:
+            config = migrate.history_config("canon", root / "packages/canon/migrations/versions", connection)
+            command.upgrade(config, "heads")
+            connection.commit()
         with engine.begin() as connection:
-            SourceRow.__table__.create(connection)
-            with Operations.context(MigrationContext.configure(connection)):
-                for filename in (
-                    "20261027_1600_0020_source_lineage.py",
-                    "20261031_1800_0021_pinned_originals.py",
-                ):
-                    migration = load(
-                        root / "packages/canon/migrations/koinon_versions" / filename, "recovery_lineage"
-                    )
-                    migration.upgrade()
-            connection.execute(text(f'CREATE ROLE "{role}" NOLOGIN NOSUPERUSER NOBYPASSRLS'))
             connection.execute(text(f'GRANT USAGE ON SCHEMA public TO "{role}"'))
             connection.execute(
                 text(
@@ -122,9 +120,11 @@ def sqlstate(error):
     return None
 
 
-async def test_real_native_absence_and_concurrent_recovery_fence_the_late_old_generation(bulk, bulk_url):
+async def test_real_native_absence_and_concurrent_recovery_fence_the_late_old_generation(
+    bulk, bulk_url, recovery_reader_role
+):
     batch_id, item_id, old, _ = await failed_before_native(bulk)
-    port = await native_reader(bulk, bulk_url)
+    port = await native_reader(bulk, bulk_url, recovery_reader_role)
     descriptor = await bulk.service.processing_recovery("issuer|editor", "north", batch_id, item_id)
     assert descriptor.native_state == "absent" and descriptor.operation == "retry_processing"
     body = BulkRecoveryAction(expected_revision=descriptor.batch_revision, operation="retry_processing")
@@ -169,9 +169,11 @@ async def test_real_native_absence_and_concurrent_recovery_fence_the_late_old_ge
     await bulk.context.get_bean(BulkQueue).check(new)
 
 
-async def test_real_native_admission_is_not_absence_and_cannot_be_retried(bulk, bulk_url):
+async def test_real_native_admission_is_not_absence_and_cannot_be_retried(
+    bulk, bulk_url, recovery_reader_role
+):
     batch_id, item_id, lease, _ = await failed_before_native(bulk)
-    await native_reader(bulk, bulk_url)
+    await native_reader(bulk, bulk_url, recovery_reader_role)
     engine = create_engine(make_url(bulk_url).set(drivername="postgresql+psycopg"))
     try:
         with engine.begin() as connection:

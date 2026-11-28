@@ -34,38 +34,35 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Each item: Minimum length: `1`
 - Each item: Maximum length: `64`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "kind": {
-          "const": "external_proposal",
-          "title": "Kind",
-          "type": "string"
-        },
-        "source_receipt_ids": {
-          "default": [],
-          "items": {
-            "maxLength": 64,
-            "minLength": 1,
-            "type": "string"
-          },
-          "maxItems": 32,
-          "title": "Source Receipt Ids",
-          "type": "array"
-        }
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "kind": {
+      "const": "external_proposal",
+      "title": "Kind",
+      "type": "string"
+    },
+    "source_receipt_ids": {
+      "default": [],
+      "items": {
+        "maxLength": 64,
+        "minLength": 1,
+        "type": "string"
       },
-      "required": [
-        "kind"
-      ],
-      "title": "ExternalProposalOrigin",
-      "type": "object"
+      "maxItems": 32,
+      "title": "Source Receipt Ids",
+      "type": "array"
     }
-    ```
+  },
+  "required": [
+    "kind"
+  ],
+  "title": "ExternalProposalOrigin",
+  "type": "object"
+}
+```

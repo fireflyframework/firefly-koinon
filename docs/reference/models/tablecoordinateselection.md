@@ -28,34 +28,31 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Maximum items: `1000`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "manifest": {
-          "$ref": "#/$defs/TableCoordinateManifest"
-        },
-        "items": {
-          "items": {
-            "$ref": "#/$defs/CoordinateSourceCell"
-          },
-          "maxItems": 1000,
-          "title": "Items",
-          "type": "array"
-        }
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "manifest": {
+      "$ref": "#/$defs/TableCoordinateManifest"
+    },
+    "items": {
+      "items": {
+        "$ref": "#/$defs/CoordinateSourceCell"
       },
-      "required": [
-        "manifest",
-        "items"
-      ],
-      "title": "TableCoordinateSelection",
-      "type": "object"
+      "maxItems": 1000,
+      "title": "Items",
+      "type": "array"
     }
-    ```
+  },
+  "required": [
+    "manifest",
+    "items"
+  ],
+  "title": "TableCoordinateSelection",
+  "type": "object"
+}
+```

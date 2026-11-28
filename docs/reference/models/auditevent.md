@@ -32,60 +32,57 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Additional properties: [`JsonValue`](jsonvalue.md)
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "title": "Id",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "subject": {
+      "title": "Subject",
+      "type": "string"
+    },
+    "action": {
+      "title": "Action",
+      "type": "string"
+    },
+    "resource_id": {
+      "anyOf": [
+        {
           "type": "string"
         },
-        "subject": {
-          "title": "Subject",
-          "type": "string"
-        },
-        "action": {
-          "title": "Action",
-          "type": "string"
-        },
-        "resource_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Resource Id"
-        },
-        "details": {
-          "additionalProperties": {
-            "$ref": "#/$defs/JsonValue"
-          },
-          "title": "Details",
-          "type": "object"
-        },
-        "created_at": {
-          "title": "Created At",
-          "type": "string"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "id",
-        "subject",
-        "action",
-        "created_at"
       ],
-      "title": "AuditEvent",
+      "default": null,
+      "title": "Resource Id"
+    },
+    "details": {
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      },
+      "title": "Details",
       "type": "object"
+    },
+    "created_at": {
+      "title": "Created At",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "subject",
+    "action",
+    "created_at"
+  ],
+  "title": "AuditEvent",
+  "type": "object"
+}
+```

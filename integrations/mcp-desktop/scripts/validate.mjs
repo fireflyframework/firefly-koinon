@@ -15,7 +15,7 @@ try {
   if (!metadata.isFile() || metadata.isSymbolicLink() || metadata.size > 16 * 1024) {
     throw new Error('Generated manifest must be a regular file of at most 16 KiB.');
   }
-  // MCPB still requires Zod 3; contain validation of our generated manifest until upstream patches it.
+  // Apply independent time, heap and output limits to the generated manifest validator.
   const result = spawnSync(process.execPath, [
     '--max-old-space-size=128', join(root, 'node_modules/@anthropic-ai/mcpb/dist/cli/cli.js'),
     'validate', manifest,

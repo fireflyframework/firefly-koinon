@@ -83,179 +83,176 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Format: `"date-time"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Id",
-          "type": "string"
-        },
-        "revision": {
-          "pattern": "^[a-f0-9]{64}$",
-          "title": "Revision",
-          "type": "string"
-        },
-        "kind": {
-          "enum": [
-            "conversation",
-            "query_result"
-          ],
-          "title": "Kind",
-          "type": "string"
-        },
-        "format": {
-          "enum": [
-            "markdown",
-            "json",
-            "parquet",
-            "csv",
-            "jsonl"
-          ],
-          "title": "Format",
-          "type": "string"
-        },
-        "title": {
-          "title": "Title",
-          "type": "string"
-        },
-        "message_count": {
-          "maximum": 200,
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Id",
+      "type": "string"
+    },
+    "revision": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Revision",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "conversation",
+        "query_result"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "format": {
+      "enum": [
+        "markdown",
+        "json",
+        "parquet",
+        "csv",
+        "jsonl"
+      ],
+      "title": "Format",
+      "type": "string"
+    },
+    "title": {
+      "title": "Title",
+      "type": "string"
+    },
+    "message_count": {
+      "maximum": 200,
+      "minimum": 0,
+      "title": "Message Count",
+      "type": "integer"
+    },
+    "source_count": {
+      "maximum": 500,
+      "minimum": 0,
+      "title": "Source Count",
+      "type": "integer"
+    },
+    "row_count": {
+      "anyOf": [
+        {
           "minimum": 0,
-          "title": "Message Count",
           "type": "integer"
         },
-        "source_count": {
-          "maximum": 500,
-          "minimum": 0,
-          "title": "Source Count",
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Row Count"
+    },
+    "row_cap": {
+      "anyOf": [
+        {
+          "minimum": 1,
           "type": "integer"
         },
-        "row_count": {
-          "anyOf": [
-            {
-              "minimum": 0,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Row Count"
-        },
-        "row_cap": {
-          "anyOf": [
-            {
-              "minimum": 1,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Row Cap"
-        },
-        "truncated": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Truncated"
-        },
-        "completeness": {
-          "enum": [
-            "selected_messages",
-            "bounded",
-            "unknown"
-          ],
-          "title": "Completeness",
-          "type": "string"
-        },
-        "messages": {
-          "default": [],
-          "items": {
-            "$ref": "#/$defs/ConversationMessage"
-          },
-          "title": "Messages",
-          "type": "array"
-        },
-        "sources": {
-          "default": [],
-          "items": {
-            "$ref": "#/$defs/SourceReference"
-          },
-          "title": "Sources",
-          "type": "array"
-        },
-        "source_manifest_complete": {
-          "default": false,
-          "title": "Source Manifest Complete",
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Row Cap"
+    },
+    "truncated": {
+      "anyOf": [
+        {
           "type": "boolean"
         },
-        "result": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/StoredResult"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "omissions": {
-          "default": [],
-          "items": {
-            "type": "string"
-          },
-          "title": "Omissions",
-          "type": "array"
-        },
-        "expires_at": {
-          "format": "date-time",
-          "title": "Expires At",
-          "type": "string"
-        },
-        "identity": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/ConversationIdentity"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "id",
-        "revision",
-        "kind",
-        "format",
-        "title",
-        "message_count",
-        "source_count",
-        "completeness",
-        "expires_at"
       ],
-      "title": "ExportReview",
-      "type": "object"
+      "default": null,
+      "title": "Truncated"
+    },
+    "completeness": {
+      "enum": [
+        "selected_messages",
+        "bounded",
+        "unknown"
+      ],
+      "title": "Completeness",
+      "type": "string"
+    },
+    "messages": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/ConversationMessage"
+      },
+      "title": "Messages",
+      "type": "array"
+    },
+    "sources": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/SourceReference"
+      },
+      "title": "Sources",
+      "type": "array"
+    },
+    "source_manifest_complete": {
+      "default": false,
+      "title": "Source Manifest Complete",
+      "type": "boolean"
+    },
+    "result": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/StoredResult"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "omissions": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Omissions",
+      "type": "array"
+    },
+    "expires_at": {
+      "format": "date-time",
+      "title": "Expires At",
+      "type": "string"
+    },
+    "identity": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ConversationIdentity"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     }
-    ```
+  },
+  "required": [
+    "id",
+    "revision",
+    "kind",
+    "format",
+    "title",
+    "message_count",
+    "source_count",
+    "completeness",
+    "expires_at"
+  ],
+  "title": "ExportReview",
+  "type": "object"
+}
+```

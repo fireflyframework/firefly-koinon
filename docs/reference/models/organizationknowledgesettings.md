@@ -47,62 +47,59 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"deployment"`, `"organization"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "tenant_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Tenant Id",
-          "type": "string"
-        },
-        "schema_version": {
-          "const": 1,
-          "title": "Schema Version",
-          "type": "integer"
-        },
-        "revision": {
-          "maximum": 2147483647,
-          "minimum": 0,
-          "title": "Revision",
-          "type": "integer"
-        },
-        "origin": {
-          "enum": [
-            "deployment",
-            "organization"
-          ],
-          "title": "Origin",
-          "type": "string"
-        },
-        "documents": {
-          "$ref": "#/$defs/DocumentKnowledgeSettings"
-        },
-        "structured": {
-          "$ref": "#/$defs/StructuredKnowledgeSettings"
-        },
-        "capabilities": {
-          "$ref": "#/$defs/OrganizationKnowledgeCapabilities"
-        }
-      },
-      "required": [
-        "tenant_id",
-        "schema_version",
-        "revision",
-        "origin",
-        "documents",
-        "structured",
-        "capabilities"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "tenant_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Tenant Id",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "revision": {
+      "maximum": 2147483647,
+      "minimum": 0,
+      "title": "Revision",
+      "type": "integer"
+    },
+    "origin": {
+      "enum": [
+        "deployment",
+        "organization"
       ],
-      "title": "OrganizationKnowledgeSettings",
-      "type": "object"
+      "title": "Origin",
+      "type": "string"
+    },
+    "documents": {
+      "$ref": "#/$defs/DocumentKnowledgeSettings"
+    },
+    "structured": {
+      "$ref": "#/$defs/StructuredKnowledgeSettings"
+    },
+    "capabilities": {
+      "$ref": "#/$defs/OrganizationKnowledgeCapabilities"
     }
-    ```
+  },
+  "required": [
+    "tenant_id",
+    "schema_version",
+    "revision",
+    "origin",
+    "documents",
+    "structured",
+    "capabilities"
+  ],
+  "title": "OrganizationKnowledgeSettings",
+  "type": "object"
+}
+```

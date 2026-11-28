@@ -96,7 +96,7 @@ public class WorkspacesApi {
         headerParams.add("X-Correlation-Id", apiClient.parameterToString(xCorrelationId));
         if (idempotencyKey != null)
         headerParams.add("Idempotency-Key", apiClient.parameterToString(idempotencyKey));
-        final String[] localVarAccepts = { 
+        final String[] localVarAccepts = {
             "application/json"
         };
         final List<MediaType> localVarAccept = apiClient.selectHeaderAccept(localVarAccepts);
@@ -209,7 +209,7 @@ public class WorkspacesApi {
         headerParams.add("X-Workspace-Id", apiClient.parameterToString(xWorkspaceId));
         if (xCorrelationId != null)
         headerParams.add("X-Correlation-Id", apiClient.parameterToString(xCorrelationId));
-        final String[] localVarAccepts = { 
+        final String[] localVarAccepts = {
             "application/json"
         };
         final List<MediaType> localVarAccept = apiClient.selectHeaderAccept(localVarAccepts);
@@ -290,6 +290,7 @@ public class WorkspacesApi {
      * @param xWorkspaceId Workspace identifier. Accepts either the workspace UUID or its slug -- the slug form lets SDKs avoid carrying UUIDs around. Used to scope every query, ingest, and schema KB operation.
      * @param xCorrelationId Optional client-supplied correlation id. The service uses this in every log line and downstream call. If absent the service mints a new UUID and echoes it in the response header.
      * @param idempotencyKey Optional client-supplied idempotency key for mutating operations. The first request with a key persists its result; subsequent requests with the same key + same tenant return the cached response. Keys expire after 24h.
+     * @return Map&lt;String, Object&gt;
      * @throws WebClientResponseException if an error occurs while attempting to invoke the API
      */
     private ResponseSpec purgeRequestCreation(@jakarta.annotation.Nonnull String workspaceId, @jakarta.annotation.Nonnull String xTenantId, @jakarta.annotation.Nonnull String xWorkspaceId, @jakarta.annotation.Nullable UUID xCorrelationId, @jakarta.annotation.Nullable String idempotencyKey) throws WebClientResponseException {
@@ -324,14 +325,16 @@ public class WorkspacesApi {
         headerParams.add("X-Correlation-Id", apiClient.parameterToString(xCorrelationId));
         if (idempotencyKey != null)
         headerParams.add("Idempotency-Key", apiClient.parameterToString(idempotencyKey));
-        final String[] localVarAccepts = { };
+        final String[] localVarAccepts = {
+            "application/json"
+        };
         final List<MediaType> localVarAccept = apiClient.selectHeaderAccept(localVarAccepts);
         final String[] localVarContentTypes = { };
         final MediaType localVarContentType = apiClient.selectHeaderContentType(localVarContentTypes);
 
         String[] localVarAuthNames = new String[] { "WorkspaceContext", "TenantContext" };
 
-        ParameterizedTypeReference<Void> localVarReturnType = new ParameterizedTypeReference<Void>() {};
+        ParameterizedTypeReference<Map<String, Object>> localVarReturnType = new ParameterizedTypeReference<Map<String, Object>>() {};
         return apiClient.invokeAPI("/api/v1/workspaces/{workspace_id}:purge", HttpMethod.DELETE, pathParams, queryParams, postBody, headerParams, cookieParams, formParams, localVarAccept, localVarContentType, localVarAuthNames, localVarReturnType);
     }
 
@@ -344,10 +347,11 @@ public class WorkspacesApi {
      * @param xWorkspaceId Workspace identifier. Accepts either the workspace UUID or its slug -- the slug form lets SDKs avoid carrying UUIDs around. Used to scope every query, ingest, and schema KB operation.
      * @param xCorrelationId Optional client-supplied correlation id. The service uses this in every log line and downstream call. If absent the service mints a new UUID and echoes it in the response header.
      * @param idempotencyKey Optional client-supplied idempotency key for mutating operations. The first request with a key persists its result; subsequent requests with the same key + same tenant return the cached response. Keys expire after 24h.
+     * @return Map&lt;String, Object&gt;
      * @throws WebClientResponseException if an error occurs while attempting to invoke the API
      */
-    public Mono<Void> purge(@jakarta.annotation.Nonnull String workspaceId, @jakarta.annotation.Nonnull String xTenantId, @jakarta.annotation.Nonnull String xWorkspaceId, @jakarta.annotation.Nullable UUID xCorrelationId, @jakarta.annotation.Nullable String idempotencyKey) throws WebClientResponseException {
-        ParameterizedTypeReference<Void> localVarReturnType = new ParameterizedTypeReference<Void>() {};
+    public Mono<Map<String, Object>> purgeAccepted(@jakarta.annotation.Nonnull String workspaceId, @jakarta.annotation.Nonnull String xTenantId, @jakarta.annotation.Nonnull String xWorkspaceId, @jakarta.annotation.Nullable UUID xCorrelationId, @jakarta.annotation.Nullable String idempotencyKey) throws WebClientResponseException {
+        ParameterizedTypeReference<Map<String, Object>> localVarReturnType = new ParameterizedTypeReference<Map<String, Object>>() {};
         return purgeRequestCreation(workspaceId, xTenantId, xWorkspaceId, xCorrelationId, idempotencyKey).bodyToMono(localVarReturnType);
     }
 
@@ -360,10 +364,11 @@ public class WorkspacesApi {
      * @param xWorkspaceId Workspace identifier. Accepts either the workspace UUID or its slug -- the slug form lets SDKs avoid carrying UUIDs around. Used to scope every query, ingest, and schema KB operation.
      * @param xCorrelationId Optional client-supplied correlation id. The service uses this in every log line and downstream call. If absent the service mints a new UUID and echoes it in the response header.
      * @param idempotencyKey Optional client-supplied idempotency key for mutating operations. The first request with a key persists its result; subsequent requests with the same key + same tenant return the cached response. Keys expire after 24h.
+     * @return ResponseEntity&lt;Map&lt;String, Object&gt;&gt;
      * @throws WebClientResponseException if an error occurs while attempting to invoke the API
      */
-    public Mono<ResponseEntity<Void>> purgeWithHttpInfo(@jakarta.annotation.Nonnull String workspaceId, @jakarta.annotation.Nonnull String xTenantId, @jakarta.annotation.Nonnull String xWorkspaceId, @jakarta.annotation.Nullable UUID xCorrelationId, @jakarta.annotation.Nullable String idempotencyKey) throws WebClientResponseException {
-        ParameterizedTypeReference<Void> localVarReturnType = new ParameterizedTypeReference<Void>() {};
+    public Mono<ResponseEntity<Map<String, Object>>> purgeAcceptedWithHttpInfo(@jakarta.annotation.Nonnull String workspaceId, @jakarta.annotation.Nonnull String xTenantId, @jakarta.annotation.Nonnull String xWorkspaceId, @jakarta.annotation.Nullable UUID xCorrelationId, @jakarta.annotation.Nullable String idempotencyKey) throws WebClientResponseException {
+        ParameterizedTypeReference<Map<String, Object>> localVarReturnType = new ParameterizedTypeReference<Map<String, Object>>() {};
         return purgeRequestCreation(workspaceId, xTenantId, xWorkspaceId, xCorrelationId, idempotencyKey).toEntity(localVarReturnType);
     }
 
@@ -379,7 +384,7 @@ public class WorkspacesApi {
      * @return ResponseSpec
      * @throws WebClientResponseException if an error occurs while attempting to invoke the API
      */
-    public ResponseSpec purgeWithResponseSpec(@jakarta.annotation.Nonnull String workspaceId, @jakarta.annotation.Nonnull String xTenantId, @jakarta.annotation.Nonnull String xWorkspaceId, @jakarta.annotation.Nullable UUID xCorrelationId, @jakarta.annotation.Nullable String idempotencyKey) throws WebClientResponseException {
+    public ResponseSpec purgeAcceptedWithResponseSpec(@jakarta.annotation.Nonnull String workspaceId, @jakarta.annotation.Nonnull String xTenantId, @jakarta.annotation.Nonnull String xWorkspaceId, @jakarta.annotation.Nullable UUID xCorrelationId, @jakarta.annotation.Nullable String idempotencyKey) throws WebClientResponseException {
         return purgeRequestCreation(workspaceId, xTenantId, xWorkspaceId, xCorrelationId, idempotencyKey);
     }
 
@@ -424,7 +429,7 @@ public class WorkspacesApi {
         headerParams.add("X-Workspace-Id", apiClient.parameterToString(xWorkspaceId));
         if (xCorrelationId != null)
         headerParams.add("X-Correlation-Id", apiClient.parameterToString(xCorrelationId));
-        final String[] localVarAccepts = { 
+        final String[] localVarAccepts = {
             "application/json"
         };
         final List<MediaType> localVarAccept = apiClient.selectHeaderAccept(localVarAccepts);
@@ -525,7 +530,7 @@ public class WorkspacesApi {
         headerParams.add("X-Workspace-Id", apiClient.parameterToString(xWorkspaceId));
         if (xCorrelationId != null)
         headerParams.add("X-Correlation-Id", apiClient.parameterToString(xCorrelationId));
-        final String[] localVarAccepts = { 
+        final String[] localVarAccepts = {
             "application/json"
         };
         final List<MediaType> localVarAccept = apiClient.selectHeaderAccept(localVarAccepts);
@@ -635,7 +640,7 @@ public class WorkspacesApi {
         headerParams.add("X-Correlation-Id", apiClient.parameterToString(xCorrelationId));
         if (idempotencyKey != null)
         headerParams.add("Idempotency-Key", apiClient.parameterToString(idempotencyKey));
-        final String[] localVarAccepts = { 
+        final String[] localVarAccepts = {
             "application/json"
         };
         final List<MediaType> localVarAccept = apiClient.selectHeaderAccept(localVarAccepts);
@@ -704,5 +709,20 @@ public class WorkspacesApi {
      */
     public ResponseSpec updateWithResponseSpec(@jakarta.annotation.Nonnull String workspaceId, @jakarta.annotation.Nonnull String xTenantId, @jakarta.annotation.Nonnull String xWorkspaceId, @jakarta.annotation.Nonnull WorkspaceUpdate workspaceUpdate, @jakarta.annotation.Nullable UUID xCorrelationId, @jakarta.annotation.Nullable String idempotencyKey) throws WebClientResponseException {
         return updateRequestCreation(workspaceId, xTenantId, xWorkspaceId, workspaceUpdate, xCorrelationId, idempotencyKey);
+    }
+
+    /** Compatibility entry point; use purgeAccepted to read the JSON body. */
+    public Mono<Void> purge(@jakarta.annotation.Nonnull String workspaceId, @jakarta.annotation.Nonnull String xTenantId, @jakarta.annotation.Nonnull String xWorkspaceId, @jakarta.annotation.Nullable UUID xCorrelationId, @jakarta.annotation.Nullable String idempotencyKey) throws WebClientResponseException {
+        return purgeAccepted(workspaceId, xTenantId, xWorkspaceId, xCorrelationId, idempotencyKey).then();
+    }
+
+    /** Compatibility entry point; use purgeAccepted to read the JSON body. */
+    public Mono<ResponseEntity<Void>> purgeWithHttpInfo(@jakarta.annotation.Nonnull String workspaceId, @jakarta.annotation.Nonnull String xTenantId, @jakarta.annotation.Nonnull String xWorkspaceId, @jakarta.annotation.Nullable UUID xCorrelationId, @jakarta.annotation.Nullable String idempotencyKey) throws WebClientResponseException {
+        return purgeAcceptedWithHttpInfo(workspaceId, xTenantId, xWorkspaceId, xCorrelationId, idempotencyKey).map(response -> new ResponseEntity<Void>(null, response.getHeaders(), response.getStatusCode()));
+    }
+
+    /** Compatibility entry point; use purgeAccepted to read the JSON body. */
+    public ResponseSpec purgeWithResponseSpec(@jakarta.annotation.Nonnull String workspaceId, @jakarta.annotation.Nonnull String xTenantId, @jakarta.annotation.Nonnull String xWorkspaceId, @jakarta.annotation.Nullable UUID xCorrelationId, @jakarta.annotation.Nullable String idempotencyKey) throws WebClientResponseException {
+        return purgeAcceptedWithResponseSpec(workspaceId, xTenantId, xWorkspaceId, xCorrelationId, idempotencyKey);
     }
 }

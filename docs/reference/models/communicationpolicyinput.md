@@ -55,101 +55,98 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Maximum items: `3`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "expected_revision": {
-          "minimum": 0,
-          "title": "Expected Revision",
-          "type": "integer"
-        },
-        "sender_id": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Sender Id"
-        },
-        "rules": {
-          "items": {
-            "$ref": "#/$defs/NotificationPreferenceRuleInput"
-          },
-          "maxItems": 7,
-          "title": "Rules",
-          "type": "array"
-        },
-        "digest_enabled": {
-          "default": false,
-          "title": "Digest Enabled",
-          "type": "boolean"
-        },
-        "allowed_digests": {
-          "items": {
-            "enum": [
-              "off",
-              "daily",
-              "weekly",
-              "monthly"
-            ],
-            "type": "string"
-          },
-          "title": "Allowed Digests",
-          "type": "array"
-        },
-        "default_digest": {
-          "default": "off",
-          "enum": [
-            "off",
-            "daily",
-            "weekly",
-            "monthly"
-          ],
-          "title": "Default Digest",
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "expected_revision": {
+      "minimum": 0,
+      "title": "Expected Revision",
+      "type": "integer"
+    },
+    "sender_id": {
+      "anyOf": [
+        {
+          "maxLength": 64,
           "type": "string"
         },
-        "default_schedule": {
-          "$ref": "#/$defs/DigestSchedule"
-        },
-        "admin_summaries": {
-          "items": {
-            "$ref": "#/$defs/AdministrativeSummarySchedule"
-          },
-          "maxItems": 3,
-          "title": "Admin Summaries",
-          "type": "array"
-        },
-        "default_locale": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Default Locale"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "expected_revision",
-        "rules"
       ],
-      "title": "CommunicationPolicyInput",
-      "type": "object"
+      "default": null,
+      "title": "Sender Id"
+    },
+    "rules": {
+      "items": {
+        "$ref": "#/$defs/NotificationPreferenceRuleInput"
+      },
+      "maxItems": 7,
+      "title": "Rules",
+      "type": "array"
+    },
+    "digest_enabled": {
+      "default": false,
+      "title": "Digest Enabled",
+      "type": "boolean"
+    },
+    "allowed_digests": {
+      "items": {
+        "enum": [
+          "off",
+          "daily",
+          "weekly",
+          "monthly"
+        ],
+        "type": "string"
+      },
+      "title": "Allowed Digests",
+      "type": "array"
+    },
+    "default_digest": {
+      "default": "off",
+      "enum": [
+        "off",
+        "daily",
+        "weekly",
+        "monthly"
+      ],
+      "title": "Default Digest",
+      "type": "string"
+    },
+    "default_schedule": {
+      "$ref": "#/$defs/DigestSchedule"
+    },
+    "admin_summaries": {
+      "items": {
+        "$ref": "#/$defs/AdministrativeSummarySchedule"
+      },
+      "maxItems": 3,
+      "title": "Admin Summaries",
+      "type": "array"
+    },
+    "default_locale": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Default Locale"
     }
-    ```
+  },
+  "required": [
+    "expected_revision",
+    "rules"
+  ],
+  "title": "CommunicationPolicyInput",
+  "type": "object"
+}
+```

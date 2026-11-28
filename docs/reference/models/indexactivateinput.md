@@ -42,69 +42,66 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - anyOf branch 1 (`string`): Allowed values: `"finish"`, `"restore_previous"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "expected_revision": {
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "expected_revision": {
+      "minimum": 1,
+      "title": "Expected Revision",
+      "type": "integer"
+    },
+    "expected_active_id": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Expected Active Id"
+    },
+    "expected_connection_revision": {
+      "anyOf": [
+        {
           "minimum": 1,
-          "title": "Expected Revision",
           "type": "integer"
         },
-        "expected_active_id": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Expected Active Id"
-        },
-        "expected_connection_revision": {
-          "anyOf": [
-            {
-              "minimum": 1,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Expected Connection Revision"
-        },
-        "recovery": {
-          "anyOf": [
-            {
-              "enum": [
-                "finish",
-                "restore_previous"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Recovery"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "expected_revision",
-        "expected_active_id",
-        "expected_connection_revision"
       ],
-      "title": "IndexActivateInput",
-      "type": "object"
+      "title": "Expected Connection Revision"
+    },
+    "recovery": {
+      "anyOf": [
+        {
+          "enum": [
+            "finish",
+            "restore_previous"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Recovery"
     }
-    ```
+  },
+  "required": [
+    "expected_revision",
+    "expected_active_id",
+    "expected_connection_revision"
+  ],
+  "title": "IndexActivateInput",
+  "type": "object"
+}
+```

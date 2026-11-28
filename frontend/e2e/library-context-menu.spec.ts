@@ -113,7 +113,7 @@ for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 1000 });
       await page.goto('/library');
       await expect(page.locator('.item-count')).toHaveText(
-        `${count} ${count === 1 ? 'item' : 'items'}`,
+        `${count} ${count === 1 ? 'item' : 'items'} on this page`,
       );
       const surface = page.locator('.collection-surface');
       const bounds = await surface.boundingBox();
@@ -205,7 +205,11 @@ for (const width of [320, 390]) {
     const bounds = await sort.boundingBox();
     const count = await page.locator('.item-count').boundingBox();
     expect(bounds!.width).toBeGreaterThanOrEqual(100);
-    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(count!.x);
+    if (width === 320) {
+      expect(count!.y - (bounds!.y + bounds!.height)).toBeGreaterThanOrEqual(12);
+    } else {
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(count!.x);
+    }
     await sort.selectOption('updated_at.desc');
     await expect(sort).toHaveValue('updated_at.desc');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(

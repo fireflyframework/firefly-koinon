@@ -66,170 +66,167 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"ollama"`, `"openai"`, `"anthropic"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "native_adapter": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/NativeAdapter"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "native_adapter": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/NativeAdapter"
         },
-        "api": {
-          "anyOf": [
-            {
-              "enum": [
-                "chat",
-                "responses",
-                "messages"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Api"
-        },
-        "model_class": {
-          "anyOf": [
-            {
-              "enum": [
-                "OpenAIChatModel",
-                "OpenAIResponsesModel",
-                "AnthropicModel"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Model Class"
-        },
-        "configured": {
-          "default": false,
-          "title": "Configured",
-          "type": "boolean"
-        },
-        "connected": {
-          "default": false,
-          "title": "Connected",
-          "type": "boolean"
-        },
-        "discovered": {
-          "default": false,
-          "title": "Discovered",
-          "type": "boolean"
-        },
-        "model_capabilities": {
-          "items": {
-            "$ref": "#/$defs/ModelCapability"
-          },
-          "title": "Model Capabilities",
-          "type": "array"
-        },
-        "configuration_ownership": {
-          "const": "tenant",
-          "default": "tenant",
-          "title": "Configuration Ownership",
-          "type": "string"
-        },
-        "credential_ownership": {
-          "default": "none",
-          "enum": [
-            "tenant",
-            "none"
-          ],
-          "title": "Credential Ownership",
-          "type": "string"
-        },
-        "ambient_credentials": {
-          "const": false,
-          "default": false,
-          "title": "Ambient Credentials",
-          "type": "boolean"
-        },
-        "id": {
-          "title": "Id",
-          "type": "string"
-        },
-        "name": {
-          "title": "Name",
-          "type": "string"
-        },
-        "kind": {
-          "enum": [
-            "ollama",
-            "openai",
-            "anthropic"
-          ],
-          "title": "Kind",
-          "type": "string"
-        },
-        "base_url": {
-          "title": "Base Url",
-          "type": "string"
-        },
-        "model_ids": {
-          "items": {
-            "type": "string"
-          },
-          "title": "Model Ids",
-          "type": "array"
-        },
-        "enabled": {
-          "title": "Enabled",
-          "type": "boolean"
-        },
-        "revision": {
-          "title": "Revision",
-          "type": "integer"
-        },
-        "secret_configured": {
-          "title": "Secret Configured",
-          "type": "boolean"
-        },
-        "validated": {
-          "title": "Validated",
-          "type": "boolean"
-        },
-        "checks": {
-          "items": {
-            "$ref": "#/$defs/SetupCheck"
-          },
-          "title": "Checks",
-          "type": "array"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "id",
-        "name",
-        "kind",
-        "base_url",
-        "model_ids",
-        "enabled",
-        "revision",
-        "secret_configured",
-        "validated",
-        "checks"
       ],
-      "title": "ModelProvider",
-      "type": "object"
+      "default": null
+    },
+    "api": {
+      "anyOf": [
+        {
+          "enum": [
+            "chat",
+            "responses",
+            "messages"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Api"
+    },
+    "model_class": {
+      "anyOf": [
+        {
+          "enum": [
+            "OpenAIChatModel",
+            "OpenAIResponsesModel",
+            "AnthropicModel"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Model Class"
+    },
+    "configured": {
+      "default": false,
+      "title": "Configured",
+      "type": "boolean"
+    },
+    "connected": {
+      "default": false,
+      "title": "Connected",
+      "type": "boolean"
+    },
+    "discovered": {
+      "default": false,
+      "title": "Discovered",
+      "type": "boolean"
+    },
+    "model_capabilities": {
+      "items": {
+        "$ref": "#/$defs/ModelCapability"
+      },
+      "title": "Model Capabilities",
+      "type": "array"
+    },
+    "configuration_ownership": {
+      "const": "tenant",
+      "default": "tenant",
+      "title": "Configuration Ownership",
+      "type": "string"
+    },
+    "credential_ownership": {
+      "default": "none",
+      "enum": [
+        "tenant",
+        "none"
+      ],
+      "title": "Credential Ownership",
+      "type": "string"
+    },
+    "ambient_credentials": {
+      "const": false,
+      "default": false,
+      "title": "Ambient Credentials",
+      "type": "boolean"
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "ollama",
+        "openai",
+        "anthropic"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "base_url": {
+      "title": "Base Url",
+      "type": "string"
+    },
+    "model_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Model Ids",
+      "type": "array"
+    },
+    "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+    },
+    "revision": {
+      "title": "Revision",
+      "type": "integer"
+    },
+    "secret_configured": {
+      "title": "Secret Configured",
+      "type": "boolean"
+    },
+    "validated": {
+      "title": "Validated",
+      "type": "boolean"
+    },
+    "checks": {
+      "items": {
+        "$ref": "#/$defs/SetupCheck"
+      },
+      "title": "Checks",
+      "type": "array"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "name",
+    "kind",
+    "base_url",
+    "model_ids",
+    "enabled",
+    "revision",
+    "secret_configured",
+    "validated",
+    "checks"
+  ],
+  "title": "ModelProvider",
+  "type": "object"
+}
+```

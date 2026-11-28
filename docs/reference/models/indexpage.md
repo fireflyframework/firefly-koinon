@@ -28,39 +28,37 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "items": {
-          "items": {
-            "$ref": "#/$defs/KnowledgeIndexView"
-          },
-          "title": "Items",
-          "type": "array"
-        },
-        "total": {
-          "title": "Total",
-          "type": "integer"
-        },
-        "limit": {
-          "title": "Limit",
-          "type": "integer"
-        },
-        "offset": {
-          "title": "Offset",
-          "type": "integer"
-        }
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "items": {
+      "items": {
+        "$ref": "#/$defs/KnowledgeIndexView"
       },
-      "required": [
-        "items",
-        "total",
-        "limit",
-        "offset"
-      ],
-      "title": "IndexPage",
-      "type": "object"
+      "title": "Items",
+      "type": "array"
+    },
+    "total": {
+      "title": "Total",
+      "type": "integer"
+    },
+    "limit": {
+      "title": "Limit",
+      "type": "integer"
+    },
+    "offset": {
+      "title": "Offset",
+      "type": "integer"
     }
-    ```
+  },
+  "required": [
+    "items",
+    "total",
+    "limit",
+    "offset"
+  ],
+  "title": "IndexPage",
+  "type": "object"
+}
+```

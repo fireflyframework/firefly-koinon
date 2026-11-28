@@ -13,13 +13,19 @@ from contextlib import suppress
 from pathlib import Path
 
 import psutil
+from bulk_fixture_network import restrict_owned_sockets
 from bulk_process_fixture import context_for
 from sqlalchemy.engine import make_url
 
 
 def restrict_database(uri):
     url = make_url(uri)
-    if url.host != "127.0.0.1" or url.port == 18783 or not url.database.startswith("pinned_bulk_"):
+    if not url.database or not url.database.startswith("pinned_bulk_"):
+        raise ValueError("A newly allocated bulk test database is required")
+    if url.host is None and "host" in url.query:
+        restrict_owned_sockets(uri)
+        return
+    if url.host != "127.0.0.1" or url.port == 18783:
         raise ValueError("Only a newly allocated, explicitly owned loopback database is allowed")
     endpoint = (url.host, url.port)
     connect, connect_ex = socket.socket.connect, socket.socket.connect_ex

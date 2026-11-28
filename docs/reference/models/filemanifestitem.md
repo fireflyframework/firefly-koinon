@@ -50,57 +50,54 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Pattern: `"^[a-f0-9]{64}$"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "client_item_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Client Item Id",
-          "type": "string"
-        },
-        "filename": {
-          "maxLength": 255,
-          "minLength": 1,
-          "title": "Filename",
-          "type": "string"
-        },
-        "mode": {
-          "enum": [
-            "document",
-            "dataset"
-          ],
-          "title": "Mode",
-          "type": "string"
-        },
-        "size_bytes": {
-          "maximum": 134217728,
-          "minimum": 1,
-          "title": "Size Bytes",
-          "type": "integer"
-        },
-        "sha256": {
-          "pattern": "^[a-f0-9]{64}$",
-          "title": "Sha256",
-          "type": "string"
-        }
-      },
-      "required": [
-        "client_item_id",
-        "filename",
-        "mode",
-        "size_bytes",
-        "sha256"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "client_item_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Client Item Id",
+      "type": "string"
+    },
+    "filename": {
+      "maxLength": 255,
+      "minLength": 1,
+      "title": "Filename",
+      "type": "string"
+    },
+    "mode": {
+      "enum": [
+        "document",
+        "dataset"
       ],
-      "title": "FileManifestItem",
-      "type": "object"
+      "title": "Mode",
+      "type": "string"
+    },
+    "size_bytes": {
+      "maximum": 134217728,
+      "minimum": 1,
+      "title": "Size Bytes",
+      "type": "integer"
+    },
+    "sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Sha256",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "client_item_id",
+    "filename",
+    "mode",
+    "size_bytes",
+    "sha256"
+  ],
+  "title": "FileManifestItem",
+  "type": "object"
+}
+```

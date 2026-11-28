@@ -53,6 +53,18 @@ Corporate identity provider administration, directory group discovery, group-to-
 
 OAuth application registration is also an identity-only administration operation. Its [typed SDK methods](register-applications.md#use-the-typed-sdks) require an ordinary verified administrator identity and organization-level `identity:manage`; personal tokens and application credentials cannot list, create, edit or rotate registrations. Current organization members can read the safe connection descriptor without receiving secrets or additional permissions.
 
+## Allow direct SQL in one workspace
+
+Leave direct SQL off when users ask questions in natural language. Enable it when an analyst or integration needs to submit a read-only SQL statement against a dataset. Each caller still needs `query:execute` and access to the selected dataset.
+
+In the management app, open the account menu and choose **Settings**. Open **Workspace query access** and select the workspace. Select or clear **Allow direct read-only SQL**, then choose **Save changes**. If another administrator saved a change first, review the refreshed value before saving again.
+
+Use the following steps to change the same setting through the API.
+
+1. As an administrator with `settings:write` for the target workspace, read `GET /api/v1/tenants/{tenant_id}/workspaces/{workspace_id}/knowledge/query-access`. Check the returned workspace ID and revision. A new workspace starts with `allow_direct_sql: false` and revision `0`.
+2. Send a `PUT` to the same address with the desired setting and the revision you read. For example, to enable direct SQL at revision zero, send `{"allow_direct_sql": true, "expected_revision": 0}`. If another administrator changed the setting, read it again and review the new value before saving.
+3. To turn it off, read the current revision and send `allow_direct_sql: false` with that revision. Koinon checks the policy again before publishing a direct SQL result. A change during execution can therefore withhold that result. Koinon records the actor, previous value, new value, and revision for each change.
+
 ## Write through the SDK
 
 The following helpers deliberately perform writes only when called. They create a project and collection within an **existing authorized workspace**, rename the collection, and upload one file into that destination. Pass the client initialized in the [headless guide](headless.md); provide a workspace-scoped `ingest:write` token and an ordinary input file of at most 32 MiB. The server enforces its own limits and configured extractors.

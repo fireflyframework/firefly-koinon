@@ -54,77 +54,74 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Pattern: `"^[a-fA-F0-9]{64}$"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "expected_source_version_id": {
-          "anyOf": [
-            {
-              "format": "uuid",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Expected Source Version Id"
-        },
-        "expected_extraction_id": {
-          "anyOf": [
-            {
-              "format": "uuid",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Expected Extraction Id"
-        },
-        "expected_revision": {
-          "minimum": 1,
-          "title": "Expected Revision",
-          "type": "integer"
-        },
-        "action": {
-          "const": "replace_document",
-          "title": "Action",
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "expected_source_version_id": {
+      "anyOf": [
+        {
+          "format": "uuid",
           "type": "string"
         },
-        "document_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Document Id",
-          "type": "string"
-        },
-        "expected_sha256": {
-          "pattern": "^[a-fA-F0-9]{64}$",
-          "title": "Expected Sha256",
-          "type": "string"
-        },
-        "acknowledge_chunk_invalidation": {
-          "title": "Acknowledge Chunk Invalidation",
-          "type": "boolean"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "expected_revision",
-        "action",
-        "document_id",
-        "expected_sha256",
-        "acknowledge_chunk_invalidation"
       ],
-      "title": "ReplaceDocument",
-      "type": "object"
+      "default": null,
+      "title": "Expected Source Version Id"
+    },
+    "expected_extraction_id": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Expected Extraction Id"
+    },
+    "expected_revision": {
+      "minimum": 1,
+      "title": "Expected Revision",
+      "type": "integer"
+    },
+    "action": {
+      "const": "replace_document",
+      "title": "Action",
+      "type": "string"
+    },
+    "document_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Document Id",
+      "type": "string"
+    },
+    "expected_sha256": {
+      "pattern": "^[a-fA-F0-9]{64}$",
+      "title": "Expected Sha256",
+      "type": "string"
+    },
+    "acknowledge_chunk_invalidation": {
+      "title": "Acknowledge Chunk Invalidation",
+      "type": "boolean"
     }
-    ```
+  },
+  "required": [
+    "expected_revision",
+    "action",
+    "document_id",
+    "expected_sha256",
+    "acknowledge_chunk_invalidation"
+  ],
+  "title": "ReplaceDocument",
+  "type": "object"
+}
+```

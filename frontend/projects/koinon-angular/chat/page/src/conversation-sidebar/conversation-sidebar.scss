@@ -1,5 +1,13 @@
 /* Copyright 2026 Firefly Software Foundation SPDX-License-Identifier: Apache-2.0 */
 :host {
+  --conversation-hover: var(
+    --ui-hover,
+    color-mix(in srgb, var(--ui-text, #272820) 8%, var(--ui-canvas, #f3f1eb))
+  );
+  --conversation-selected: var(
+    --ui-selected,
+    color-mix(in srgb, var(--ui-text, #272820) 15%, var(--ui-canvas, #f3f1eb))
+  );
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -76,7 +84,7 @@ input:focus-visible {
   height: 36px;
 }
 .icon-button:hover {
-  background: var(--ui-hover, #e8e6df);
+  background: var(--conversation-hover);
 }
 .icon-button ffk-icon {
   font-size: 16px;
@@ -126,7 +134,7 @@ input:focus-visible {
   border-radius: 8px;
 }
 .conversation.active {
-  background: var(--ui-selected, var(--ui-hover, #e8e6df));
+  background: var(--conversation-selected);
 }
 .item-row {
   gap: 0;
@@ -147,7 +155,7 @@ input:focus-visible {
   font-size: 13px;
 }
 .item-name:hover {
-  background: var(--ui-hover, #e8e6df);
+  background: var(--conversation-hover);
 }
 .item-name > span {
   min-width: 0;
@@ -229,7 +237,7 @@ input:focus-visible {
 }
 .context-menu button:hover,
 .context-menu button:focus-visible {
-  background: var(--ui-hover, #e8e6df);
+  background: var(--conversation-hover);
 }
 .global-menu {
   flex-shrink: 0;
@@ -299,7 +307,7 @@ input:focus-visible {
 .proposal {
   padding: 16px;
   margin: 16px 0;
-  background: var(--ui-hover, #efede6);
+  background: var(--conversation-hover);
   border-radius: 8px;
 }
 .proposal h3 {
@@ -335,7 +343,7 @@ input:focus-visible {
 }
 .folder-picker button.selected {
   border-color: var(--ui-accent, #855414);
-  background: var(--ui-hover, #efede6);
+  background: var(--conversation-hover);
 }
 .folder-picker button > span {
   min-width: 0;

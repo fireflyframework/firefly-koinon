@@ -32,63 +32,61 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "agent": {
-          "title": "Agent",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "agent": {
+      "title": "Agent",
+      "type": "string"
+    },
+    "model": {
+      "anyOf": [
+        {
           "type": "string"
         },
-        "model": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Model"
-        },
-        "input_tokens": {
-          "default": 0,
-          "title": "Input Tokens",
-          "type": "integer"
-        },
-        "output_tokens": {
-          "default": 0,
-          "title": "Output Tokens",
-          "type": "integer"
-        },
-        "total_tokens": {
-          "default": 0,
-          "title": "Total Tokens",
-          "type": "integer"
-        },
-        "cost_usd": {
-          "default": 0,
-          "title": "Cost Usd",
-          "type": "number"
-        },
-        "latency_ms": {
-          "default": 0,
-          "title": "Latency Ms",
-          "type": "number"
-        },
-        "calls": {
-          "default": 0,
-          "title": "Calls",
-          "type": "integer"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "agent"
       ],
-      "title": "AgentUsage",
-      "type": "object"
+      "default": null,
+      "title": "Model"
+    },
+    "input_tokens": {
+      "default": 0,
+      "title": "Input Tokens",
+      "type": "integer"
+    },
+    "output_tokens": {
+      "default": 0,
+      "title": "Output Tokens",
+      "type": "integer"
+    },
+    "total_tokens": {
+      "default": 0,
+      "title": "Total Tokens",
+      "type": "integer"
+    },
+    "cost_usd": {
+      "default": 0,
+      "title": "Cost Usd",
+      "type": "number"
+    },
+    "latency_ms": {
+      "default": 0,
+      "title": "Latency Ms",
+      "type": "number"
+    },
+    "calls": {
+      "default": 0,
+      "title": "Calls",
+      "type": "integer"
     }
-    ```
+  },
+  "required": [
+    "agent"
+  ],
+  "title": "AgentUsage",
+  "type": "object"
+}
+```

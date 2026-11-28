@@ -247,16 +247,18 @@ public class AgentSemanticMetricsApi {
     }
 
     /**
-     * Return version history for a metric (agent-tier).
-     * 
+     * Return metric versions in chronological order.
+     *
      * <p><b>200</b> - Successful response
      * @param metricId The metricId parameter
      * @param xAgentToken Machine-to-machine bearer token. Replaces X-Tenant-Id and X-Workspace-Id on agent-tier endpoints -- the token&#39;s claims encode the tenant + workspace + scopes. Issue via &#x60;&#x60;POST /api/v1/agent-tokens&#x60;&#x60;.
      * @param xCorrelationId Optional client-supplied correlation id. The service uses this in every log line and downstream call. If absent the service mints a new UUID and echoes it in the response header.
+     * @param limit The limit parameter
+     * @param offset The offset parameter
      * @return PaginatedSemanticVersionRead
      * @throws WebClientResponseException if an error occurs while attempting to invoke the API
      */
-    private ResponseSpec historyRequestCreation(@jakarta.annotation.Nonnull String metricId, @jakarta.annotation.Nonnull String xAgentToken, @jakarta.annotation.Nullable UUID xCorrelationId) throws WebClientResponseException {
+    private ResponseSpec historyRequestCreation(@jakarta.annotation.Nonnull String metricId, @jakarta.annotation.Nonnull String xAgentToken, @jakarta.annotation.Nullable UUID xCorrelationId, @jakarta.annotation.Nullable Integer limit, @jakarta.annotation.Nullable Integer offset) throws WebClientResponseException {
         Object postBody = null;
         // verify the required parameter 'metricId' is set
         if (metricId == null) {
@@ -276,6 +278,9 @@ public class AgentSemanticMetricsApi {
         final MultiValueMap<String, String> cookieParams = new LinkedMultiValueMap<String, String>();
         final MultiValueMap<String, Object> formParams = new LinkedMultiValueMap<String, Object>();
 
+        queryParams.putAll(apiClient.parameterToMultiValueMap(null, "limit", limit));
+        queryParams.putAll(apiClient.parameterToMultiValueMap(null, "offset", offset));
+
         if (xAgentToken != null)
         headerParams.add("X-Agent-Token", apiClient.parameterToString(xAgentToken));
         if (xCorrelationId != null)
@@ -294,47 +299,53 @@ public class AgentSemanticMetricsApi {
     }
 
     /**
-     * Return version history for a metric (agent-tier).
-     * 
+     * Return metric versions in chronological order.
+     *
      * <p><b>200</b> - Successful response
      * @param metricId The metricId parameter
      * @param xAgentToken Machine-to-machine bearer token. Replaces X-Tenant-Id and X-Workspace-Id on agent-tier endpoints -- the token&#39;s claims encode the tenant + workspace + scopes. Issue via &#x60;&#x60;POST /api/v1/agent-tokens&#x60;&#x60;.
      * @param xCorrelationId Optional client-supplied correlation id. The service uses this in every log line and downstream call. If absent the service mints a new UUID and echoes it in the response header.
+     * @param limit The limit parameter
+     * @param offset The offset parameter
      * @return PaginatedSemanticVersionRead
      * @throws WebClientResponseException if an error occurs while attempting to invoke the API
      */
-    public Mono<PaginatedSemanticVersionRead> history(@jakarta.annotation.Nonnull String metricId, @jakarta.annotation.Nonnull String xAgentToken, @jakarta.annotation.Nullable UUID xCorrelationId) throws WebClientResponseException {
+    public Mono<PaginatedSemanticVersionRead> history(@jakarta.annotation.Nonnull String metricId, @jakarta.annotation.Nonnull String xAgentToken, @jakarta.annotation.Nullable UUID xCorrelationId, @jakarta.annotation.Nullable Integer limit, @jakarta.annotation.Nullable Integer offset) throws WebClientResponseException {
         ParameterizedTypeReference<PaginatedSemanticVersionRead> localVarReturnType = new ParameterizedTypeReference<PaginatedSemanticVersionRead>() {};
-        return historyRequestCreation(metricId, xAgentToken, xCorrelationId).bodyToMono(localVarReturnType);
+        return historyRequestCreation(metricId, xAgentToken, xCorrelationId, limit, offset).bodyToMono(localVarReturnType);
     }
 
     /**
-     * Return version history for a metric (agent-tier).
-     * 
+     * Return metric versions in chronological order.
+     *
      * <p><b>200</b> - Successful response
      * @param metricId The metricId parameter
      * @param xAgentToken Machine-to-machine bearer token. Replaces X-Tenant-Id and X-Workspace-Id on agent-tier endpoints -- the token&#39;s claims encode the tenant + workspace + scopes. Issue via &#x60;&#x60;POST /api/v1/agent-tokens&#x60;&#x60;.
      * @param xCorrelationId Optional client-supplied correlation id. The service uses this in every log line and downstream call. If absent the service mints a new UUID and echoes it in the response header.
+     * @param limit The limit parameter
+     * @param offset The offset parameter
      * @return ResponseEntity&lt;PaginatedSemanticVersionRead&gt;
      * @throws WebClientResponseException if an error occurs while attempting to invoke the API
      */
-    public Mono<ResponseEntity<PaginatedSemanticVersionRead>> historyWithHttpInfo(@jakarta.annotation.Nonnull String metricId, @jakarta.annotation.Nonnull String xAgentToken, @jakarta.annotation.Nullable UUID xCorrelationId) throws WebClientResponseException {
+    public Mono<ResponseEntity<PaginatedSemanticVersionRead>> historyWithHttpInfo(@jakarta.annotation.Nonnull String metricId, @jakarta.annotation.Nonnull String xAgentToken, @jakarta.annotation.Nullable UUID xCorrelationId, @jakarta.annotation.Nullable Integer limit, @jakarta.annotation.Nullable Integer offset) throws WebClientResponseException {
         ParameterizedTypeReference<PaginatedSemanticVersionRead> localVarReturnType = new ParameterizedTypeReference<PaginatedSemanticVersionRead>() {};
-        return historyRequestCreation(metricId, xAgentToken, xCorrelationId).toEntity(localVarReturnType);
+        return historyRequestCreation(metricId, xAgentToken, xCorrelationId, limit, offset).toEntity(localVarReturnType);
     }
 
     /**
-     * Return version history for a metric (agent-tier).
-     * 
+     * Return metric versions in chronological order.
+     *
      * <p><b>200</b> - Successful response
      * @param metricId The metricId parameter
      * @param xAgentToken Machine-to-machine bearer token. Replaces X-Tenant-Id and X-Workspace-Id on agent-tier endpoints -- the token&#39;s claims encode the tenant + workspace + scopes. Issue via &#x60;&#x60;POST /api/v1/agent-tokens&#x60;&#x60;.
      * @param xCorrelationId Optional client-supplied correlation id. The service uses this in every log line and downstream call. If absent the service mints a new UUID and echoes it in the response header.
+     * @param limit The limit parameter
+     * @param offset The offset parameter
      * @return ResponseSpec
      * @throws WebClientResponseException if an error occurs while attempting to invoke the API
      */
-    public ResponseSpec historyWithResponseSpec(@jakarta.annotation.Nonnull String metricId, @jakarta.annotation.Nonnull String xAgentToken, @jakarta.annotation.Nullable UUID xCorrelationId) throws WebClientResponseException {
-        return historyRequestCreation(metricId, xAgentToken, xCorrelationId);
+    public ResponseSpec historyWithResponseSpec(@jakarta.annotation.Nonnull String metricId, @jakarta.annotation.Nonnull String xAgentToken, @jakarta.annotation.Nullable UUID xCorrelationId, @jakarta.annotation.Nullable Integer limit, @jakarta.annotation.Nullable Integer offset) throws WebClientResponseException {
+        return historyRequestCreation(metricId, xAgentToken, xCorrelationId, limit, offset);
     }
 
     /**
@@ -742,5 +753,20 @@ public class AgentSemanticMetricsApi {
      */
     public ResponseSpec updateWithResponseSpec(@jakarta.annotation.Nonnull String metricId, @jakarta.annotation.Nonnull String xAgentToken, @jakarta.annotation.Nonnull SemanticMetricUpdate semanticMetricUpdate, @jakarta.annotation.Nullable UUID xCorrelationId, @jakarta.annotation.Nullable String idempotencyKey) throws WebClientResponseException {
         return updateRequestCreation(metricId, xAgentToken, semanticMetricUpdate, xCorrelationId, idempotencyKey);
+    }
+
+    /** Request history without explicit pagination. */
+    public Mono<PaginatedSemanticVersionRead> history(@jakarta.annotation.Nonnull String metricId, @jakarta.annotation.Nonnull String xAgentToken, @jakarta.annotation.Nullable UUID xCorrelationId) throws WebClientResponseException {
+        return history(metricId, xAgentToken, xCorrelationId, null, null);
+    }
+
+    /** Request history without explicit pagination. */
+    public Mono<ResponseEntity<PaginatedSemanticVersionRead>> historyWithHttpInfo(@jakarta.annotation.Nonnull String metricId, @jakarta.annotation.Nonnull String xAgentToken, @jakarta.annotation.Nullable UUID xCorrelationId) throws WebClientResponseException {
+        return historyWithHttpInfo(metricId, xAgentToken, xCorrelationId, null, null);
+    }
+
+    /** Request history without explicit pagination. */
+    public ResponseSpec historyWithResponseSpec(@jakarta.annotation.Nonnull String metricId, @jakarta.annotation.Nonnull String xAgentToken, @jakarta.annotation.Nullable UUID xCorrelationId) throws WebClientResponseException {
+        return historyWithResponseSpec(metricId, xAgentToken, xCorrelationId, null, null);
     }
 }

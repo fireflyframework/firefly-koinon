@@ -222,7 +222,9 @@ def test_additive_migration_enforces_null_workspace_uniqueness_and_matches_entit
         with engine.begin() as connection:
             with Operations.context(MigrationContext.configure(connection)):
                 migration.upgrade()
-            assert set(KnowledgeConnection.__table__.columns.keys()) == {
+            # Revision 0084 adds the executor lock to the original connection schema.
+            original_columns = set(KnowledgeConnection.__table__.columns.keys()) - {"executor_row_lock"}
+            assert original_columns == {
                 column["name"] for column in inspect(connection).get_columns("koinon_knowledge_connections")
             }
             table = Table("koinon_knowledge_connections", MetaData(), autoload_with=connection)

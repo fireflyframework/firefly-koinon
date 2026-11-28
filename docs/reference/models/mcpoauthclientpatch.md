@@ -48,98 +48,95 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - anyOf branch 1 (Array of `string`): Maximum items: `8`
 - anyOf branch 1 (Array of `string`): Each item: Allowed values: `"catalog:read"`, `"catalog:write"`, `"ingest:write"`, `"knowledge:search"`, `"query:execute"`, `"chat:use"`, `"evidence:read"`, `"activity:read"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "expected_revision": {
-          "maximum": 2147483646,
-          "minimum": 1,
-          "title": "Expected Revision",
-          "type": "integer"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "expected_revision": {
+      "maximum": 2147483646,
+      "minimum": 1,
+      "title": "Expected Revision",
+      "type": "integer"
+    },
+    "name": {
+      "anyOf": [
+        {
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
         },
-        "name": {
-          "anyOf": [
-            {
-              "maxLength": 120,
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Name"
-        },
-        "redirect_uris": {
-          "anyOf": [
-            {
-              "items": {
-                "type": "string"
-              },
-              "maxItems": 8,
-              "minItems": 1,
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Redirect Uris"
-        },
-        "scopes": {
-          "anyOf": [
-            {
-              "items": {
-                "enum": [
-                  "catalog:read",
-                  "catalog:write",
-                  "ingest:write",
-                  "knowledge:search",
-                  "query:execute",
-                  "chat:use",
-                  "evidence:read",
-                  "activity:read"
-                ],
-                "type": "string"
-              },
-              "maxItems": 8,
-              "minItems": 1,
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Scopes"
-        },
-        "enabled": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Enabled"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "expected_revision"
       ],
-      "title": "McpOAuthClientPatch",
-      "type": "object"
+      "default": null,
+      "title": "Name"
+    },
+    "redirect_uris": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 8,
+          "minItems": 1,
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Redirect Uris"
+    },
+    "scopes": {
+      "anyOf": [
+        {
+          "items": {
+            "enum": [
+              "catalog:read",
+              "catalog:write",
+              "ingest:write",
+              "knowledge:search",
+              "query:execute",
+              "chat:use",
+              "evidence:read",
+              "activity:read"
+            ],
+            "type": "string"
+          },
+          "maxItems": 8,
+          "minItems": 1,
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Scopes"
+    },
+    "enabled": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Enabled"
     }
-    ```
+  },
+  "required": [
+    "expected_revision"
+  ],
+  "title": "McpOAuthClientPatch",
+  "type": "object"
+}
+```

@@ -38,44 +38,41 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Pattern: `"^[a-f0-9]{64}$"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "confirm": {
-          "const": true,
-          "title": "Confirm",
-          "type": "boolean"
-        },
-        "expected_revision": {
-          "minimum": 1,
-          "title": "Expected Revision",
-          "type": "integer"
-        },
-        "authorization_digest": {
-          "pattern": "^[a-f0-9]{64}$",
-          "title": "Authorization Digest",
-          "type": "string"
-        },
-        "include_remembered_context": {
-          "default": false,
-          "title": "Include Remembered Context",
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "confirm",
-        "expected_revision",
-        "authorization_digest"
-      ],
-      "title": "KnowledgeConfirmation",
-      "type": "object"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "confirm": {
+      "const": true,
+      "title": "Confirm",
+      "type": "boolean"
+    },
+    "expected_revision": {
+      "minimum": 1,
+      "title": "Expected Revision",
+      "type": "integer"
+    },
+    "authorization_digest": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Authorization Digest",
+      "type": "string"
+    },
+    "include_remembered_context": {
+      "default": false,
+      "title": "Include Remembered Context",
+      "type": "boolean"
     }
-    ```
+  },
+  "required": [
+    "confirm",
+    "expected_revision",
+    "authorization_digest"
+  ],
+  "title": "KnowledgeConfirmation",
+  "type": "object"
+}
+```

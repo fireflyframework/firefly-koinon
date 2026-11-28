@@ -58,98 +58,95 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - anyOf branch 1 (`string`): Maximum length: `320`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "kind": {
-          "const": "google_workspace",
-          "title": "Kind",
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "kind": {
+      "const": "google_workspace",
+      "title": "Kind",
+      "type": "string"
+    },
+    "secret": {
+      "anyOf": [
+        {
+          "format": "password",
+          "maxLength": 8192,
+          "minLength": 1,
+          "type": "string",
+          "writeOnly": true
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Secret"
+    },
+    "service_account_email": {
+      "anyOf": [
+        {
+          "maxLength": 320,
           "type": "string"
         },
-        "secret": {
-          "anyOf": [
-            {
-              "format": "password",
-              "maxLength": 8192,
-              "minLength": 1,
-              "type": "string",
-              "writeOnly": true
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Secret"
-        },
-        "service_account_email": {
-          "anyOf": [
-            {
-              "maxLength": 320,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Service Account Email"
-        },
-        "private_key": {
-          "anyOf": [
-            {
-              "format": "password",
-              "maxLength": 32768,
-              "minLength": 1,
-              "type": "string",
-              "writeOnly": true
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Private Key"
-        },
-        "private_key_id": {
-          "anyOf": [
-            {
-              "maxLength": 255,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Private Key Id"
-        },
-        "delegated_admin": {
-          "anyOf": [
-            {
-              "maxLength": 320,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Delegated Admin"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "kind"
       ],
-      "title": "GoogleCredential",
-      "type": "object"
+      "default": null,
+      "title": "Service Account Email"
+    },
+    "private_key": {
+      "anyOf": [
+        {
+          "format": "password",
+          "maxLength": 32768,
+          "minLength": 1,
+          "type": "string",
+          "writeOnly": true
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Private Key"
+    },
+    "private_key_id": {
+      "anyOf": [
+        {
+          "maxLength": 255,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Private Key Id"
+    },
+    "delegated_admin": {
+      "anyOf": [
+        {
+          "maxLength": 320,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Delegated Admin"
     }
-    ```
+  },
+  "required": [
+    "kind"
+  ],
+  "title": "GoogleCredential",
+  "type": "object"
+}
+```

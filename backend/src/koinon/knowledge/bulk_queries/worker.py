@@ -11,7 +11,12 @@ from pyfly.container import service
 
 from koinon.knowledge.bulk.entities import now
 from koinon.knowledge.bulk.settings import BulkSettings
-from koinon.knowledge.bulk.worker import ProcessSupervisor, arm_child_deadline, claimed_child_configuration
+from koinon.knowledge.bulk.worker import (
+    ProcessSupervisor,
+    arm_child_deadline,
+    claimed_child_configuration,
+    prepare_standalone_supervisor,
+)
 from koinon.knowledge.bulk_queries.queue import QueryBatchQueue, QueryLease
 from koinon.workers.admission import WorkAdmission
 
@@ -57,8 +62,9 @@ async def run_worker(
     from koinon.knowledge.bulk_queries.execution import QueryBatchExecutor
     from koinon.operations.configuration import environment_configuration
 
-    values = claimed_child_configuration(environment_configuration())
-    app = create_application(values)
+    role = "claimed" if item_id is not None else "supervisor"
+    values = claimed_child_configuration(environment_configuration(), role=role)
+    app = create_application(values, role=role)
     context = app.state.context
     await context.start()
     try:
@@ -90,6 +96,8 @@ if __name__ == "__main__":
     parser.add_argument("--deadline-seconds", type=int)
     parser.add_argument("--lease-expires-at")
     args = parser.parse_args()
+    if args.claimed_item is None:
+        prepare_standalone_supervisor()
     with suppress(KeyboardInterrupt):
         asyncio.run(
             run_worker(

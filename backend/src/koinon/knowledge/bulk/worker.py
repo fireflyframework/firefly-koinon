@@ -10,40 +10,35 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable
-from contextlib import suppress
+from contextlib import nullcontext, suppress
 from datetime import datetime, timedelta
 from typing import Protocol
 from uuid import uuid4
 
 import psutil
-from pyfly.container import service
+from pyfly.container import Provider, service
 from pyfly.kernel import ConflictException
 from pyfly.scheduling import scheduled
 
 from koinon.knowledge.bulk.entities import now
 from koinon.knowledge.bulk.queue import BulkLease, BulkQueue
 from koinon.knowledge.bulk.settings import BulkSettings
+from koinon.operations.configuration import claimed_child_environment as claimed_child_environment
 from koinon.workers.admission import WorkAdmission
 
 
-def claimed_child_environment():
-    values = os.environ.copy()
-    values.update(
-        {
-            "PYFLY_KOINON_PROCESS_ROLE": "api",
-            "PYFLY_KOINON_KNOWLEDGE_BULK_WORKER_ENABLED": "false",
-            "PYFLY_KOINON_KNOWLEDGE_BULK_QUERY_WORKER_ENABLED": "false",
-            "PYFLY_SCHEDULING_ENABLED": "false",
-        }
-    )
-    return values
+def prepare_standalone_supervisor() -> None:
+    """Own the dedicated CLI process; native environment overrides outrank file configuration."""
+    from koinon.operations.process import manual_consumer_environment
+
+    os.environ.update(manual_consumer_environment("supervisor"))
 
 
-def claimed_child_configuration(values):
+def claimed_child_configuration(values, *, role="claimed"):
     from copy import deepcopy
 
     result = deepcopy(values)
-    result.setdefault("koinon", {}).setdefault("process", {})["role"] = "api"
+    result.setdefault("koinon", {}).setdefault("process", {})["role"] = role
     result["koinon"].setdefault("knowledge", {}).setdefault("bulk", {}).update(
         worker_enabled=False, query_worker_enabled=False
     )
@@ -159,6 +154,10 @@ async def wait_owned_child(process) -> int:
         await asyncio.sleep(0.1)
 
 
+class ClaimedFileProfileCheck(Protocol):
+    async def check(self, environment: dict[str, str]) -> None: ...
+
+
 class ProcessSupervisor[Lease: ProcessLease]:
     def __init__(
         self,
@@ -169,21 +168,36 @@ class ProcessSupervisor[Lease: ProcessLease]:
         module: str,
         prefix: str,
         enabled: Callable[[], bool],
+        profile_check: Provider[ClaimedFileProfileCheck | None] | None = None,
     ):
         self.queue, self.settings = queue, settings
         self.admission = admission
         self.module, self.enabled = module, enabled
+        self._profile_check = profile_check
         self.worker_id = prefix + uuid4().hex
         self._busy = asyncio.Lock()
+        self._child_environment: dict[str, str] | None = None
+
+    def execution_environment(self) -> dict[str, str]:
+        if self._child_environment is None:
+            self._child_environment = claimed_child_environment()
+        return self._child_environment
 
     @scheduled(fixed_delay=timedelta(seconds=1))
     async def tick(self) -> None:
         if not self.enabled() or self._busy.locked():
             return
-        async with self._busy, self.admission.hold("bulk"):
-            lease = await self.queue.claim(self.worker_id)
-            if lease is not None:
-                await self.supervise(lease)
+        async with self._busy:
+            check = self._profile_check.get() if self._profile_check is not None else None
+            if check is not None:
+                self._child_environment = claimed_child_environment()
+                await check.check(self._child_environment)
+            else:
+                self.execution_environment()
+            async with self.admission.hold("bulk"):
+                lease = await self.queue.claim(self.worker_id)
+                if lease is not None:
+                    await self.supervise(lease)
 
     async def supervise(self, lease: Lease) -> None:
         self.settings.validate()
@@ -210,18 +224,26 @@ class ProcessSupervisor[Lease: ProcessLease]:
             "--lease-expires-at",
             expiry.isoformat(),
         ]
-        try:
-            process = subprocess.Popen(
-                command,
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                start_new_session=True,
-                env=claimed_child_environment(),
-            )
-        except OSError:
-            await self._unknown(lease, "BULK_CHILD_START_FAILED", unknown=False)
-            return
+        async with self._authority_channel(lease) as (extra_environment, descriptors):
+            try:
+                process = subprocess.Popen(
+                    command,
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    start_new_session=True,
+                    env={**self.execution_environment(), **extra_environment},
+                    pass_fds=descriptors,
+                )
+            except (OSError, ValueError):
+                await self._unknown(lease, "BULK_CHILD_START_FAILED", unknown=False)
+                return
+            await self._monitor(lease, process)
+
+    def _authority_channel(self, lease):
+        return nullcontext(({}, ()))
+
+    async def _monitor(self, lease, process):
         record_owned_session(process)
         failure = None
         try:
@@ -257,15 +279,32 @@ class ProcessSupervisor[Lease: ProcessLease]:
 
 @service(name="knowledge.bulk.worker")
 class BulkWorker(ProcessSupervisor[BulkLease]):
-    def __init__(self, queue: BulkQueue, settings: BulkSettings, admission: WorkAdmission):
+    def __init__(
+        self,
+        queue: BulkQueue,
+        settings: BulkSettings,
+        admission: WorkAdmission,
+        profile_check: Provider[ClaimedFileProfileCheck | None] | None = None,
+    ):
+        self._file_queue = queue
         super().__init__(
             queue,
             settings,
             admission,
             module="koinon.knowledge.bulk.worker",
             prefix="bulk-",
+            profile_check=profile_check,
             enabled=lambda: settings.worker_enabled,
         )
+
+    def _authority_channel(self, lease):
+        from koinon.workers.source_authority import decision_key, source_authority_channel
+
+        async def current():
+            async with self._file_queue.publication(lease) as admission:
+                return decision_key(admission, lease) if admission is not None else None
+
+        return source_authority_channel(current)
 
 
 async def run_worker(
@@ -301,8 +340,9 @@ async def run_worker(
     from koinon.knowledge.bulk.execution import BulkExecutor
     from koinon.operations.configuration import environment_configuration
 
-    values = claimed_child_configuration(environment_configuration())
-    app = create_application(values)
+    role = "claimed" if item_id is not None else "supervisor"
+    values = claimed_child_configuration(environment_configuration(), role=role)
+    app = create_application(values, role=role)
     context = app.state.context
     await context.start()
     try:
@@ -310,10 +350,13 @@ async def run_worker(
         if item_id is not None:
             if worker_id is None or attempt is None or attempt < 1:
                 raise ValueError("Exact claimed worker attempt required")
-            lease = await queue.load_claimed(item_id, worker_id, attempt)
-            if expiry is None or lease.expires_at != expiry:
-                raise ValueError("Claimed child deadline differs from its durable lease")
-            await context.get_bean(BulkExecutor).execute(lease)
+            from koinon.knowledge.bulk.ports import claimed_file_execution
+
+            with claimed_file_execution(item_id, worker_id, attempt):
+                lease = await queue.load_claimed(item_id, worker_id, attempt)
+                if expiry is None or lease.expires_at != expiry:
+                    raise ValueError("Claimed child deadline differs from its durable lease")
+                await context.get_bean(BulkExecutor).execute(lease)
         else:
             from koinon.knowledge.bulk.worker import BulkWorker as ManagedBulkWorker
 
@@ -334,6 +377,8 @@ if __name__ == "__main__":
     parser.add_argument("--deadline-seconds", type=int)
     parser.add_argument("--lease-expires-at")
     args = parser.parse_args()
+    if args.claimed_item is None:
+        prepare_standalone_supervisor()
     with suppress(KeyboardInterrupt):
         asyncio.run(
             run_worker(

@@ -1,13 +1,13 @@
 # Copyright 2026 Firefly Software Foundation
 # SPDX-License-Identifier: Apache-2.0
 import pytest
-from http_fixtures import client as client
-from http_fixtures import oauth_client as oauth_client
 from mcp.types import CLIENT_CAPABILITIES_META_KEY, PROTOCOL_VERSION_META_KEY
 from test_mcp_http import HEADERS, call, create_pat
 from test_mcp_legacy_sessions import initialize, legacy_call
 
 from koinon.catalog.repositories import MembershipRepository
+from tests.mcp.http_fixtures import client as client
+from tests.mcp.http_fixtures import oauth_client as oauth_client
 
 ADMIN_TOOLS = {"koinon_platform_health", "koinon_system_information"}
 

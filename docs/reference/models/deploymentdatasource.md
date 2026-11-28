@@ -41,86 +41,83 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Exact value: `"database"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "configured": {
-          "title": "Configured",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "configured": {
+      "title": "Configured",
+      "type": "boolean"
+    },
+    "available": {
+      "anyOf": [
+        {
           "type": "boolean"
         },
-        "available": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Available"
-        },
-        "status": {
-          "enum": [
-            "passed",
-            "failed",
-            "unknown"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "observed_at": {
-          "title": "Observed At",
-          "type": "string"
-        },
-        "reason": {
-          "title": "Reason",
-          "type": "string"
-        },
-        "id": {
-          "title": "Id",
-          "type": "string"
-        },
-        "kind": {
-          "const": "database",
-          "title": "Kind",
-          "type": "string"
-        },
-        "driver": {
-          "title": "Driver",
-          "type": "string"
-        },
-        "pool": {
-          "$ref": "#/$defs/ConnectionPool"
-        },
-        "pool_usage": {
-          "$ref": "#/$defs/PoolUsage"
-        },
-        "role_policy": {
-          "$ref": "#/$defs/RoleObservation"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "configured",
-        "available",
-        "status",
-        "observed_at",
-        "reason",
-        "id",
-        "kind",
-        "driver",
-        "pool",
-        "pool_usage",
-        "role_policy"
       ],
-      "title": "DeploymentDatasource",
-      "type": "object"
+      "title": "Available"
+    },
+    "status": {
+      "enum": [
+        "passed",
+        "failed",
+        "unknown"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "observed_at": {
+      "title": "Observed At",
+      "type": "string"
+    },
+    "reason": {
+      "title": "Reason",
+      "type": "string"
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "kind": {
+      "const": "database",
+      "title": "Kind",
+      "type": "string"
+    },
+    "driver": {
+      "title": "Driver",
+      "type": "string"
+    },
+    "pool": {
+      "$ref": "#/$defs/ConnectionPool"
+    },
+    "pool_usage": {
+      "$ref": "#/$defs/PoolUsage"
+    },
+    "role_policy": {
+      "$ref": "#/$defs/RoleObservation"
     }
-    ```
+  },
+  "required": [
+    "configured",
+    "available",
+    "status",
+    "observed_at",
+    "reason",
+    "id",
+    "kind",
+    "driver",
+    "pool",
+    "pool_usage",
+    "role_policy"
+  ],
+  "title": "DeploymentDatasource",
+  "type": "object"
+}
+```

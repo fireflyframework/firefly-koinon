@@ -13,6 +13,7 @@ from pyfly.kernel import ServiceUnavailableException
 from sqlalchemy import text
 
 from koinon.catalog.errors import AccessDenied
+from koinon.integrations.content_sources.errors import SourceError
 from koinon.knowledge.adapters import native_scope
 from koinon.knowledge.bulk_queries.native_repository import NativeQueryRepository
 from koinon.knowledge.service import KnowledgeFacade
@@ -116,6 +117,11 @@ READ_OPERATIONS = (
     ("structured", "/version", "catalog:read"),
 )
 
+ACTIVE_READ_OPERATIONS = (
+    ("canon", "/agent/sources/{source_id}", "catalog:read"),
+    ("canon", "/sources/{source_id}", "catalog:read"),
+)
+
 READ_AGENT_SCOPES = {
     ("canon", "/agent/knowledge/{item_id}"): ("agent.knowledge:read",),
     ("canon", "/agent/knowledge/{item_id}/provenance"): ("agent.knowledge:read",),
@@ -214,7 +220,7 @@ class LegacyReadAdmission:
     ):
         self.knowledge, self.datasources = knowledge, datasources
         self.query_reads = query_reads
-        for domain, path, permission in READ_OPERATIONS:
+        for domain, path, permission in ACTIVE_READ_OPERATIONS:
             if capabilities.domains.get(domain, {}).get("registered"):
                 policies.register(
                     domain,
@@ -263,90 +269,37 @@ class LegacyReadAdmission:
             return dict(row) if row is not None else None
 
     async def verify(self, domain, request, identity, tenant, workspace, parameters):
-        await self.knowledge._chain(identity.subject, tenant, workspace)
-        restriction = self.knowledge.catalog.restriction
-        grant = await restriction.grant(identity.subject) if restriction else None
-        asset_restricted = grant is not None and grant.asset_ids is not None
-        if asset_restricted and not any(name in PARAMETERS for name in parameters):
-            raise AccessDenied(
-                "This retained operation cannot project the API token asset scope", code="TOKEN_SCOPE_DENIED"
-            )
-        workspace_bindings = await self.knowledge.bindings.find_all(
+        if domain != "canon" or set(parameters) != {"source_id"}:
+            raise AccessDenied("This read requires source qualification", code="LEGACY_SCOPE_DENIED")
+        await self.knowledge._chain(identity.subject, tenant, workspace, identities_only=True)
+        bindings = await self.knowledge.bindings.find_all(
             tenant_id=tenant, catalog_id=workspace, domain=domain
         )
-        native_workspace = workspace_bindings[0].native_workspace_id if workspace_bindings else workspace
-        values = dict(parameters)
+        native_workspaces = {binding.native_workspace_id for binding in bindings}
+        if len(native_workspaces) != 1:
+            raise AccessDenied("Verified source context is unavailable", code="LEGACY_SCOPE_DENIED")
+        native_workspace = native_workspaces.pop()
+        identifier = parameters["source_id"]
+        expected = {"tenant_id": tenant, "workspace_id": workspace, "source_id": identifier}
         for name, value in request.query_params.multi_items():
-            if name in PARAMETERS:
-                if name in values and values[name] != value:
-                    raise AccessDenied("Conflicting retained resource context", code="LEGACY_SCOPE_DENIED")
-                values[name] = value
-            if (name == "tenant_id" and value != tenant) or (name == "workspace_id" and value != workspace):
-                raise AccessDenied(
-                    "Query scope disagrees with the selected context", code="LEGACY_SCOPE_DENIED"
-                )
-        visited = {}
-        if domain == "structured" and not any(name in PARAMETERS for name in parameters):
-            datasets = await self.knowledge.catalog.catalog_repository.find_all(
-                tenant_id=tenant, workspace_id=workspace, kind="dataset"
+            if name in PARAMETERS and name != "source_id" or name in expected and value != expected[name]:
+                raise AccessDenied("Conflicting retained resource context", code="LEGACY_SCOPE_DENIED")
+        reader = self.knowledge.source_reader.get() if self.knowledge.source_reader is not None else None
+        if reader is None:
+            raise AccessDenied("Current source authorization is unavailable", code="LEGACY_SCOPE_DENIED")
+        try:
+            operation = await reader.legacy_document(
+                identity.subject, tenant, workspace, native_workspace, identifier
             )
-            for dataset in datasets:
-                self.knowledge._ready_dataset(dataset)
-
-        async def admit(kind, identifier):
-            key = kind, str(identifier)
-            if key in visited:
-                return visited[key]
-            if len(visited) >= 32:
-                raise AccessDenied("Retained resource ancestry is too deep", code="LEGACY_SCOPE_DENIED")
-            visited[key] = False
-            bindings = await self.knowledge.bindings.find_all(
-                tenant_id=tenant,
-                domain=domain,
-                native_id=str(identifier),
-                native_workspace_id=native_workspace,
-            )
-            rejection, covered = None, False
-            for binding in bindings:
-                try:
-                    chain = await self.knowledge._chain(identity.subject, tenant, binding.catalog_id)
-                    entry = chain[0]
-                    if domain == "structured":
-                        for ancestor in chain:
-                            if ancestor.kind == "dataset":
-                                self.knowledge._ready_dataset(ancestor)
-                    if entry.workspace_id != workspace or binding.workspace_id != workspace:
-                        raise AccessDenied(
-                            "Catalog binding disagrees with retained context", code="LEGACY_SCOPE_DENIED"
-                        )
-                    covered = True
-                    break
-                except AccessDenied as error:
-                    rejection = error
-            else:
-                if bindings and rejection is not None:
-                    raise rejection
-            row = await self._lookup(domain, kind, str(identifier), tenant, native_workspace)
+            if operation is None:
+                raise SourceError("unavailable")
+            with native_scope(domain, tenant, native_workspace, identity.subject):
+                row = await self._lookup(domain, "source", identifier, tenant, native_workspace)
             if row is None or row["tenant_id"] != tenant or str(row["workspace_id"]) != native_workspace:
-                raise AccessDenied("Resource is outside the admitted scope", code="LEGACY_SCOPE_DENIED")
-            for name, expected in values.items():
-                if name in row and row[name] is not None and str(row[name]) != expected:
-                    raise AccessDenied(
-                        "Retained child disagrees with its selected ancestor", code="LEGACY_SCOPE_DENIED"
-                    )
-            for column, parent_kind in PARENTS[domain].get(kind, ()):
-                if row.get(column) is not None:
-                    covered = await admit(parent_kind, row[column]) or covered
-            visited[key] = covered
-            return covered
-
-        with native_scope(domain, tenant, native_workspace, identity.subject):
-            for name, identifier in values.items():
-                if name in PARAMETERS:
-                    covered = await admit(PARAMETERS[name], identifier)
-                    if asset_restricted and not covered:
-                        raise AccessDenied(
-                            "Retained resource has no authorized catalog asset binding",
-                            code="TOKEN_SCOPE_DENIED",
-                        )
+                raise SourceError("access_denied")
+        except SourceError as error:
+            raise AccessDenied(
+                "Current source authorization is unavailable", code="LEGACY_SCOPE_DENIED"
+            ) from error
+        request.state.legacy_source_read_operation = operation
         request.state.verified_native_workspace_id = native_workspace

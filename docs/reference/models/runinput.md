@@ -15,6 +15,7 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 | Field | Type | Required | Default |
 | --- | --- | --- | --- |
+| `reader_source_connections` | Array of [`ReaderSourceSelection`](readersourceselection.md) or `null` | No | `null` |
 | `attachment_ids` | Array of `string` | No | Not specified |
 | `agent_id` | `string` | Yes | Not specified |
 | `message` | `string` | Yes | Not specified |
@@ -27,59 +28,76 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 ## Field constraints
 
+### reader_source_connections
+
+- anyOf branch 1 (Array of [`ReaderSourceSelection`](readersourceselection.md)): Maximum items: `100`
+
 ### attachment_ids
 
 - Maximum items: `10`
-
 
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "attachment_ids": {
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "reader_source_connections": {
+      "anyOf": [
+        {
           "items": {
-            "type": "string"
+            "$ref": "#/$defs/ReaderSourceSelection"
           },
-          "maxItems": 10,
-          "title": "Attachment Ids",
+          "maxItems": 100,
           "type": "array"
         },
-        "agent_id": {
-          "title": "Agent Id",
-          "type": "string"
-        },
-        "message": {
-          "title": "Message",
-          "type": "string"
-        },
-        "scope": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/KnowledgeScope"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "client_request_id": {
-          "title": "Client Request Id",
-          "type": "string"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "agent_id",
-        "message",
-        "client_request_id"
       ],
-      "title": "RunInput",
-      "type": "object"
+      "default": null,
+      "title": "Reader Source Connections"
+    },
+    "attachment_ids": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 10,
+      "title": "Attachment Ids",
+      "type": "array"
+    },
+    "agent_id": {
+      "title": "Agent Id",
+      "type": "string"
+    },
+    "message": {
+      "title": "Message",
+      "type": "string"
+    },
+    "scope": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/KnowledgeScope"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "client_request_id": {
+      "title": "Client Request Id",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "agent_id",
+    "message",
+    "client_request_id"
+  ],
+  "title": "RunInput",
+  "type": "object"
+}
+```

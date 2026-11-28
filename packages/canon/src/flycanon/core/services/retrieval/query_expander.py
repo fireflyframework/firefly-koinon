@@ -95,7 +95,7 @@ class QueryExpander:
         try:
             result = await agent.run(prompt)
         except Exception as exc:  # noqa: BLE001
-            logger.warning("query expansion failed; using original: %s", exc)
+            logger.warning("query expansion failed; using original error_type=%s", type(exc).__name__)
             return [query]
         output: Any = getattr(result, "output", result)
         queries: list[str]

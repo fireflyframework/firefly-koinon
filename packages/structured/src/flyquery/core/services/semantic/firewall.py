@@ -36,7 +36,7 @@ from __future__ import annotations
 import sqlglot
 from sqlglot import exp
 
-from flyquery.core.services.semantic.compiler import EXTRA_FILTER_SLOT, GROUP_BY_SLOT
+from flyquery.core.services.semantic.compiler import EXTRA_FILTER_SLOT, GROUP_BY_SLOT, SemanticCompiler
 from flyquery.core.services.semantic.errors import SemanticCompileError
 
 #: Allowlisted function names (uppercase). Typed builtins are always allowed;
@@ -79,14 +79,10 @@ _FORBIDDEN_NODES = (
 )
 
 
-def _strip_slots(template: str) -> str:
-    return template.replace(EXTRA_FILTER_SLOT, "").replace(GROUP_BY_SLOT, "")
-
-
 def assert_safe_template(template: str) -> None:
     """Validate a compiled SQL template; raise :class:`SemanticCompileError` if unsafe."""
-    sql = _strip_slots(template)
     try:
+        sql = SemanticCompiler.bind(template)
         statements = [s for s in sqlglot.parse(sql, read="duckdb") if s is not None]
     except Exception as exc:  # noqa: BLE001 - any parse failure is a compile error
         raise SemanticCompileError(f"compiled SQL is unparseable: {exc}") from exc

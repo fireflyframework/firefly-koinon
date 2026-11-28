@@ -112,3 +112,37 @@ def test_applied_snapshot_is_typed_and_missing_historical_metadata_stays_unknown
         assert isinstance(snapshot, OrganizationKnowledgeSnapshot)
         assert snapshot.digest == raw["digest"]
         assert snapshot.documents.answer_mode == raw["documents"]["answer_mode"]
+
+
+async def test_workspace_query_access_paths_encode_each_scope_and_send_the_observed_revision():
+    from koinon_sdk import WorkspaceQueryAccess, WorkspaceQueryAccessInput
+
+    calls = []
+
+    def handle(request):
+        calls.append(request)
+        return httpx.Response(
+            200,
+            json={
+                "tenant_id": "north/one",
+                "workspace_id": "research/one",
+                "allow_direct_sql": request.method == "PUT",
+                "revision": len(calls) - 1,
+            },
+        )
+
+    async with KoinonClient(
+        "https://koinon.test/api/v1", token_provider=lambda: "fixture", transport=httpx.MockTransport(handle)
+    ) as client:
+        current = await client.workspace_query_access("north/one", "research/one")
+        updated = await client.update_workspace_query_access(
+            "north/one",
+            "research/one",
+            WorkspaceQueryAccessInput(allow_direct_sql=True, expected_revision=current.revision),
+        )
+    assert isinstance(updated, WorkspaceQueryAccess) and updated.allow_direct_sql and updated.revision == 1
+    assert [request.method for request in calls] == ["GET", "PUT"]
+    assert {request.url.raw_path for request in calls} == {
+        b"/api/v1/tenants/north%2Fone/workspaces/research%2Fone/knowledge/query-access"
+    }
+    assert json.loads(calls[1].content) == {"allow_direct_sql": True, "expected_revision": 0}

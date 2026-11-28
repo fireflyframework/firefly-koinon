@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect, type Page } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
-import { mockService } from './fixtures';
+import { accountMenuNames, mockService } from './fixtures';
 const output = process.env['KOINON_AUTH_SCREENSHOTS'];
 async function capture(page: Page, name: string) {
   if (output) {
@@ -86,7 +86,7 @@ test('logout confirmation stays compact and failed sign-out preserves the authen
   await page.route('**/logout', (route) => route.fulfill({ status: 503, json: {} }));
   await page.route('**/auth/me', (route) => route.fulfill({ json: { authenticated: true } }));
   await page.goto('/library');
-  await page.getByRole('button', { name: 'Account menu', exact: true }).click();
+  await page.getByRole('button', { name: accountMenuNames.en }).click();
   await page.getByRole('menuitem', { name: 'Sign out', exact: true }).click();
   const modal = page.getByRole('dialog', { name: 'Sign out?', exact: true });
   await expect(modal).toBeVisible();
@@ -100,7 +100,7 @@ test('logout confirmation stays compact and failed sign-out preserves the authen
     page.getByRole('alert').filter({ hasText: 'You are still signed in.' }),
   ).toBeVisible();
   await expect(page.locator('.auth-scene')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Account menu', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: accountMenuNames.en })).toBeVisible();
   await capture(page, 'auth-library-signout-error');
 });
 test('unavailable decorative artwork never blocks SSO', async ({ page }) => {

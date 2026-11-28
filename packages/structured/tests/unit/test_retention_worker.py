@@ -106,7 +106,7 @@ class _StubDatasets:
         self._n = deleted
         self.calls = 0
 
-    async def delete_purged_older_than(self, *, cutoff):  # type: ignore[no-untyped-def]
+    async def delete_purged_older_than(self, *, tenant_id, workspace_id, cutoff):  # type: ignore[no-untyped-def]
         self.calls += 1
         return self._n
 
@@ -296,17 +296,22 @@ async def test_publisher_blip_during_stuck_reap_does_not_abort_the_step() -> Non
 @pytest.mark.asyncio
 async def test_request_stop_exits_run_forever_promptly() -> None:
     """run_forever must exit within one sweep interval after request_stop()."""
-    import asyncio as _asyncio
+    import asyncio
 
-    settings = _StubSettings()
-    settings.retention_scan_interval_s = 60  # would block 60s without the stop
-    worker = _make_worker(jobs=_StubJobs(), settings=settings)
+    swept = asyncio.Event()
 
-    async def _stop_soon() -> None:
-        await _asyncio.sleep(0.05)
+    class SignalPurge(_StubDatasets):
+        async def delete_purged_older_than(self, *, tenant_id, workspace_id, cutoff):
+            rows = await super().delete_purged_older_than(
+                tenant_id=tenant_id, workspace_id=workspace_id, cutoff=cutoff
+            )
+            swept.set()
+            return rows
+
+    datasets = SignalPurge()
+    worker = _make_worker(jobs=_StubJobs(), datasets=datasets)
+    async with asyncio.timeout(2), asyncio.TaskGroup() as tasks:
+        tasks.create_task(worker.run_forever())
+        await swept.wait()
         worker.request_stop()
-
-    await _asyncio.wait_for(
-        _asyncio.gather(worker.run_forever(), _stop_soon()),
-        timeout=2.0,
-    )
+    assert datasets.calls == 1

@@ -5,7 +5,7 @@
   /** @typedef {Record<string, unknown>} ObjectValue */
   /** @typedef {{id:string,revision:number,tenant_id:string,authorization_digest:string,action:string,target_item_id:string,destination:ObjectValue,before:ObjectValue|null,after:ObjectValue,evidence:ObjectValue[],receipt?:ObjectValue|null}} Intent */
   /** @typedef {{id:string,status:string,expires_at:string,review:Intent}} Review */
-  /** @typedef {{resolve:(value:ObjectValue)=>void,reject:(reason:Error)=>void,timer:ReturnType<typeof setTimeout>}} Pending */
+  /** @typedef {{method:string,resolve:(value:ObjectValue)=>void,reject:(reason:Error)=>void,timer:ReturnType<typeof setTimeout>}} Pending */
   const byId = (/** @type {string} */ id) => {
     const element = document.getElementById(id);
     if (!element) throw new Error("Review interface is incomplete");
@@ -24,6 +24,12 @@
     uncertain = false,
     decisionKey = "",
     sequence = 0;
+  /** @type {string|undefined} */ let hostOrigin;
+  // Before initialization and for an opaque sandbox, the parent has no addressable origin.
+  function postToHost(/** @type {ObjectValue} */ message) {
+    const target = hostOrigin === undefined || hostOrigin === "null" ? "*" : hostOrigin;
+    window.parent.postMessage(message, target);
+  }
   let theme = "light";
   /** @type {unknown} */ let lastPresentation = null;
   const canonicalMark = document.querySelector(".brand-mark")?.cloneNode(true);
@@ -40,7 +46,7 @@
     /** @type {string} */ method,
     /** @type {ObjectValue} */ params = {},
   ) {
-    window.parent.postMessage({ jsonrpc: "2.0", method, params }, "*");
+    postToHost({ jsonrpc: "2.0", method, params });
   }
   function request(
     /** @type {string} */ method,
@@ -54,8 +60,8 @@
           pending.delete(id);
           reject(new Error("Chat application did not respond"));
         }, timeout);
-        pending.set(id, { resolve, reject, timer });
-        window.parent.postMessage({ jsonrpc: "2.0", id, method, params }, "*");
+        pending.set(id, { method, resolve, reject, timer });
+        postToHost({ jsonrpc: "2.0", id, method, params });
       },
     );
   }
@@ -435,7 +441,7 @@
     }
   }
   window.addEventListener("message", (event) => {
-    if (event.source !== window.parent) return;
+    if (event.source !== window.parent || (hostOrigin !== undefined && event.origin !== hostOrigin)) return;
     const data = object(event.data);
     if (!data || data["jsonrpc"] !== "2.0") return;
     const id = typeof data["id"] === "string" ? data["id"] : "",
@@ -444,8 +450,10 @@
       pending.delete(id);
       clearTimeout(waiting.timer);
       const value = object(data["result"]);
-      if (value && !data["error"]) waiting.resolve(value);
-      else waiting.reject(new Error("Chat application rejected the request"));
+      if (value && !data["error"]) {
+        if (waiting.method === "ui/initialize") hostOrigin = event.origin;
+        waiting.resolve(value);
+      } else waiting.reject(new Error("Chat application rejected the request"));
       return;
     }
     if (!connected) return;
@@ -470,10 +478,7 @@
       );
       controls();
     } else if (data["method"] === "ping" && data["id"] !== undefined)
-      window.parent.postMessage(
-        { jsonrpc: "2.0", id: data["id"], result: {} },
-        "*",
-      );
+      postToHost({ jsonrpc: "2.0", id: data["id"], result: {} });
   });
   checkbox.addEventListener("change", controls);
   approve.addEventListener("click", () => void act("approve"));
@@ -496,7 +501,7 @@
     "ui/initialize",
     {
       protocolVersion: "2026-01-26",
-      appInfo: { name: byId("product-name").textContent + " review", version: "26.11.12" },
+      appInfo: { name: byId("product-name").textContent + " review", version: "26.11.13" },
       appCapabilities: {},
     },
     4500,

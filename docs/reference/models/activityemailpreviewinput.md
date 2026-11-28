@@ -30,36 +30,33 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Minimum length: `1`
 - Maximum length: `64`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "tenant_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Tenant Id",
-          "type": "string"
-        },
-        "preferences": {
-          "$ref": "#/$defs/NotificationPreferencesInput"
-        },
-        "window": {
-          "$ref": "#/$defs/ActivityWindow"
-        }
-      },
-      "required": [
-        "tenant_id",
-        "preferences",
-        "window"
-      ],
-      "title": "ActivityEmailPreviewInput",
-      "type": "object"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "tenant_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Tenant Id",
+      "type": "string"
+    },
+    "preferences": {
+      "$ref": "#/$defs/NotificationPreferencesInput"
+    },
+    "window": {
+      "$ref": "#/$defs/ActivityWindow"
     }
-    ```
+  },
+  "required": [
+    "tenant_id",
+    "preferences",
+    "window"
+  ],
+  "title": "ActivityEmailPreviewInput",
+  "type": "object"
+}
+```

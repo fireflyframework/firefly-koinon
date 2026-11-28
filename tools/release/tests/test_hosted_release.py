@@ -10,6 +10,7 @@ import zipfile
 from pathlib import Path
 
 from hosted_release import (
+    angular_consumer_command,
     finalized_names,
     validate_bom_references,
     validate_delivery_receipt,
@@ -24,6 +25,38 @@ from qualify_installed import snapshot, verify_namespace
 
 
 class HostedGatesTests(unittest.TestCase):
+    def test_angular_consumer_uses_operator_helper_and_absolute_release_inputs(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            build, assets, work = root / "source", root / "assets", root / "consumer"
+            command = angular_consumer_command(build, assets, "26.11.12", work)
+            self.assertEqual(
+                command[:2],
+                [
+                    "node",
+                    str(
+                        Path(__file__).resolve().parents[3]
+                        / "frontend/scripts/smoke-consumer.mjs"
+                    ),
+                ],
+            )
+            arguments = dict(zip(command[2::2], command[3::2], strict=True))
+            self.assertEqual(
+                arguments["--angular-archive"],
+                str(assets / "fireflyframework-koinon-angular-26.11.12.tgz"),
+            )
+            self.assertEqual(
+                arguments["--sdk-archive"],
+                str(assets / "fireflyframework-koinon-sdk-26.11.12.tgz"),
+            )
+            self.assertEqual(
+                arguments["--host"], str(build / "frontend/smoke/angular-host")
+            )
+            self.assertEqual(arguments["--work-dir"], str(work))
+            self.assertEqual(arguments["--version"], "26.11.12")
+            with self.assertRaises(ValueError):
+                angular_consumer_command(build, assets, "../unexpected", work)
+
     def test_workflow_has_no_publish_permission_or_untrusted_shell_interpolation(self):
         root = Path(__file__).resolve().parents[3]
         workflow = (root / ".github/workflows/release-assembly.yml").read_text()
@@ -62,14 +95,48 @@ class HostedGatesTests(unittest.TestCase):
             }
             for name in ("Product", "Headless SDKs", "Integrations", "Documentation")
         ]
-        validate_runs(rows, "a" * 40)
+        validate_runs(rows, "a" * 40, canon_java=False)
         for bad in (
             [*rows[:-1]],
             [*rows, {**rows[0], "run_number": 2, "conclusion": "failure"}],
             [{**row, "head_sha": "b" * 40} for row in rows],
         ):
             with self.assertRaises(ValueError):
-                validate_runs(bad, "a" * 40)
+                validate_runs(bad, "a" * 40, canon_java=False)
+
+    def test_failed_canon_java_blocks_the_current_release(self):
+        sha = "a" * 40
+        rows = [
+            dict(
+                name=name,
+                head_sha=sha,
+                event="push",
+                status="completed",
+                conclusion="success",
+                run_attempt=1,
+                run_number=1,
+            )
+            for name in ("Product", "Headless SDKs", "Integrations", "Documentation")
+        ]
+        canon = dict(
+            rows[0],
+            name="Canon Java SDK",
+            path=".github/workflows/canon-java.yml",
+            conclusion="failure",
+        )
+        green = {**canon, "conclusion": "success"}
+        validate_runs([*rows, green], sha)
+        for candidate in (
+            [],
+            [canon],
+            [{**green, "path": ".github/workflows/other.yml"}],
+            [green, {**canon, "run_attempt": 2}],
+        ):
+            with (
+                self.subTest(candidate=candidate),
+                self.assertRaisesRegex(ValueError, "Canon Java SDK"),
+            ):
+                validate_runs([*rows, *candidate], sha)
 
     def test_receipts_cannot_substitute_other_source_or_missing_gate(self):
         gates = {

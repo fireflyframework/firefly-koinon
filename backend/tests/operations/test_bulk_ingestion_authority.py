@@ -15,8 +15,10 @@ from test_worker_execution_authority import captured as captured
 from test_worker_execution_authority import client as client
 from test_worker_execution_authority import knowledge_core as knowledge_core
 
+from koinon.knowledge.bulk.dtos import BulkDestination
+from koinon.knowledge.bulk.entities import BulkItem
 from koinon.knowledge.bulk.execution import BulkExecutor
-from koinon.knowledge.bulk.ports import NativeCommit, NativeObservation
+from koinon.knowledge.bulk.ports import BulkLease, NativeCommit, NativeObservation
 from koinon.knowledge.bulk.queue import BulkOriginal, BulkQueue
 from koinon.knowledge.connections.entities import KnowledgeConnection
 from koinon.knowledge.connections.repositories import KnowledgeConnectionRepository
@@ -250,9 +252,10 @@ def test_queue_recheck_preserves_origin_for_actual_native_policy(client, capture
             await authority.validate(origin)
             assert await authority.capture("structured", arguments, value.roles) == origin
 
-        item = SimpleNamespace(mode="document", connection_json={"pinned": True}, native_workspace_id=None)
+        item = BulkItem(mode="document", connection_json={"pinned": True}, status="processing")
         records = SimpleNamespace(
             item=AsyncMock(return_value=item),
+            source_owned=AsyncMock(return_value=False),
             fenced=AsyncMock(
                 return_value=(
                     SimpleNamespace(result=None),
@@ -263,18 +266,20 @@ def test_queue_recheck_preserves_origin_for_actual_native_policy(client, capture
             connection=AsyncMock(return_value=item.connection_json),
         )
         checker = SimpleNamespace(destination=AsyncMock(side_effect=destination), item=AsyncMock())
-        queue = SimpleNamespace(authority=checker, records=records)
-        lease = SimpleNamespace(
+        queue = BulkQueue(records, checker, settings=None, datasources=None)
+        lease = BulkLease(
+            job_id="job",
+            filename="report.pdf",
+            size_bytes=1,
+            mode=item.mode,
             subject=origin.subject,
             token_id=origin.token_id,
             tenant_id=origin.tenant_id,
-            destination=None,
+            destination=BulkDestination(workspace_id="ws", project_id="project", parent_id="folder"),
             source_id="source",
             asset_id="asset",
             sha256="a" * 64,
             batch_id="batch",
-            recovery_operation=None,
-            recovery_failure=None,
             item_id="item",
             worker_id="worker",
             attempt=1,

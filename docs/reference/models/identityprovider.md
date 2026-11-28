@@ -72,200 +72,197 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - anyOf branch 1 (`string`): Format: `"date-time"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "title": "Id",
-          "type": "string"
-        },
-        "tenant_id": {
-          "title": "Tenant Id",
-          "type": "string"
-        },
-        "kind": {
-          "enum": [
-            "keycloak",
-            "entra",
-            "google_workspace"
-          ],
-          "title": "Kind",
-          "type": "string"
-        },
-        "name": {
-          "title": "Name",
-          "type": "string"
-        },
-        "canonical_issuer": {
-          "title": "Canonical Issuer",
-          "type": "string"
-        },
-        "broker_alias": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Broker Alias"
-        },
-        "ownership": {
-          "enum": [
-            "deployment",
-            "tenant"
-          ],
-          "title": "Ownership",
-          "type": "string"
-        },
-        "revision": {
-          "title": "Revision",
-          "type": "integer"
-        },
-        "policy_revision": {
-          "default": 1,
-          "title": "Policy Revision",
-          "type": "integer"
-        },
-        "status": {
-          "enum": [
-            "draft",
-            "configured",
-            "blocked",
-            "verified",
-            "active",
-            "disabled"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "credential_configured": {
-          "title": "Credential Configured",
-          "type": "boolean"
-        },
-        "settings": {
-          "discriminator": {
-            "mapping": {
-              "entra": "#/$defs/EntraSettings",
-              "google_workspace": "#/$defs/GoogleWorkspaceSettings",
-              "keycloak": "#/$defs/KeycloakSettings"
-            },
-            "propertyName": "kind"
-          },
-          "oneOf": [
-            {
-              "$ref": "#/$defs/KeycloakSettings"
-            },
-            {
-              "$ref": "#/$defs/EntraSettings"
-            },
-            {
-              "$ref": "#/$defs/GoogleWorkspaceSettings"
-            }
-          ],
-          "title": "Settings"
-        },
-        "checks": {
-          "items": {
-            "$ref": "#/$defs/IdentityCheck"
-          },
-          "title": "Checks",
-          "type": "array"
-        },
-        "capabilities": {
-          "items": {
-            "type": "string"
-          },
-          "title": "Capabilities",
-          "type": "array"
-        },
-        "observed_at": {
-          "anyOf": [
-            {
-              "format": "date-time",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Observed At"
-        },
-        "created_at": {
-          "anyOf": [
-            {
-              "format": "date-time",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Created At"
-        },
-        "updated_at": {
-          "anyOf": [
-            {
-              "format": "date-time",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Updated At"
-        },
-        "created_by": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Created By"
-        },
-        "updated_by": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Updated By"
-        }
-      },
-      "required": [
-        "id",
-        "tenant_id",
-        "kind",
-        "name",
-        "canonical_issuer",
-        "broker_alias",
-        "ownership",
-        "revision",
-        "status",
-        "credential_configured",
-        "settings"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "tenant_id": {
+      "title": "Tenant Id",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "keycloak",
+        "entra",
+        "google_workspace"
       ],
-      "title": "IdentityProvider",
-      "type": "object"
+      "title": "Kind",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "canonical_issuer": {
+      "title": "Canonical Issuer",
+      "type": "string"
+    },
+    "broker_alias": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Broker Alias"
+    },
+    "ownership": {
+      "enum": [
+        "deployment",
+        "tenant"
+      ],
+      "title": "Ownership",
+      "type": "string"
+    },
+    "revision": {
+      "title": "Revision",
+      "type": "integer"
+    },
+    "policy_revision": {
+      "default": 1,
+      "title": "Policy Revision",
+      "type": "integer"
+    },
+    "status": {
+      "enum": [
+        "draft",
+        "configured",
+        "blocked",
+        "verified",
+        "active",
+        "disabled"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "credential_configured": {
+      "title": "Credential Configured",
+      "type": "boolean"
+    },
+    "settings": {
+      "discriminator": {
+        "mapping": {
+          "entra": "#/$defs/EntraSettings",
+          "google_workspace": "#/$defs/GoogleWorkspaceSettings",
+          "keycloak": "#/$defs/KeycloakSettings"
+        },
+        "propertyName": "kind"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/KeycloakSettings"
+        },
+        {
+          "$ref": "#/$defs/EntraSettings"
+        },
+        {
+          "$ref": "#/$defs/GoogleWorkspaceSettings"
+        }
+      ],
+      "title": "Settings"
+    },
+    "checks": {
+      "items": {
+        "$ref": "#/$defs/IdentityCheck"
+      },
+      "title": "Checks",
+      "type": "array"
+    },
+    "capabilities": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Capabilities",
+      "type": "array"
+    },
+    "observed_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Observed At"
+    },
+    "created_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Created At"
+    },
+    "updated_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Updated At"
+    },
+    "created_by": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Created By"
+    },
+    "updated_by": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Updated By"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "tenant_id",
+    "kind",
+    "name",
+    "canonical_issuer",
+    "broker_alias",
+    "ownership",
+    "revision",
+    "status",
+    "credential_configured",
+    "settings"
+  ],
+  "title": "IdentityProvider",
+  "type": "object"
+}
+```

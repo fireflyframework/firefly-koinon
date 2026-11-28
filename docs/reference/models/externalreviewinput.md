@@ -52,82 +52,79 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Each item: Minimum length: `1`
 - Each item: Maximum length: `64`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "action": {
-          "enum": [
-            "create_draft",
-            "create_published",
-            "update_draft",
-            "update_published",
-            "publish_draft"
-          ],
-          "title": "Action",
-          "type": "string"
-        },
-        "destination_id": {
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "action": {
+      "enum": [
+        "create_draft",
+        "create_published",
+        "update_draft",
+        "update_published",
+        "publish_draft"
+      ],
+      "title": "Action",
+      "type": "string"
+    },
+    "destination_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Destination Id",
+      "type": "string"
+    },
+    "target_item_id": {
+      "anyOf": [
+        {
           "maxLength": 64,
           "minLength": 1,
-          "title": "Destination Id",
           "type": "string"
         },
-        "target_item_id": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Target Item Id"
-        },
-        "expected_version": {
-          "anyOf": [
-            {
-              "minimum": 1,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Expected Version"
-        },
-        "content": {
-          "$ref": "#/$defs/KnowledgeContent"
-        },
-        "source_receipt_ids": {
-          "default": [],
-          "items": {
-            "maxLength": 64,
-            "minLength": 1,
-            "type": "string"
-          },
-          "maxItems": 32,
-          "title": "Source Receipt Ids",
-          "type": "array"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "action",
-        "destination_id",
-        "content"
       ],
-      "title": "ExternalReviewInput",
-      "type": "object"
+      "default": null,
+      "title": "Target Item Id"
+    },
+    "expected_version": {
+      "anyOf": [
+        {
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Expected Version"
+    },
+    "content": {
+      "$ref": "#/$defs/KnowledgeContent"
+    },
+    "source_receipt_ids": {
+      "default": [],
+      "items": {
+        "maxLength": 64,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "title": "Source Receipt Ids",
+      "type": "array"
     }
-    ```
+  },
+  "required": [
+    "action",
+    "destination_id",
+    "content"
+  ],
+  "title": "ExternalReviewInput",
+  "type": "object"
+}
+```

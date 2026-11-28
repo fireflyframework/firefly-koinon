@@ -36,40 +36,37 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Each item: Minimum length: `1`
 - Each item: Maximum length: `64`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "thread_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Thread Id",
-          "type": "string"
-        },
-        "message_ids": {
-          "items": {
-            "maxLength": 64,
-            "minLength": 1,
-            "type": "string"
-          },
-          "maxItems": 200,
-          "minItems": 1,
-          "title": "Message Ids",
-          "type": "array"
-        }
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "thread_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Thread Id",
+      "type": "string"
+    },
+    "message_ids": {
+      "items": {
+        "maxLength": 64,
+        "minLength": 1,
+        "type": "string"
       },
-      "required": [
-        "thread_id",
-        "message_ids"
-      ],
-      "title": "MessageSelection",
-      "type": "object"
+      "maxItems": 200,
+      "minItems": 1,
+      "title": "Message Ids",
+      "type": "array"
     }
-    ```
+  },
+  "required": [
+    "thread_id",
+    "message_ids"
+  ],
+  "title": "MessageSelection",
+  "type": "object"
+}
+```

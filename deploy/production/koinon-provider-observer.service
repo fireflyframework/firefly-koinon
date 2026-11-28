@@ -1,0 +1,33 @@
+# Copyright 2026 Firefly Software Foundation
+# SPDX-License-Identifier: Apache-2.0
+[Unit]
+Description=Koinon independent folder provider observation
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=notify
+NotifyAccess=main
+TimeoutStartSec=90
+User=koinon-provider-observer
+Group=koinon-observer-clients
+SupplementaryGroups=koinon-provider-observer
+RuntimeDirectory=koinon-provider-observer
+RuntimeDirectoryMode=0750
+WorkingDirectory=/opt/koinon/backend
+EnvironmentFile=/etc/koinon/provider-observer.env
+ExecStart=/opt/koinon/backend/.venv/bin/python -m koinon.integrations.content_sources.provider_observation_host
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+UMask=0077
+NoNewPrivileges=true
+CapabilityBoundingSet=
+PrivateTmp=true
+PrivateDevices=true
+ProtectHome=true
+ProtectSystem=strict
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

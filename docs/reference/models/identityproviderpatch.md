@@ -55,115 +55,112 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - anyOf branch 1 (`string`): Minimum length: `1`
 - anyOf branch 1 (`string`): Maximum length: `120`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "expected_revision": {
-          "minimum": 1,
-          "title": "Expected Revision",
-          "type": "integer"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "expected_revision": {
+      "minimum": 1,
+      "title": "Expected Revision",
+      "type": "integer"
+    },
+    "name": {
+      "anyOf": [
+        {
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
         },
-        "name": {
-          "anyOf": [
-            {
-              "maxLength": 120,
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Name"
-        },
-        "settings": {
-          "anyOf": [
-            {
-              "discriminator": {
-                "mapping": {
-                  "entra": "#/$defs/EntraSettings",
-                  "google_workspace": "#/$defs/GoogleWorkspaceSettings",
-                  "keycloak": "#/$defs/KeycloakSettings"
-                },
-                "propertyName": "kind"
-              },
-              "oneOf": [
-                {
-                  "$ref": "#/$defs/KeycloakSettings"
-                },
-                {
-                  "$ref": "#/$defs/EntraSettings"
-                },
-                {
-                  "$ref": "#/$defs/GoogleWorkspaceSettings"
-                }
-              ]
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Settings"
-        },
-        "credential": {
-          "anyOf": [
-            {
-              "discriminator": {
-                "mapping": {
-                  "entra": "#/$defs/EntraCredential",
-                  "google_workspace": "#/$defs/GoogleCredential",
-                  "keycloak": "#/$defs/KeycloakCredential"
-                },
-                "propertyName": "kind"
-              },
-              "oneOf": [
-                {
-                  "$ref": "#/$defs/KeycloakCredential"
-                },
-                {
-                  "$ref": "#/$defs/EntraCredential"
-                },
-                {
-                  "$ref": "#/$defs/GoogleCredential"
-                }
-              ]
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Credential"
-        },
-        "credential_reference": {
-          "anyOf": [
-            {
-              "maxLength": 120,
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Credential Reference"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "expected_revision"
       ],
-      "title": "IdentityProviderPatch",
-      "type": "object"
+      "default": null,
+      "title": "Name"
+    },
+    "settings": {
+      "anyOf": [
+        {
+          "discriminator": {
+            "mapping": {
+              "entra": "#/$defs/EntraSettings",
+              "google_workspace": "#/$defs/GoogleWorkspaceSettings",
+              "keycloak": "#/$defs/KeycloakSettings"
+            },
+            "propertyName": "kind"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/KeycloakSettings"
+            },
+            {
+              "$ref": "#/$defs/EntraSettings"
+            },
+            {
+              "$ref": "#/$defs/GoogleWorkspaceSettings"
+            }
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Settings"
+    },
+    "credential": {
+      "anyOf": [
+        {
+          "discriminator": {
+            "mapping": {
+              "entra": "#/$defs/EntraCredential",
+              "google_workspace": "#/$defs/GoogleCredential",
+              "keycloak": "#/$defs/KeycloakCredential"
+            },
+            "propertyName": "kind"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/KeycloakCredential"
+            },
+            {
+              "$ref": "#/$defs/EntraCredential"
+            },
+            {
+              "$ref": "#/$defs/GoogleCredential"
+            }
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Credential"
+    },
+    "credential_reference": {
+      "anyOf": [
+        {
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Credential Reference"
     }
-    ```
+  },
+  "required": [
+    "expected_revision"
+  ],
+  "title": "IdentityProviderPatch",
+  "type": "object"
+}
+```

@@ -31,43 +31,40 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"document"`, `"dataset"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "type": "object",
-      "required": [
-        "file",
-        "workspace_id",
-        "project_id",
-        "parent_id",
-        "mode"
-      ],
-      "properties": {
-        "file": {
-          "type": "string",
-          "contentEncoding": "binary"
-        },
-        "workspace_id": {
-          "type": "string"
-        },
-        "project_id": {
-          "type": "string"
-        },
-        "parent_id": {
-          "type": "string"
-        },
-        "mode": {
-          "enum": [
-            "document",
-            "dataset"
-          ]
-        }
-      }
+```json
+{
+  "type": "object",
+  "required": [
+    "file",
+    "workspace_id",
+    "project_id",
+    "parent_id",
+    "mode"
+  ],
+  "properties": {
+    "file": {
+      "type": "string",
+      "contentEncoding": "binary"
+    },
+    "workspace_id": {
+      "type": "string"
+    },
+    "project_id": {
+      "type": "string"
+    },
+    "parent_id": {
+      "type": "string"
+    },
+    "mode": {
+      "enum": [
+        "document",
+        "dataset"
+      ]
     }
-    ```
+  }
+}
+```

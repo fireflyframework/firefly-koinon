@@ -5,9 +5,9 @@ name: Product
 on:
   push:
     branches: [main]
-    paths: ["backend/**", "packages/**", "frontend/**", "sdk/typescript/**", "brand/**", "deploy/**", ".github/workflows/product.yml"]
+    paths: ["backend/**", "packages/**", "frontend/**", "sdk/typescript/**", "sdk/python/src/**", "tools/sdk/**", "tools/ci/**", "brand/**", "deploy/**", ".github/workflows/product.yml"]
   pull_request:
-    paths: ["backend/**", "packages/**", "frontend/**", "sdk/typescript/**", "brand/**", "deploy/**", ".github/workflows/product.yml"]
+    paths: ["backend/**", "packages/**", "frontend/**", "sdk/typescript/**", "sdk/python/src/**", "tools/sdk/**", "tools/ci/**", "brand/**", "deploy/**", ".github/workflows/product.yml"]
   workflow_dispatch:
 
 permissions:
@@ -40,7 +40,20 @@ jobs:
 
   backend:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 210
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - "127.0.0.1:55439:5432"
+        options: >-
+          --shm-size 1g
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
     env:
       PYTHONPATH: src:../packages/canon/src:../packages/structured/src
     steps:
@@ -53,30 +66,86 @@ jobs:
       - name: Install locked backend and development tools
         run: |
           python -m pip install uv==0.11.19
-          uv sync --project backend --locked --extra dev --extra storage-azure --extra storage-gcs
+          uv sync --project backend --locked --extra dev --extra storage-azure --extra storage-gcs --group minio-tests
       - name: Lint and type check the application
         working-directory: backend
         run: |
           .venv/bin/ruff check src tests
           .venv/bin/pyright --pythonpath .venv/bin/python src/koinon
+      - name: Verify folder contracts against the Python SDK
+        run: backend/.venv/bin/python -m pytest -q tools/sdk/tests/test_folder_contract.py
+      - name: Build the local MinIO fixture for retained-original tests
+        run: docker build --tag koinon-retention-fixture:ci packages/structured/tests/integration/minio
       - name: Verify real Office parsers before full-suite execution
         working-directory: backend
         run: .venv/bin/python -m pytest -q tests/knowledge/bulk/test_real_office_parsers.py
       - name: Test application and deployment configuration
         working-directory: backend
+        env:
+          KOINON_CONTENT_SOURCES_TEST_PG_URL: postgresql://postgres@127.0.0.1:55439/postgres
+          KOINON_ANSWER_PROOF_TEST_PG_URL: postgresql://postgres@127.0.0.1:55439/postgres
+          KOINON_ACCOUNT_OPERATION_TEST_PG_URL: postgresql://postgres@127.0.0.1:55439/postgres
+          KOINON_STRUCTURE_PUBLICATION_TEST_PG_URL: postgresql://postgres@127.0.0.1:55439/postgres
+          FLYQUERY_TEST_MINIO_IMAGE: koinon-retention-fixture:ci
         run: |
           .venv/bin/python -m pytest -q
           .venv/bin/python -m pytest -q ../deploy/tests
+
+  bulk-ingestion-and-storage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PYTHONPATH: src:../packages/canon/src:../packages/structured/src
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install locked backend and development tools
+        run: |
+          python -m pip install uv==0.11.19
+          uv sync --project backend --locked --extra dev --extra storage-azure --extra storage-gcs --group minio-tests
+      - name: Verify bulk ingestion with private PostgreSQL and Azure Blob
+        working-directory: backend
+        env:
+          KOINON_WORKER_LOAD_STUDY: "1"
+        run: |
+          bash ../tools/ci/run-bulk-private-linux.sh .venv/bin/python -m pytest -q \
+            --junitxml="$RUNNER_TEMP/bulk-private.junit.xml" \
+            tests/knowledge/bulk/test_bulk_pinned_postgres.py \
+            tests/knowledge/bulk/test_parallel_workers_postgres.py \
+            tests/knowledge/bulk/test_bulk_tenant_fairness.py \
+            tests/knowledge/bulk/test_supervisor_cursor_postgres.py \
+            tests/knowledge/bulk/test_worker_load_postgres.py \
+            tests/knowledge/bulk/test_bulk_postgres_processes.py \
+            tests/knowledge/bulk/test_bulk_processing_recovery_postgres.py \
+            tests/knowledge/bulk/test_document_lineage_roundtrip_postgres.py \
+            tests/knowledge/bulk_queries/test_nested_history_postgres.py \
+            ../deploy/tests/test_folder_verifier_roles.py \
+            tests/operations/test_claimed_native_identity.py \
+            tests/operations/test_claimed_bulk_success_postgres.py \
+            tests/operations/test_answer_proof_process.py::test_real_claimed_entrypoint_reaches_exact_lease_with_restricted_login \
+            tests/operations/test_bulk_ingestion_authority_postgres.py
+          .venv/bin/python - "$RUNNER_TEMP/bulk-private.junit.xml" <<'PYTEST'
+          import sys
+          from xml.etree import ElementTree
+          cases = ElementTree.parse(sys.argv[1]).findall(".//testcase")
+          if len(cases) < 90 or any(case.find("skipped") is not None for case in cases):
+              raise SystemExit("Bulk qualification requires all private PostgreSQL and Blob cases to run")
+          print(f"Verified {len(cases)} bulk ingestion cases")
+          PYTEST
       - name: Exercise real cloud SDK transports with the governed native executor
         working-directory: backend
         run: .venv/bin/python -m pytest -q -c ../packages/storage/pyproject.toml ../packages/storage/tests
 
   native-installation-postgres:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     services:
       postgres:
-        image: pgvector/pgvector:pg17@sha256:7d0a41464797aeb9862dfdc0bbf1526b82cfd324cdd8036df19e3545f4a9ccb8
+        image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
         ports:
@@ -90,6 +159,7 @@ jobs:
       PYTHONPATH: src:../packages/canon/src:../packages/structured/src
       KOINON_INSTALLATION_ANN_TEST_PG_URL: postgresql://postgres@127.0.0.1:5439/postgres
       KOINON_ANSWER_RELEASE_TEST_PG_URL: postgresql://postgres@127.0.0.1:5439/postgres
+      KOINON_ANSWER_PROOF_TEST_PG_URL: postgresql://postgres@127.0.0.1:5439/postgres
       KOINON_MEMORY_AUTHORITY_TEST_PG_URL: postgresql://postgres@127.0.0.1:5439/postgres
       KOINON_TEST_BULK_POSTGRES_URL: postgresql://postgres@127.0.0.1:5439/postgres
       KOINON_EMAIL_RECOVERY_TEST_PG_URL: postgresql://postgres@127.0.0.1:5439/postgres
@@ -107,7 +177,34 @@ jobs:
           uv sync --project backend --locked --extra dev
       - name: Verify real indexes, recovery and scope fences
         working-directory: backend
-        run: .venv/bin/python -m pytest -q tests/installation/test_installation_native_postgres.py tests/catalog/test_retired_system_folders.py tests/knowledge/test_search_batch_postgres.py tests/knowledge/test_index_publication_postgres.py tests/knowledge/test_native_readiness_postgres.py tests/answers/test_release_postgres.py tests/assistants/test_memory_authority_postgres.py tests/assistants/test_chat_navigation_pool_postgres.py tests/assistants/test_chat_output_pool_postgres.py tests/knowledge/bulk/test_bulk_pinned_postgres.py tests/knowledge/bulk/test_parallel_workers_postgres.py tests/operations/test_bulk_ingestion_authority_postgres.py tests/knowledge/bulk/test_bulk_processing_recovery_postgres.py tests/knowledge/bulk/test_document_lineage_roundtrip_postgres.py tests/communications/test_email_recovery_postgres.py tests/profiles/test_preferences_postgres.py tests/security/test_oidc_session_postgres.py ../deploy/tests/test_operator_contact_cli.py ../deploy/tests/test_operator_cli_postgres.py
+        run: .venv/bin/python -m pytest -q tests/installation/test_installation_native_postgres.py tests/catalog/test_retired_system_folders.py tests/knowledge/test_search_batch_postgres.py tests/knowledge/test_index_publication_postgres.py tests/knowledge/test_native_readiness_postgres.py tests/answers/test_release_postgres.py tests/assistants/test_memory_authority_postgres.py tests/assistants/test_chat_navigation_pool_postgres.py tests/assistants/test_chat_output_pool_postgres.py tests/knowledge/bulk/test_bulk_pinned_postgres.py tests/knowledge/bulk/test_parallel_workers_postgres.py tests/knowledge/bulk/test_nested_destinations_postgres.py tests/knowledge/bulk_queries/test_nested_history_postgres.py tests/operations/test_bulk_ingestion_authority_postgres.py tests/knowledge/bulk/test_bulk_processing_recovery_postgres.py tests/knowledge/bulk/test_document_lineage_roundtrip_postgres.py tests/communications/test_email_recovery_postgres.py tests/profiles/test_preferences_postgres.py tests/security/test_oidc_session_postgres.py ../deploy/tests/test_operator_contact_cli.py ../deploy/tests/test_operator_cli_postgres.py tests/knowledge/test_mode_generations_postgres.py tests/knowledge/test_mode_activation_postgres.py tests/knowledge/test_mode_migration_postgres.py
+      - name: Verify knowledge policies, availability, source history, sharing and exports on PostgreSQL
+        working-directory: backend
+        env:
+          KOINON_KNOWLEDGE_OWNED_POSTGRES: '1'
+        run: |
+          : "${KOINON_MEMORY_AUTHORITY_TEST_PG_URL:?An owned PostgreSQL service is required}"
+          KOINON_TEST_POSTGRES_BIN=$(pg_config --bindir)
+          export KOINON_TEST_POSTGRES_BIN
+          for binary in initdb pg_ctl postgres; do test -x "$KOINON_TEST_POSTGRES_BIN/$binary"; done
+          export KNOWLEDGE_JUNIT="$RUNNER_TEMP/knowledge-postgres.junit.xml"
+          .venv/bin/python -m pytest -q --junitxml="$KNOWLEDGE_JUNIT" \
+            tests/organization_knowledge/test_organization_knowledge_postgres.py \
+            tests/knowledge/test_availability_batch_postgres.py \
+            tests/assistants/test_source_history_postgres.py \
+            tests/assistants/test_concurrent_tool_dispatch.py \
+            tests/assistants/test_concurrent_generation_startup_postgres.py \
+            tests/sharing/test_share_source_release_postgres.py \
+            tests/exports/test_source_release_postgres.py
+          .venv/bin/python - <<'PYTHON'
+          import os
+          from xml.etree import ElementTree
+
+          cases = ElementTree.parse(os.environ["KNOWLEDGE_JUNIT"]).findall(".//testcase")
+          if not cases or any(case.find("skipped") is not None for case in cases):
+              raise SystemExit("All PostgreSQL knowledge, source history, sharing and export tests must execute")
+          print(f"Verified {len(cases)} PostgreSQL knowledge, source history, sharing and export cases")
+          PYTHON
 
   native-units:
     runs-on: ubuntu-latest
@@ -133,12 +230,20 @@ jobs:
         with:
           python-version: "3.13"
       - name: Install the domain's locked development dependencies
+        working-directory: packages/${{ matrix.package }}
+        env:
+          DOMAIN_EXTRAS: ${{ matrix.extras }}
         run: |
           python -m pip install uv==0.11.19
-          uv sync --project packages/${{ matrix.package }} --locked --extra ${{ matrix.extras }}
+          read -r -a extras <<< "$DOMAIN_EXTRAS"
+          uv sync --locked --extra "${extras[@]}"
       - name: Test native domain behavior
         working-directory: packages/${{ matrix.package }}
-        run: .venv/bin/python -m pytest -q ${{ matrix.suites }}
+        env:
+          DOMAIN_SUITES: ${{ matrix.suites }}
+        run: |
+          read -r -a suites <<< "$DOMAIN_SUITES"
+          .venv/bin/python -m pytest -q "${suites[@]}"
       - name: Check and build the independent storage package
         if: matrix.package == 'storage'
         working-directory: packages/storage
@@ -149,7 +254,20 @@ jobs:
 
   frontend:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - "127.0.0.1:55439:5432"
+        options: >-
+          --shm-size 1g
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -178,8 +296,35 @@ jobs:
           npm run build
           npm test
           npx ng build catalog
-          node scripts/smoke-consumer.mjs
+          node scripts/smoke-consumer.mjs --work-dir "$RUNNER_TEMP/koinon-consumer"
           npm run check:bundle
       - name: Test browser journeys
         working-directory: frontend
-        run: npx playwright test
+        run: |
+          export KOINON_CONSUMER_PREVIEW_DIR="$RUNNER_TEMP/koinon-consumer/host/dist/host/browser"
+          npx playwright test
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install the mounted browser test dependencies
+        run: |
+          python -m pip install uv==0.11.19
+          uv sync --project backend --locked --extra dev --group minio-tests
+      - name: Verify mounted folder recovery on PostgreSQL and MinIO
+        working-directory: backend
+        env:
+          PYTHONPATH: src:../packages/canon/src:../packages/structured/src
+          KOINON_CONTENT_SOURCES_TEST_PG_URL: postgresql://postgres@127.0.0.1:55439/postgres
+          KOINON_TEST_MOUNTED_WIZARD: "1"
+        run: |
+          export MOUNTED_JUNIT="$RUNNER_TEMP/mounted-folder.junit.xml"
+          .venv/bin/python -m pytest -q --junitxml="$MOUNTED_JUNIT" \
+            tests/integrations/content_sources/test_paused_folder_upgrade_postgres.py::test_browser_recovers_committed_start_and_applies_while_paused
+          .venv/bin/python - <<'PYTHON'
+          import os
+          from xml.etree import ElementTree
+
+          cases = ElementTree.parse(os.environ["MOUNTED_JUNIT"]).findall(".//testcase")
+          if not cases or any(case.find("skipped") is not None for case in cases):
+              raise SystemExit("Mounted folder recovery must complete on PostgreSQL and MinIO")
+          PYTHON

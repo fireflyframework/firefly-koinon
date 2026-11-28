@@ -1,0 +1,709 @@
+{
+  "paginated_models": ["AuditEventRead", "ConversationRead", "CostEventRead", "DatasetRead", "ExampleRead", "GlossaryTermRead", "QueryHistoryItem", "RelationRead", "SchemaChangeRead", "SchemaObjectRead", "SemanticDimensionRead", "SemanticMetricRead", "SemanticVersionRead", "SnapshotRead", "TableRead", "WorkspaceRead"],
+  "cost_properties": {
+    "BillingBreakdownItem": ["ingest_cost_cents", "other_cost_cents", "query_cost_cents", "total_cost_cents"],
+    "BillingRollup": ["total_cost_cents"],
+    "CostEventRead": ["cost_cents"],
+    "IngestJobRead": ["cost_cents"]
+  },
+  "operations": {
+    "GET /api/v1/agent-tokens": {
+      "tags": ["AgentTokens"],
+      "parameters": ["#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "POST /api/v1/agent-tokens": {
+      "tags": ["AgentTokens"],
+      "parameters": ["#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "DELETE /api/v1/agent-tokens/{token_id}": {
+      "tags": ["AgentTokens"],
+      "parameters": ["path:token_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "GET /api/v1/agent/conversations": {
+      "tags": ["AgentConversations"],
+      "parameters": ["#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "POST /api/v1/agent/conversations": {
+      "tags": ["AgentConversations"],
+      "parameters": ["#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "GET /api/v1/agent/conversations/{conversation_id}": {
+      "tags": ["AgentConversations"],
+      "string_formats": {"path:conversation_id": "uuid"},
+      "parameters": ["path:conversation_id", "#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "POST /api/v1/agent/conversations/{conversation_id}/turn": {
+      "tags": ["AgentConversations"],
+      "string_formats": {"path:conversation_id": "uuid"},
+      "parameters": ["path:conversation_id", "#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "GET /api/v1/agent/datasets": {
+      "tags": ["AgentDatasets"],
+      "string_formats": {"query:workspace_id": "uuid"},
+      "parameters": ["query:q", "query:name", "query:status", "query:workspace_id", "query:limit", "query:offset", "#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "GET /api/v1/agent/datasets/by-name/{name}": {
+      "tags": ["AgentDatasets"],
+      "parameters": ["path:name", "#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "GET /api/v1/agent/datasets/{dataset_id}": {
+      "tags": ["AgentDatasets"],
+      "rename": ["read_get_api_v1_agent_datasets_dataset_id", "read"],
+      "string_formats": {"path:dataset_id": "uuid"},
+      "parameters": ["path:dataset_id", "#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "GET /api/v1/agent/datasets/{dataset_id}/relations": {
+      "tags": ["AgentRelations"],
+      "string_formats": {"path:dataset_id": "uuid"},
+      "parameters": ["path:dataset_id", "query:status", "#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "GET /api/v1/agent/datasets/{dataset_id}/tables": {
+      "tags": ["AgentTables"],
+      "string_formats": {"path:dataset_id": "uuid"},
+      "parameters": ["path:dataset_id", "#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "GET /api/v1/agent/examples": {
+      "tags": ["AgentExamples"],
+      "string_formats": {"query:dataset_id": "uuid"},
+      "parameters": ["query:quality", "query:dataset_id", "query:limit", "query:offset", "#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "POST /api/v1/agent/examples": {
+      "tags": ["AgentExamples"],
+      "rename": ["create_post_api_v1_agent_examples", "create"],
+      "parameters": ["#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "GET /api/v1/agent/glossary": {
+      "tags": ["AgentGlossary"],
+      "parameters": ["query:limit", "query:offset", "#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "POST /api/v1/agent/glossary": {
+      "tags": ["AgentGlossary"],
+      "rename": ["create_post_api_v1_agent_glossary", "create"],
+      "parameters": ["#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "DELETE /api/v1/agent/glossary/{term_id}": {
+      "tags": ["AgentGlossary"],
+      "string_formats": {"path:term_id": "uuid"},
+      "parameters": ["path:term_id", "#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "GET /api/v1/agent/glossary/{term_id}": {
+      "tags": ["AgentGlossary"],
+      "string_formats": {"path:term_id": "uuid"},
+      "parameters": ["path:term_id", "#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "PUT /api/v1/agent/glossary/{term_id}": {
+      "tags": ["AgentGlossary"],
+      "string_formats": {"path:term_id": "uuid"},
+      "parameters": ["path:term_id", "#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "GET /api/v1/agent/ingest-jobs": {
+      "tags": ["AgentIngestJobs"],
+      "parameters": ["#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "POST /api/v1/agent/ingest-jobs": {
+      "tags": ["AgentIngestJobs"],
+      "parameters": ["#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "GET /api/v1/agent/ingest-jobs/{job_id}": {
+      "tags": ["AgentIngestJobs"],
+      "string_formats": {"path:job_id": "uuid"},
+      "parameters": ["path:job_id", "#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "GET /api/v1/agent/ingest-jobs/{job_id}/events": {
+      "tags": ["AgentIngestJobs"],
+      "string_formats": {"path:job_id": "uuid"},
+      "parameters": ["path:job_id", "#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "GET /api/v1/agent/ingest-jobs/{job_id}/stream": {
+      "tags": ["AgentIngestJobs"],
+      "string_formats": {"path:job_id": "uuid"},
+      "parameters": ["path:job_id", "#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "POST /api/v1/agent/ingest-jobs/{job_id}:cancel": {
+      "tags": ["AgentIngestJobs"],
+      "string_formats": {"path:job_id": "uuid"},
+      "parameters": ["path:job_id", "#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "POST /api/v1/agent/query": {
+      "tags": ["AgentQuery"],
+      "parameters": ["#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "POST /api/v1/agent/query/stream": {
+      "tags": ["AgentQuery"],
+      "parameters": ["#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "POST /api/v1/agent/query:batch": {
+      "tags": ["AgentQuery"],
+      "parameters": ["#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "POST /api/v1/agent/query:explain": {
+      "tags": ["AgentQuery"],
+      "parameters": ["#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "POST /api/v1/agent/query:validate": {
+      "tags": ["AgentQuery"],
+      "parameters": ["#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "GET /api/v1/agent/schema-objects/{object_id}": {
+      "tags": ["AgentTables"],
+      "string_formats": {"path:object_id": "uuid"},
+      "parameters": ["path:object_id", "#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "GET /api/v1/agent/semantic/dimensions": {
+      "tags": ["AgentSemanticDimensions"],
+      "string_formats": {"query:dataset_id": "uuid"},
+      "parameters": ["query:dataset_id", "query:status", "query:limit", "query:offset", "#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "POST /api/v1/agent/semantic/dimensions": {
+      "tags": ["AgentSemanticDimensions"],
+      "rename": ["create_post_api_v1_agent_semantic_dimensions", "create"],
+      "parameters": ["#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "GET /api/v1/agent/semantic/dimensions/{dimension_id}": {
+      "tags": ["AgentSemanticDimensions"],
+      "string_formats": {"path:dimension_id": "uuid"},
+      "parameters": ["path:dimension_id", "#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "PUT /api/v1/agent/semantic/dimensions/{dimension_id}": {
+      "tags": ["AgentSemanticDimensions"],
+      "rename": ["update_put_api_v1_agent_semantic_dimensions_dimension_id", "update"],
+      "string_formats": {"path:dimension_id": "uuid"},
+      "parameters": ["path:dimension_id", "#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "GET /api/v1/agent/semantic/dimensions/{dimension_id}/history": {
+      "tags": ["AgentSemanticDimensions"],
+      "string_formats": {"path:dimension_id": "uuid"},
+      "parameters": ["path:dimension_id", "#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader", "query:limit", "query:offset"]
+    },
+    "POST /api/v1/agent/semantic/dimensions/{dimension_id}:publish": {
+      "tags": ["AgentSemanticDimensions"],
+      "string_formats": {"path:dimension_id": "uuid"},
+      "parameters": ["path:dimension_id", "#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "POST /api/v1/agent/semantic/dimensions/{dimension_id}:retire": {
+      "tags": ["AgentSemanticDimensions"],
+      "string_formats": {"path:dimension_id": "uuid"},
+      "parameters": ["path:dimension_id", "#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "GET /api/v1/agent/semantic/metrics": {
+      "tags": ["AgentSemanticMetrics"],
+      "string_formats": {"query:dataset_id": "uuid"},
+      "parameters": ["query:dataset_id", "query:status", "query:limit", "query:offset", "#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "POST /api/v1/agent/semantic/metrics": {
+      "tags": ["AgentSemanticMetrics"],
+      "rename": ["create_post_api_v1_agent_semantic_metrics", "create"],
+      "parameters": ["#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "GET /api/v1/agent/semantic/metrics/{metric_id}": {
+      "tags": ["AgentSemanticMetrics"],
+      "string_formats": {"path:metric_id": "uuid"},
+      "parameters": ["path:metric_id", "#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "PUT /api/v1/agent/semantic/metrics/{metric_id}": {
+      "tags": ["AgentSemanticMetrics"],
+      "rename": ["update_put_api_v1_agent_semantic_metrics_metric_id", "update"],
+      "string_formats": {"path:metric_id": "uuid"},
+      "parameters": ["path:metric_id", "#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "GET /api/v1/agent/semantic/metrics/{metric_id}/history": {
+      "tags": ["AgentSemanticMetrics"],
+      "rename": ["history_get_api_v1_agent_semantic_metrics_metric_id_history", "history"],
+      "string_formats": {"path:metric_id": "uuid"},
+      "parameters": ["path:metric_id", "#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader", "query:limit", "query:offset"]
+    },
+    "POST /api/v1/agent/semantic/metrics/{metric_id}:publish": {
+      "tags": ["AgentSemanticMetrics"],
+      "rename": ["publish_post_api_v1_agent_semantic_metrics_metric_id_publish", "publish"],
+      "string_formats": {"path:metric_id": "uuid"},
+      "parameters": ["path:metric_id", "#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "POST /api/v1/agent/semantic/metrics/{metric_id}:retire": {
+      "tags": ["AgentSemanticMetrics"],
+      "rename": ["retire_post_api_v1_agent_semantic_metrics_metric_id_retire", "retire"],
+      "string_formats": {"path:metric_id": "uuid"},
+      "parameters": ["path:metric_id", "#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "POST /api/v1/agent/sql:execute": {
+      "tags": ["AgentSqlExecute"],
+      "parameters": ["#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "POST /api/v1/agent/sql:execute/stream": {
+      "tags": ["AgentSqlExecute"],
+      "parameters": ["#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "GET /api/v1/agent/tables": {
+      "tags": ["AgentTables"],
+      "string_formats": {"query:dataset_id": "uuid"},
+      "parameters": ["query:q", "query:name", "query:dataset_id", "query:kind", "query:is_active", "query:limit", "query:offset", "#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "GET /api/v1/agent/tables/by-name/{name}": {
+      "tags": ["AgentTables"],
+      "string_formats": {"query:dataset_id": "uuid"},
+      "parameters": ["path:name", "query:dataset_id", "#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "GET /api/v1/agent/tables/{table_id}": {
+      "tags": ["AgentTables"],
+      "string_formats": {"path:table_id": "uuid"},
+      "parameters": ["path:table_id", "#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "GET /api/v1/agent/tables/{table_id}/changes": {
+      "tags": ["AgentTables"],
+      "string_formats": {"path:table_id": "uuid"},
+      "parameters": ["path:table_id", "#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "GET /api/v1/agent/tables/{table_id}/objects": {
+      "tags": ["AgentTables"],
+      "string_formats": {"path:table_id": "uuid"},
+      "parameters": ["path:table_id", "#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "GET /api/v1/agent/tables/{table_id}/snapshots": {
+      "tags": ["AgentTables"],
+      "string_formats": {"path:table_id": "uuid"},
+      "parameters": ["path:table_id", "#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "GET /api/v1/agent/version": {
+      "tags": ["AgentVersion"],
+      "parameters": ["#/components/parameters/AgentTokenHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "GET /api/v1/audit-events": {
+      "tags": ["AuditEvents"],
+      "rename": ["list_events_get_api_v1_audit_events", "list_events"],
+      "string_formats": {"query:date_from": "date-time", "query:date_to": "date-time"},
+      "parameters": ["query:event_type", "query:actor", "query:resource_kind", "query:date_from", "query:date_to", "query:limit", "query:offset", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "GET /api/v1/billing": {
+      "tags": ["Billing"],
+      "string_formats": {"query:date_from": "date-time", "query:date_to": "date-time"},
+      "parameters": ["query:period", "query:date_from", "query:date_to", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "GET /api/v1/conversations": {
+      "tags": ["Conversations"],
+      "rename": ["list_conversations_get_api_v1_conversations", "list_conversations"],
+      "parameters": ["query:limit", "query:offset", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "POST /api/v1/conversations": {
+      "tags": ["Conversations"],
+      "rename": ["create_post_api_v1_conversations", "create"],
+      "parameters": ["#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "GET /api/v1/conversations/{conversation_id}": {
+      "tags": ["Conversations"],
+      "rename": ["read_get_api_v1_conversations_conversation_id", "read"],
+      "string_formats": {"path:conversation_id": "uuid"},
+      "parameters": ["path:conversation_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "POST /api/v1/conversations/{conversation_id}/turn": {
+      "tags": ["Conversations"],
+      "rename": ["post_turn_post_api_v1_conversations_conversation_id_turn", "post_turn"],
+      "string_formats": {"path:conversation_id": "uuid"},
+      "parameters": ["path:conversation_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "GET /api/v1/cost-events": {
+      "tags": ["CostEvents"],
+      "rename": ["list_events_get_api_v1_cost_events", "list_events"],
+      "string_formats": {"query:date_from": "date-time", "query:date_to": "date-time"},
+      "parameters": ["query:actor", "query:model", "query:operation", "query:date_from", "query:date_to", "query:limit", "query:offset", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "GET /api/v1/datasets": {
+      "tags": ["Datasets"],
+      "rename": ["list_datasets_get_api_v1_datasets", "list_datasets"],
+      "string_formats": {"query:workspace_id": "uuid"},
+      "parameters": ["query:q", "query:name", "query:status", "query:workspace_id", "query:limit", "query:offset", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "POST /api/v1/datasets": {
+      "tags": ["Datasets"],
+      "rename": ["create_post_api_v1_datasets", "create"],
+      "parameters": ["#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "GET /api/v1/datasets/by-name/{name}": {
+      "tags": ["Datasets"],
+      "rename": ["read_by_name_get_api_v1_datasets_by_name_name", "read_by_name"],
+      "parameters": ["path:name", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "DELETE /api/v1/datasets/{dataset_id}": {
+      "tags": ["Datasets"],
+      "string_formats": {"path:dataset_id": "uuid"},
+      "parameters": ["path:dataset_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "GET /api/v1/datasets/{dataset_id}": {
+      "tags": ["Datasets"],
+      "rename": ["read_get_api_v1_datasets_dataset_id", "read"],
+      "string_formats": {"path:dataset_id": "uuid"},
+      "parameters": ["path:dataset_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "PUT /api/v1/datasets/{dataset_id}": {
+      "tags": ["Datasets"],
+      "rename": ["update_put_api_v1_datasets_dataset_id", "update"],
+      "string_formats": {"path:dataset_id": "uuid"},
+      "parameters": ["path:dataset_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "POST /api/v1/datasets/{dataset_id}/files": {
+      "tags": ["Files"],
+      "string_formats": {"path:dataset_id": "uuid"},
+      "parameters": ["path:dataset_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "POST /api/v1/datasets/{dataset_id}/files:async": {
+      "tags": ["Files"],
+      "string_formats": {"path:dataset_id": "uuid"},
+      "parameters": ["path:dataset_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "POST /api/v1/datasets/{dataset_id}/files:bulk": {
+      "tags": ["Files"],
+      "string_formats": {"path:dataset_id": "uuid"},
+      "parameters": ["path:dataset_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "GET /api/v1/datasets/{dataset_id}/relations": {
+      "tags": ["Relations"],
+      "rename": ["list_relations_get_api_v1_datasets_dataset_id_relations", "list_relations"],
+      "string_formats": {"path:dataset_id": "uuid"},
+      "parameters": ["path:dataset_id", "query:status", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "GET /api/v1/datasets/{dataset_id}/tables": {
+      "tags": ["Tables"],
+      "rename": ["list_tables_get_api_v1_datasets_dataset_id_tables", "list_tables"],
+      "string_formats": {"path:dataset_id": "uuid"},
+      "parameters": ["path:dataset_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "PUT /api/v1/datasets/{dataset_id}/tables/{table_id}:upload": {
+      "tags": ["Files"],
+      "string_formats": {"path:dataset_id": "uuid", "path:table_id": "uuid"},
+      "parameters": ["path:dataset_id", "path:table_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "DELETE /api/v1/datasets/{dataset_id}:purge": {
+      "tags": ["Datasets"],
+      "string_formats": {"path:dataset_id": "uuid"},
+      "parameters": ["path:dataset_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "GET /api/v1/examples": {
+      "tags": ["Examples"],
+      "rename": ["list_examples_get_api_v1_examples", "list_examples"],
+      "string_formats": {"query:dataset_id": "uuid"},
+      "parameters": ["query:quality", "query:dataset_id", "query:limit", "query:offset", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "POST /api/v1/examples": {
+      "tags": ["Examples"],
+      "rename": ["create_post_api_v1_examples", "create"],
+      "parameters": ["#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "GET /api/v1/examples/{example_id}": {
+      "tags": ["Examples"],
+      "string_formats": {"path:example_id": "uuid"},
+      "parameters": ["path:example_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "POST /api/v1/examples/{example_id}:approve": {
+      "tags": ["Examples"],
+      "string_formats": {"path:example_id": "uuid"},
+      "parameters": ["path:example_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "POST /api/v1/examples/{example_id}:reject": {
+      "tags": ["Examples"],
+      "string_formats": {"path:example_id": "uuid"},
+      "parameters": ["path:example_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "GET /api/v1/glossary": {
+      "tags": ["Glossary"],
+      "rename": ["list_terms_get_api_v1_glossary", "list_terms"],
+      "parameters": ["query:limit", "query:offset", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "POST /api/v1/glossary": {
+      "tags": ["Glossary"],
+      "rename": ["create_post_api_v1_glossary", "create"],
+      "parameters": ["#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "DELETE /api/v1/glossary/{term_id}": {
+      "tags": ["Glossary"],
+      "rename": ["delete_delete_api_v1_glossary_term_id", "delete"],
+      "string_formats": {"path:term_id": "uuid"},
+      "parameters": ["path:term_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "GET /api/v1/glossary/{term_id}": {
+      "tags": ["Glossary"],
+      "rename": ["get_term_get_api_v1_glossary_term_id", "get_term"],
+      "string_formats": {"path:term_id": "uuid"},
+      "parameters": ["path:term_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "PUT /api/v1/glossary/{term_id}": {
+      "tags": ["Glossary"],
+      "rename": ["update_put_api_v1_glossary_term_id", "update"],
+      "string_formats": {"path:term_id": "uuid"},
+      "parameters": ["path:term_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "GET /api/v1/ingest-jobs": {
+      "tags": ["IngestJobs"],
+      "rename": ["list_jobs_get_api_v1_ingest_jobs", "list_jobs"],
+      "parameters": ["#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "POST /api/v1/ingest-jobs": {
+      "tags": ["IngestJobs"],
+      "rename": ["create_job_post_api_v1_ingest_jobs", "create_job"],
+      "parameters": ["#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "GET /api/v1/ingest-jobs/{job_id}": {
+      "tags": ["IngestJobs"],
+      "rename": ["get_job_get_api_v1_ingest_jobs_job_id", "get_job"],
+      "string_formats": {"path:job_id": "uuid"},
+      "parameters": ["path:job_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "GET /api/v1/ingest-jobs/{job_id}/callbacks": {
+      "tags": ["IngestJobs"],
+      "string_formats": {"path:job_id": "uuid"},
+      "parameters": ["path:job_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "GET /api/v1/ingest-jobs/{job_id}/events": {
+      "tags": ["IngestJobs"],
+      "rename": ["list_events_get_api_v1_ingest_jobs_job_id_events", "list_events"],
+      "string_formats": {"path:job_id": "uuid"},
+      "parameters": ["path:job_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "GET /api/v1/ingest-jobs/{job_id}/stream": {
+      "tags": ["IngestJobs"],
+      "rename": ["stream_job_get_api_v1_ingest_jobs_job_id_stream", "stream_job"],
+      "string_formats": {"path:job_id": "uuid"},
+      "parameters": ["path:job_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "POST /api/v1/ingest-jobs/{job_id}:cancel": {
+      "tags": ["IngestJobs"],
+      "rename": ["cancel_job_post_api_v1_ingest_jobs_job_id_cancel", "cancel_job"],
+      "string_formats": {"path:job_id": "uuid"},
+      "parameters": ["path:job_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "GET /api/v1/queries": {
+      "tags": ["Queries"],
+      "string_formats": {"query:dataset_id": "uuid", "query:date_from": "date-time", "query:date_to": "date-time"},
+      "parameters": ["query:dataset_id", "query:execution_status", "query:semantic_path_taken", "query:date_from", "query:date_to", "query:limit", "query:offset", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "GET /api/v1/queries/{query_id}": {
+      "tags": ["Queries"],
+      "string_formats": {"path:query_id": "uuid"},
+      "parameters": ["path:query_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "GET /api/v1/queries/{query_id}/result": {
+      "tags": ["Queries"],
+      "string_formats": {"path:query_id": "uuid"},
+      "parameters": ["path:query_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "POST /api/v1/query": {
+      "tags": ["Query"],
+      "rename": ["query_post_api_v1_query", "query"],
+      "parameters": ["#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "POST /api/v1/query/stream": {
+      "tags": ["Query"],
+      "rename": ["stream_post_api_v1_query_stream", "stream"],
+      "parameters": ["#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "POST /api/v1/query:batch": {
+      "tags": ["Query"],
+      "rename": ["batch_post_api_v1_query_batch", "batch"],
+      "parameters": ["#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "POST /api/v1/query:explain": {
+      "tags": ["Query"],
+      "rename": ["explain_post_api_v1_query_explain", "explain"],
+      "parameters": ["#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "POST /api/v1/query:validate": {
+      "tags": ["Query"],
+      "rename": ["validate_post_api_v1_query_validate", "validate"],
+      "parameters": ["#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "POST /api/v1/relations/{relation_id}:approve": {
+      "tags": ["Relations"],
+      "string_formats": {"path:relation_id": "uuid"},
+      "parameters": ["path:relation_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "POST /api/v1/relations/{relation_id}:reject": {
+      "tags": ["Relations"],
+      "string_formats": {"path:relation_id": "uuid"},
+      "parameters": ["path:relation_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "POST /api/v1/schema-changes/{change_id}:confirm": {
+      "tags": ["SchemaChanges"],
+      "string_formats": {"path:change_id": "uuid"},
+      "parameters": ["path:change_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "GET /api/v1/schema-objects/{object_id}": {
+      "tags": ["SchemaObjects"],
+      "string_formats": {"path:object_id": "uuid"},
+      "parameters": ["path:object_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "PUT /api/v1/schema-objects/{object_id}": {
+      "tags": ["SchemaObjects"],
+      "string_formats": {"path:object_id": "uuid"},
+      "parameters": ["path:object_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "GET /api/v1/semantic/dimensions": {
+      "tags": ["SemanticDimensions"],
+      "rename": ["list_dimensions_get_api_v1_semantic_dimensions", "list_dimensions"],
+      "string_formats": {"query:dataset_id": "uuid"},
+      "parameters": ["query:dataset_id", "query:status", "query:limit", "query:offset", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "POST /api/v1/semantic/dimensions": {
+      "tags": ["SemanticDimensions"],
+      "rename": ["create_post_api_v1_semantic_dimensions", "create"],
+      "parameters": ["#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "GET /api/v1/semantic/dimensions/{dimension_id}": {
+      "tags": ["SemanticDimensions"],
+      "rename": ["get_dimension_get_api_v1_semantic_dimensions_dimension_id", "get_dimension"],
+      "string_formats": {"path:dimension_id": "uuid"},
+      "parameters": ["path:dimension_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "PUT /api/v1/semantic/dimensions/{dimension_id}": {
+      "tags": ["SemanticDimensions"],
+      "rename": ["update_put_api_v1_semantic_dimensions_dimension_id", "update"],
+      "string_formats": {"path:dimension_id": "uuid"},
+      "parameters": ["path:dimension_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "GET /api/v1/semantic/dimensions/{dimension_id}/history": {
+      "tags": ["SemanticDimensions"],
+      "rename": ["history_get_api_v1_semantic_dimensions_dimension_id_history", "history"],
+      "string_formats": {"path:dimension_id": "uuid"},
+      "parameters": ["path:dimension_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "query:limit", "query:offset"]
+    },
+    "POST /api/v1/semantic/dimensions/{dimension_id}:publish": {
+      "tags": ["SemanticDimensions"],
+      "rename": ["publish_post_api_v1_semantic_dimensions_dimension_id_publish", "publish"],
+      "string_formats": {"path:dimension_id": "uuid"},
+      "parameters": ["path:dimension_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "POST /api/v1/semantic/dimensions/{dimension_id}:retire": {
+      "tags": ["SemanticDimensions"],
+      "rename": ["retire_post_api_v1_semantic_dimensions_dimension_id_retire", "retire"],
+      "string_formats": {"path:dimension_id": "uuid"},
+      "parameters": ["path:dimension_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "GET /api/v1/semantic/metrics": {
+      "tags": ["SemanticMetrics"],
+      "rename": ["list_metrics_get_api_v1_semantic_metrics", "list_metrics"],
+      "string_formats": {"query:dataset_id": "uuid"},
+      "parameters": ["query:dataset_id", "query:status", "query:limit", "query:offset", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "POST /api/v1/semantic/metrics": {
+      "tags": ["SemanticMetrics"],
+      "rename": ["create_post_api_v1_semantic_metrics", "create"],
+      "parameters": ["#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "GET /api/v1/semantic/metrics/{metric_id}": {
+      "tags": ["SemanticMetrics"],
+      "rename": ["get_metric_get_api_v1_semantic_metrics_metric_id", "get_metric"],
+      "string_formats": {"path:metric_id": "uuid"},
+      "parameters": ["path:metric_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "PUT /api/v1/semantic/metrics/{metric_id}": {
+      "tags": ["SemanticMetrics"],
+      "rename": ["update_put_api_v1_semantic_metrics_metric_id", "update"],
+      "string_formats": {"path:metric_id": "uuid"},
+      "parameters": ["path:metric_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "GET /api/v1/semantic/metrics/{metric_id}/history": {
+      "tags": ["SemanticMetrics"],
+      "rename": ["history_get_api_v1_semantic_metrics_metric_id_history", "history"],
+      "string_formats": {"path:metric_id": "uuid"},
+      "parameters": ["path:metric_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "query:limit", "query:offset"]
+    },
+    "POST /api/v1/semantic/metrics/{metric_id}:publish": {
+      "tags": ["SemanticMetrics"],
+      "rename": ["publish_post_api_v1_semantic_metrics_metric_id_publish", "publish"],
+      "string_formats": {"path:metric_id": "uuid"},
+      "parameters": ["path:metric_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "POST /api/v1/semantic/metrics/{metric_id}:retire": {
+      "tags": ["SemanticMetrics"],
+      "rename": ["retire_post_api_v1_semantic_metrics_metric_id_retire", "retire"],
+      "string_formats": {"path:metric_id": "uuid"},
+      "parameters": ["path:metric_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "POST /api/v1/sql:execute": {
+      "tags": ["SqlExecute"],
+      "rename": ["execute_post_api_v1_sql_execute", "execute"],
+      "parameters": ["#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "POST /api/v1/sql:execute/stream": {
+      "tags": ["SqlExecute"],
+      "rename": ["execute_stream_post_api_v1_sql_execute_stream", "execute_stream"],
+      "parameters": ["#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "GET /api/v1/stats": {
+      "tags": ["Stats"],
+      "parameters": ["#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "GET /api/v1/tables": {
+      "tags": ["Tables"],
+      "rename": ["search_tables_get_api_v1_tables", "search_tables"],
+      "string_formats": {"query:dataset_id": "uuid"},
+      "parameters": ["query:q", "query:name", "query:dataset_id", "query:kind", "query:is_active", "query:limit", "query:offset", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "GET /api/v1/tables/by-name/{name}": {
+      "tags": ["Tables"],
+      "rename": ["get_table_by_name_get_api_v1_tables_by_name_name", "get_table_by_name"],
+      "string_formats": {"query:dataset_id": "uuid"},
+      "parameters": ["path:name", "query:dataset_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "GET /api/v1/tables/{table_id}": {
+      "tags": ["Tables"],
+      "rename": ["get_table_get_api_v1_tables_table_id", "get_table"],
+      "string_formats": {"path:table_id": "uuid"},
+      "parameters": ["path:table_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "GET /api/v1/tables/{table_id}/changes": {
+      "tags": ["Tables"],
+      "rename": ["list_changes_get_api_v1_tables_table_id_changes", "list_changes"],
+      "string_formats": {"path:table_id": "uuid"},
+      "parameters": ["path:table_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "GET /api/v1/tables/{table_id}/objects": {
+      "tags": ["Tables"],
+      "rename": ["list_objects_get_api_v1_tables_table_id_objects", "list_objects"],
+      "string_formats": {"path:table_id": "uuid"},
+      "parameters": ["path:table_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "GET /api/v1/tables/{table_id}/snapshots": {
+      "tags": ["Tables"],
+      "rename": ["list_snapshots_get_api_v1_tables_table_id_snapshots", "list_snapshots"],
+      "string_formats": {"path:table_id": "uuid"},
+      "parameters": ["path:table_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "POST /api/v1/tables:derive": {
+      "tags": ["TablesDerive"],
+      "parameters": ["#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "GET /api/v1/version": {
+      "tags": ["Version"],
+      "rename": ["version_get_api_v1_version", "version"],
+      "parameters": ["#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "GET /api/v1/workspaces": {
+      "tags": ["Workspaces"],
+      "parameters": ["query:q", "query:slug", "query:status", "query:limit", "query:offset", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "POST /api/v1/workspaces": {
+      "tags": ["Workspaces"],
+      "rename": ["create_post_api_v1_workspaces", "create"],
+      "parameters": ["#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "GET /api/v1/workspaces/by-slug/{slug}": {
+      "tags": ["Workspaces"],
+      "parameters": ["path:slug", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "GET /api/v1/workspaces/{workspace_id}": {
+      "tags": ["Workspaces"],
+      "rename": ["read_get_api_v1_workspaces_workspace_id", "read"],
+      "string_formats": {"path:workspace_id": "uuid"},
+      "parameters": ["path:workspace_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader"]
+    },
+    "PUT /api/v1/workspaces/{workspace_id}": {
+      "tags": ["Workspaces"],
+      "rename": ["update_put_api_v1_workspaces_workspace_id", "update"],
+      "string_formats": {"path:workspace_id": "uuid"},
+      "parameters": ["path:workspace_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    },
+    "DELETE /api/v1/workspaces/{workspace_id}:purge": {
+      "tags": ["Workspaces"],
+      "rename": ["purge_delete_api_v1_workspaces_workspace_id_purge", "purge"],
+      "string_formats": {"path:workspace_id": "uuid"},
+      "parameters": ["path:workspace_id", "#/components/parameters/TenantIdHeader", "#/components/parameters/WorkspaceIdHeader", "#/components/parameters/CorrelationIdHeader", "#/components/parameters/IdempotencyKeyHeader"]
+    }
+  }
+}

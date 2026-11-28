@@ -54,59 +54,56 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Exact value: `"user_authored"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "kind": {
-          "const": "user_statement",
-          "default": "user_statement",
-          "title": "Kind",
-          "type": "string"
-        },
-        "text": {
-          "maxLength": 262144,
-          "minLength": 1,
-          "title": "Text",
-          "type": "string"
-        },
-        "sha256": {
-          "pattern": "^[a-f0-9]{64}$",
-          "title": "Sha256",
-          "type": "string"
-        },
-        "author_subject": {
-          "maxLength": 512,
-          "minLength": 1,
-          "title": "Author Subject",
-          "type": "string"
-        },
-        "recorded_at": {
-          "format": "date-time",
-          "title": "Recorded At",
-          "type": "string"
-        },
-        "authority": {
-          "const": "user_authored",
-          "default": "user_authored",
-          "title": "Authority",
-          "type": "string"
-        }
-      },
-      "required": [
-        "text",
-        "sha256",
-        "author_subject",
-        "recorded_at"
-      ],
-      "title": "UserStatementEvidence",
-      "type": "object"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "kind": {
+      "const": "user_statement",
+      "default": "user_statement",
+      "title": "Kind",
+      "type": "string"
+    },
+    "text": {
+      "maxLength": 262144,
+      "minLength": 1,
+      "title": "Text",
+      "type": "string"
+    },
+    "sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Sha256",
+      "type": "string"
+    },
+    "author_subject": {
+      "maxLength": 512,
+      "minLength": 1,
+      "title": "Author Subject",
+      "type": "string"
+    },
+    "recorded_at": {
+      "format": "date-time",
+      "title": "Recorded At",
+      "type": "string"
+    },
+    "authority": {
+      "const": "user_authored",
+      "default": "user_authored",
+      "title": "Authority",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "text",
+    "sha256",
+    "author_subject",
+    "recorded_at"
+  ],
+  "title": "UserStatementEvidence",
+  "type": "object"
+}
+```

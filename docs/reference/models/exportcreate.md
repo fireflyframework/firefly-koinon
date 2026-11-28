@@ -33,34 +33,31 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Pattern: `"^[a-f0-9]{64}$"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "review_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Review Id",
-          "type": "string"
-        },
-        "expected_revision": {
-          "pattern": "^[a-f0-9]{64}$",
-          "title": "Expected Revision",
-          "type": "string"
-        }
-      },
-      "required": [
-        "review_id",
-        "expected_revision"
-      ],
-      "title": "ExportCreate",
-      "type": "object"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "review_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Review Id",
+      "type": "string"
+    },
+    "expected_revision": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Expected Revision",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "review_id",
+    "expected_revision"
+  ],
+  "title": "ExportCreate",
+  "type": "object"
+}
+```

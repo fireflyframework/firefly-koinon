@@ -47,6 +47,7 @@ Thumbs.db
 .brand/
 playwright-report/
 test-results/
+/.qualification-v*/
 
 smoke/angular-host/dist/
 smoke/angular-host/.angular/

@@ -83,103 +83,100 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Minimum: `1`
 - Maximum: `8`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "answer_mode": {
-          "enum": [
-            "rag",
-            "rlm"
-          ],
-          "title": "Answer Mode",
-          "type": "string"
-        },
-        "retrieval_top_k": {
-          "maximum": 200,
-          "minimum": 1,
-          "title": "Retrieval Top K",
-          "type": "integer"
-        },
-        "retrieval_per_query_k": {
-          "maximum": 500,
-          "minimum": 1,
-          "title": "Retrieval Per Query K",
-          "type": "integer"
-        },
-        "retrieval_rrf_k": {
-          "maximum": 1000,
-          "minimum": 1,
-          "title": "Retrieval Rrf K",
-          "type": "integer"
-        },
-        "query_expansion_enabled": {
-          "title": "Query Expansion Enabled",
-          "type": "boolean"
-        },
-        "query_expansion_n": {
-          "maximum": 10,
-          "minimum": 1,
-          "title": "Query Expansion N",
-          "type": "integer"
-        },
-        "answer_top_k": {
-          "maximum": 40,
-          "minimum": 1,
-          "title": "Answer Top K",
-          "type": "integer"
-        },
-        "rlm_max_iters": {
-          "maximum": 64,
-          "minimum": 1,
-          "title": "Rlm Max Iters",
-          "type": "integer"
-        },
-        "rlm_sub_budget": {
-          "maximum": 128,
-          "minimum": 0,
-          "title": "Rlm Sub Budget",
-          "type": "integer"
-        },
-        "rlm_max_depth": {
-          "maximum": 8,
-          "minimum": 0,
-          "title": "Rlm Max Depth",
-          "type": "integer"
-        },
-        "rlm_self_consistency": {
-          "maximum": 8,
-          "minimum": 1,
-          "title": "Rlm Self Consistency",
-          "type": "integer"
-        },
-        "rlm_extended_reasoning": {
-          "title": "Rlm Extended Reasoning",
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "answer_mode",
-        "retrieval_top_k",
-        "retrieval_per_query_k",
-        "retrieval_rrf_k",
-        "query_expansion_enabled",
-        "query_expansion_n",
-        "answer_top_k",
-        "rlm_max_iters",
-        "rlm_sub_budget",
-        "rlm_max_depth",
-        "rlm_self_consistency",
-        "rlm_extended_reasoning"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "answer_mode": {
+      "enum": [
+        "rag",
+        "rlm"
       ],
-      "title": "DocumentKnowledgeSettings",
-      "type": "object"
+      "title": "Answer Mode",
+      "type": "string"
+    },
+    "retrieval_top_k": {
+      "maximum": 200,
+      "minimum": 1,
+      "title": "Retrieval Top K",
+      "type": "integer"
+    },
+    "retrieval_per_query_k": {
+      "maximum": 500,
+      "minimum": 1,
+      "title": "Retrieval Per Query K",
+      "type": "integer"
+    },
+    "retrieval_rrf_k": {
+      "maximum": 1000,
+      "minimum": 1,
+      "title": "Retrieval Rrf K",
+      "type": "integer"
+    },
+    "query_expansion_enabled": {
+      "title": "Query Expansion Enabled",
+      "type": "boolean"
+    },
+    "query_expansion_n": {
+      "maximum": 10,
+      "minimum": 1,
+      "title": "Query Expansion N",
+      "type": "integer"
+    },
+    "answer_top_k": {
+      "maximum": 40,
+      "minimum": 1,
+      "title": "Answer Top K",
+      "type": "integer"
+    },
+    "rlm_max_iters": {
+      "maximum": 64,
+      "minimum": 1,
+      "title": "Rlm Max Iters",
+      "type": "integer"
+    },
+    "rlm_sub_budget": {
+      "maximum": 128,
+      "minimum": 0,
+      "title": "Rlm Sub Budget",
+      "type": "integer"
+    },
+    "rlm_max_depth": {
+      "maximum": 8,
+      "minimum": 0,
+      "title": "Rlm Max Depth",
+      "type": "integer"
+    },
+    "rlm_self_consistency": {
+      "maximum": 8,
+      "minimum": 1,
+      "title": "Rlm Self Consistency",
+      "type": "integer"
+    },
+    "rlm_extended_reasoning": {
+      "title": "Rlm Extended Reasoning",
+      "type": "boolean"
     }
-    ```
+  },
+  "required": [
+    "answer_mode",
+    "retrieval_top_k",
+    "retrieval_per_query_k",
+    "retrieval_rrf_k",
+    "query_expansion_enabled",
+    "query_expansion_n",
+    "answer_top_k",
+    "rlm_max_iters",
+    "rlm_sub_budget",
+    "rlm_max_depth",
+    "rlm_self_consistency",
+    "rlm_extended_reasoning"
+  ],
+  "title": "DocumentKnowledgeSettings",
+  "type": "object"
+}
+```

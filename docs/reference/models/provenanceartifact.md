@@ -66,73 +66,70 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Format: `"date-time"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Id",
-          "type": "string"
-        },
-        "original_filename": {
-          "maxLength": 255,
-          "minLength": 1,
-          "title": "Original Filename",
-          "type": "string"
-        },
-        "sha256": {
-          "pattern": "^[a-f0-9]{64}$",
-          "title": "Sha256",
-          "type": "string"
-        },
-        "byte_size": {
-          "minimum": 0,
-          "title": "Byte Size",
-          "type": "integer"
-        },
-        "file_format": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "File Format",
-          "type": "string"
-        },
-        "compression": {
-          "maxLength": 64,
-          "title": "Compression",
-          "type": "string"
-        },
-        "actor": {
-          "maxLength": 512,
-          "minLength": 1,
-          "title": "Actor",
-          "type": "string"
-        },
-        "admitted_at": {
-          "format": "date-time",
-          "title": "Admitted At",
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "original_filename",
-        "sha256",
-        "byte_size",
-        "file_format",
-        "compression",
-        "actor",
-        "admitted_at"
-      ],
-      "title": "ProvenanceArtifact",
-      "type": "object"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Id",
+      "type": "string"
+    },
+    "original_filename": {
+      "maxLength": 255,
+      "minLength": 1,
+      "title": "Original Filename",
+      "type": "string"
+    },
+    "sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Sha256",
+      "type": "string"
+    },
+    "byte_size": {
+      "minimum": 0,
+      "title": "Byte Size",
+      "type": "integer"
+    },
+    "file_format": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "File Format",
+      "type": "string"
+    },
+    "compression": {
+      "maxLength": 64,
+      "title": "Compression",
+      "type": "string"
+    },
+    "actor": {
+      "maxLength": 512,
+      "minLength": 1,
+      "title": "Actor",
+      "type": "string"
+    },
+    "admitted_at": {
+      "format": "date-time",
+      "title": "Admitted At",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "original_filename",
+    "sha256",
+    "byte_size",
+    "file_format",
+    "compression",
+    "actor",
+    "admitted_at"
+  ],
+  "title": "ProvenanceArtifact",
+  "type": "object"
+}
+```

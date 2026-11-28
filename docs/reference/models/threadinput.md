@@ -27,42 +27,40 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "folder_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Folder Id"
-        },
-        "title": {
-          "default": "New conversation",
-          "title": "Title",
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "folder_id": {
+      "anyOf": [
+        {
           "type": "string"
         },
-        "scope": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/KnowledgeScope"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
+        {
+          "type": "null"
         }
-      },
-      "title": "ThreadInput",
-      "type": "object"
+      ],
+      "default": null,
+      "title": "Folder Id"
+    },
+    "title": {
+      "default": "New conversation",
+      "title": "Title",
+      "type": "string"
+    },
+    "scope": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/KnowledgeScope"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     }
-    ```
+  },
+  "title": "ThreadInput",
+  "type": "object"
+}
+```

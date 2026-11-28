@@ -1,6 +1,11 @@
 # Copyright 2026 Firefly Software Foundation
 # SPDX-License-Identifier: Apache-2.0
-"""Render the public SDK reference from the checked canonical operation manifest."""
+"""Render the public SDK reference from the checked canonical operation manifest.
+
+Run tools/sdk/docs.py to regenerate pages and tools/sdk/docs.py --check to detect
+drift. After a drift error, regenerate from the verified contract and inspect the
+diff; do not edit generated pages. --root supports isolated input/output fixtures.
+"""
 
 import argparse
 import json
@@ -81,7 +86,7 @@ def render(contract: dict) -> str:
                 "",
                 "## Qualified retained glossary API",
                 "",
-                "These operations use the original structured service behind resource admission. They are separate from the canonical count and require the structured module and its configured native datasource. Pass the canonical tenant and workspace. Updates and deletion require the exact returned `updated_at` string; preserve microseconds and the offset instead of parsing through a date formatter.",
+                "These operations use the original structured service behind resource admission. They require the Structured module, its configured native datasource and an explicitly enabled compatibility API. Production deployments keep this API disabled while authorization qualification continues. Pass the canonical tenant and workspace. Updates and deletion require the exact returned `updated_at` string; preserve microseconds and the offset instead of parsing through a date formatter.",
                 "",
                 "| API operation | Python client | TypeScript client | Java client |",
                 "| --- | --- | --- | --- |",
@@ -103,12 +108,7 @@ def render(contract: dict) -> str:
                 + " | ".join("`" + value + "`" for value in cells[1:])
                 + " |"
             )
-        rows.extend(
-            [
-                "",
-                "Glossary list totals can be unknown. Honor returned `limit`, `offset` and `has_more`; do not invent a total or slice another page in the client.",
-            ]
-        )
+
     rows.extend(
         [
             "",

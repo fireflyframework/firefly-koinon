@@ -920,6 +920,6 @@
 </ffk-side-panel>
 <ffk-recorded-document-source
   [open]="open && !!recordedSource()"
-  [source]="recordedSource()"
+  [selection]="recordedSource()"
   (closed)="recordedSource.set(null)"
 />

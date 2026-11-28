@@ -88,6 +88,8 @@ async function setup(mode: 'complete' | 'not_recorded' | 'json' | 'jsonl' | 'emp
   };
   const facade = {
     tenantId: signal('north'),
+    readerSources: signal(null),
+    readerRevision: signal(0),
     workspaceId: signal('w'),
     projectId: signal('p'),
     context: signal({ subject: 'owner' }),
@@ -138,6 +140,7 @@ it('locates an exact source cell with human indices and recorded header provenan
   expect(calls.at(-1)?.options?.body).toEqual({
     snapshot_id: 'selected',
     cells: [{ row: 0, column: 1 }],
+    reader_source_connections: null,
   });
   expect(fixture.nativeElement.textContent).toContain('G5');
   expect(fixture.nativeElement.textContent).toContain('G4');

@@ -28,50 +28,47 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - anyOf branch 1 (`string`): Allowed values: `"viewer"`, `"analyst"`, `"editor"`, `"operator"`, `"admin"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "role": {
-          "anyOf": [
-            {
-              "enum": [
-                "viewer",
-                "analyst",
-                "editor",
-                "operator",
-                "admin"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "role": {
+      "anyOf": [
+        {
+          "enum": [
+            "viewer",
+            "analyst",
+            "editor",
+            "operator",
+            "admin"
           ],
-          "default": null,
-          "title": "Role"
+          "type": "string"
         },
-        "active": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Active"
+        {
+          "type": "null"
         }
-      },
-      "title": "MemberUpdate",
-      "type": "object"
+      ],
+      "default": null,
+      "title": "Role"
+    },
+    "active": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Active"
     }
-    ```
+  },
+  "title": "MemberUpdate",
+  "type": "object"
+}
+```

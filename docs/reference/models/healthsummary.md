@@ -46,47 +46,44 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Minimum: `0`
 - Maximum: `16`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "passed": {
-          "default": 0,
-          "maximum": 16,
-          "minimum": 0,
-          "title": "Passed",
-          "type": "integer"
-        },
-        "failed": {
-          "default": 0,
-          "maximum": 16,
-          "minimum": 0,
-          "title": "Failed",
-          "type": "integer"
-        },
-        "unknown": {
-          "default": 0,
-          "maximum": 16,
-          "minimum": 0,
-          "title": "Unknown",
-          "type": "integer"
-        },
-        "disabled": {
-          "default": 0,
-          "maximum": 16,
-          "minimum": 0,
-          "title": "Disabled",
-          "type": "integer"
-        }
-      },
-      "title": "HealthSummary",
-      "type": "object"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "passed": {
+      "default": 0,
+      "maximum": 16,
+      "minimum": 0,
+      "title": "Passed",
+      "type": "integer"
+    },
+    "failed": {
+      "default": 0,
+      "maximum": 16,
+      "minimum": 0,
+      "title": "Failed",
+      "type": "integer"
+    },
+    "unknown": {
+      "default": 0,
+      "maximum": 16,
+      "minimum": 0,
+      "title": "Unknown",
+      "type": "integer"
+    },
+    "disabled": {
+      "default": 0,
+      "maximum": 16,
+      "minimum": 0,
+      "title": "Disabled",
+      "type": "integer"
     }
-    ```
+  },
+  "title": "HealthSummary",
+  "type": "object"
+}
+```

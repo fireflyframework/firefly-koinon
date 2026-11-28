@@ -32,7 +32,11 @@ from koinon.organization_chat.service import OrganizationChatService
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.skipif(
-        not os.getenv("KOINON_ORGANIZATION_CHAT_POSTGRES_URL"), reason="new dedicated PostgreSQL restore"
+        not (
+            os.getenv("KOINON_ORGANIZATION_CHAT_POSTGRES_URL")
+            or os.getenv("KOINON_CONTENT_SOURCES_TEST_PG_URL")
+        ),
+        reason="dedicated PostgreSQL restore",
     ),
 ]
 OBSERVATIONS: list[dict] = []
@@ -59,77 +63,103 @@ def fingerprint(connection, table):
 
 
 @pytest.fixture(scope="module")
-def native17():
-    target = target_url()
+def native17(tmp_path_factory):
+    if os.getenv("KOINON_ORGANIZATION_CHAT_POSTGRES_URL"):
+        target = target_url()
+        engine = create_engine(target.set(drivername="postgresql+psycopg"))
+        try:
+            qualify_native17(engine)
+            yield target
+        finally:
+            engine.dispose()
+        return
+
+    from tests.historical_postgres import deployed_test_roles, historical_control_database, seed_conversation
+
+    with historical_control_database(
+        "koinon_org_chat_qualification_", "koinon_0016_authorized_apps"
+    ) as engine:
+        with engine.begin() as connection:
+            connection.exec_driver_sql(
+                "INSERT INTO lattice_tenants(id,name,created_at) VALUES ('retained','Retained',now())"
+            )
+            seed_conversation(connection.connection.driver_connection)
+            connection.exec_driver_sql("""
+                INSERT INTO koinon_chat_runs
+                    (id,tenant_id,thread_id,message_id,user_message_id,agent_id,agent_revision,
+                     provider_revision,scope,client_request_id,payload_hash,status,available_at,
+                     attempts,sequence,created_at,updated_at)
+                VALUES ('run','retained','thread','answer','question','agent',1,1,'{}',
+                        'original-request','digest','completed',now(),1,1,now(),now())
+            """)
+        qualify_native17(engine)
+        with deployed_test_roles(engine, tmp_path_factory.mktemp("organization-chat-roles")) as urls:
+            yield urls["KOINON_DATABASE_URL"]
+
+
+def qualify_native17(engine):
     root = Path(__file__).resolve().parents[3]
     specification = importlib.util.spec_from_file_location(
         "org_chat_migration_helper", root / "deploy/migrate.py"
     )
     helper = importlib.util.module_from_spec(specification)
     specification.loader.exec_module(helper)
-    engine = create_engine(target.set(drivername="postgresql+psycopg"))
-    try:
-        with engine.connect() as connection:
-            assert connection.scalar(text("SELECT current_database()")) == target.database
-            assert connection.scalar(text("SELECT version_num FROM koinon_native_version")) == (
-                "koinon_0016_authorized_apps"
-            ), "Use a new dedicated restore at explicit native16 for each qualification run"
-            assert "koinon_organization_chat_settings" not in inspect(connection).get_table_names()
-            before = {name: fingerprint(connection, name) for name in ("koinon_agents", "koinon_chat_runs")}
-            assert all(value[0] > 0 for value in before.values()), (
-                "Restore must retain existing agents and runs"
+    with engine.connect() as connection:
+        assert connection.scalar(text("SELECT current_database()")) == engine.url.database
+        assert connection.scalar(text("SELECT version_num FROM koinon_native_version")) == (
+            "koinon_0016_authorized_apps"
+        ), "Use a new dedicated restore at explicit native16 for each qualification run"
+        assert "koinon_organization_chat_settings" not in inspect(connection).get_table_names()
+        before = {name: fingerprint(connection, name) for name in ("koinon_agents", "koinon_chat_runs")}
+        assert all(value[0] > 0 for value in before.values()), "Restore must retain existing agents and runs"
+        related = connection.scalar(
+            text("SELECT count(*) FROM koinon_chat_runs r JOIN koinon_agents a ON a.id=r.agent_id")
+        )
+        assert related == before["koinon_chat_runs"][0]
+        connection.execute(text("SET lock_timeout='10s'"))
+        connection.execute(text("SELECT pg_advisory_lock(hashtext('koinon-schema-migrations'))"))
+        connection.commit()
+        try:
+            configuration = helper.history_config(
+                "native", root / "deploy/migrations/native_versions", connection
             )
-            related = connection.scalar(
+            command.upgrade(configuration, "koinon_0017_org_chat")
+            connection.commit()
+        finally:
+            connection.rollback()
+            connection.execute(text("SELECT pg_advisory_unlock(hashtext('koinon-schema-migrations'))"))
+            connection.commit()
+        assert connection.scalar(text("SELECT version_num FROM koinon_native_version")) == (
+            "koinon_0017_org_chat"
+        )
+        after = {name: fingerprint(connection, name) for name in before}
+        assert after == before
+        assert (
+            connection.scalar(
                 text("SELECT count(*) FROM koinon_chat_runs r JOIN koinon_agents a ON a.id=r.agent_id")
             )
-            assert related == before["koinon_chat_runs"][0]
-            connection.execute(text("SET lock_timeout='10s'"))
-            connection.execute(text("SELECT pg_advisory_lock(hashtext('koinon-schema-migrations'))"))
-            connection.commit()
-            try:
-                configuration = helper.history_config(
-                    "native", root / "deploy/migrations/native_versions", connection
-                )
-                command.upgrade(configuration, "koinon_0017_org_chat")
-                connection.commit()
-            finally:
-                connection.rollback()
-                connection.execute(text("SELECT pg_advisory_unlock(hashtext('koinon-schema-migrations'))"))
-                connection.commit()
-            assert connection.scalar(text("SELECT version_num FROM koinon_native_version")) == (
-                "koinon_0017_org_chat"
+            == related
+        )
+        tables = inspect(connection).get_table_names()
+        assert "koinon_bulk_batches" not in tables
+        foreign_keys = inspect(connection).get_foreign_keys("koinon_chat_runs")
+        assert any(
+            fk["constrained_columns"] == ["agent_id"] and fk["referred_table"] == "koinon_agents"
+            for fk in foreign_keys
+        )
+        assert connection.scalar(text("SELECT count(*) FROM koinon_organization_chat_settings")) == 0
+        OBSERVATIONS.append(
+            dict(
+                case="native17_restored_migration",
+                initial_revision="koinon_0016_authorized_apps",
+                final_revision="koinon_0017_org_chat",
+                retained_agent_count=before["koinon_agents"][0],
+                retained_run_count=before["koinon_chat_runs"][0],
+                retained_row_hashes_unchanged=True,
+                run_agent_foreign_key_preserved=True,
+                bulk18_absent=True,
             )
-            after = {name: fingerprint(connection, name) for name in before}
-            assert after == before
-            assert (
-                connection.scalar(
-                    text("SELECT count(*) FROM koinon_chat_runs r JOIN koinon_agents a ON a.id=r.agent_id")
-                )
-                == related
-            )
-            tables = inspect(connection).get_table_names()
-            assert "koinon_bulk_batches" not in tables
-            foreign_keys = inspect(connection).get_foreign_keys("koinon_chat_runs")
-            assert any(
-                fk["constrained_columns"] == ["agent_id"] and fk["referred_table"] == "koinon_agents"
-                for fk in foreign_keys
-            )
-            assert connection.scalar(text("SELECT count(*) FROM koinon_organization_chat_settings")) == 0
-            OBSERVATIONS.append(
-                dict(
-                    case="native17_restored_migration",
-                    initial_revision="koinon_0016_authorized_apps",
-                    final_revision="koinon_0017_org_chat",
-                    retained_agent_count=before["koinon_agents"][0],
-                    retained_run_count=before["koinon_chat_runs"][0],
-                    retained_row_hashes_unchanged=True,
-                    run_agent_foreign_key_preserved=True,
-                    bulk18_absent=True,
-                )
-            )
-        return target
-    finally:
-        engine.dispose()
+        )
 
 
 @pytest.fixture

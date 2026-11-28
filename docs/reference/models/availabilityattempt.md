@@ -29,46 +29,43 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"unknown"`, `"queued"`, `"processing"`, `"indexing"`, `"complete"`, `"failed"`, `"cancelled"`, `"reconciliation_required"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "title": "Id",
-          "type": "string"
-        },
-        "operation": {
-          "title": "Operation",
-          "type": "string"
-        },
-        "state": {
-          "enum": [
-            "unknown",
-            "queued",
-            "processing",
-            "indexing",
-            "complete",
-            "failed",
-            "cancelled",
-            "reconciliation_required"
-          ],
-          "title": "State",
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "operation",
-        "state"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "operation": {
+      "title": "Operation",
+      "type": "string"
+    },
+    "state": {
+      "enum": [
+        "unknown",
+        "queued",
+        "processing",
+        "indexing",
+        "complete",
+        "failed",
+        "cancelled",
+        "reconciliation_required"
       ],
-      "title": "AvailabilityAttempt",
-      "type": "object"
+      "title": "State",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "operation",
+    "state"
+  ],
+  "title": "AvailabilityAttempt",
+  "type": "object"
+}
+```

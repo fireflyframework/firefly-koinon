@@ -3,11 +3,12 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from http_fixtures import ISSUER, bearer
-from http_fixtures import client as client
-from http_fixtures import oauth_client as oauth_client
 from test_mcp_http import HEADERS, create_pat
 from test_mcp_review_http import proposal
+
+from tests.mcp.http_fixtures import ISSUER, bearer
+from tests.mcp.http_fixtures import client as client
+from tests.mcp.http_fixtures import oauth_client as oauth_client
 
 
 def initialize(client, token, *, apps=True):

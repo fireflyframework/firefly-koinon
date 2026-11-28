@@ -14,6 +14,7 @@ from pyfly.config.properties.data import parse_bool
 from pyfly.core import Config
 from sqlalchemy.engine import make_url
 
+from koinon.operations.process import manual_consumer_environment
 from koinon.security.settings import OidcSettings
 
 SOURCES = ("canon", "canon_admin", "structured", "structured_admin")
@@ -117,7 +118,28 @@ def environment_configuration() -> dict:
         ),
     )
     koinon = base.setdefault("koinon", {})
+    process_role = value("PROCESS_ROLE", "koinon.process.role", None)
+    if process_role is not None:
+        if process_role not in {"api", "worker", "claimed", "supervisor"}:
+            raise ValueError("KOINON_PROCESS_ROLE must match its entrypoint")
+        koinon.setdefault("process", {})["role"] = process_role
     koinon["security"] = asdict(security)
+    proof = koinon.setdefault("answers", {}).setdefault("release_proofs", {})
+    proof["enabled"] = boolean(
+        value("ANSWER_PROOFS_ENABLED", "koinon.answers.release_proofs.enabled", False),
+        "ANSWER_PROOFS_ENABLED",
+    )
+    proof["api_role"] = string(
+        "ANSWER_PROOFS_API_ROLE", "koinon.answers.release_proofs.api_role", "koinon_catalog"
+    )
+    proof["publisher_role"] = string(
+        "ANSWER_PROOFS_PUBLISHER_ROLE",
+        "koinon.answers.release_proofs.publisher_role",
+        "koinon_answer_publisher",
+    )
+    executor = value("CLAIMED_DATABASE_ROLE", "koinon.answers.release_proofs.executor_role", None)
+    if executor is not None:
+        proof["executor_role"] = text(executor, "CLAIMED_DATABASE_ROLE")
     from koinon.communications.settings import InstallationLinks
 
     koinon["public_url"] = InstallationLinks(public_url=string("PUBLIC_URL", "koinon.public_url")).public_url
@@ -130,7 +152,7 @@ def environment_configuration() -> dict:
     )
     oauth["encryption_key"] = string("MCP_OAUTH_ENCRYPTION_KEY", "koinon.mcp.oauth.encryption_key")
     koinon.setdefault("legacy", {})["enabled"] = boolean(
-        value("LEGACY_ENABLED", "koinon.legacy.enabled", True), "LEGACY_ENABLED"
+        value("LEGACY_ENABLED", "koinon.legacy.enabled", False), "LEGACY_ENABLED"
     )
     assistants = koinon.setdefault("assistants", {})
     allowed = value("ASSISTANTS_ALLOWED_PROVIDER_HOSTS", "koinon.assistants.allowed_provider_hosts", [])
@@ -317,8 +339,18 @@ def configure_policies(koinon, value):
         koinon.setdefault(section, {})[key] = integer(selected, alias, minimum, maximum)
 
 
-def configure_storage(koinon, value):
-    fields = {
+def storage_fields():
+    return {
+        "retained-originals": {
+            "backend": "RETAINED_ORIGINALS_BACKEND",
+            "s3_bucket": "RETAINED_ORIGINALS_S3_BUCKET",
+            "s3_prefix": "RETAINED_ORIGINALS_S3_PREFIX",
+            "s3_endpoint_url": "RETAINED_ORIGINALS_S3_ENDPOINT_URL",
+            "s3_region": "RETAINED_ORIGINALS_S3_REGION",
+            "s3_kms_key_id": "RETAINED_ORIGINALS_S3_KMS_KEY_ID",
+            "request_timeout_seconds": "RETAINED_ORIGINALS_REQUEST_TIMEOUT_SECONDS",
+            "max_object_bytes": "RETAINED_ORIGINALS_MAX_OBJECT_BYTES",
+        },
         "documents": {
             "azure_account_url": "DOCUMENT_STORAGE_AZURE_ACCOUNT_URL",
             "azure_container": "DOCUMENT_STORAGE_AZURE_CONTAINER",
@@ -370,7 +402,16 @@ def configure_storage(koinon, value):
             "max_object_bytes": "ATTACHMENT_STORAGE_MAX_OBJECT_BYTES",
         },
     }
-    for domain, mapping in fields.items():
+
+
+def configure_storage(koinon, value):
+    supported_backends = {
+        "retained-originals": {"disabled", "s3"},
+        "documents": {"localfs", "s3", "azure", "gcs"},
+        "attachments": {"local", "s3", "azure", "gcs"},
+        "structured": {"local", "s3", "azure", "gcs"},
+    }
+    for domain, mapping in storage_fields().items():
         for key, alias in mapping.items():
             selected = value(alias, "koinon.storage." + domain + "." + key, None)
             if selected is None:
@@ -387,13 +428,7 @@ def configure_storage(koinon, value):
                 selected = text(selected, alias)
                 if "\0" in selected:
                     raise ValueError(alias + " contains an invalid character")
-            if key == "backend" and selected not in (
-                {"localfs", "s3", "azure", "gcs"}
-                if domain == "documents"
-                else {"local", "s3", "azure", "gcs"}
-                if domain == "attachments"
-                else {"local", "s3", "gcs", "azure"}
-            ):
+            if key == "backend" and selected not in supported_backends[domain]:
                 raise ValueError(alias + " names an unsupported backend")
             if key in {"s3_endpoint_url", "azure_account_url", "gcs_endpoint_url"} and selected:
                 parsed = urlsplit(text(selected, alias))
@@ -410,3 +445,181 @@ def configure_storage(koinon, value):
                 ):
                     raise ValueError(alias + " requires HTTPS outside loopback")
             koinon.setdefault("storage", {}).setdefault(domain, {})[key] = selected
+
+
+# The child executes provider-backed work under an exact lease. Never copy the
+# supervisor environment: it can contain proof, migration, browser and CI credentials.
+_CHILD_ENV = frozenset(
+    {
+        "PATH",
+        "LANG",
+        "LC_ALL",
+        "TZ",
+        "TMPDIR",
+        "SSL_CERT_FILE",
+        "SSL_CERT_DIR",
+        "AWS_REGION",
+        "AWS_DEFAULT_REGION",
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_SESSION_TOKEN",
+        "AWS_WEB_IDENTITY_TOKEN_FILE",
+        "AWS_ROLE_ARN",
+        "AWS_CA_BUNDLE",
+        "AWS_ENDPOINT_URL_S3",
+        "AZURE_CLIENT_ID",
+        "AZURE_TENANT_ID",
+        "AZURE_FEDERATED_TOKEN_FILE",
+        "AZURE_STORAGE_CONNECTION_STRING",
+        "GOOGLE_APPLICATION_CREDENTIALS",
+        "KOINON_OIDC_ISSUER",
+        "KOINON_OIDC_PROVIDER",
+        "KOINON_OIDC_JWKS_URI",
+        "KOINON_OIDC_AUTHORIZATION_URI",
+        "KOINON_OIDC_TOKEN_URI",
+        "KOINON_OIDC_API_AUDIENCE",
+        "KOINON_CANON_DATABASE_URL",
+        "KOINON_STRUCTURED_DATABASE_URL",
+        "KOINON_SCHEMA_POLICY",
+        "KOINON_MASTER_KEY",
+        "KOINON_ASSISTANTS_ALLOWED_PROVIDER_HOSTS",
+        "KOINON_CACHE_ENABLED",
+        "KOINON_CACHE_PROVIDER",
+        "KOINON_CACHE_DATASOURCE",
+        "FLYCANON_DATABASE_URL",
+        "FLYCANON_EMBEDDING_DIMENSIONS",
+        "FLYCANON_PII_POLICY",
+        "FLYQUERY_DATABASE_URL",
+        "FLYQUERY_PII_SCANNER",
+    }
+)
+
+
+def _profile_keys(value):
+    """Match PyFly's relaxed property names when inspecting raw child files."""
+    if not isinstance(value, dict):
+        return value
+    result = {}
+    for key, entry in value.items():
+        normalized = str(key).replace("-", "_").replace(" ", "_").lower()
+        if normalized in result:
+            raise ValueError("Ambiguous property name in claimed execution profile")
+        result[normalized] = _profile_keys(entry)
+    return result
+
+
+def claimed_child_environment() -> dict[str, str]:
+    from dataclasses import fields
+
+    from koinon_storage.profile import LibraryIngestionProfile
+
+    from koinon.integrations.content_sources.settings import ContentSourceSettings
+    from koinon.knowledge.bulk.settings import BulkSettings
+
+    parent_path = os.environ.get("KOINON_CONFIG_FILE")
+    parent = Config.from_file(parent_path, load_defaults=False) if parent_path else Config({})
+
+    def setting(alias, path, default=None):
+        return os.environ.get(alias, parent.get(path, default))
+
+    child_path = setting("KOINON_CLAIMED_CONFIG_FILE", "koinon.process.claimed_config_file")
+    if parent_path and (not child_path or Path(child_path).samefile(parent_path)):
+        raise ValueError("File-configured bulk workers require a separate claimed execution profile")
+    allowed = set(_CHILD_ENV)
+    storage = storage_fields()
+    for domain in ("retained-originals", "documents", "structured"):
+        allowed.update("KOINON_" + alias for alias in storage[domain].values())
+    for prefix, settings in (
+        ("PYFLY_KOINON_KNOWLEDGE_BULK_", BulkSettings),
+        ("PYFLY_KOINON_KNOWLEDGE_INGESTION_", LibraryIngestionProfile),
+    ):
+        allowed.update(prefix + field.name.upper() for field in fields(settings))
+    source_secrets = {"master_key", "providers"}
+    allowed.update(
+        "PYFLY_KOINON_CONTENT_SOURCES_" + field.name.upper()
+        for field in fields(ContentSourceSettings)
+        if field.name not in source_secrets
+    )
+    result = {key: value for key, value in os.environ.items() if key in allowed}
+    if child_path:
+        result["KOINON_CONFIG_FILE"] = str(child_path)
+    proof_enabled = parse_bool(
+        setting("KOINON_ANSWER_PROOFS_ENABLED", "koinon.answers.release_proofs.enabled", False),
+        "answer proofs",
+    )
+    result["KOINON_ANSWER_PROOFS_ENABLED"] = str(proof_enabled).lower()
+    for alias, key, default in (
+        ("KOINON_ANSWER_PROOFS_API_ROLE", "api_role", "koinon_catalog"),
+        ("KOINON_ANSWER_PROOFS_PUBLISHER_ROLE", "publisher_role", "koinon_answer_publisher"),
+        ("KOINON_CLAIMED_DATABASE_ROLE", "executor_role", "koinon_bulk_executor"),
+    ):
+        identity = setting(alias, "koinon.answers.release_proofs." + key, default)
+        if not isinstance(identity, str) or not identity:
+            raise ValueError("Invalid database role in claimed execution profile")
+        result[alias] = identity
+    primary = setting("KOINON_CLAIMED_DATABASE_URL", "koinon.process.claimed_database_url")
+    file_url = None
+    native_urls = [
+        result[key]
+        for key in (
+            "KOINON_CANON_DATABASE_URL",
+            "KOINON_STRUCTURED_DATABASE_URL",
+            "FLYCANON_DATABASE_URL",
+            "FLYQUERY_DATABASE_URL",
+        )
+        if key in result
+    ]
+    if child_path and not Path(child_path).is_file():
+        raise ValueError("Missing claimed execution profile")
+    if child_path:
+        raw_child = Config.from_file(child_path, load_defaults=False)
+        child = Config({key: _profile_keys(raw_child.get_section(key)) for key in ("pyfly", "koinon")})
+        settings = child.get_section("pyfly.data.relational")
+        file_url = settings.get("url")
+        named = settings.get("datasources", {})
+        if not isinstance(named, dict) or set(named) - {"canon", "structured"}:
+            raise ValueError("Claimed profile only accepts scoped native datasources")
+        for datasource in named.values():
+            if not isinstance(datasource, dict):
+                raise ValueError("Invalid claimed native datasource")
+            if datasource.get("url"):
+                native_urls.append(datasource["url"])
+        source = child.get_section("koinon.content_sources")
+        if (
+            any(source.get(key) for key in source_secrets)
+            or child.get_section("koinon.security").get("client_secret")
+            or child.get_section("koinon.mcp.oauth").get("encryption_key")
+        ):
+            raise ValueError("Claimed profile contains credentials for a different process")
+    if proof_enabled:
+        private = {result["KOINON_ANSWER_PROOFS_API_ROLE"], result["KOINON_ANSWER_PROOFS_PUBLISHER_ROLE"]}
+        for target in native_urls:
+            try:
+                native = make_url(target)
+            except Exception:
+                raise ValueError("Invalid claimed native datasource") from None
+            if native.get_backend_name() != "postgresql" or not native.username or native.username in private:
+                raise ValueError("Claimed native datasource must use an ordinary domain login")
+    if not primary and not child_path:
+        if proof_enabled:
+            raise ValueError("Proof-enabled bulk workers require an isolated claimed database connection")
+        primary = os.environ.get("PYFLY_DATA_RELATIONAL_URL") or os.environ.get("KOINON_DATABASE_URL")
+    if proof_enabled:
+        expected_url = primary or file_url
+        if expected_url:
+            try:
+                url = make_url(expected_url)
+            except Exception:
+                raise ValueError("Invalid claimed database URL") from None
+            if (
+                url.get_backend_name() != "postgresql"
+                or url.username != result["KOINON_CLAIMED_DATABASE_ROLE"]
+            ):
+                raise ValueError("Claimed connection does not match the configured executor role")
+        else:
+            raise ValueError("Missing claimed execution profile database connection")
+    if primary:
+        result["KOINON_DATABASE_URL"] = primary
+    result["KOINON_PROCESS_ROLE"] = "claimed"
+    result.update(manual_consumer_environment("claimed"))
+    return result

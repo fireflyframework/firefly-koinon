@@ -3,7 +3,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { mockService, context } from './fixtures';
+import { accountMenuNames, mockService, context } from './fixtures';
 async function open(page: Page, spanish = false, multiple = false, catalogOnly = false) {
   await mockService(page, { organizationAgent: 'agent' });
   const reads: string[] = [];
@@ -145,7 +145,7 @@ async function open(page: Page, spanish = false, multiple = false, catalogOnly =
   });
   await page.goto('/library');
   await expect(
-    page.getByRole('button', { name: /^(Account menu|Menú de cuenta)$/, exact: true }),
+    page.getByRole('button', { name: accountMenuNames.both }),
   ).toBeVisible();
   const menu = page.getByRole('button', {
     name: /^(Open navigation|Abrir navegación)$/,
@@ -156,9 +156,24 @@ async function open(page: Page, spanish = false, multiple = false, catalogOnly =
   await expect(
     page.getByText('This saved answer uses the recorded policy.', { exact: true }),
   ).toBeVisible();
+  const scope = page.getByRole('group', {
+    name: spanish ? 'Alcance de conocimiento de la conversación' : 'Conversation knowledge scope',
+  });
+  await expect(scope).toBeVisible();
+  if (page.viewportSize()!.width === 390) {
+    const title = await page.locator('.conversation-title').boundingBox();
+    const chips = await scope.boundingBox();
+    expect(chips!.y).toBeGreaterThanOrEqual(title!.y + title!.height);
+  }
+  const actions = page.getByRole('group', {
+    name: spanish ? 'Acciones de la respuesta' : 'Answer actions',
+  });
   const auditStart = reads.length;
-  await page.getByRole('button', { name: spanish ? 'Auditoría' : 'Audit', exact: true }).click();
+  await actions.getByRole('button', { name: spanish ? 'Auditoría' : 'Audit', exact: true }).click();
   const dialog = page.getByRole('dialog');
+  await expect(
+    dialog.locator('.audit-meta').getByText(spanish ? 'Completado' : 'Completed', { exact: true }),
+  ).toBeVisible();
   await dialog.getByRole('tab', { name: spanish ? 'Fuentes' : 'Sources', exact: true }).click();
   return { dialog, reads, auditStart };
 }

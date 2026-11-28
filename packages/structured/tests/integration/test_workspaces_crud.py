@@ -57,8 +57,8 @@ async def test_purge_workspace_marks_for_tombstone() -> None:
             f"/api/v1/workspaces/{ws_id}:purge",
             headers={"X-Tenant-Id": "tenant-a", "X-Workspace-Id": ws_id},
         )
-        assert r.status_code == 202  # accepted; purge is async
-        # 30-day tombstone — status flips, bytes not yet gone
+        assert r.status_code == 202, r.text
+        assert r.json() == {"status": "accepted", "tombstone_expires_at": "+30d"}
 
 
 @pytest.mark.integration

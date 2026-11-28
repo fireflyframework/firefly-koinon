@@ -4,11 +4,11 @@ All URIs are relative to *http://localhost*
 
 Method | HTTP request | Description
 ------------- | ------------- | -------------
-[**version**](AgentVersionApi.md#version) | **GET** /api/v1/agent/version | Return service name + CalVer version tag.
+[**version_read**](AgentVersionApi.md#version_read) | **GET** /api/v1/agent/version | Return service name + CalVer version tag.
 
 
-# **version**
-> version(x_agent_token, x_correlation_id=x_correlation_id)
+# **version_read**
+> Dict[str, object] version_read(x_agent_token, x_correlation_id=x_correlation_id)
 
 Return service name + CalVer version tag.
 
@@ -20,39 +20,21 @@ Missing or invalid tokens return 401 / 403 respectively.
 * Api Key Authentication (AgentToken):
 
 ```python
-import flyquery_sdk
-from flyquery_sdk.rest import ApiException
-from pprint import pprint
+import asyncio
+import os
 
-# Defining the host is optional and defaults to http://localhost
-# See configuration.py for a list of all supported configuration parameters.
-configuration = flyquery_sdk.Configuration(
-    host = "http://localhost"
-)
+from flyquery_sdk import ApiClient, Configuration
+from flyquery_sdk.api import AgentVersionApi
 
-# The client must configure the authentication and authorization parameters
-# in accordance with the API server security policy.
-# Examples for each auth method are provided below, use the example that
-# satisfies your auth use case.
 
-# Configure API key authorization: AgentToken
-configuration.api_key['AgentToken'] = os.environ["API_KEY"]
+async def main():
+    async with ApiClient(Configuration(host=os.environ["FLYQUERY_URL"])) as client:
+        api = AgentVersionApi(client)
+        result = await api.version_read(os.environ["FLYQUERY_AGENT_TOKEN"], _request_timeout=15.0)
+        print(result)
 
-# Uncomment below to setup prefix (e.g. Bearer) for API key, if needed
-# configuration.api_key_prefix['AgentToken'] = 'Bearer'
 
-# Enter a context with an instance of the API client
-async with flyquery_sdk.ApiClient(configuration) as api_client:
-    # Create an instance of the API class
-    api_instance = flyquery_sdk.AgentVersionApi(api_client)
-    x_agent_token = 'fqt_live_aBcDeF1234567890aBcDeF1234567890' # str | Machine-to-machine bearer token. Replaces X-Tenant-Id and X-Workspace-Id on agent-tier endpoints -- the token's claims encode the tenant + workspace + scopes. Issue via ``POST /api/v1/agent-tokens``.
-    x_correlation_id = UUID('550e8400-e29b-41d4-a716-446655440000') # UUID | Optional client-supplied correlation id. The service uses this in every log line and downstream call. If absent the service mints a new UUID and echoes it in the response header. (optional)
-
-    try:
-        # Return service name + CalVer version tag.
-        await api_instance.version(x_agent_token, x_correlation_id=x_correlation_id)
-    except Exception as e:
-        print("Exception when calling AgentVersionApi->version: %s\n" % e)
+asyncio.run(main())
 ```
 
 
@@ -67,7 +49,7 @@ Name | Type | Description  | Notes
 
 ### Return type
 
-void (empty response body)
+**Dict[str, object]**
 
 ### Authorization
 
@@ -76,7 +58,7 @@ void (empty response body)
 ### HTTP request headers
 
  - **Content-Type**: Not defined
- - **Accept**: Not defined
+ - **Accept**: application/json
 
 ### HTTP response details
 
@@ -86,3 +68,9 @@ void (empty response body)
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
+
+## Compatible response accessors
+
+### version
+
+Use `version_read` to read the JSON object, or `version_read_with_http_info` to read its body, status, and headers. Existing `version` and `version_with_http_info` calls retain their `None` body contract and original parameters. The HTTP-info method preserves status and headers. `version_without_preload_content` still exposes the raw response.

@@ -12,6 +12,7 @@ import pytest
 from psycopg import sql
 from pyfly.core import PyFlyApplication
 from pyfly.data.transaction import current_unit_of_work
+from pyfly.kernel import DataIntegrityException
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from test_policy_runtime_scope import snapshot
@@ -92,7 +93,7 @@ async def test_postgres_document_batches_keep_sql_growth_bounded(postgres_contex
     await assert_batched_reads(postgres_context, 201, token, record_property)
 
 
-@pytest.mark.parametrize("change", ["membership", "token", "ancestor", "foreign_parent"])
+@pytest.mark.parametrize("change", ["membership", "token", "ancestor"])
 async def test_postgres_model_rechecks_use_distinct_serializable_snapshots(
     postgres_context, change, monkeypatch, record_property
 ):
@@ -100,7 +101,7 @@ async def test_postgres_model_rechecks_use_distinct_serializable_snapshots(
     original = facade._read_chain
     units, isolation = [], []
 
-    async def checked(subject, tenant, identifier, permission="catalog:read"):
+    async def checked(subject, tenant, identifier, permission="catalog:read", *, identities_only=False):
         unit = current_unit_of_work("primary")
         assert unit is not None and unit.read_only and unit.read_from_primary
         if unit not in units:
@@ -108,7 +109,7 @@ async def test_postgres_model_rechecks_use_distinct_serializable_snapshots(
             isolation.append(
                 await catalog.catalog_repository._require_session().scalar(text("SHOW transaction_isolation"))
             )
-        return await original(subject, tenant, identifier, permission)
+        return await original(subject, tenant, identifier, permission, identities_only=identities_only)
 
     monkeypatch.setattr(facade, "_read_chain", checked)
     await assert_model_revocation(postgres_context, change)
@@ -117,3 +118,16 @@ async def test_postgres_model_rechecks_use_distinct_serializable_snapshots(
     assert all(unit.completed for unit in units)
     assert current_unit_of_work("primary") is None
     record_property("primary_snapshot_isolation", ",".join(isolation))
+
+
+async def test_postgres_rejects_foreign_catalog_parent_before_it_can_change_search_scope(postgres_context):
+    _, catalog, _, tree, _ = postgres_context
+    repository = catalog.catalog_repository
+    collection = await repository.find_by_id(tree["collection"].id)
+    collection_id, original_parent = collection.id, collection.parent_id
+    foreign = await catalog.create("issuer|outsider", "south", kind="workspace", name="Foreign")
+    collection.parent_id = foreign.id
+    with pytest.raises(DataIntegrityException) as caught:
+        await repository.save(collection)
+    assert "cross-tenant catalog history endpoint" in str(caught.value.__cause__)
+    assert (await repository.find_by_id(collection_id)).parent_id == original_parent

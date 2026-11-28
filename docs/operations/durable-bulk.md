@@ -43,6 +43,51 @@ length/hash bounds and provider revision conditions. A different retained object
 an admitted key is a collision, never permission to overwrite it. API and worker
 processes need only database/object connectivity, not a shared POSIX mount.
 
+## Preserve versions from synchronized folders
+
+Configure the source synchronization worker with a private, versioned S3 bucket
+with Object Lock enabled. Each accepted document or spreadsheet gets its own
+retained object version. If processing stops after upload, the worker verifies
+the recorded version and resumes using those bytes, even if the source has changed.
+
+1. Enable versioning and Object Lock on the bucket. Give the worker a role that
+   can create objects with a legal hold, read the held versions, inspect their
+   holds, and list versions under its prefix. Restrict writes to requests with
+   the legal hold set to `ON`. Reserve deletion and hold release for a separate
+   administrative identity.
+2. Install the backend's `storage-s3` extra on the worker. Supply credentials
+   through the deployment's AWS credential chain.
+3. Set the following variables in the worker environment, replacing the bucket,
+   prefix, and region with the values provisioned for this installation.
+
+```sh
+KOINON_RETAINED_ORIGINALS_BACKEND=s3
+KOINON_RETAINED_ORIGINALS_S3_BUCKET=koinon-originals
+KOINON_RETAINED_ORIGINALS_S3_PREFIX=source-sync
+KOINON_RETAINED_ORIGINALS_S3_REGION=us-east-1
+```
+
+Use `KOINON_RETAINED_ORIGINALS_S3_KMS_KEY_ID` when using a customer-managed
+encryption key. Keep the endpoint, bucket, prefix, region, and encryption key
+stable across worker restarts. A change to the recorded storage route stops
+recovery so the operator can restore the original configuration.
+
+### Run the local MinIO checks
+
+Start Docker. Run these commands from the repository root. The fixture starts MinIO on a temporary loopback port,
+creates an Object Lock bucket, and stops the container after the tests.
+
+```sh
+uv sync --project backend --locked --extra dev --group minio-tests
+cd backend
+.venv/bin/python -m pytest -q tests/storage/test_version_retention_minio.py
+```
+
+The suite checks recovery after an interrupted write, reading an exact version,
+and denial of deletion or hold release with restricted worker credentials.
+To use a running local MinIO instance for manual testing, set
+`KOINON_RETAINED_ORIGINALS_S3_ENDPOINT_URL` to its loopback URL.
+
 ## Local compatibility
 
 The default `storage_backend: local` retains `storage_root`. The root must already
@@ -122,6 +167,8 @@ After correcting a deployment or processing-context failure, preserve the existi
 
 `original_receipt_state` is the retained database receipt observation; it does not perform a new cloud-object read. Verify the original explicitly when a current storage check is needed. A recovery acknowledgment is separate from eventual processing and search availability. Do not repair a failed item by changing its owner, resetting counters or directly updating job rows.
 
+If an older job is marked `failed` with error `dbapi`, inspect its processing recovery record individually. Choose `acknowledge_commit` only when the recovery record offers that action for the verified native result. The upgrade leaves historical failed jobs available for operator review.
+
 ## Retention and rollout
 
 ### Recover an original affected by the pinned-receipt migration
@@ -169,8 +216,8 @@ transfer original bytes, their registered locator and integrity evidence explici
 
 Byte reservations include uncertain, missing and late attempt objects. The published
 reservation counter remains monotone; the installation Library profile admits at most 16 GiB of lifetime staging
-per tenant and four admitted attempts per item. There is no automatic quota credit
-or deletion workflow. Plan capacity and retention accordingly. A future append-only
+per tenant and four admitted attempts per item. Plan capacity and retention for
+the lifetime of the tenant. The service provides neither automatic quota credits nor a deletion workflow. A future append-only
 release ledger must prove actual retired staging, a provider barrier against late
 writers and independent preservation of authoritative originals before issuing a
 credit. Expiry or one negative object read is insufficient.
@@ -184,6 +231,39 @@ Qualify the installed artifact and actual managed deployment separately from sou
 and emulator tests: independent processes without shared local directories, process
 loss before/after persistence and fencing, delayed SDK completion, current-authority
 revocation, scale/rollout overlap, provider throttling, byte budgets and restore.
+
+### Diagnose a folder intake capacity limit
+
+Direct uploads and synchronized folders share tenant capacity. Use the error code
+to identify which resource is full before retrying a folder.
+
+| Error code | What consumes capacity | What to do |
+| --- | --- | --- |
+| `BULK_BATCH_LIMIT` | Active batches for the tenant or the submitting identity. | Let active work finish. Check worker health if batches stop making progress. |
+| `BULK_HISTORY_LIMIT` | The default tenant limit is 1,000 batch history slots. Direct uploads keep their slots after completion. An initial folder import frees its slot when Koinon confirms publication. | Ask the administrator to inspect batch history. Reconcile any folder imports awaiting confirmation. If completed direct uploads account for all slots, waiting for workers or raising the retained-item limit leaves this limit in place. |
+| `BULK_RETAINED_ITEM_LIMIT` | Each file admitted in a new batch counts once. Direct uploads and failed imports both count. The installation default is 100,000 retained items per tenant. | Ask the deployment administrator to review storage and database capacity before raising the item limit. Resume the existing synchronization after capacity is available. |
+
+For example, when Koinon confirms a newly imported workbook, the next file can
+use its batch slot. The workbook still counts as one retained item, and its
+reserved bytes still count toward the tenant's staging budget. Replaying the
+same batch preserves its original item count.
+
+To inspect one tenant, run the following command in the deployment environment
+with `KOINON_MIGRATION_DATABASE_URL` configured for the migration administrator.
+Set `TENANT_ID` to the tenant shown in the synchronization record.
+
+```bash
+python deploy/provision_roles.py --intake-capacity-status "$TENANT_ID"
+```
+
+The JSON response reports outstanding batches, retained items, the item limit,
+and reserved bytes. The installation uses one item limit for every tenant.
+After reviewing the requested increase, set `RETAINED_ITEM_LIMIT` to the new
+positive item count and `CHANGE_REASON` to the reason for the change.
+
+```bash
+python deploy/provision_roles.py --intake-retained-item-limit "$RETAINED_ITEM_LIMIT" --reason "$CHANGE_REASON"
+```
 
 ## Independent query worker
 

@@ -29,45 +29,42 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"invitation"`, `"access_granted"`, `"role_changed"`, `"access_removed"`, `"security"`, `"welcome"`, `"digest"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "kind": {
-          "enum": [
-            "invitation",
-            "access_granted",
-            "role_changed",
-            "access_removed",
-            "security",
-            "welcome",
-            "digest"
-          ],
-          "title": "Kind",
-          "type": "string"
-        },
-        "inbox": {
-          "title": "Inbox",
-          "type": "boolean"
-        },
-        "email": {
-          "title": "Email",
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "kind",
-        "inbox",
-        "email"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "kind": {
+      "enum": [
+        "invitation",
+        "access_granted",
+        "role_changed",
+        "access_removed",
+        "security",
+        "welcome",
+        "digest"
       ],
-      "title": "NotificationPreferenceRuleInput",
-      "type": "object"
+      "title": "Kind",
+      "type": "string"
+    },
+    "inbox": {
+      "title": "Inbox",
+      "type": "boolean"
+    },
+    "email": {
+      "title": "Email",
+      "type": "boolean"
     }
-    ```
+  },
+  "required": [
+    "kind",
+    "inbox",
+    "email"
+  ],
+  "title": "NotificationPreferenceRuleInput",
+  "type": "object"
+}
+```

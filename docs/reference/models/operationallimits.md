@@ -28,36 +28,34 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "worker_concurrency": {
-          "title": "Worker Concurrency",
-          "type": "integer"
-        },
-        "max_queued_per_subject": {
-          "title": "Max Queued Per Subject",
-          "type": "integer"
-        },
-        "job_lease_seconds": {
-          "title": "Job Lease Seconds",
-          "type": "integer"
-        },
-        "max_index_workspaces": {
-          "title": "Max Index Workspaces",
-          "type": "integer"
-        }
-      },
-      "required": [
-        "worker_concurrency",
-        "max_queued_per_subject",
-        "job_lease_seconds",
-        "max_index_workspaces"
-      ],
-      "title": "OperationalLimits",
-      "type": "object"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "worker_concurrency": {
+      "title": "Worker Concurrency",
+      "type": "integer"
+    },
+    "max_queued_per_subject": {
+      "title": "Max Queued Per Subject",
+      "type": "integer"
+    },
+    "job_lease_seconds": {
+      "title": "Job Lease Seconds",
+      "type": "integer"
+    },
+    "max_index_workspaces": {
+      "title": "Max Index Workspaces",
+      "type": "integer"
     }
-    ```
+  },
+  "required": [
+    "worker_concurrency",
+    "max_queued_per_subject",
+    "job_lease_seconds",
+    "max_index_workspaces"
+  ],
+  "title": "OperationalLimits",
+  "type": "object"
+}
+```

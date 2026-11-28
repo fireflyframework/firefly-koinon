@@ -31,93 +31,91 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "unchanged": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Unchanged"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "unchanged": {
+      "anyOf": [
+        {
+          "type": "boolean"
         },
-        "affected_asset_ids": {
-          "items": {
-            "type": "string"
-          },
-          "title": "Affected Asset Ids",
-          "type": "array"
-        },
-        "snapshot_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Snapshot Id"
-        },
-        "file_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "File Id"
-        },
-        "historical_snapshots_preserved": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Historical Snapshots Preserved"
-        },
-        "citation_rows_preserved": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Citation Rows Preserved"
-        },
-        "previous_chunk_ids_invalidated": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Previous Chunk Ids Invalidated"
+        {
+          "type": "null"
         }
+      ],
+      "default": null,
+      "title": "Unchanged"
+    },
+    "affected_asset_ids": {
+      "items": {
+        "type": "string"
       },
-      "title": "ContentEffects",
-      "type": "object"
+      "title": "Affected Asset Ids",
+      "type": "array"
+    },
+    "snapshot_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Snapshot Id"
+    },
+    "file_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "File Id"
+    },
+    "historical_snapshots_preserved": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Historical Snapshots Preserved"
+    },
+    "citation_rows_preserved": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Citation Rows Preserved"
+    },
+    "previous_chunk_ids_invalidated": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Previous Chunk Ids Invalidated"
     }
-    ```
+  },
+  "title": "ContentEffects",
+  "type": "object"
+}
+```

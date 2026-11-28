@@ -33,37 +33,34 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"administrators"`, `"shared_workspaces"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "expected_revision": {
-          "maximum": 2147483646,
-          "minimum": 0,
-          "title": "Expected Revision",
-          "type": "integer"
-        },
-        "visibility": {
-          "enum": [
-            "administrators",
-            "shared_workspaces"
-          ],
-          "title": "Visibility",
-          "type": "string"
-        }
-      },
-      "required": [
-        "expected_revision",
-        "visibility"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "expected_revision": {
+      "maximum": 2147483646,
+      "minimum": 0,
+      "title": "Expected Revision",
+      "type": "integer"
+    },
+    "visibility": {
+      "enum": [
+        "administrators",
+        "shared_workspaces"
       ],
-      "title": "OrganizationDirectorySettingsInput",
-      "type": "object"
+      "title": "Visibility",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "expected_revision",
+    "visibility"
+  ],
+  "title": "OrganizationDirectorySettingsInput",
+  "type": "object"
+}
+```

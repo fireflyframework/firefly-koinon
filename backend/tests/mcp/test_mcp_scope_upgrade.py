@@ -4,10 +4,11 @@ import base64
 import hashlib
 from urllib.parse import parse_qs, urlsplit
 
-from http_fixtures import ISSUER, bearer
-from http_fixtures import oauth_client as oauth_client
 from test_mcp_http import call
 from test_mcp_server import protocol
+
+from tests.mcp.http_fixtures import ISSUER, bearer
+from tests.mcp.http_fixtures import oauth_client as oauth_client
 
 
 def oauth_token(client, subject="admin", scopes="catalog:read"):

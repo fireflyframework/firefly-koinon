@@ -37,58 +37,55 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - anyOf branch 1 (`string`): Pattern: `"^[A-Za-z][A-Za-z0-9_]{0,79}$"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "job_title": {
-          "anyOf": [
-            {
-              "pattern": "^[A-Za-z][A-Za-z0-9_]{0,79}$",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Job Title"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "job_title": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,79}$",
+          "type": "string"
         },
-        "unit_external_key": {
-          "anyOf": [
-            {
-              "pattern": "^[A-Za-z][A-Za-z0-9_]{0,79}$",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Unit External Key"
-        },
-        "manager_external_subject": {
-          "anyOf": [
-            {
-              "pattern": "^[A-Za-z][A-Za-z0-9_]{0,79}$",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Manager External Subject"
+        {
+          "type": "null"
         }
-      },
-      "title": "OrganizationProfileFields",
-      "type": "object"
+      ],
+      "default": null,
+      "title": "Job Title"
+    },
+    "unit_external_key": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,79}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Unit External Key"
+    },
+    "manager_external_subject": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,79}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Manager External Subject"
     }
-    ```
+  },
+  "title": "OrganizationProfileFields",
+  "type": "object"
+}
+```

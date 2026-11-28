@@ -6,7 +6,7 @@ All URIs are relative to *http://localhost*
 |------------- | ------------- | -------------|
 | [**create**](AgentSemanticMetricsApi.md#create) | **POST** /api/v1/agent/semantic/metrics | Create a metric in DRAFT (agent-tier). |
 | [**getMetric**](AgentSemanticMetricsApi.md#getMetric) | **GET** /api/v1/agent/semantic/metrics/{metric_id} | Fetch a single metric (agent-tier). |
-| [**history**](AgentSemanticMetricsApi.md#history) | **GET** /api/v1/agent/semantic/metrics/{metric_id}/history | Return version history for a metric (agent-tier). |
+| [**history**](AgentSemanticMetricsApi.md#history) | **GET** /api/v1/agent/semantic/metrics/{metric_id}/history | Return metric versions in chronological order. |
 | [**listMetrics**](AgentSemanticMetricsApi.md#listMetrics) | **GET** /api/v1/agent/semantic/metrics | List metrics for the caller&#39;s workspace (agent-tier). |
 | [**publish**](AgentSemanticMetricsApi.md#publish) | **POST** /api/v1/agent/semantic/metrics/{metric_id}:publish | Publish a metric (agent-tier). |
 | [**retire**](AgentSemanticMetricsApi.md#retire) | **POST** /api/v1/agent/semantic/metrics/{metric_id}:retire | Retire a metric (agent-tier). |
@@ -169,9 +169,9 @@ public class Example {
 
 ## history
 
-> PaginatedSemanticVersionRead history(metricId, xAgentToken, xCorrelationId)
+> PaginatedSemanticVersionRead history(metricId, xAgentToken, xCorrelationId, limit, offset)
 
-Return version history for a metric (agent-tier).
+Return metric versions in chronological order.
 
 ### Example
 
@@ -199,8 +199,10 @@ public class Example {
         String metricId = "metricId_example"; // String | 
         String xAgentToken = "fqt_live_aBcDeF1234567890aBcDeF1234567890"; // String | Machine-to-machine bearer token. Replaces X-Tenant-Id and X-Workspace-Id on agent-tier endpoints -- the token's claims encode the tenant + workspace + scopes. Issue via ``POST /api/v1/agent-tokens``.
         UUID xCorrelationId = UUID.fromString("550e8400-e29b-41d4-a716-446655440000"); // UUID | Optional client-supplied correlation id. The service uses this in every log line and downstream call. If absent the service mints a new UUID and echoes it in the response header.
+        Integer limit = 56; // Integer |
+        Integer offset = 0; // Integer |
         try {
-            PaginatedSemanticVersionRead result = apiInstance.history(metricId, xAgentToken, xCorrelationId);
+            PaginatedSemanticVersionRead result = apiInstance.history(metricId, xAgentToken, xCorrelationId, limit, offset);
             System.out.println(result);
         } catch (ApiException e) {
             System.err.println("Exception when calling AgentSemanticMetricsApi#history");
@@ -221,6 +223,8 @@ public class Example {
 | **metricId** | **String**|  | |
 | **xAgentToken** | **String**| Machine-to-machine bearer token. Replaces X-Tenant-Id and X-Workspace-Id on agent-tier endpoints -- the token&#39;s claims encode the tenant + workspace + scopes. Issue via &#x60;&#x60;POST /api/v1/agent-tokens&#x60;&#x60;. | |
 | **xCorrelationId** | **UUID**| Optional client-supplied correlation id. The service uses this in every log line and downstream call. If absent the service mints a new UUID and echoes it in the response header. | [optional] |
+| **limit** | **Integer**|  | [optional] |
+| **offset** | **Integer**|  | [optional] [default to 0] |
 
 ### Return type
 
@@ -274,8 +278,8 @@ public class Example {
         String xAgentToken = "fqt_live_aBcDeF1234567890aBcDeF1234567890"; // String | Machine-to-machine bearer token. Replaces X-Tenant-Id and X-Workspace-Id on agent-tier endpoints -- the token's claims encode the tenant + workspace + scopes. Issue via ``POST /api/v1/agent-tokens``.
         String datasetId = "datasetId_example"; // String | 
         String status = "status_example"; // String | 
-        Integer limit = 100; // Integer | 
-        Integer offset = 0; // Integer | 
+        Integer limit = 100; // Integer |
+        Integer offset = 0; // Integer |
         UUID xCorrelationId = UUID.fromString("550e8400-e29b-41d4-a716-446655440000"); // UUID | Optional client-supplied correlation id. The service uses this in every log line and downstream call. If absent the service mints a new UUID and echoes it in the response header.
         try {
             PaginatedSemanticMetricRead result = apiInstance.listMetrics(xAgentToken, datasetId, status, limit, offset, xCorrelationId);

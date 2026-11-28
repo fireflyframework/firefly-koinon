@@ -84,14 +84,15 @@ def route_identity(profile):
 
 
 @contextmanager
-def source_file(path, maximum):
+def source_file(path, maximum, *, allow_empty=False):
     path = Path(path)
     if path.is_symlink():
         raise ValueError("A regular owned input file is required")
     descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
     with os.fdopen(descriptor, "rb") as source:
         before = os.fstat(source.fileno())
-        if not stat.S_ISREG(before.st_mode) or not 1 <= before.st_size <= maximum:
+        minimum = 0 if allow_empty else 1
+        if not stat.S_ISREG(before.st_mode) or not minimum <= before.st_size <= maximum:
             raise ObjectTooLargeError("Input file exceeds its configured byte bound")
         digest = sha256()
         count = 0
@@ -136,13 +137,14 @@ class VerifiedSink:
             raise ObjectIntegrityError("Object transfer attempted an out-of-order write")
         return self.count
 
-    def finish(self):
+    def finish(self, *, sync_to_disk=True):
         if self.count != self.reference.size_bytes or not hmac.compare_digest(
             self.digest.hexdigest(), self.reference.sha256
         ):
             raise ObjectIntegrityError("Object differs from its registered byte receipt")
         self.stream.flush()
-        os.fsync(self.stream.fileno())
+        if sync_to_disk:
+            os.fsync(self.stream.fileno())
 
 
 def _properties(store, reference):

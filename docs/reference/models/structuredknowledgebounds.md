@@ -31,44 +31,42 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "top_k_schema": {
-          "$ref": "#/$defs/KnowledgeIntegerBounds"
-        },
-        "top_k_examples": {
-          "$ref": "#/$defs/KnowledgeIntegerBounds"
-        },
-        "top_k_metrics": {
-          "$ref": "#/$defs/KnowledgeIntegerBounds"
-        },
-        "rrf_k": {
-          "$ref": "#/$defs/KnowledgeIntegerBounds"
-        },
-        "generation_candidates": {
-          "$ref": "#/$defs/KnowledgeIntegerBounds"
-        },
-        "max_refine_retries": {
-          "$ref": "#/$defs/KnowledgeIntegerBounds"
-        },
-        "grounding_min_confidence": {
-          "$ref": "#/$defs/KnowledgeNumberBounds"
-        }
-      },
-      "required": [
-        "top_k_schema",
-        "top_k_examples",
-        "top_k_metrics",
-        "rrf_k",
-        "generation_candidates",
-        "max_refine_retries",
-        "grounding_min_confidence"
-      ],
-      "title": "StructuredKnowledgeBounds",
-      "type": "object"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "top_k_schema": {
+      "$ref": "#/$defs/KnowledgeIntegerBounds"
+    },
+    "top_k_examples": {
+      "$ref": "#/$defs/KnowledgeIntegerBounds"
+    },
+    "top_k_metrics": {
+      "$ref": "#/$defs/KnowledgeIntegerBounds"
+    },
+    "rrf_k": {
+      "$ref": "#/$defs/KnowledgeIntegerBounds"
+    },
+    "generation_candidates": {
+      "$ref": "#/$defs/KnowledgeIntegerBounds"
+    },
+    "max_refine_retries": {
+      "$ref": "#/$defs/KnowledgeIntegerBounds"
+    },
+    "grounding_min_confidence": {
+      "$ref": "#/$defs/KnowledgeNumberBounds"
     }
-    ```
+  },
+  "required": [
+    "top_k_schema",
+    "top_k_examples",
+    "top_k_metrics",
+    "rrf_k",
+    "generation_candidates",
+    "max_refine_retries",
+    "grounding_min_confidence"
+  ],
+  "title": "StructuredKnowledgeBounds",
+  "type": "object"
+}
+```

@@ -51,55 +51,52 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Pattern: `"^[a-f0-9]{64}$"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Id",
-          "type": "string"
-        },
-        "workspace_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Workspace Id",
-          "type": "string"
-        },
-        "project_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Project Id",
-          "type": "string"
-        },
-        "name": {
-          "maxLength": 255,
-          "minLength": 1,
-          "title": "Name",
-          "type": "string"
-        },
-        "ancestry_digest": {
-          "pattern": "^[a-f0-9]{64}$",
-          "title": "Ancestry Digest",
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "workspace_id",
-        "project_id",
-        "name",
-        "ancestry_digest"
-      ],
-      "title": "KnowledgeDestination",
-      "type": "object"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Id",
+      "type": "string"
+    },
+    "workspace_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Workspace Id",
+      "type": "string"
+    },
+    "project_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Project Id",
+      "type": "string"
+    },
+    "name": {
+      "maxLength": 255,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    },
+    "ancestry_digest": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Ancestry Digest",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "workspace_id",
+    "project_id",
+    "name",
+    "ancestry_digest"
+  ],
+  "title": "KnowledgeDestination",
+  "type": "object"
+}
+```

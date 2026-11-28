@@ -39,121 +39,118 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"passed"`, `"failed"`, `"needs_setup"`, `"unverified"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "model_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Model Id"
-        },
-        "capability": {
-          "anyOf": [
-            {
-              "enum": [
-                "chat",
-                "streaming",
-                "tools",
-                "image_input",
-                "audio_input"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Capability"
-        },
-        "supported": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Supported"
-        },
-        "verified": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Verified"
-        },
-        "options_key": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Options Key"
-        },
-        "observed_at": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Observed At"
-        },
-        "id": {
-          "title": "Id",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "model_id": {
+      "anyOf": [
+        {
           "type": "string"
         },
-        "status": {
-          "enum": [
-            "passed",
-            "failed",
-            "needs_setup",
-            "unverified"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "message": {
-          "title": "Message",
-          "type": "string"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "id",
-        "status",
-        "message"
       ],
-      "title": "SetupCheck",
-      "type": "object"
+      "default": null,
+      "title": "Model Id"
+    },
+    "capability": {
+      "anyOf": [
+        {
+          "enum": [
+            "chat",
+            "streaming",
+            "tools",
+            "image_input",
+            "audio_input"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Capability"
+    },
+    "supported": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Supported"
+    },
+    "verified": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Verified"
+    },
+    "options_key": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Options Key"
+    },
+    "observed_at": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Observed At"
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "passed",
+        "failed",
+        "needs_setup",
+        "unverified"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "message": {
+      "title": "Message",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "status",
+    "message"
+  ],
+  "title": "SetupCheck",
+  "type": "object"
+}
+```

@@ -4,9 +4,10 @@
 
 from datetime import UTC, datetime, timedelta
 
-from http_fixtures import bearer
-from http_fixtures import client as client
 from test_mcp_http import call, create_pat
+
+from tests.mcp.http_fixtures import bearer
+from tests.mcp.http_fixtures import client as client
 
 
 def test_actual_mcp_observations_are_visible_through_typed_api_and_mcp_without_test_recorders(client):

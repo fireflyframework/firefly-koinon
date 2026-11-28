@@ -3,7 +3,6 @@
 """Actual PostgreSQL locks, guards and independent application-process fences."""
 
 import asyncio
-import importlib.util
 import json
 import os
 import sys
@@ -11,64 +10,25 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
-from alembic.migration import MigrationContext
-from alembic.operations import Operations
 from pyfly.data.relational.datasource_registry import DataSourceRegistry
 from pyfly.data.transaction import infrastructure_unit
-from sqlalchemy.engine import make_url
 from test_bulk_native import bulk as bulk
 from test_bulk_native import request
+from test_bulk_pinned_postgres import bulk_schema_migrated as bulk_schema_migrated
+from test_bulk_pinned_postgres import migrate_bulk_database
 from test_bulk_writer_leases import expire_writer
 
 from koinon.knowledge.bulk.repositories import BulkRepository
+from tests.private_postgres_socket import owned_bulk_database
 
 pytestmark = pytest.mark.integration
 
 
 @pytest.fixture
 def bulk_url():
-    value = os.environ.get("KOINON_TEST_BULK_POSTGRES_URL")
-    if not value:
-        pytest.skip("Requires an explicitly owned isolated PostgreSQL Unix-socket fixture")
-    url = make_url(value)
-    directory = Path(url.query.get("host", ""))
-    assert str(directory).startswith("/tmp/koinon-bulk-pg-")
-    assert directory.is_dir() and directory.stat().st_mode & 0o077 == 0
-    import psycopg
-    from psycopg import sql
-
-    name = "bulk_" + uuid4().hex
-    with psycopg.connect(
-        dbname=url.database,
-        user=url.username,
-        host=str(directory),
-        port=int(url.query["port"]),
-        autocommit=True,
-    ) as connection:
-        connection.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
-    return url.set(database=name).render_as_string(hide_password=False)
-
-
-@pytest.fixture(autouse=True)
-async def guarded_database(bulk):
-    engine = bulk.context.get_bean(DataSourceRegistry).get("primary").engine
-    root = Path(__file__).resolve().parents[4]
-    migrations = root / "deploy/migrations/native_versions"
-    async with engine.begin() as connection:
-
-        def install(sync):
-            for path, method in (
-                (migrations / "0024_bulk_intake.py", "_postgres_guards"),
-                (next(migrations.glob("*_bulk_staging.py")), "install_guards"),
-                (migrations / "0040_bulk_pinned_receipts.py", "upgrade"),
-            ):
-                spec = importlib.util.spec_from_file_location("owned_guards", path)
-                migration = importlib.util.module_from_spec(spec)
-                spec.loader.exec_module(migration)
-                with Operations.context(MigrationContext.configure(sync)):
-                    getattr(migration, method)()
-
-        await connection.run_sync(install)
+    with owned_bulk_database("bulk_", require_socket=True) as url:
+        migrate_bulk_database(url)
+        yield url.render_as_string(hide_password=False)
 
 
 async def child(tmp_path, values):
@@ -212,9 +172,8 @@ async def test_postgres_new_admission_reaps_only_expired_logical_owner(bulk):
     await check_expiry(bulk)
 
 
-async def test_blob_original_survives_independent_process_without_any_shared_staging_directory(
-    bulk, bulk_url, tmp_path
-):
+@pytest.fixture
+def azurite_container():
     import stat
 
     from azure.storage.blob import BlobServiceClient
@@ -230,6 +189,16 @@ async def test_blob_original_survives_independent_process_without_any_shared_sta
     with BlobServiceClient.from_connection_string(emulator["connection_string"]) as client:
         assert client.url.rstrip("/") == emulator["endpoint"].rstrip("/")
         client.create_container(container)
+        try:
+            yield emulator, container
+        finally:
+            client.delete_container(container)
+
+
+async def test_blob_original_survives_independent_process_without_any_shared_staging_directory(
+    bulk, bulk_url, tmp_path, azurite_container
+):
+    emulator, container = azurite_container
     settings = bulk.service.settings
     settings.storage_root = None
     settings.storage_backend = "azure"

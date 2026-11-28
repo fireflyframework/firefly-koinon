@@ -29,50 +29,47 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"viewer"`, `"analyst"`, `"editor"`, `"operator"`, `"admin"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "subject": {
-          "title": "Subject",
-          "type": "string"
-        },
-        "role": {
-          "enum": [
-            "viewer",
-            "analyst",
-            "editor",
-            "operator",
-            "admin"
-          ],
-          "title": "Role",
-          "type": "string"
-        },
-        "workspace_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Workspace Id"
-        }
-      },
-      "required": [
-        "subject",
-        "role"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "subject": {
+      "title": "Subject",
+      "type": "string"
+    },
+    "role": {
+      "enum": [
+        "viewer",
+        "analyst",
+        "editor",
+        "operator",
+        "admin"
       ],
-      "title": "MemberInput",
-      "type": "object"
+      "title": "Role",
+      "type": "string"
+    },
+    "workspace_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Workspace Id"
     }
-    ```
+  },
+  "required": [
+    "subject",
+    "role"
+  ],
+  "title": "MemberInput",
+  "type": "object"
+}
+```

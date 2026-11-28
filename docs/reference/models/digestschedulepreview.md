@@ -56,114 +56,111 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"user"`, `"organization"`, `"installation"`, `"default"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "digest": {
-          "enum": [
-            "off",
-            "daily",
-            "weekly",
-            "monthly"
-          ],
-          "title": "Digest",
-          "type": "string"
-        },
-        "schedule": {
-          "$ref": "#/$defs/DigestSchedule"
-        },
-        "time_zone": {
-          "title": "Time Zone",
-          "type": "string"
-        },
-        "next_run_at": {
-          "anyOf": [
-            {
-              "format": "date-time",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Next Run At"
-        },
-        "next_run_local": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Next Run Local"
-        },
-        "window_start": {
-          "anyOf": [
-            {
-              "format": "date-time",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Window Start"
-        },
-        "window_end": {
-          "anyOf": [
-            {
-              "format": "date-time",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Window End"
-        },
-        "dst_policy": {
-          "const": "first_valid_minute_earlier_fold",
-          "default": "first_valid_minute_earlier_fold",
-          "title": "Dst Policy",
-          "type": "string"
-        },
-        "effective_locale": {
-          "default": "en-US",
-          "title": "Effective Locale",
-          "type": "string"
-        },
-        "locale_origin": {
-          "default": "default",
-          "enum": [
-            "user",
-            "organization",
-            "installation",
-            "default"
-          ],
-          "title": "Locale Origin",
-          "type": "string"
-        }
-      },
-      "required": [
-        "digest",
-        "schedule",
-        "time_zone",
-        "next_run_at",
-        "next_run_local",
-        "window_start",
-        "window_end"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "digest": {
+      "enum": [
+        "off",
+        "daily",
+        "weekly",
+        "monthly"
       ],
-      "title": "DigestSchedulePreview",
-      "type": "object"
+      "title": "Digest",
+      "type": "string"
+    },
+    "schedule": {
+      "$ref": "#/$defs/DigestSchedule"
+    },
+    "time_zone": {
+      "title": "Time Zone",
+      "type": "string"
+    },
+    "next_run_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Next Run At"
+    },
+    "next_run_local": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Next Run Local"
+    },
+    "window_start": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Window Start"
+    },
+    "window_end": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Window End"
+    },
+    "dst_policy": {
+      "const": "first_valid_minute_earlier_fold",
+      "default": "first_valid_minute_earlier_fold",
+      "title": "Dst Policy",
+      "type": "string"
+    },
+    "effective_locale": {
+      "default": "en-US",
+      "title": "Effective Locale",
+      "type": "string"
+    },
+    "locale_origin": {
+      "default": "default",
+      "enum": [
+        "user",
+        "organization",
+        "installation",
+        "default"
+      ],
+      "title": "Locale Origin",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "digest",
+    "schedule",
+    "time_zone",
+    "next_run_at",
+    "next_run_local",
+    "window_start",
+    "window_end"
+  ],
+  "title": "DigestSchedulePreview",
+  "type": "object"
+}
+```

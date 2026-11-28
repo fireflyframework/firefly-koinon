@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 import json
 import re
+from folder_contract import FAMILIES
 
 from java_codegen import ROOT, emit
 
@@ -18,6 +19,67 @@ def add(controller, group, methods):
         mapping[controller + "." + key] = (group, value)
 
 
+add("CatalogReadController", "CatalogApi", {"catalog_get_read": "read"})
+add("KnowledgeReadController", "DatasetsApi", {"schema_read": "readSchema"})
+add("KnowledgeReadController", "KnowledgeApi", {"lineage_read": "readLineage"})
+add("KnowledgeReadController", "DocumentsApi", {"document_chunks_read": "readChunks"})
+add("KnowledgeReadController", "DocumentsApi", {"document_original_read": "readOriginal"})
+add("DocumentHistoryReadController", "DocumentsApi", {"versions_read": "readVersions"})
+add("DocumentHistoryReadController", "DocumentsApi", {"version_read": "readVersion"})
+add("DocumentHistoryReadController", "DocumentsApi", {"extractions_read": "readExtractions"})
+add("DocumentHistoryReadController", "DocumentsApi", {"parts_read": "readParts"})
+add("DocumentHistoryReadController", "DocumentsApi", {"part_read": "readPart"})
+add("DocumentHistoryReadController", "DocumentsApi", {"original_read": "readVersionOriginal"})
+add("TableProvenanceReadController", "DatasetsApi", {"snapshot_read": "readTableProvenance"})
+add("TableProvenanceReadController", "DatasetsApi", {"history_read": "readTableSnapshots"})
+add("TableProvenanceReadController", "DatasetsApi", {"manifest_read": "readTableCoordinates"})
+add("TableProvenanceReadController", "DatasetsApi", {"rows_read": "readTableCoordinateRows"})
+add("TableProvenanceReadController", "DatasetsApi", {"columns_read": "readTableCoordinateColumns"})
+add("CuratedKnowledgeReadController", "KnowledgeItemsApi", {"get_read": "read"})
+add("CuratedKnowledgeReadController", "KnowledgeItemsApi", {"version_read": "readVersion"})
+add("ExportReadController", "ExportsApi", {"get_read": "read"})
+add("ExportReadController", "ExportsApi", {"download_read": "readDownload"})
+add("ShareReadController", "SharesApi", {"get_read": "read"})
+add("ChatHistoryReadController", "ChatApi", {"thread_read": "read"})
+
+add("ContentConnectionsController", "ContentSourcesApi", {"list":"list", "get":"get", "disconnect":"disconnect", "sites":"sites", "drives":"drives", "children":"children"})
+add("SourceCapabilitiesController", "ContentSourcesApi", {"get": "capabilities"})
+add("SourceMappingController", "ContentSourcesApi", {"mappings_page": "mappings"})
+add("SourceMappingController", "ContentSourcesApi", {"get": "mapping"})
+add("SourceMappingController", "ContentSourcesApi", {"runs": "runs"})
+add("SourceMappingController", "ContentSourcesApi", {"initial_operation": "initialOperation"})
+add("SourceMappingController", "ContentSourcesApi", {"operation": "operation"})
+add("SourceMappingController", "ContentSourcesApi", {"run": "run"})
+add("SourceMappingController", "ContentSourcesApi", {"run_items": "runItems"})
+add("SourceMappingController", "ContentSourcesApi", {"cancel": "cancelRun"})
+add("SourceMappingController", "ContentSourcesApi", {"retry": "retryRun"})
+add("SourceMappingController", "ContentSourcesApi", {"review": "reviewMapping"})
+add("SourceMappingController", "ContentSourcesApi", {"items": "reviewItems"})
+add("SourceMappingController", "ContentSourcesApi", {"review_excluded_items": "reviewExcludedItems"})
+add("SourceMappingController", "ContentSourcesApi", {"excluded_items": "mappingExcludedItems"})
+add("SourceMappingController", "ContentSourcesApi", {"create": "createMapping"})
+add("SourceMappingController", "ContentSourcesApi", {"revise": "reviseMapping"})
+add("SourceMappingController", "ContentSourcesApi", {"apply": "applyMapping"})
+add("SourceMappingController", "ContentSourcesApi", {"sync": "syncMapping"})
+add("SourceMappingController", "ContentSourcesApi", {"pause": "pauseMapping"})
+add("SourceMappingController", "ContentSourcesApi", {"resume": "resumeMapping"})
+add("SourceMappingController", "ContentSourcesApi", {"retire": "retireMapping"})
+add("SourceMappingController", "ContentSourcesApi", {"replacement_preview": "replacementPreview"})
+
+add("SourceMappingValidationController", "ContentSourcesApi", {"begin": "beginValidation"})
+add("SourceMappingValidationController", "ContentSourcesApi", {"receipt": "validationReceipt"})
+add("SourceMappingValidationController", "ContentSourcesApi", {"status": "validation"})
+add("SourceMappingValidationController", "ContentSourcesApi", {"advance": "advanceValidation"})
+add("SourceMappingValidationController", "ContentSourcesApi", {"items": "validationItems"})
+add("SourceMappingValidationController", "ContentSourcesApi", {"abandon": "abandonValidation"})
+add("SourceMappingValidationController", "ContentSourcesApi", {"owned": "preparations"})
+add("SourceMappingValidationController", "ContentSourcesApi", {"discard": "discardPreparation"})
+
+add("SourceReaderSelectionController", "ContentSourcesApi", {"get":"readerSelection", "replace":"replaceReaderSelection"})
+add("CatalogController", "CatalogApi", {"catalog_browse":"browse"})
+add("ExportController", "ExportsApi", {"browse":"browse"})
+
+
 add("FileBatchController", "FileBatchesApi", {"capabilities":"capabilities", "create":"create", "list":"list",
     "get":"get", "items":"items", "content":"upload", "receipt":"receipt", "submit":"submit",
     "cancel":"cancel", "reconcile":"reconcile", "recover_original":"recoverOriginal", "processing_recovery":"processingRecovery", "recover_processing":"recoverProcessing"})
@@ -31,7 +93,9 @@ add("ExternalFileReviewController", "ExternalFileReviewsApi", {"cleanup": "clean
 add("OrganizationChatController", "OrganizationChatApi", {"get": "get", "update": "update"})
 add("BrandingDefaultsController", "BrandingDefaultsApi", {"defaults": "defaults"})
 add("OrganizationBrandingController", "OrganizationBrandingApi", {"get": "get", "update": "update", "reset": "reset"})
+add("WorkspaceQueryAccessController", "OrganizationKnowledgeApi", {"get": "workspaceQueryAccess", "update": "updateWorkspaceQueryAccess"})
 add("OrganizationKnowledgeController", "OrganizationKnowledgeApi", {"get": "get", "update": "update"})
+add("KnowledgeModeController", "KnowledgeModesApi", {"create": "create", "current": "current", "get": "get", "targets": "targets", "recoveries": "recoveries", "cancel": "cancel", "retry": "retry"})
 add("CorporateProfilesController", "CorporateProfilesApi", {
     "presentation": "presentation", "update_presentation": "updatePresentation",
     "refresh_self": "refreshSelf", "refresh_person": "refreshPerson",
@@ -193,14 +257,15 @@ add(
 
 
 add("ChatAttachmentsController", "ChatAttachmentsApi", {"capabilities":"capabilities", "upload":"upload", "list_files":"list", "get":"get", "original":"original", "chunks":"chunks", "cancel":"cancel", "retry":"retry", "delete":"remove", "knowledge":"promote"})
-add("ChatHistoryController", "ChatApi", {"thread":"get", "patch_thread":"update", "delete_thread":"delete", "title_suggestion":"suggestTitle"})
+add("ChatHistoryController", "ChatApi", {"browse":"browse", "browse_messages":"browseMessages", "thread":"get", "patch_thread":"update", "delete_thread":"delete", "title_suggestion":"suggestTitle"})
 add("ChatHistoryController", "ChatFoldersApi", {"folders":"list", "create_folder":"create", "folder":"get", "patch_folder":"update", "delete_folder":"delete"})
 add("KnowledgeIndexesController", "KnowledgeIndexesApi", {"list_indexes":"list", "choices":"choices", "choice":"choice", "get":"get", "plan":"plan", "create":"create", "activate":"activate", "cancel":"cancel", "resume":"resume"})
 add("CorporateIdentityController", "IdentityApi", {"list":"list", "create":"create", "get":"get", "update":"update", "test":"test", "test_status":"testStatus", "groups":"groups", "mappings":"mappings", "mapping_create":"createMapping", "mapping_update":"updateMapping", "mapping_remove":"removeMapping", "activate":"activate", "disable":"disable"})
 
 add("ExportController", "ExportsApi", {"review":"review", "create":"create", "list":"list", "get":"get", "download":"download", "cancel":"cancel"})
-add("ShareController", "SharesApi", {"review":"review", "create":"create", "list":"list", "get":"get", "revoke":"revoke"})
+add("ShareController", "SharesApi", {"browse":"browse", "review":"review", "create":"create", "list":"list", "get":"get", "revoke":"revoke"})
 add("EvidenceController", "EvidenceApi", {"conversation":"conversation"})
+add("EvidenceController", "EvidenceApi", {"recorded_document":"readRecordedDocument"})
 
 add("CatalogProposalController", "ChatProposalsApi", {"get":"get", "confirm":"confirm", "cancel":"cancel"})
 
@@ -213,6 +278,22 @@ def upper(s):
 
 
 filters = {
+"SourceMappingController.review_excluded_items": "SourceReviewExcludedItemsFilter",
+"SourceMappingController.excluded_items": "SourceMappingExcludedItemsFilter",
+"SourceMappingValidationController.owned": "SourcePreparationsFilter",
+"SourceMappingValidationController.items": "SourceValidationItemsFilter",
+"SourceMappingController.mappings_page": "SourceMappingsPageFilter",
+"SourceMappingController.runs": "SourceRunsFilter",
+"SourceMappingController.initial_operation": "SourceInitialOperationFilter",
+"SourceMappingController.operation": "SourceOperationFilter",
+"SourceMappingController.run_items": "SourceRunItemsFilter",
+"SourceMappingController.items": "SourceItemsFilter",
+    "ContentConnectionsController.list": "SourceConnectionFilter",
+    "ContentConnectionsController.sites": "SourceSiteFilter",
+    "ContentConnectionsController.drives": "SourceDriveFilter",
+    "ContentConnectionsController.children": "SourceFolderFilter",
+    "KnowledgeModeController.targets": "KnowledgeModeTargetFilter",
+    "KnowledgeModeController.recoveries": "KnowledgeModeRecoveryFilter",
     "CatalogController.catalog_archive": "CatalogLifecycleFilter",
     "CatalogController.catalog_restore": "CatalogLifecycleFilter",
     "CommunicationsController.providers":"RecipientProviderFilter",
@@ -279,6 +360,17 @@ filters = {
     "KnowledgeController.lineage": "LineageFilter",
     "KnowledgeConnectionsController.delete": "ConnectionDeleteFilter",
 }
+add("FolderUpgradeController", "ContentSourcesApi", {'start': 'startFolderUpgrade', 'status': 'folderUpgradeStatus', 'items': 'folderUpgradeItems', 'cancel': 'cancelFolderUpgrade', 'renew': 'renewFolderUpgrade', 'review': 'reviewFolderUpgrade', 'apply': 'applyFolderUpgrade'})
+filters["FolderUpgradeController.items"] = "SourceItemsFilter"
+
+for folder, legacy in FAMILIES.items():
+    for operation, (group, method) in list(mapping.items()):
+        if operation.startswith(legacy + "."):
+            mapping[folder + operation[len(legacy):]] = (group, "folder" + method[0].upper() + method[1:])
+    for operation, filter_name in list(filters.items()):
+        if operation.startswith(legacy + "."):
+            filters[folder + operation[len(legacy):]] = filter_name
+
 groups = {}
 manifest = {}
 filter_defs = {}
@@ -422,7 +514,7 @@ for group, operations in groups.items():
     )
     for op, method in operations:
         result = rtype(op)
-        path = op["path"].removeprefix("/api/v1")
+        path = op["path"].removeprefix("/api/v1").removeprefix("/api/v2")
         if scoped:
             path = path.replace("/tenants/{tenant_id}", "")
         params = []
@@ -496,6 +588,7 @@ for group, operations in groups.items():
                     + json.dumps(op["method"])
                     + ","
                     + path_expr
+                    + (",input" if request else "")
                     + ",options)"
                 )
             if encoding == "multipart/form-data":
@@ -535,7 +628,7 @@ for group, operations in groups.items():
                     + ")"
                 )
             return (
-                "transport.json"
+                ("transport.atApiVersion(2).json" if op["path"].startswith("/api/v2/") else "transport.json")
                 + suffix
                 + "("
                 + json.dumps(op["method"])
@@ -654,8 +747,9 @@ for group, operations in groups.items():
                     + setup
                     + "return transport.download"
                     + suffix
-                    + '("GET",'
+                    + '(' + json.dumps(op["method"]) + ','
                     + path_expr
+                    + (",input" if request else "")
                     + ",target,maxBytes,options);}\n"
                 )
     body += "}\n"

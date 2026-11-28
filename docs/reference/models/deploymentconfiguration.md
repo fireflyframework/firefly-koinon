@@ -37,65 +37,62 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Exact value: `true`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "ownership": {
-          "const": "deployment",
-          "title": "Ownership",
-          "type": "string"
-        },
-        "read_only": {
-          "const": true,
-          "title": "Read Only",
-          "type": "boolean"
-        },
-        "datasources": {
-          "items": {
-            "$ref": "#/$defs/DeploymentDatasource"
-          },
-          "title": "Datasources",
-          "type": "array"
-        },
-        "storage": {
-          "items": {
-            "$ref": "#/$defs/DeploymentStorage"
-          },
-          "title": "Storage",
-          "type": "array"
-        },
-        "indexes": {
-          "items": {
-            "$ref": "#/$defs/DeploymentIndex"
-          },
-          "title": "Indexes",
-          "type": "array"
-        },
-        "metrics": {
-          "$ref": "#/$defs/MetricsObservation"
-        },
-        "limits": {
-          "$ref": "#/$defs/OperationalLimits"
-        }
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "ownership": {
+      "const": "deployment",
+      "title": "Ownership",
+      "type": "string"
+    },
+    "read_only": {
+      "const": true,
+      "title": "Read Only",
+      "type": "boolean"
+    },
+    "datasources": {
+      "items": {
+        "$ref": "#/$defs/DeploymentDatasource"
       },
-      "required": [
-        "ownership",
-        "read_only",
-        "datasources",
-        "storage",
-        "indexes",
-        "metrics",
-        "limits"
-      ],
-      "title": "DeploymentConfiguration",
-      "type": "object"
+      "title": "Datasources",
+      "type": "array"
+    },
+    "storage": {
+      "items": {
+        "$ref": "#/$defs/DeploymentStorage"
+      },
+      "title": "Storage",
+      "type": "array"
+    },
+    "indexes": {
+      "items": {
+        "$ref": "#/$defs/DeploymentIndex"
+      },
+      "title": "Indexes",
+      "type": "array"
+    },
+    "metrics": {
+      "$ref": "#/$defs/MetricsObservation"
+    },
+    "limits": {
+      "$ref": "#/$defs/OperationalLimits"
     }
-    ```
+  },
+  "required": [
+    "ownership",
+    "read_only",
+    "datasources",
+    "storage",
+    "indexes",
+    "metrics",
+    "limits"
+  ],
+  "title": "DeploymentConfiguration",
+  "type": "object"
+}
+```

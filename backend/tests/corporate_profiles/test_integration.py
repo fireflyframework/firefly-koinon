@@ -700,9 +700,8 @@ async def test_admitted_author_and_admin_picker_share_corporate_name_and_bytes_e
     assert (await d.profiles.people(A, "north", q="Private secondary alias"))["items"] == []
 
 
+@pytest.mark.parametrize("directory", ["postgresql"], indirect=True)
 async def test_membership_and_audit_name_filters_follow_effective_tenant_presentation(corporate):
-    from pyfly.data.relational.sqlalchemy import transactional
-
     d = corporate
     await d.profiles.update(B, {"display_name": "Private unique personal alias"})
     await configured(d)
@@ -710,10 +709,7 @@ async def test_membership_and_audit_name_filters_follow_effective_tenant_present
     assert (await d.catalog.member_page(A, "north", q="Private unique personal alias"))["total"] == 0
     assert (await d.catalog.member_page(A, "north", q="Company unique directory name"))["total"] == 1
 
-    @transactional
-    async def audit():
-        await d.catalog._audit(B, "north", "test.company.presentation", "inert", {})
-
-    await audit()
+    await d.catalog.update_member(A, "north", "m-0", role="editor")
+    await d.catalog.create(B, "north", kind="project", name="Company project", parent_id=d.a)
     assert (await d.catalog.audit_page(A, "north", q="Private unique personal alias"))["total"] == 0
     assert (await d.catalog.audit_page(A, "north", q="Company unique directory name"))["total"] >= 1

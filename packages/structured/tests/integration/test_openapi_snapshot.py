@@ -19,22 +19,51 @@ import pytest
 
 
 @pytest.mark.integration
-def test_openapi_snapshot_matches_running_app():
+def test_semantic_history_pagination_matches_running_app():
     from flyquery.main import app
 
-    expected = app.openapi()
+    live = app.openapi()
     snapshot_path = Path(__file__).parent.parent.parent / "openapi.json"
-    actual = json.loads(snapshot_path.read_text())
-    # We accept differences in `info.version` (CalVer-bumped) but the
-    # paths + components must match exactly.
-    assert actual.get("components") == expected.get("components"), (
-        "OpenAPI schema drift! Run `task openapi-snapshot` before building SDKs."
-    )
-    expected_keys = set(expected.get("paths", {}).keys())
-    actual_keys = set(actual.get("paths", {}).keys())
-    assert expected_keys == actual_keys, (
-        f"OpenAPI drift! Run `task openapi-snapshot`. Diff: {expected_keys ^ actual_keys}"
-    )
+    snapshot = json.loads(snapshot_path.read_text())
+    for tier in ("", "agent/"):
+        for kind, identifier in (("dimensions", "dimension_id"), ("metrics", "metric_id")):
+            path = f"/api/v1/{tier}semantic/{kind}/{{{identifier}}}/history"
+            expected = {
+                parameter["name"]: parameter
+                for parameter in live["paths"][path]["get"]["parameters"]
+                if parameter.get("in") == "query"
+            }
+            actual = {
+                parameter["name"]: parameter
+                for parameter in snapshot["paths"][path]["get"]["parameters"]
+                if parameter.get("in") == "query"
+            }
+            assert actual == expected, f"History pagination contract drift at {path}"
+
+
+@pytest.mark.integration
+def test_semantic_history_response_matches_serialized_model():
+    from flyquery.interfaces.semantic import SemanticVersionRead
+    from flyquery.main import app
+
+    snapshot_path = Path(__file__).parent.parent.parent / "openapi.json"
+    snapshot = json.loads(snapshot_path.read_text())
+    expected = SemanticVersionRead.model_json_schema(mode="serialization")
+    assert snapshot["components"]["schemas"]["SemanticVersionRead"] == expected
+    assert app.openapi()["components"]["schemas"]["SemanticVersionRead"] == expected
+
+
+@pytest.mark.integration
+def test_openapi_snapshot_matches_running_app(monkeypatch):
+    from flyquery.main import app
+
+    root = Path(__file__).resolve().parents[2]
+    monkeypatch.syspath_prepend(str(root / "scripts"))
+    from sdk_contract_compat import verify_sdk_snapshot
+
+    app.openapi_schema = None
+    actual = json.loads((root / "openapi.json").read_text())
+    verify_sdk_snapshot(app.openapi(), actual)
 
 
 @pytest.mark.integration

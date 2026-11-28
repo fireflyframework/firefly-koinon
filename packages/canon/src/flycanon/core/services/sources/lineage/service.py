@@ -6,6 +6,7 @@ import json
 import tempfile
 from collections.abc import Sequence
 from contextlib import asynccontextmanager
+from dataclasses import asdict
 from hashlib import sha256
 from pathlib import Path
 from typing import Any
@@ -28,6 +29,7 @@ from flycanon.core.services.sources.lineage.dtos import (
     DocumentScope,
     LineagePage,
     OriginalFileReceipt,
+    SourcePublicationBinding,
     VerifiedOriginal,
 )
 from flycanon.core.services.sources.lineage.ports import LineagePersistence, LineageQuery, LineageRecord
@@ -74,6 +76,7 @@ class DocumentLineage:
         expected_source_version_id: str | None = None,
         expected_extraction_id: str | None = None,
         original_reference: StoredObjectReference | None = None,
+        source_publication: SourcePublicationBinding | None = None,
     ) -> Admission:
         for attempt in range(2):
             try:
@@ -88,6 +91,7 @@ class DocumentLineage:
                     expected_source_version_id=expected_source_version_id,
                     expected_extraction_id=expected_extraction_id,
                     original_reference=original_reference,
+                    source_publication=source_publication,
                 )
             except DataIntegrityException as error:
                 if attempt:
@@ -119,7 +123,11 @@ class DocumentLineage:
         expected_source_version_id: str | None = None,
         expected_extraction_id: str | None = None,
         original_reference: StoredObjectReference | None = None,
+        source_publication: SourcePublicationBinding | None = None,
     ) -> Admission:
+        if source_publication is not None and type(source_publication) is not SourcePublicationBinding:
+            raise InvalidRequestException("A typed source publication binding is required")
+        publication = asdict(source_publication) if source_publication is not None else None
         if (
             not all((scope.tenant_id, scope.workspace_id, scope.actor, logical_key, operation_id))
             or max(len(logical_key), len(operation_id)) > 128
@@ -144,6 +152,7 @@ class DocumentLineage:
                 )
                 if (
                     previous["logical_key"] != logical_key
+                    or previous.get("source_publication_json") != publication
                     or artifact["sha256"] != digest
                     or artifact["bytes"] != content_size
                     or previous["filename"] != filename
@@ -159,6 +168,7 @@ class DocumentLineage:
                         "This operation already admitted different document content",
                         code="DOCUMENT_OPERATION_CONFLICT",
                     )
+                await session.claim_source(scope, previous["source_id"])
                 current = await session.first(
                     LineageQuery(
                         "head",
@@ -189,9 +199,7 @@ class DocumentLineage:
                         )
                 await self._verified(artifact, content_size, read_content=False)
                 return self._admission(previous, artifact)
-            head = await session.first(
-                LineageQuery("head", scope, lock="update", equal={"logical_key": logical_key})
-            )
+            head = await session.first(LineageQuery("head", scope, equal={"logical_key": logical_key}))
             if head is not None and source_id is not None and head["source_id"] != source_id:
                 raise ConflictException("Logical document binding changed", code="DOCUMENT_BINDING_CONFLICT")
             if head is not None and source_id is None:
@@ -199,6 +207,11 @@ class DocumentLineage:
                     "This logical document already has an admission; use its reviewed operation",
                     code="DOCUMENT_OPERATION_CONFLICT",
                 )
+            identifier = source_id or str(uuid4())
+            await session.claim_source(scope, identifier)
+            head = await session.first(LineageQuery(
+                "head", scope, source_id=identifier, lock="update", equal={"logical_key": logical_key}
+            ))
             if source_id is not None:
                 observed = (head["version_id"], head["extraction_id"]) if head else (None, None)
                 wanted = (expected_source_version_id, expected_extraction_id)
@@ -207,7 +220,6 @@ class DocumentLineage:
                         "Document version or extraction changed before raw admission",
                         code="DOCUMENT_VERSION_CONFLICT" if all(wanted) else "DOCUMENT_VERSION_REQUIRED",
                     )
-            identifier = head["source_id"] if head is not None else source_id or str(uuid4())
             row = await session.source(
                 LineageQuery(
                     "source",
@@ -251,7 +263,7 @@ class DocumentLineage:
             }
             try:
                 if original_reference is None:
-                    await self.store.put(key, content, media_type)
+                    await self._write_artifact(artifact, content, media_type)
                 await self._verified(artifact, content_size, read_content=False)
             except Exception as error:
                 raise ServiceUnavailableException(
@@ -279,6 +291,7 @@ class DocumentLineage:
                 "artifact_id": artifact_id,
                 "logical_key": logical_key,
                 "operation_id": operation_id,
+                "source_publication_json": publication,
                 "filename": filename,
                 "media_type": media_type,
                 "actor": scope.actor,
@@ -299,7 +312,14 @@ class DocumentLineage:
     def _admission(version, artifact):
         return to_admission(version, artifact)
 
+    async def _write_artifact(self, artifact, content, media_type):
+        receipt = await self.store.put_artifact(artifact["object_key"], content, media_type)
+        if receipt is not None:
+            artifact["object_reference_json"] = receipt.to_dict()
+
     async def _verified(self, artifact, max_bytes, *, read_content=True):
+        from flycanon.core.services.sources.lineage.recorded_parts import observe_artifact
+
         captured = artifact.get("object_reference_json")
         if captured is not None:
             reference = StoredObjectReference.from_dict(captured)
@@ -314,7 +334,9 @@ class DocumentLineage:
             with tempfile.TemporaryDirectory(prefix="koinon-original-") as directory:
                 path = Path(directory) / "original"
                 await self.store.download_file(reference, path, max_bytes=max_bytes)
+                observe_artifact(self, reference)
                 return path.read_bytes() if read_content else None
+        observe_artifact(self, None)
         try:
             data = await self.store.get_bounded(artifact["object_key"], max_bytes)
         except FileNotFoundError as error:
@@ -436,6 +458,7 @@ class DocumentLineage:
 
     async def failed(self, scope: DocumentScope, admission: Admission, reason: str) -> None:
         async with self.repository.write() as session:
+            await session.claim_source(scope, admission.source_id)
             await session.insert(
                 "event",
                 dict(

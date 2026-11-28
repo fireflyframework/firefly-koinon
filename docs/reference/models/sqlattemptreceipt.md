@@ -120,246 +120,243 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Maximum items: `500`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "result_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Result Id",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "result_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Result Id",
+      "type": "string"
+    },
+    "generation_id": {
+      "anyOf": [
+        {
           "type": "string"
         },
-        "generation_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Generation Id"
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Generation Id"
+    },
+    "ordinal": {
+      "maximum": 1000,
+      "minimum": 1,
+      "title": "Ordinal",
+      "type": "integer"
+    },
+    "stage": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Stage",
+      "type": "string"
+    },
+    "statement_sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Statement Sha256",
+      "type": "string"
+    },
+    "statement": {
+      "anyOf": [
+        {
+          "maxLength": 32768,
+          "type": "string"
         },
-        "ordinal": {
-          "maximum": 1000,
-          "minimum": 1,
-          "title": "Ordinal",
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Statement"
+    },
+    "classification": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Classification"
+    },
+    "outcome": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Outcome",
+      "type": "string"
+    },
+    "executed": {
+      "title": "Executed",
+      "type": "boolean"
+    },
+    "snapshot_pins": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "maxProperties": 500,
+      "title": "Snapshot Pins",
+      "type": "object"
+    },
+    "row_count": {
+      "anyOf": [
+        {
+          "minimum": 0,
           "type": "integer"
         },
-        "stage": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Stage",
-          "type": "string"
-        },
-        "statement_sha256": {
-          "pattern": "^[a-f0-9]{64}$",
-          "title": "Statement Sha256",
-          "type": "string"
-        },
-        "statement": {
-          "anyOf": [
-            {
-              "maxLength": 32768,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Statement"
-        },
-        "classification": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Classification"
-        },
-        "outcome": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Outcome",
-          "type": "string"
-        },
-        "executed": {
-          "title": "Executed",
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Row Count"
+    },
+    "truncated": {
+      "anyOf": [
+        {
           "type": "boolean"
         },
-        "snapshot_pins": {
-          "additionalProperties": {
-            "type": "string"
-          },
-          "maxProperties": 500,
-          "title": "Snapshot Pins",
-          "type": "object"
-        },
-        "row_count": {
-          "anyOf": [
-            {
-              "minimum": 0,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Row Count"
-        },
-        "truncated": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Truncated"
-        },
-        "reason_code": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Reason Code"
-        },
-        "engine": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Engine"
-        },
-        "database": {
-          "anyOf": [
-            {
-              "maxLength": 255,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Database"
-        },
-        "catalog": {
-          "anyOf": [
-            {
-              "maxLength": 255,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Catalog"
-        },
-        "schema": {
-          "anyOf": [
-            {
-              "maxLength": 255,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Schema"
-        },
-        "execution_kind": {
-          "anyOf": [
-            {
-              "enum": [
-                "imported_snapshot",
-                "computed"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Execution Kind"
-        },
-        "dataset_id": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Dataset Id"
-        },
-        "native_dataset_id": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Native Dataset Id"
-        },
-        "tables": {
-          "items": {
-            "$ref": "#/$defs/NativeTableSnapshot"
-          },
-          "maxItems": 500,
-          "title": "Tables",
-          "type": "array"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "result_id",
-        "ordinal",
-        "stage",
-        "statement_sha256",
-        "outcome",
-        "executed"
       ],
-      "title": "SqlAttemptReceipt",
-      "type": "object"
+      "default": null,
+      "title": "Truncated"
+    },
+    "reason_code": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reason Code"
+    },
+    "engine": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Engine"
+    },
+    "database": {
+      "anyOf": [
+        {
+          "maxLength": 255,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Database"
+    },
+    "catalog": {
+      "anyOf": [
+        {
+          "maxLength": 255,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Catalog"
+    },
+    "schema": {
+      "anyOf": [
+        {
+          "maxLength": 255,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Schema"
+    },
+    "execution_kind": {
+      "anyOf": [
+        {
+          "enum": [
+            "imported_snapshot",
+            "computed"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Execution Kind"
+    },
+    "dataset_id": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Dataset Id"
+    },
+    "native_dataset_id": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Native Dataset Id"
+    },
+    "tables": {
+      "items": {
+        "$ref": "#/$defs/NativeTableSnapshot"
+      },
+      "maxItems": 500,
+      "title": "Tables",
+      "type": "array"
     }
-    ```
+  },
+  "required": [
+    "result_id",
+    "ordinal",
+    "stage",
+    "statement_sha256",
+    "outcome",
+    "executed"
+  ],
+  "title": "SqlAttemptReceipt",
+  "type": "object"
+}
+```

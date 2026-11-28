@@ -38,60 +38,57 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Maximum items: `10`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "observed_since": {
-          "anyOf": [
-            {
-              "format": "date-time",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Observed Since"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "observed_since": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
         },
-        "complete_window": {
-          "title": "Complete Window",
-          "type": "boolean"
-        },
-        "missing_observations": {
-          "anyOf": [
-            {
-              "minimum": 0,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Missing Observations"
-        },
-        "reasons": {
-          "items": {
-            "type": "string"
-          },
-          "maxItems": 10,
-          "title": "Reasons",
-          "type": "array"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "observed_since",
-        "complete_window"
       ],
-      "title": "ActivityCoverage",
-      "type": "object"
+      "title": "Observed Since"
+    },
+    "complete_window": {
+      "title": "Complete Window",
+      "type": "boolean"
+    },
+    "missing_observations": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Missing Observations"
+    },
+    "reasons": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 10,
+      "title": "Reasons",
+      "type": "array"
     }
-    ```
+  },
+  "required": [
+    "observed_since",
+    "complete_window"
+  ],
+  "title": "ActivityCoverage",
+  "type": "object"
+}
+```

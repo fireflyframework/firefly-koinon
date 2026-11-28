@@ -6,7 +6,7 @@ Method | HTTP request | Description
 ------------- | ------------- | -------------
 [**create**](SemanticDimensionsApi.md#create) | **POST** /api/v1/semantic/dimensions | Create a new semantic dimension in DRAFT status.
 [**get_dimension**](SemanticDimensionsApi.md#get_dimension) | **GET** /api/v1/semantic/dimensions/{dimension_id} | Fetch a single semantic dimension by id.
-[**history**](SemanticDimensionsApi.md#history) | **GET** /api/v1/semantic/dimensions/{dimension_id}/history | Return version history for a dimension, oldest first.
+[**history**](SemanticDimensionsApi.md#history) | **GET** /api/v1/semantic/dimensions/{dimension_id}/history | Return dimension versions in chronological order.
 [**list_dimensions**](SemanticDimensionsApi.md#list_dimensions) | **GET** /api/v1/semantic/dimensions | List semantic dimensions for the caller&#39;s workspace (optional status filter).
 [**publish**](SemanticDimensionsApi.md#publish) | **POST** /api/v1/semantic/dimensions/{dimension_id}:publish | Validate, compile, and publish a dimension (status → PUBLISHED).
 [**retire**](SemanticDimensionsApi.md#retire) | **POST** /api/v1/semantic/dimensions/{dimension_id}:retire | Retire a dimension (status → RETIRED).
@@ -198,9 +198,9 @@ Name | Type | Description  | Notes
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
 # **history**
-> PaginatedSemanticVersionRead history(dimension_id, x_tenant_id, x_workspace_id, x_correlation_id=x_correlation_id)
+> PaginatedSemanticVersionRead history(dimension_id, x_tenant_id, x_workspace_id, x_correlation_id=x_correlation_id, limit=limit, offset=offset)
 
-Return version history for a dimension, oldest first.
+Return dimension versions in chronological order.
 
 ### Example
 
@@ -244,10 +244,12 @@ async with flyquery_sdk.ApiClient(configuration) as api_client:
     x_tenant_id = 'acme-corp' # str | Tenant slug. Required on every non-agent endpoint -- bounds the row-level security policy and appears in every audit event. Must match the JWT tenant claim if Authorization is also present.
     x_workspace_id = '00000000-0000-0000-0000-000000000001' # str | Workspace identifier. Accepts either the workspace UUID or its slug -- the slug form lets SDKs avoid carrying UUIDs around. Used to scope every query, ingest, and schema KB operation.
     x_correlation_id = UUID('550e8400-e29b-41d4-a716-446655440000') # UUID | Optional client-supplied correlation id. The service uses this in every log line and downstream call. If absent the service mints a new UUID and echoes it in the response header. (optional)
+    limit = 56 # int |  (optional)
+    offset = 0 # int |  (optional) (default to 0)
 
     try:
-        # Return version history for a dimension, oldest first.
-        api_response = await api_instance.history(dimension_id, x_tenant_id, x_workspace_id, x_correlation_id=x_correlation_id)
+        # Return dimension versions in chronological order.
+        api_response = await api_instance.history(dimension_id, x_tenant_id, x_workspace_id, x_correlation_id=x_correlation_id, limit=limit, offset=offset)
         print("The response of SemanticDimensionsApi->history:\n")
         pprint(api_response)
     except Exception as e:
@@ -265,6 +267,8 @@ Name | Type | Description  | Notes
  **x_tenant_id** | **str**| Tenant slug. Required on every non-agent endpoint -- bounds the row-level security policy and appears in every audit event. Must match the JWT tenant claim if Authorization is also present. | 
  **x_workspace_id** | **str**| Workspace identifier. Accepts either the workspace UUID or its slug -- the slug form lets SDKs avoid carrying UUIDs around. Used to scope every query, ingest, and schema KB operation. | 
  **x_correlation_id** | **UUID**| Optional client-supplied correlation id. The service uses this in every log line and downstream call. If absent the service mints a new UUID and echoes it in the response header. | [optional] 
+ **limit** | **int**|  | [optional]
+ **offset** | **int**|  | [optional] [default to 0]
 
 ### Return type
 

@@ -1,5 +1,5 @@
 {
-  "definition_count": 444,
+  "definition_count": 586,
   "excluded_definitions": [
     "AttachmentUpload",
     "AvatarUpload",
@@ -12,6 +12,103 @@
     "TableReplacement"
   ],
   "fixtures": {
+    "AcceptedFolderMappingPolicy": {
+      "schema_version": 2,
+      "source_kind": "folder",
+      "connection_id": "connection_id-value",
+      "drive_id": "drive_id-value",
+      "root_id": "root_id-value",
+      "destination": {
+        "workspace_id": "workspace_id-value",
+        "project_id": "project_id-value",
+        "parent_id": "parent_id-value"
+      },
+      "recursive": false,
+      "removal_policy": "retire",
+      "hierarchy": "preserve",
+      "excluded_ids": [
+        "excluded_ids-value"
+      ],
+      "schedule": {
+        "kind": "manual"
+      },
+      "replacement_resolutions": [
+        {
+          "object_id": "object_id-value",
+          "remote_version": "remote_version-value",
+          "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "baseline_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "new_locator_set_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "replacements": [
+            {
+              "new_locator": "new_locator-value",
+              "previous_table_id": "previous_table_id-value"
+            }
+          ],
+          "removed_table_ids": [
+            "removed_table_ids-value"
+          ]
+        }
+      ],
+      "processing_policy": {
+        "kind": "by_file_type",
+        "routing_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "included_formats": [
+          "included_formats-value"
+        ],
+        "available_formats": [
+          "available_formats-value"
+        ],
+        "routes": [
+          {
+            "format": "format-value",
+            "mode": "document",
+            "processor_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ],
+        "exports": [
+          {
+            "source_mime": "source_mime-value",
+            "export_mime": "export_mime-value",
+            "format": "format-value",
+            "mode": "document"
+          }
+        ],
+        "processor_revisions": {
+          "example": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "processing_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    "AcceptedFolderProcessingPolicy": {
+      "kind": "by_file_type",
+      "routing_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "included_formats": [
+        "included_formats-value"
+      ],
+      "available_formats": [
+        "available_formats-value"
+      ],
+      "routes": [
+        {
+          "format": "format-value",
+          "mode": "document",
+          "processor_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ],
+      "exports": [
+        {
+          "source_mime": "source_mime-value",
+          "export_mime": "export_mime-value",
+          "format": "format-value",
+          "mode": "document"
+        }
+      ],
+      "processor_revisions": {
+        "example": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "processing_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
     "ActivityCoverage": {
       "observed_since": "2026-10-27T12:34:56Z",
       "complete_window": false,
@@ -1136,6 +1233,13 @@
       "reason": "reason-value"
     },
     "AvailabilityRequest": {
+      "reader_source_connections": [
+        {
+          "provider": "sharepoint",
+          "external_tenant": "external_tenant-value",
+          "connection_id": "connection_id-value"
+        }
+      ],
       "asset_ids": [
         "asset_ids-value"
       ],
@@ -1371,6 +1475,14 @@
       "expected_revision": 1,
       "operation": "retry_processing"
     },
+    "CalendarSchedule": {
+      "kind": "calendar",
+      "timezone": "timezone-value",
+      "time": "time-value",
+      "weekdays": [
+        1
+      ]
+    },
     "Capabilities": {
       "attachments": {
         "storage": {
@@ -1463,6 +1575,83 @@
     "CapabilityState": {
       "supported": false,
       "verified": false
+    },
+    "CatalogBrowseInput": {
+      "parent_id": "parent_id-value",
+      "workspace_id": "workspace_id-value",
+      "project_id": "project_id-value",
+      "kind": "kind-value",
+      "include_archived": false,
+      "view": "raw",
+      "q": "q-value",
+      "status": "status-value",
+      "format": "format-value",
+      "tag": "tag-value",
+      "page_size": 1,
+      "sort": "name",
+      "order": "asc",
+      "cursor": "cursor-valuexxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "reader_source_connections": [
+        {
+          "provider": "sharepoint",
+          "external_tenant": "external_tenant-value",
+          "connection_id": "connection_id-value"
+        }
+      ]
+    },
+    "CatalogBrowseOutput": {
+      "items": [
+        {
+          "created_by": "created_by-value",
+          "updated_by": "updated_by-value",
+          "id": "id-value",
+          "tenant_id": "tenant_id-value",
+          "kind": "kind-value",
+          "name": "name-value",
+          "parent_id": "parent_id-value",
+          "workspace_id": "workspace_id-value",
+          "project_id": "project_id-value",
+          "description": "description-value",
+          "status": "status-value",
+          "system_managed": false,
+          "metadata": {
+            "example": {
+              "decimal": "12345678901234567890.12345678901234567890",
+              "integer": "9007199254740993"
+            }
+          },
+          "created_at": "2026-10-27T12:34:56Z",
+          "updated_at": "2026-10-27T12:34:56Z"
+        }
+      ],
+      "actors": {
+        "example": {
+          "subject": "subject-value",
+          "display_name": "display_name-value",
+          "avatar_data_url": "avatar_data_url-value",
+          "avatar_version": "avatar_version-value"
+        }
+      },
+      "next_cursor": "next_cursor-value",
+      "summaries": {
+        "example": {
+          "child_count": 1,
+          "document_count": 1,
+          "dataset_count": 1,
+          "table_count": 1,
+          "row_count": 1,
+          "column_count": 1,
+          "page_count": 1,
+          "size_bytes": 1,
+          "format": "format-value",
+          "language": "language-value",
+          "tags": [
+            "tags-value"
+          ]
+        }
+      },
+      "total": null,
+      "total_is_exact": false
     },
     "CatalogCapability": {
       "ready": false
@@ -2429,6 +2618,13 @@
       "column": 1
     },
     "CoordinateCellRequest": {
+      "reader_source_connections": [
+        {
+          "provider": "sharepoint",
+          "external_tenant": "external_tenant-value",
+          "connection_id": "connection_id-value"
+        }
+      ],
       "snapshot_id": "snapshot_id-value",
       "cells": [
         {
@@ -2938,6 +3134,20 @@
       "total": 1,
       "next_offset": 1
     },
+    "DocumentChunksReadInput": {
+      "reader_source_connections": [
+        {
+          "provider": "sharepoint",
+          "external_tenant": "external_tenant-value",
+          "connection_id": "connection_id-value"
+        }
+      ],
+      "offset": 1,
+      "limit": 1,
+      "page": 1,
+      "section": "section-value",
+      "q": "q-value"
+    },
     "DocumentEvidence": {
       "kind": "document_passage",
       "source": {
@@ -3173,6 +3383,18 @@
       "char_end": 1,
       "offset_basis": "offset_basis-value",
       "created_at": "2026-10-27T12:34:56Z"
+    },
+    "DocumentPartsReadInput": {
+      "reader_source_connections": [
+        {
+          "provider": "sharepoint",
+          "external_tenant": "external_tenant-value",
+          "connection_id": "connection_id-value"
+        }
+      ],
+      "page": 1,
+      "page_size": 1,
+      "kind": "artifact"
     },
     "DocumentReingestInput": {
       "acknowledge_chunk_invalidation": false
@@ -3700,6 +3922,39 @@
       "truncated": false,
       "created_at": "2026-10-27T12:34:56Z",
       "expires_at": "2026-10-27T12:34:56Z"
+    },
+    "ExportBrowseInput": {
+      "q": "q-value",
+      "status": "all",
+      "page_size": 1,
+      "cursor": "cursor-value",
+      "reader_source_connections": [
+        {
+          "provider": "sharepoint",
+          "external_tenant": "external_tenant-value",
+          "connection_id": "connection_id-value"
+        }
+      ]
+    },
+    "ExportBrowsePage": {
+      "items": [
+        {
+          "id": "id-value",
+          "kind": "conversation",
+          "format": "markdown",
+          "title": "title-value",
+          "status": "ready",
+          "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "completeness": "selected_messages",
+          "row_count": 1,
+          "truncated": false,
+          "created_at": "2026-10-27T12:34:56Z",
+          "expires_at": "2026-10-27T12:34:56Z"
+        }
+      ],
+      "next_cursor": "next_cursor-value",
+      "total": null,
+      "total_is_exact": false
     },
     "ExportCreate": {
       "review_id": "review_id-value",
@@ -4259,6 +4514,12 @@
       "created_at": "2026-10-27T12:34:56Z",
       "expires_at": "2026-10-27T12:34:56Z"
     },
+    "FileExportRoute": {
+      "source_mime": "source_mime-value",
+      "export_mime": "export_mime-value",
+      "format": "format-value",
+      "mode": "document"
+    },
     "FileItemPage": {
       "items": [
         {
@@ -4293,6 +4554,11 @@
       "size_bytes": 1,
       "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     },
+    "FileProcessingRoute": {
+      "format": "format-value",
+      "mode": "document",
+      "processor_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
     "FileRecoveryView": {
       "batch_id": "batch_id-value",
       "item_id": "item_id-value",
@@ -4305,6 +4571,101 @@
       "checked_at": "2026-10-27T12:34:56Z",
       "job_status": "queued",
       "original_receipt_state": "verified"
+    },
+    "FolderCapabilitiesOutput": {
+      "accounts_available": false,
+      "inbound_only": true,
+      "synchronization_available": false,
+      "providers": [
+        {
+          "provider": "sharepoint",
+          "display_name": "display_name-value",
+          "consent_available": false,
+          "unavailable_reason": "disabled"
+        }
+      ],
+      "modes": [
+        "document"
+      ],
+      "formats": [
+        {
+          "extension": "extension-value",
+          "mode": "document"
+        }
+      ],
+      "schedule": {
+        "min_interval_seconds": 1,
+        "max_interval_seconds": 1,
+        "calendar_timezones": "iana",
+        "max_calendar_weekdays": 7
+      },
+      "validation_limits": {
+        "max_scan_items": 1,
+        "max_active_per_owner": 1,
+        "max_active_per_tenant": 1,
+        "max_records_per_tenant": 1,
+        "max_retained_bytes_per_tenant": 1,
+        "max_lifetime_seconds": 1,
+        "lifetime_limited_by_session": true
+      },
+      "processing": [
+        {
+          "authority": "installation",
+          "revision": "revision-value",
+          "mode": "document",
+          "available": false,
+          "formats": [
+            "formats-value"
+          ],
+          "limits": {
+            "max_file_bytes": 1,
+            "max_batch_bytes": 1,
+            "max_expanded_bytes": 1,
+            "max_processing_seconds": 1,
+            "max_text_bytes": 1,
+            "max_chunks": 1
+          }
+        }
+      ],
+      "processing_unavailable_reason": "not_configured",
+      "folder_processing": {
+        "routing_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "routes": [
+          {
+            "format": "format-value",
+            "mode": "document",
+            "processor_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ],
+        "processing": [
+          {
+            "authority": "installation",
+            "revision": "revision-value",
+            "mode": "document",
+            "available": false,
+            "formats": [
+              "formats-value"
+            ],
+            "limits": {
+              "max_file_bytes": 1,
+              "max_batch_bytes": 1,
+              "max_expanded_bytes": 1,
+              "max_processing_seconds": 1,
+              "max_text_bytes": 1,
+              "max_chunks": 1
+            }
+          }
+        ],
+        "exports": [
+          {
+            "source_mime": "source_mime-value",
+            "export_mime": "export_mime-value",
+            "format": "format-value",
+            "mode": "document"
+          }
+        ]
+      },
+      "folder_creation_available": false
     },
     "FolderCreate": {
       "name": "name-value",
@@ -4319,11 +4680,1035 @@
       },
       "memory_enabled": false
     },
+    "FolderExistingPolicyReviewInput": {
+      "operation_id": "operation_id-valuexxxxxxxxxxxxxxxxxx",
+      "schema_version": 2,
+      "source_kind": "folder",
+      "connection_id": "connection_id-value",
+      "drive_id": "drive_id-value",
+      "root_id": "root_id-value",
+      "destination": {
+        "workspace_id": "workspace_id-value",
+        "project_id": "project_id-value",
+        "parent_id": "parent_id-value"
+      },
+      "recursive": false,
+      "removal_policy": "retire",
+      "hierarchy": "preserve",
+      "excluded_ids": [
+        "excluded_ids-value"
+      ],
+      "schedule": {
+        "kind": "manual"
+      },
+      "replacement_resolutions": [
+        {
+          "object_id": "object_id-value",
+          "remote_version": "remote_version-value",
+          "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "baseline_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "new_locator_set_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "replacements": [
+            {
+              "new_locator": "new_locator-value",
+              "previous_table_id": "previous_table_id-value"
+            }
+          ],
+          "removed_table_ids": [
+            "removed_table_ids-value"
+          ]
+        }
+      ],
+      "processing_policy": {
+        "kind": "by_file_type",
+        "routing_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "included_formats": [
+          "included_formats-value"
+        ]
+      },
+      "validation_id": "validation_id-value",
+      "expected_revision": 1
+    },
+    "FolderFilePublication": {
+      "remote_version": "remote_version-value",
+      "published_at": "2026-10-27T12:34:56Z",
+      "searchable": false
+    },
+    "FolderMappingOutput": {
+      "schema_version": 2,
+      "id": "id-value",
+      "revision": 1,
+      "policy_revision": 1,
+      "latest_review_revision": 1,
+      "control_revision": 1,
+      "connection_id": "connection_id-value",
+      "policy": {
+        "schema_version": 2,
+        "source_kind": "folder",
+        "connection_id": "connection_id-value",
+        "drive_id": "drive_id-value",
+        "root_id": "root_id-value",
+        "destination": {
+          "workspace_id": "workspace_id-value",
+          "project_id": "project_id-value",
+          "parent_id": "parent_id-value"
+        },
+        "recursive": false,
+        "removal_policy": "retire",
+        "hierarchy": "preserve",
+        "excluded_ids": [
+          "excluded_ids-value"
+        ],
+        "schedule": {
+          "kind": "manual"
+        },
+        "replacement_resolutions": [
+          {
+            "object_id": "object_id-value",
+            "remote_version": "remote_version-value",
+            "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "baseline_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "new_locator_set_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "replacements": [
+              {
+                "new_locator": "new_locator-value",
+                "previous_table_id": "previous_table_id-value"
+              }
+            ],
+            "removed_table_ids": [
+              "removed_table_ids-value"
+            ]
+          }
+        ],
+        "processing_policy": {
+          "kind": "by_file_type",
+          "routing_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "included_formats": [
+            "included_formats-value"
+          ],
+          "available_formats": [
+            "available_formats-value"
+          ],
+          "routes": [
+            {
+              "format": "format-value",
+              "mode": "document",
+              "processor_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ],
+          "exports": [
+            {
+              "source_mime": "source_mime-value",
+              "export_mime": "export_mime-value",
+              "format": "format-value",
+              "mode": "document"
+            }
+          ],
+          "processor_revisions": {
+            "example": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "processing_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      },
+      "presentation": {
+        "source_root": {
+          "name": "name-value",
+          "relative_path": [
+            "relative_path-value"
+          ]
+        },
+        "destination": {
+          "segments": [
+            {
+              "id": "id-value",
+              "kind": "kind-value",
+              "name": "name-value"
+            }
+          ]
+        },
+        "unavailable_reason": "access_denied"
+      },
+      "status": "reviewed",
+      "next_run_at": "2026-10-27T12:34:56Z",
+      "can_pause": false,
+      "can_resume": false,
+      "can_retire": false,
+      "can_sync": false,
+      "operational": {
+        "observed_at": "2026-10-27T12:34:56Z",
+        "policy_revision": 1,
+        "current_run": {
+          "id": "id-value",
+          "status": "queued",
+          "created_at": "2026-10-27T12:34:56Z",
+          "finished_at": "2026-10-27T12:34:56Z",
+          "policy_revision": 1,
+          "completion_outcome": "changes_applied"
+        },
+        "latest_run": {
+          "id": "id-value",
+          "status": "queued",
+          "created_at": "2026-10-27T12:34:56Z",
+          "finished_at": "2026-10-27T12:34:56Z",
+          "policy_revision": 1,
+          "completion_outcome": "changes_applied"
+        },
+        "last_complete_check": {
+          "run_id": "run_id-value",
+          "policy_revision": 1,
+          "checked_at": "2026-10-27T12:34:56Z",
+          "kind": "full"
+        },
+        "last_successful_sync": {
+          "run_id": "run_id-value",
+          "policy_revision": 1,
+          "finished_at": "2026-10-27T12:34:56Z",
+          "outcome": "changes_applied"
+        },
+        "next_check_at": "2026-10-27T12:34:56Z",
+        "schedule_state": "manual",
+        "dispatch_retry_not_before": "2026-10-27T12:34:56Z",
+        "status_reason": "requires_attention"
+      },
+      "operational_unavailable_reason": "access_denied"
+    },
+    "FolderMappingPage": {
+      "items": [
+        {
+          "id": "id-value",
+          "status": "reviewed",
+          "connection_id": "connection_id-value",
+          "policy_revision": 1,
+          "latest_review_revision": 1,
+          "control_revision": 1,
+          "next_run_at": "2026-10-27T12:34:56Z",
+          "presentation": {
+            "source_root": {
+              "name": "name-value",
+              "relative_path": [
+                "relative_path-value"
+              ]
+            },
+            "destination": {
+              "segments": [
+                {
+                  "id": "id-value",
+                  "kind": "kind-value",
+                  "name": "name-value"
+                }
+              ]
+            },
+            "unavailable_reason": "access_denied"
+          },
+          "operational": {
+            "observed_at": "2026-10-27T12:34:56Z",
+            "policy_revision": 1,
+            "current_run": {
+              "id": "id-value",
+              "status": "queued",
+              "created_at": "2026-10-27T12:34:56Z",
+              "finished_at": "2026-10-27T12:34:56Z",
+              "policy_revision": 1,
+              "completion_outcome": "changes_applied"
+            },
+            "latest_run": {
+              "id": "id-value",
+              "status": "queued",
+              "created_at": "2026-10-27T12:34:56Z",
+              "finished_at": "2026-10-27T12:34:56Z",
+              "policy_revision": 1,
+              "completion_outcome": "changes_applied"
+            },
+            "last_complete_check": {
+              "run_id": "run_id-value",
+              "policy_revision": 1,
+              "checked_at": "2026-10-27T12:34:56Z",
+              "kind": "full"
+            },
+            "last_successful_sync": {
+              "run_id": "run_id-value",
+              "policy_revision": 1,
+              "finished_at": "2026-10-27T12:34:56Z",
+              "outcome": "changes_applied"
+            },
+            "next_check_at": "2026-10-27T12:34:56Z",
+            "schedule_state": "manual",
+            "dispatch_retry_not_before": "2026-10-27T12:34:56Z",
+            "status_reason": "requires_attention"
+          },
+          "operational_unavailable_reason": "access_denied",
+          "schema_version": 2,
+          "policy": {
+            "schema_version": 2,
+            "source_kind": "folder",
+            "connection_id": "connection_id-value",
+            "drive_id": "drive_id-value",
+            "root_id": "root_id-value",
+            "destination": {
+              "workspace_id": "workspace_id-value",
+              "project_id": "project_id-value",
+              "parent_id": "parent_id-value"
+            },
+            "recursive": false,
+            "removal_policy": "retire",
+            "hierarchy": "preserve",
+            "excluded_ids": [
+              "excluded_ids-value"
+            ],
+            "schedule": {
+              "kind": "manual"
+            },
+            "replacement_resolutions": [
+              {
+                "object_id": "object_id-value",
+                "remote_version": "remote_version-value",
+                "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "baseline_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "new_locator_set_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "replacements": [
+                  {
+                    "new_locator": "new_locator-value",
+                    "previous_table_id": "previous_table_id-value"
+                  }
+                ],
+                "removed_table_ids": [
+                  "removed_table_ids-value"
+                ]
+              }
+            ],
+            "processing_policy": {
+              "kind": "by_file_type",
+              "routing_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "included_formats": [
+                "included_formats-value"
+              ],
+              "available_formats": [
+                "available_formats-value"
+              ],
+              "routes": [
+                {
+                  "format": "format-value",
+                  "mode": "document",
+                  "processor_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "exports": [
+                {
+                  "source_mime": "source_mime-value",
+                  "export_mime": "export_mime-value",
+                  "format": "format-value",
+                  "mode": "document"
+                }
+              ],
+              "processor_revisions": {
+                "example": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              },
+              "processing_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          }
+        }
+      ],
+      "next_cursor": "next_cursor-value"
+    },
+    "FolderMappingReviewInput": {
+      "schema_version": 2,
+      "source_kind": "folder",
+      "connection_id": "connection_id-value",
+      "drive_id": "drive_id-value",
+      "root_id": "root_id-value",
+      "destination": {
+        "workspace_id": "workspace_id-value",
+        "project_id": "project_id-value",
+        "parent_id": "parent_id-value"
+      },
+      "recursive": false,
+      "removal_policy": "retire",
+      "hierarchy": "preserve",
+      "excluded_ids": [
+        "excluded_ids-value"
+      ],
+      "schedule": {
+        "kind": "manual"
+      },
+      "replacement_resolutions": [
+        {
+          "object_id": "object_id-value",
+          "remote_version": "remote_version-value",
+          "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "baseline_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "new_locator_set_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "replacements": [
+            {
+              "new_locator": "new_locator-value",
+              "previous_table_id": "previous_table_id-value"
+            }
+          ],
+          "removed_table_ids": [
+            "removed_table_ids-value"
+          ]
+        }
+      ],
+      "processing_policy": {
+        "kind": "by_file_type",
+        "routing_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "included_formats": [
+          "included_formats-value"
+        ]
+      }
+    },
+    "FolderMappingSelection": {
+      "schema_version": 2,
+      "source_kind": "folder",
+      "connection_id": "connection_id-value",
+      "drive_id": "drive_id-value",
+      "root_id": "root_id-value",
+      "destination": {
+        "workspace_id": "workspace_id-value",
+        "project_id": "project_id-value",
+        "parent_id": "parent_id-value"
+      },
+      "recursive": false,
+      "removal_policy": "retire",
+      "hierarchy": "preserve",
+      "excluded_ids": [
+        "excluded_ids-value"
+      ],
+      "schedule": {
+        "kind": "manual"
+      },
+      "replacement_resolutions": [
+        {
+          "object_id": "object_id-value",
+          "remote_version": "remote_version-value",
+          "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "baseline_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "new_locator_set_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "replacements": [
+            {
+              "new_locator": "new_locator-value",
+              "previous_table_id": "previous_table_id-value"
+            }
+          ],
+          "removed_table_ids": [
+            "removed_table_ids-value"
+          ]
+        }
+      ]
+    },
+    "FolderMappingSummary": {
+      "id": "id-value",
+      "status": "reviewed",
+      "connection_id": "connection_id-value",
+      "policy_revision": 1,
+      "latest_review_revision": 1,
+      "control_revision": 1,
+      "next_run_at": "2026-10-27T12:34:56Z",
+      "presentation": {
+        "source_root": {
+          "name": "name-value",
+          "relative_path": [
+            "relative_path-value"
+          ]
+        },
+        "destination": {
+          "segments": [
+            {
+              "id": "id-value",
+              "kind": "kind-value",
+              "name": "name-value"
+            }
+          ]
+        },
+        "unavailable_reason": "access_denied"
+      },
+      "operational": {
+        "observed_at": "2026-10-27T12:34:56Z",
+        "policy_revision": 1,
+        "current_run": {
+          "id": "id-value",
+          "status": "queued",
+          "created_at": "2026-10-27T12:34:56Z",
+          "finished_at": "2026-10-27T12:34:56Z",
+          "policy_revision": 1,
+          "completion_outcome": "changes_applied"
+        },
+        "latest_run": {
+          "id": "id-value",
+          "status": "queued",
+          "created_at": "2026-10-27T12:34:56Z",
+          "finished_at": "2026-10-27T12:34:56Z",
+          "policy_revision": 1,
+          "completion_outcome": "changes_applied"
+        },
+        "last_complete_check": {
+          "run_id": "run_id-value",
+          "policy_revision": 1,
+          "checked_at": "2026-10-27T12:34:56Z",
+          "kind": "full"
+        },
+        "last_successful_sync": {
+          "run_id": "run_id-value",
+          "policy_revision": 1,
+          "finished_at": "2026-10-27T12:34:56Z",
+          "outcome": "changes_applied"
+        },
+        "next_check_at": "2026-10-27T12:34:56Z",
+        "schedule_state": "manual",
+        "dispatch_retry_not_before": "2026-10-27T12:34:56Z",
+        "status_reason": "requires_attention"
+      },
+      "operational_unavailable_reason": "access_denied",
+      "schema_version": 2,
+      "policy": {
+        "schema_version": 2,
+        "source_kind": "folder",
+        "connection_id": "connection_id-value",
+        "drive_id": "drive_id-value",
+        "root_id": "root_id-value",
+        "destination": {
+          "workspace_id": "workspace_id-value",
+          "project_id": "project_id-value",
+          "parent_id": "parent_id-value"
+        },
+        "recursive": false,
+        "removal_policy": "retire",
+        "hierarchy": "preserve",
+        "excluded_ids": [
+          "excluded_ids-value"
+        ],
+        "schedule": {
+          "kind": "manual"
+        },
+        "replacement_resolutions": [
+          {
+            "object_id": "object_id-value",
+            "remote_version": "remote_version-value",
+            "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "baseline_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "new_locator_set_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "replacements": [
+              {
+                "new_locator": "new_locator-value",
+                "previous_table_id": "previous_table_id-value"
+              }
+            ],
+            "removed_table_ids": [
+              "removed_table_ids-value"
+            ]
+          }
+        ],
+        "processing_policy": {
+          "kind": "by_file_type",
+          "routing_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "included_formats": [
+            "included_formats-value"
+          ],
+          "available_formats": [
+            "available_formats-value"
+          ],
+          "routes": [
+            {
+              "format": "format-value",
+              "mode": "document",
+              "processor_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ],
+          "exports": [
+            {
+              "source_mime": "source_mime-value",
+              "export_mime": "export_mime-value",
+              "format": "format-value",
+              "mode": "document"
+            }
+          ],
+          "processor_revisions": {
+            "example": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "processing_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      }
+    },
+    "FolderMappingValidationInput": {
+      "schema_version": 2,
+      "source_kind": "folder",
+      "connection_id": "connection_id-value",
+      "drive_id": "drive_id-value",
+      "root_id": "root_id-value",
+      "destination": {
+        "workspace_id": "workspace_id-value",
+        "project_id": "project_id-value",
+        "parent_id": "parent_id-value"
+      },
+      "recursive": false,
+      "removal_policy": "retire",
+      "hierarchy": "preserve",
+      "excluded_ids": [
+        "excluded_ids-value"
+      ],
+      "schedule": {
+        "kind": "manual"
+      },
+      "replacement_resolutions": [
+        {
+          "object_id": "object_id-value",
+          "remote_version": "remote_version-value",
+          "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "baseline_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "new_locator_set_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "replacements": [
+            {
+              "new_locator": "new_locator-value",
+              "previous_table_id": "previous_table_id-value"
+            }
+          ],
+          "removed_table_ids": [
+            "removed_table_ids-value"
+          ]
+        }
+      ],
+      "processing_policy": {
+        "kind": "by_file_type",
+        "routing_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "included_formats": [
+          "included_formats-value"
+        ]
+      },
+      "operation_id": "operation_id-value",
+      "mapping_id": "mapping_id-value",
+      "expected_revision": 1
+    },
     "FolderPatch": {
       "expected_revision": 1,
       "name": "name-value",
       "parent_id": "parent_id-value",
       "memory_enabled": false
+    },
+    "FolderPolicyOperationOutput": {
+      "schema": "koinon.source-policy-operation.v2",
+      "receipt_id": "receipt_id-value",
+      "operation_id": "operation_id-value",
+      "action": "review",
+      "mapping_id": "mapping_id-value",
+      "policy_id": "policy_id-value",
+      "expected_policy_revision": 1,
+      "result_policy_revision": 1,
+      "review_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "review_expires_at": "2026-10-27T12:34:56Z",
+      "disposition": "reviewed"
+    },
+    "FolderPolicyReceipt": {
+      "kind": "policy",
+      "receipt": {
+        "schema": "koinon.source-policy-operation.v2",
+        "receipt_id": "receipt_id-value",
+        "operation_id": "operation_id-value",
+        "action": "review",
+        "mapping_id": "mapping_id-value",
+        "policy_id": "policy_id-value",
+        "expected_policy_revision": 1,
+        "result_policy_revision": 1,
+        "review_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "review_expires_at": "2026-10-27T12:34:56Z",
+        "disposition": "reviewed"
+      }
+    },
+    "FolderPolicyReviewInput": {
+      "operation_id": "operation_id-valuexxxxxxxxxxxxxxxxxx",
+      "schema_version": 2,
+      "source_kind": "folder",
+      "connection_id": "connection_id-value",
+      "drive_id": "drive_id-value",
+      "root_id": "root_id-value",
+      "destination": {
+        "workspace_id": "workspace_id-value",
+        "project_id": "project_id-value",
+        "parent_id": "parent_id-value"
+      },
+      "recursive": false,
+      "removal_policy": "retire",
+      "hierarchy": "preserve",
+      "excluded_ids": [
+        "excluded_ids-value"
+      ],
+      "schedule": {
+        "kind": "manual"
+      },
+      "replacement_resolutions": [
+        {
+          "object_id": "object_id-value",
+          "remote_version": "remote_version-value",
+          "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "baseline_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "new_locator_set_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "replacements": [
+            {
+              "new_locator": "new_locator-value",
+              "previous_table_id": "previous_table_id-value"
+            }
+          ],
+          "removed_table_ids": [
+            "removed_table_ids-value"
+          ]
+        }
+      ],
+      "processing_policy": {
+        "kind": "by_file_type",
+        "routing_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "included_formats": [
+          "included_formats-value"
+        ]
+      },
+      "validation_id": "validation_id-value"
+    },
+    "FolderPreviewItem": {
+      "item_id": "item_id-value",
+      "name": "name-value",
+      "kind": "kind-value",
+      "version": "version-value",
+      "filename": "filename-value",
+      "export_mime": "export_mime-value",
+      "reason": "reason-value",
+      "ancestry": [
+        "ancestry-value"
+      ],
+      "relative_path": [
+        "relative_path-value"
+      ],
+      "destination_relative_path": [
+        "destination_relative_path-value"
+      ],
+      "collision": "none",
+      "size_bytes": 1,
+      "action": "create",
+      "resolved_mode": "document",
+      "resolved_format": "resolved_format-value",
+      "processing_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "FolderProcessingCapabilities": {
+      "routing_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "routes": [
+        {
+          "format": "format-value",
+          "mode": "document",
+          "processor_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ],
+      "processing": [
+        {
+          "authority": "installation",
+          "revision": "revision-value",
+          "mode": "document",
+          "available": false,
+          "formats": [
+            "formats-value"
+          ],
+          "limits": {
+            "max_file_bytes": 1,
+            "max_batch_bytes": 1,
+            "max_expanded_bytes": 1,
+            "max_processing_seconds": 1,
+            "max_text_bytes": 1,
+            "max_chunks": 1
+          }
+        }
+      ],
+      "exports": [
+        {
+          "source_mime": "source_mime-value",
+          "export_mime": "export_mime-value",
+          "format": "format-value",
+          "mode": "document"
+        }
+      ]
+    },
+    "FolderProcessingPolicyInput": {
+      "kind": "by_file_type",
+      "routing_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "included_formats": [
+        "included_formats-value"
+      ]
+    },
+    "FolderReviewPage": {
+      "review_id": "review_id-value",
+      "normalized_policy": {
+        "schema_version": 2,
+        "source_kind": "folder",
+        "connection_id": "connection_id-value",
+        "drive_id": "drive_id-value",
+        "root_id": "root_id-value",
+        "destination": {
+          "workspace_id": "workspace_id-value",
+          "project_id": "project_id-value",
+          "parent_id": "parent_id-value"
+        },
+        "recursive": false,
+        "removal_policy": "retire",
+        "hierarchy": "preserve",
+        "excluded_ids": [
+          "excluded_ids-value"
+        ],
+        "schedule": {
+          "kind": "manual"
+        },
+        "replacement_resolutions": [
+          {
+            "object_id": "object_id-value",
+            "remote_version": "remote_version-value",
+            "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "baseline_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "new_locator_set_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "replacements": [
+              {
+                "new_locator": "new_locator-value",
+                "previous_table_id": "previous_table_id-value"
+              }
+            ],
+            "removed_table_ids": [
+              "removed_table_ids-value"
+            ]
+          }
+        ],
+        "processing_policy": {
+          "kind": "by_file_type",
+          "routing_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "included_formats": [
+            "included_formats-value"
+          ],
+          "available_formats": [
+            "available_formats-value"
+          ],
+          "routes": [
+            {
+              "format": "format-value",
+              "mode": "document",
+              "processor_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ],
+          "exports": [
+            {
+              "source_mime": "source_mime-value",
+              "export_mime": "export_mime-value",
+              "format": "format-value",
+              "mode": "document"
+            }
+          ],
+          "processor_revisions": {
+            "example": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "processing_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      },
+      "next_occurrence_at": "2026-10-27T12:34:56Z",
+      "validation_id": "validation_id-value",
+      "root_kind": "file",
+      "policy_revision": 1,
+      "review_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expires_at": "2026-10-27T12:34:56Z",
+      "items": [
+        {
+          "item_id": "item_id-value",
+          "name": "name-value",
+          "kind": "kind-value",
+          "version": "version-value",
+          "filename": "filename-value",
+          "export_mime": "export_mime-value",
+          "reason": "reason-value",
+          "ancestry": [
+            "ancestry-value"
+          ],
+          "relative_path": [
+            "relative_path-value"
+          ],
+          "destination_relative_path": [
+            "destination_relative_path-value"
+          ],
+          "collision": "none",
+          "size_bytes": 1,
+          "action": "create",
+          "resolved_mode": "document",
+          "resolved_format": "resolved_format-value",
+          "processing_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ],
+      "next_cursor": "next_cursor-value",
+      "enumeration_complete": false,
+      "total": 1,
+      "observed_count": 1,
+      "known_bytes": 1,
+      "unknown_size_count": 1,
+      "can_apply": false,
+      "destination": {
+        "segments": [
+          {
+            "id": "id-value",
+            "kind": "kind-value",
+            "name": "name-value"
+          }
+        ]
+      },
+      "processing": [
+        {
+          "authority": "installation",
+          "revision": "revision-value",
+          "mode": "document",
+          "available": false,
+          "formats": [
+            "formats-value"
+          ],
+          "limits": {
+            "max_file_bytes": 1,
+            "max_batch_bytes": 1,
+            "max_expanded_bytes": 1,
+            "max_processing_seconds": 1,
+            "max_text_bytes": 1,
+            "max_chunks": 1
+          }
+        }
+      ],
+      "processing_unavailable_reason": "not_configured",
+      "missing_processing_roles": [
+        "documents.embedding"
+      ],
+      "source_root": {
+        "name": "name-value",
+        "relative_path": [
+          "relative_path-value"
+        ],
+        "item_id": "item_id-value",
+        "kind": "file"
+      }
+    },
+    "FolderRunItem": {
+      "id": "id-value",
+      "object_id": "object_id-value",
+      "generation": 1,
+      "remote_version": "remote_version-value",
+      "kind": "file",
+      "name": "name-value",
+      "relative_path": [
+        "relative_path-value"
+      ],
+      "status": "observed",
+      "error_code": "error_code-value",
+      "source_id": "source_id-value",
+      "asset_id": "asset_id-value",
+      "attempt_id": "attempt_id-value",
+      "updated_at": "2026-10-27T12:34:56Z",
+      "last_publication": {
+        "remote_version": "remote_version-value",
+        "published_at": "2026-10-27T12:34:56Z",
+        "searchable": false
+      },
+      "resolved_mode": "document",
+      "resolved_format": "resolved_format-value",
+      "processing_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "export_mime": "export_mime-value"
+    },
+    "FolderRunItemPage": {
+      "items": [
+        {
+          "id": "id-value",
+          "object_id": "object_id-value",
+          "generation": 1,
+          "remote_version": "remote_version-value",
+          "kind": "file",
+          "name": "name-value",
+          "relative_path": [
+            "relative_path-value"
+          ],
+          "status": "observed",
+          "error_code": "error_code-value",
+          "source_id": "source_id-value",
+          "asset_id": "asset_id-value",
+          "attempt_id": "attempt_id-value",
+          "updated_at": "2026-10-27T12:34:56Z",
+          "last_publication": {
+            "remote_version": "remote_version-value",
+            "published_at": "2026-10-27T12:34:56Z",
+            "searchable": false
+          },
+          "resolved_mode": "document",
+          "resolved_format": "resolved_format-value",
+          "processing_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "export_mime": "export_mime-value"
+        }
+      ],
+      "next_cursor": "next_cursor-value"
+    },
+    "FolderUpgradeItem": {
+      "state": "pending",
+      "object_id": "object_id-value"
+    },
+    "FolderUpgradeItemsOutput": {
+      "items": [
+        {
+          "state": "access_required",
+          "object_id": null
+        }
+      ],
+      "next_cursor": null
+    },
+    "FolderUpgradeOutput": {
+      "operation_id": "00000000-0000-4000-8000-000000000001",
+      "state": "access_required",
+      "total": 3,
+      "verified": 2,
+      "failed": 1,
+      "sealed": true,
+      "updated_at": "2026-10-27T12:34:56Z",
+      "expires_at": "2026-10-28T12:34:56Z",
+      "issue": "denied"
+    },
+    "FolderValidationItem": {
+      "item_id": "item_id-value",
+      "name": "name-value",
+      "kind": "file",
+      "version": "version-value",
+      "filename": "filename-value",
+      "export_mime": "export_mime-value",
+      "reason": "reason-value",
+      "relative_path": [
+        "relative_path-value"
+      ],
+      "destination_relative_path": [
+        "destination_relative_path-value"
+      ],
+      "size_bytes": 1,
+      "collision": "none",
+      "action": "create",
+      "resolved_mode": "document",
+      "resolved_format": "resolved_format-value",
+      "processing_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "FolderValidationItemPage": {
+      "validation_id": "validation_id-value",
+      "revision": 1,
+      "items": [
+        {
+          "item_id": "item_id-value",
+          "name": "name-value",
+          "kind": "file",
+          "version": "version-value",
+          "filename": "filename-value",
+          "export_mime": "export_mime-value",
+          "reason": "reason-value",
+          "relative_path": [
+            "relative_path-value"
+          ],
+          "destination_relative_path": [
+            "destination_relative_path-value"
+          ],
+          "size_bytes": 1,
+          "collision": "none",
+          "action": "create",
+          "resolved_mode": "document",
+          "resolved_format": "resolved_format-value",
+          "processing_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ],
+      "visible_count": 1,
+      "next_cursor": "next_cursor-value",
+      "total": 1
     },
     "Frozen": {},
     "GenerationReceipt": {
@@ -4472,6 +5857,66 @@
       "failed": 1,
       "unknown": 1,
       "disabled": 1
+    },
+    "HistoryBrowseInput": {
+      "q": "q-value",
+      "page_size": 1,
+      "cursor": "cursor-value",
+      "status": "active",
+      "folder_id": "folder_id-value",
+      "workspace_id": "workspace_id-value",
+      "project_id": "project_id-value",
+      "unfiled": false,
+      "reader_source_connections": [
+        {
+          "provider": "sharepoint",
+          "external_tenant": "external_tenant-value",
+          "connection_id": "connection_id-value"
+        }
+      ]
+    },
+    "HistoryBrowsePage": {
+      "items": [
+        {
+          "id": "id-value",
+          "title": "title-value",
+          "title_source": "default",
+          "revision": 1,
+          "folder_id": "folder_id-value",
+          "archived_at": "2026-10-27T12:34:56Z",
+          "scope": {
+            "workspace_id": "workspace_id-value",
+            "project_id": "project_id-value",
+            "collection_id": "collection_id-value",
+            "asset_ids": [
+              "asset_ids-value"
+            ]
+          },
+          "created_at": "2026-10-27T12:34:56Z",
+          "updated_at": "2026-10-27T12:34:56Z"
+        }
+      ],
+      "next_cursor": "next_cursor-value",
+      "total": null,
+      "total_is_exact": false
+    },
+    "HistoryThreadOutput": {
+      "id": "id-value",
+      "title": "title-value",
+      "title_source": "default",
+      "revision": 1,
+      "folder_id": "folder_id-value",
+      "archived_at": "2026-10-27T12:34:56Z",
+      "scope": {
+        "workspace_id": "workspace_id-value",
+        "project_id": "project_id-value",
+        "collection_id": "collection_id-value",
+        "asset_ids": [
+          "asset_ids-value"
+        ]
+      },
+      "created_at": "2026-10-27T12:34:56Z",
+      "updated_at": "2026-10-27T12:34:56Z"
     },
     "IdentityActivation": {
       "expected_revision": 1,
@@ -4804,6 +6249,10 @@
       "expected_revision": 1
     },
     "Input": {},
+    "IntervalSchedule": {
+      "kind": "interval",
+      "seconds": 900
+    },
     "Invitation": {
       "id": "id-value",
       "tenant_id": "tenant_id-value",
@@ -5222,6 +6671,263 @@
         "committed_at": "2026-10-27T12:34:56Z"
       }
     },
+    "KnowledgeModeCurrentView": {
+      "transition": {
+        "id": "id-value",
+        "tenant_id": "tenant_id-value",
+        "job_id": "job_id-value",
+        "revision": 1,
+        "base_revision": 1,
+        "base_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "active_mode": "rag",
+        "requested_mode": "rag",
+        "requested_settings": {
+          "expected_revision": 1,
+          "documents": {
+            "answer_mode": "rag",
+            "retrieval_top_k": 1,
+            "retrieval_per_query_k": 1,
+            "retrieval_rrf_k": 1,
+            "query_expansion_enabled": false,
+            "query_expansion_n": 1,
+            "answer_top_k": 1,
+            "rlm_max_iters": 1,
+            "rlm_sub_budget": 1,
+            "rlm_max_depth": 1,
+            "rlm_self_consistency": 1,
+            "rlm_extended_reasoning": false
+          },
+          "structured": {
+            "top_k_schema": 1,
+            "top_k_examples": 1,
+            "top_k_metrics": 1,
+            "rrf_k": 1,
+            "generation_candidates": 1,
+            "max_refine_retries": 1,
+            "grounding_min_confidence": 0.25
+          }
+        },
+        "status": "queued",
+        "stage": "discovery",
+        "counters": {
+          "example": 1
+        },
+        "stage_milliseconds": {
+          "example": 1
+        },
+        "pending_index_recoveries": 1,
+        "progress_reason": "knowledge_changed",
+        "error_code": "error_code-value",
+        "error": "error-value",
+        "created_at": "2026-10-27T12:34:56Z",
+        "updated_at": "2026-10-27T12:34:56Z"
+      }
+    },
+    "KnowledgeModeIndexRecovery": {
+      "index_id": "index_id-value",
+      "job_id": "job_id-value",
+      "state": "in_progress",
+      "activation_job_id": "activation_job_id-value",
+      "activation_lease_until": "activation_lease_until-value",
+      "index_status": "index_status-value",
+      "native_pointer_state": "target",
+      "expected_revision": 1,
+      "expected_active_id": "expected_active_id-value",
+      "expected_connection_revision": 1,
+      "actions": [
+        "finish"
+      ],
+      "message": "message-value"
+    },
+    "KnowledgeModeRecoveryPage": {
+      "items": [
+        {
+          "index_id": "index_id-value",
+          "job_id": "job_id-value",
+          "state": "in_progress",
+          "activation_job_id": "activation_job_id-value",
+          "activation_lease_until": "activation_lease_until-value",
+          "index_status": "index_status-value",
+          "native_pointer_state": "target",
+          "expected_revision": 1,
+          "expected_active_id": "expected_active_id-value",
+          "expected_connection_revision": 1,
+          "actions": [
+            "finish"
+          ],
+          "message": "message-value",
+          "receipt_id": "receipt_id-value",
+          "attempt_revision": 1,
+          "resolution_revision": 1,
+          "resolution": "pending",
+          "native_index_id": "native_index_id-value",
+          "provider_id": "provider_id-value",
+          "model_id": "model_id-value",
+          "workspace_id": "workspace_id-value",
+          "native_workspace_id": "native_workspace_id-value"
+        }
+      ],
+      "next_cursor": "next_cursor-value"
+    },
+    "KnowledgeModeRecoveryReceipt": {
+      "index_id": "index_id-value",
+      "job_id": "job_id-value",
+      "state": "in_progress",
+      "activation_job_id": "activation_job_id-value",
+      "activation_lease_until": "activation_lease_until-value",
+      "index_status": "index_status-value",
+      "native_pointer_state": "target",
+      "expected_revision": 1,
+      "expected_active_id": "expected_active_id-value",
+      "expected_connection_revision": 1,
+      "actions": [
+        "finish"
+      ],
+      "message": "message-value",
+      "receipt_id": "receipt_id-value",
+      "attempt_revision": 1,
+      "resolution_revision": 1,
+      "resolution": "pending",
+      "native_index_id": "native_index_id-value",
+      "provider_id": "provider_id-value",
+      "model_id": "model_id-value",
+      "workspace_id": "workspace_id-value",
+      "native_workspace_id": "native_workspace_id-value"
+    },
+    "KnowledgeModeRevisionInput": {
+      "expected_revision": 1
+    },
+    "KnowledgeModeTargetPage": {
+      "items": [
+        {
+          "id": "id-value",
+          "kind": "workspace",
+          "catalog_id": "catalog_id-value",
+          "workspace_id": "workspace_id-value",
+          "status": "queued",
+          "error_code": "error_code-value",
+          "message": "message-value",
+          "action": "reprocess_document",
+          "index_id": "index_id-value",
+          "job_id": "job_id-value",
+          "job_status": "job_status-value",
+          "index_recovery": {
+            "index_id": "index_id-value",
+            "job_id": "job_id-value",
+            "state": "in_progress",
+            "activation_job_id": "activation_job_id-value",
+            "activation_lease_until": "activation_lease_until-value",
+            "index_status": "index_status-value",
+            "native_pointer_state": "target",
+            "expected_revision": 1,
+            "expected_active_id": "expected_active_id-value",
+            "expected_connection_revision": 1,
+            "actions": [
+              "finish"
+            ],
+            "message": "message-value"
+          },
+          "lease_until": "lease_until-value",
+          "source_version_id": "source_version_id-value",
+          "ingestion_extraction_id": "ingestion_extraction_id-value",
+          "view_extraction_id": "view_extraction_id-value",
+          "raw_sha256": "raw_sha256-value",
+          "raw_bytes": 1,
+          "normalized_sha256": "normalized_sha256-value",
+          "parts": 1,
+          "text_bytes": 1
+        }
+      ],
+      "next_cursor": "next_cursor-value"
+    },
+    "KnowledgeModeTargetView": {
+      "id": "id-value",
+      "kind": "workspace",
+      "catalog_id": "catalog_id-value",
+      "workspace_id": "workspace_id-value",
+      "status": "queued",
+      "error_code": "error_code-value",
+      "message": "message-value",
+      "action": "reprocess_document",
+      "index_id": "index_id-value",
+      "job_id": "job_id-value",
+      "job_status": "job_status-value",
+      "index_recovery": {
+        "index_id": "index_id-value",
+        "job_id": "job_id-value",
+        "state": "in_progress",
+        "activation_job_id": "activation_job_id-value",
+        "activation_lease_until": "activation_lease_until-value",
+        "index_status": "index_status-value",
+        "native_pointer_state": "target",
+        "expected_revision": 1,
+        "expected_active_id": "expected_active_id-value",
+        "expected_connection_revision": 1,
+        "actions": [
+          "finish"
+        ],
+        "message": "message-value"
+      },
+      "lease_until": "lease_until-value",
+      "source_version_id": "source_version_id-value",
+      "ingestion_extraction_id": "ingestion_extraction_id-value",
+      "view_extraction_id": "view_extraction_id-value",
+      "raw_sha256": "raw_sha256-value",
+      "raw_bytes": 1,
+      "normalized_sha256": "normalized_sha256-value",
+      "parts": 1,
+      "text_bytes": 1
+    },
+    "KnowledgeModeTransitionView": {
+      "id": "id-value",
+      "tenant_id": "tenant_id-value",
+      "job_id": "job_id-value",
+      "revision": 1,
+      "base_revision": 1,
+      "base_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "active_mode": "rag",
+      "requested_mode": "rag",
+      "requested_settings": {
+        "expected_revision": 1,
+        "documents": {
+          "answer_mode": "rag",
+          "retrieval_top_k": 1,
+          "retrieval_per_query_k": 1,
+          "retrieval_rrf_k": 1,
+          "query_expansion_enabled": false,
+          "query_expansion_n": 1,
+          "answer_top_k": 1,
+          "rlm_max_iters": 1,
+          "rlm_sub_budget": 1,
+          "rlm_max_depth": 1,
+          "rlm_self_consistency": 1,
+          "rlm_extended_reasoning": false
+        },
+        "structured": {
+          "top_k_schema": 1,
+          "top_k_examples": 1,
+          "top_k_metrics": 1,
+          "rrf_k": 1,
+          "generation_candidates": 1,
+          "max_refine_retries": 1,
+          "grounding_min_confidence": 0.25
+        }
+      },
+      "status": "queued",
+      "stage": "discovery",
+      "counters": {
+        "example": 1
+      },
+      "stage_milliseconds": {
+        "example": 1
+      },
+      "pending_index_recoveries": 1,
+      "progress_reason": "knowledge_changed",
+      "error_code": "error_code-value",
+      "error": "error-value",
+      "created_at": "2026-10-27T12:34:56Z",
+      "updated_at": "2026-10-27T12:34:56Z"
+    },
     "KnowledgeNumberBounds": {
       "minimum": 0.25,
       "maximum": 0.25
@@ -5326,6 +7032,227 @@
       "author_subject": "author_subject-value",
       "committed_at": "2026-10-27T12:34:56Z"
     },
+    "LegacyMappingOutput": {
+      "id": "id-value",
+      "revision": 1,
+      "policy_revision": 1,
+      "latest_review_revision": 1,
+      "control_revision": 1,
+      "connection_id": "connection_id-value",
+      "policy": {
+        "connection_id": "connection_id-value",
+        "drive_id": "drive_id-value",
+        "root_id": "root_id-value",
+        "destination": {
+          "workspace_id": "workspace_id-value",
+          "project_id": "project_id-value",
+          "parent_id": "parent_id-value"
+        },
+        "recursive": false,
+        "removal_policy": "retire",
+        "schema_version": 1,
+        "mode": "document",
+        "hierarchy": "preserve",
+        "excluded_ids": [
+          "excluded_ids-value"
+        ],
+        "formats": [
+          "formats-value"
+        ],
+        "schedule": {
+          "kind": "manual"
+        },
+        "replacement_resolutions": [
+          {
+            "object_id": "object_id-value",
+            "remote_version": "remote_version-value",
+            "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "baseline_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "new_locator_set_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "replacements": [
+              {
+                "new_locator": "new_locator-value",
+                "previous_table_id": "previous_table_id-value"
+              }
+            ],
+            "removed_table_ids": [
+              "removed_table_ids-value"
+            ]
+          }
+        ]
+      },
+      "presentation": {
+        "source_root": {
+          "name": "name-value",
+          "relative_path": [
+            "relative_path-value"
+          ]
+        },
+        "destination": {
+          "segments": [
+            {
+              "id": "id-value",
+              "kind": "kind-value",
+              "name": "name-value"
+            }
+          ]
+        },
+        "unavailable_reason": "access_denied"
+      },
+      "status": "reviewed",
+      "next_run_at": "2026-10-27T12:34:56Z",
+      "can_pause": false,
+      "can_resume": false,
+      "can_retire": false,
+      "can_sync": false,
+      "operational": {
+        "observed_at": "2026-10-27T12:34:56Z",
+        "policy_revision": 1,
+        "current_run": {
+          "id": "id-value",
+          "status": "queued",
+          "created_at": "2026-10-27T12:34:56Z",
+          "finished_at": "2026-10-27T12:34:56Z",
+          "policy_revision": 1,
+          "completion_outcome": "changes_applied"
+        },
+        "latest_run": {
+          "id": "id-value",
+          "status": "queued",
+          "created_at": "2026-10-27T12:34:56Z",
+          "finished_at": "2026-10-27T12:34:56Z",
+          "policy_revision": 1,
+          "completion_outcome": "changes_applied"
+        },
+        "last_complete_check": {
+          "run_id": "run_id-value",
+          "policy_revision": 1,
+          "checked_at": "2026-10-27T12:34:56Z",
+          "kind": "full"
+        },
+        "last_successful_sync": {
+          "run_id": "run_id-value",
+          "policy_revision": 1,
+          "finished_at": "2026-10-27T12:34:56Z",
+          "outcome": "changes_applied"
+        },
+        "next_check_at": "2026-10-27T12:34:56Z",
+        "schedule_state": "manual",
+        "dispatch_retry_not_before": "2026-10-27T12:34:56Z",
+        "status_reason": "requires_attention"
+      },
+      "operational_unavailable_reason": "access_denied",
+      "schema_version": 1,
+      "compatibility": "legacy_file"
+    },
+    "LegacyMappingSummary": {
+      "id": "id-value",
+      "status": "reviewed",
+      "connection_id": "connection_id-value",
+      "policy_revision": 1,
+      "latest_review_revision": 1,
+      "control_revision": 1,
+      "next_run_at": "2026-10-27T12:34:56Z",
+      "presentation": {
+        "source_root": {
+          "name": "name-value",
+          "relative_path": [
+            "relative_path-value"
+          ]
+        },
+        "destination": {
+          "segments": [
+            {
+              "id": "id-value",
+              "kind": "kind-value",
+              "name": "name-value"
+            }
+          ]
+        },
+        "unavailable_reason": "access_denied"
+      },
+      "operational": {
+        "observed_at": "2026-10-27T12:34:56Z",
+        "policy_revision": 1,
+        "current_run": {
+          "id": "id-value",
+          "status": "queued",
+          "created_at": "2026-10-27T12:34:56Z",
+          "finished_at": "2026-10-27T12:34:56Z",
+          "policy_revision": 1,
+          "completion_outcome": "changes_applied"
+        },
+        "latest_run": {
+          "id": "id-value",
+          "status": "queued",
+          "created_at": "2026-10-27T12:34:56Z",
+          "finished_at": "2026-10-27T12:34:56Z",
+          "policy_revision": 1,
+          "completion_outcome": "changes_applied"
+        },
+        "last_complete_check": {
+          "run_id": "run_id-value",
+          "policy_revision": 1,
+          "checked_at": "2026-10-27T12:34:56Z",
+          "kind": "full"
+        },
+        "last_successful_sync": {
+          "run_id": "run_id-value",
+          "policy_revision": 1,
+          "finished_at": "2026-10-27T12:34:56Z",
+          "outcome": "changes_applied"
+        },
+        "next_check_at": "2026-10-27T12:34:56Z",
+        "schedule_state": "manual",
+        "dispatch_retry_not_before": "2026-10-27T12:34:56Z",
+        "status_reason": "requires_attention"
+      },
+      "operational_unavailable_reason": "access_denied",
+      "schema_version": 1,
+      "compatibility": "legacy_file",
+      "policy": {
+        "connection_id": "connection_id-value",
+        "drive_id": "drive_id-value",
+        "root_id": "root_id-value",
+        "destination": {
+          "workspace_id": "workspace_id-value",
+          "project_id": "project_id-value",
+          "parent_id": "parent_id-value"
+        },
+        "recursive": false,
+        "removal_policy": "retire",
+        "schema_version": 1,
+        "mode": "document",
+        "hierarchy": "preserve",
+        "excluded_ids": [
+          "excluded_ids-value"
+        ],
+        "formats": [
+          "formats-value"
+        ],
+        "schedule": {
+          "kind": "manual"
+        },
+        "replacement_resolutions": [
+          {
+            "object_id": "object_id-value",
+            "remote_version": "remote_version-value",
+            "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "baseline_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "new_locator_set_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "replacements": [
+              {
+                "new_locator": "new_locator-value",
+                "previous_table_id": "previous_table_id-value"
+              }
+            ],
+            "removed_table_ids": [
+              "removed_table_ids-value"
+            ]
+          }
+        ]
+      }
+    },
     "Lineage": {
       "nodes": [
         {
@@ -5351,6 +7278,131 @@
       "id": "id-value",
       "label": "label-value",
       "kind": "kind-value"
+    },
+    "LineageReadInput": {
+      "reader_source_connections": [
+        {
+          "provider": "sharepoint",
+          "external_tenant": "external_tenant-value",
+          "connection_id": "connection_id-value"
+        }
+      ],
+      "asset_id": "asset_id-value"
+    },
+    "ManualSchedule": {
+      "kind": "manual"
+    },
+    "MappingReviewInput": {
+      "connection_id": "connection_id-value",
+      "drive_id": "drive_id-value",
+      "root_id": "root_id-value",
+      "destination": {
+        "workspace_id": "workspace_id-value",
+        "project_id": "project_id-value",
+        "parent_id": "parent_id-value"
+      },
+      "recursive": false,
+      "removal_policy": "retire",
+      "schema_version": 1,
+      "mode": "document",
+      "hierarchy": "preserve",
+      "excluded_ids": [
+        "excluded_ids-value"
+      ],
+      "formats": [
+        "formats-value"
+      ],
+      "schedule": {
+        "kind": "manual"
+      },
+      "replacement_resolutions": [
+        {
+          "object_id": "object_id-value",
+          "remote_version": "remote_version-value",
+          "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "baseline_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "new_locator_set_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "replacements": [
+            {
+              "new_locator": "new_locator-value",
+              "previous_table_id": "previous_table_id-value"
+            }
+          ],
+          "removed_table_ids": [
+            "removed_table_ids-value"
+          ]
+        }
+      ]
+    },
+    "MappingReviewOutput": {
+      "id": "id-value",
+      "revision": 1,
+      "status": "reviewed",
+      "expires_at": "2026-10-27T12:34:56Z"
+    },
+    "MappingSummary": {
+      "id": "id-value",
+      "status": "reviewed",
+      "connection_id": "connection_id-value",
+      "policy_revision": 1,
+      "latest_review_revision": 1,
+      "control_revision": 1,
+      "next_run_at": "2026-10-27T12:34:56Z",
+      "presentation": {
+        "source_root": {
+          "name": "name-value",
+          "relative_path": [
+            "relative_path-value"
+          ]
+        },
+        "destination": {
+          "segments": [
+            {
+              "id": "id-value",
+              "kind": "kind-value",
+              "name": "name-value"
+            }
+          ]
+        },
+        "unavailable_reason": "access_denied"
+      },
+      "operational": {
+        "observed_at": "2026-10-27T12:34:56Z",
+        "policy_revision": 1,
+        "current_run": {
+          "id": "id-value",
+          "status": "queued",
+          "created_at": "2026-10-27T12:34:56Z",
+          "finished_at": "2026-10-27T12:34:56Z",
+          "policy_revision": 1,
+          "completion_outcome": "changes_applied"
+        },
+        "latest_run": {
+          "id": "id-value",
+          "status": "queued",
+          "created_at": "2026-10-27T12:34:56Z",
+          "finished_at": "2026-10-27T12:34:56Z",
+          "policy_revision": 1,
+          "completion_outcome": "changes_applied"
+        },
+        "last_complete_check": {
+          "run_id": "run_id-value",
+          "policy_revision": 1,
+          "checked_at": "2026-10-27T12:34:56Z",
+          "kind": "full"
+        },
+        "last_successful_sync": {
+          "run_id": "run_id-value",
+          "policy_revision": 1,
+          "finished_at": "2026-10-27T12:34:56Z",
+          "outcome": "changes_applied"
+        },
+        "next_check_at": "2026-10-27T12:34:56Z",
+        "schedule_state": "manual",
+        "dispatch_retry_not_before": "2026-10-27T12:34:56Z",
+        "status_reason": "requires_attention"
+      },
+      "operational_unavailable_reason": "access_denied"
     },
     "McpActivityCounts": {
       "requests": {
@@ -5698,6 +7750,30 @@
       "availability": "available"
     },
     "MemoryValue": {},
+    "MessageBrowseInput": {
+      "page_size": 1,
+      "cursor": "cursor-value",
+      "reader_source_connections": [
+        {
+          "provider": "sharepoint",
+          "external_tenant": "external_tenant-value",
+          "connection_id": "connection_id-value"
+        }
+      ]
+    },
+    "MessageBrowsePage": {
+      "items": [
+        {
+          "example": {
+            "decimal": "12345678901234567890.12345678901234567890",
+            "integer": "9007199254740993"
+          }
+        }
+      ],
+      "next_cursor": "next_cursor-value",
+      "total": null,
+      "total_is_exact": false
+    },
     "MessageSelection": {
       "thread_id": "thread_id-value",
       "message_ids": [
@@ -5877,6 +7953,13 @@
       "provider_identity": "provider_identity-value",
       "profile_status": "unverified",
       "reason": "reason-value"
+    },
+    "NativeFailureProof": {
+      "version_id": "version_id-value",
+      "event_id": "event_id-value",
+      "failed_at": "2026-10-27T12:34:56Z",
+      "attempt": 1,
+      "attempt_started_at": "2026-10-27T12:34:56Z"
     },
     "NativeIndexChoice": {
       "id": "id-value",
@@ -6073,6 +8156,9 @@
       "language": "language-value",
       "complete": false,
       "run_id": "run_id-value"
+    },
+    "OperationInput": {
+      "operation_id": "operation_id-valuexxxxxxxxxxxxxxxxxx"
     },
     "OperationalLimits": {
       "worker_concurrency": 1,
@@ -7822,6 +9908,13 @@
       }
     },
     "ProcessingRequest": {
+      "reader_source_connections": [
+        {
+          "provider": "sharepoint",
+          "external_tenant": "external_tenant-value",
+          "connection_id": "connection_id-value"
+        }
+      ],
       "page": 1,
       "page_size": 1,
       "workspace_id": "workspace_id-value"
@@ -8206,6 +10299,13 @@
       "question": "question-value"
     },
     "QueryRequest": {
+      "reader_source_connections": [
+        {
+          "provider": "sharepoint",
+          "external_tenant": "external_tenant-value",
+          "connection_id": "connection_id-value"
+        }
+      ],
       "dataset_id": "dataset_id-value",
       "question": "question-value",
       "conversation_id": "conversation_id-value",
@@ -8302,6 +10402,52 @@
       "format": "parquet",
       "csv_mode": "spreadsheet_safe"
     },
+    "ReaderPageInput": {
+      "reader_source_connections": [
+        {
+          "provider": "sharepoint",
+          "external_tenant": "external_tenant-value",
+          "connection_id": "connection_id-value"
+        }
+      ],
+      "page": 1,
+      "page_size": 1
+    },
+    "ReaderReadInput": {
+      "reader_source_connections": [
+        {
+          "provider": "sharepoint",
+          "external_tenant": "external_tenant-value",
+          "connection_id": "connection_id-value"
+        }
+      ]
+    },
+    "ReaderSelectionInput": {
+      "expected_revision": 1,
+      "operation_id": "operation_id-value",
+      "connections": [
+        {
+          "provider": "sharepoint",
+          "external_tenant": "external_tenant-value",
+          "connection_id": "connection_id-value"
+        }
+      ]
+    },
+    "ReaderSelectionOutput": {
+      "revision": 1,
+      "connections": [
+        {
+          "provider": "sharepoint",
+          "external_tenant": "external_tenant-value",
+          "connection_id": "connection_id-value"
+        }
+      ]
+    },
+    "ReaderSourceSelection": {
+      "provider": "sharepoint",
+      "external_tenant": "external_tenant-value",
+      "connection_id": "connection_id-value"
+    },
     "RecipientProvider": {
       "id": "id-value",
       "display_name": "display_name-value"
@@ -8318,6 +10464,47 @@
       "page_size": 1,
       "pages": 1
     },
+    "RecordedConversationContext": {
+      "message_ids": [
+        "message_ids-value"
+      ],
+      "kind": "conversation",
+      "thread_id": "thread_id-value",
+      "expected_manifest_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "RecordedDocumentReadInput": {
+      "source_reference_id": "source_reference_id-value",
+      "context": {
+        "kind": "run",
+        "run_id": "run_id-value",
+        "message_id": "message_id-value"
+      }
+    },
+    "RecordedMessageSelection": {
+      "message_ids": [
+        "message_ids-value"
+      ]
+    },
+    "RecordedRunContext": {
+      "kind": "run",
+      "run_id": "run_id-value",
+      "message_id": "message_id-value"
+    },
+    "RecordedShareContext": {
+      "message_ids": [
+        "message_ids-value"
+      ],
+      "kind": "share",
+      "share_id": "share_id-value",
+      "expected_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "reader_source_connections": [
+        {
+          "provider": "sharepoint",
+          "external_tenant": "external_tenant-value",
+          "connection_id": "connection_id-value"
+        }
+      ]
+    },
     "ReplaceDocument": {
       "expected_source_version_id": "expected_source_version_id-value",
       "expected_extraction_id": "expected_extraction_id-value",
@@ -8333,6 +10520,26 @@
       "dataset_id": "dataset_id-value",
       "table_id": "table_id-value",
       "expected_snapshot_id": "expected_snapshot_id-value"
+    },
+    "ReplacementMemberInput": {
+      "new_locator": "new_locator-value",
+      "previous_table_id": "previous_table_id-value"
+    },
+    "ReplacementResolutionInput": {
+      "object_id": "object_id-value",
+      "remote_version": "remote_version-value",
+      "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "baseline_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "new_locator_set_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "replacements": [
+        {
+          "new_locator": "new_locator-value",
+          "previous_table_id": "previous_table_id-value"
+        }
+      ],
+      "removed_table_ids": [
+        "removed_table_ids-value"
+      ]
     },
     "ResultColumn": {
       "name": "name-value",
@@ -8375,6 +10582,13 @@
       "bypass_rls": false
     },
     "RunInput": {
+      "reader_source_connections": [
+        {
+          "provider": "sharepoint",
+          "external_tenant": "external_tenant-value",
+          "connection_id": "connection_id-value"
+        }
+      ],
       "attachment_ids": [
         "attachment_ids-value"
       ],
@@ -8453,6 +10667,13 @@
       ]
     },
     "SearchRequest": {
+      "reader_source_connections": [
+        {
+          "provider": "sharepoint",
+          "external_tenant": "external_tenant-value",
+          "connection_id": "connection_id-value"
+        }
+      ],
       "question": "question-value",
       "workspace_id": "workspace_id-value",
       "project_id": "project_id-value",
@@ -8579,6 +10800,36 @@
       "created_at": "2026-10-27T12:34:56Z",
       "expires_at": "2026-10-27T12:34:56Z",
       "revoked_at": "2026-10-27T12:34:56Z"
+    },
+    "ShareBrowseInput": {
+      "q": "q-value",
+      "status": "all",
+      "page_size": 1,
+      "cursor": "cursor-value",
+      "reader_source_connections": [
+        {
+          "provider": "sharepoint",
+          "external_tenant": "external_tenant-value",
+          "connection_id": "connection_id-value"
+        }
+      ]
+    },
+    "ShareBrowsePage": {
+      "items": [
+        {
+          "id": "id-value",
+          "title": "title-value",
+          "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "status": "active",
+          "recipient_policy": "organization_current_acl",
+          "created_at": "2026-10-27T12:34:56Z",
+          "expires_at": "2026-10-27T12:34:56Z",
+          "revoked_at": "2026-10-27T12:34:56Z"
+        }
+      ],
+      "next_cursor": "next_cursor-value",
+      "total": null,
+      "total_is_exact": false
     },
     "ShareCreate": {
       "review_id": "review_id-value",
@@ -8750,6 +11001,921 @@
         "branding_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
       }
     },
+    "SnapshotHistoryReadInput": {
+      "reader_source_connections": [
+        {
+          "provider": "sharepoint",
+          "external_tenant": "external_tenant-value",
+          "connection_id": "connection_id-value"
+        }
+      ],
+      "cursor": "cursor-value",
+      "page_size": 1
+    },
+    "SnapshotPageReadInput": {
+      "reader_source_connections": [
+        {
+          "provider": "sharepoint",
+          "external_tenant": "external_tenant-value",
+          "connection_id": "connection_id-value"
+        }
+      ],
+      "page": 1,
+      "page_size": 1,
+      "snapshot_id": "snapshot_id-value"
+    },
+    "SnapshotReadInput": {
+      "reader_source_connections": [
+        {
+          "provider": "sharepoint",
+          "external_tenant": "external_tenant-value",
+          "connection_id": "connection_id-value"
+        }
+      ],
+      "snapshot_id": "snapshot_id-value"
+    },
+    "SourceAccountOutput": {
+      "provider": "sharepoint",
+      "subject": "subject-value",
+      "tenant_id": "tenant_id-value"
+    },
+    "SourceAuthorizationCompletion": {
+      "challenge_id": "challenge_id-value",
+      "state": "state-value",
+      "code": "code-value"
+    },
+    "SourceAuthorizationInput": {
+      "provider": "sharepoint"
+    },
+    "SourceAuthorizationOutput": {
+      "connection_id": "connection_id-value",
+      "challenge_id": "challenge_id-value",
+      "authorization_url": "authorization_url-value",
+      "callback_uri": "callback_uri-value",
+      "expires_at": "2026-10-27T12:34:56Z"
+    },
+    "SourceCapabilitiesOutput": {
+      "accounts_available": false,
+      "inbound_only": true,
+      "synchronization_available": false,
+      "providers": [
+        {
+          "provider": "sharepoint",
+          "display_name": "display_name-value",
+          "consent_available": false,
+          "unavailable_reason": "disabled"
+        }
+      ],
+      "modes": [
+        "document"
+      ],
+      "formats": [
+        {
+          "extension": "extension-value",
+          "mode": "document"
+        }
+      ],
+      "schedule": {
+        "min_interval_seconds": 1,
+        "max_interval_seconds": 1,
+        "calendar_timezones": "iana",
+        "max_calendar_weekdays": 7
+      },
+      "validation_limits": {
+        "max_scan_items": 1,
+        "max_active_per_owner": 1,
+        "max_active_per_tenant": 1,
+        "max_records_per_tenant": 1,
+        "max_retained_bytes_per_tenant": 1,
+        "max_lifetime_seconds": 1,
+        "lifetime_limited_by_session": true
+      },
+      "processing": [
+        {
+          "authority": "installation",
+          "revision": "revision-value",
+          "mode": "document",
+          "available": false,
+          "formats": [
+            "formats-value"
+          ],
+          "limits": {
+            "max_file_bytes": 1,
+            "max_batch_bytes": 1,
+            "max_expanded_bytes": 1,
+            "max_processing_seconds": 1,
+            "max_text_bytes": 1,
+            "max_chunks": 1
+          }
+        }
+      ],
+      "processing_unavailable_reason": "not_configured"
+    },
+    "SourceCheckFact": {
+      "run_id": "run_id-value",
+      "policy_revision": 1,
+      "checked_at": "2026-10-27T12:34:56Z",
+      "kind": "full"
+    },
+    "SourceCompletionFact": {
+      "run_id": "run_id-value",
+      "policy_revision": 1,
+      "finished_at": "2026-10-27T12:34:56Z",
+      "outcome": "changes_applied"
+    },
+    "SourceConnectionOutput": {
+      "id": "id-value",
+      "provider": "sharepoint",
+      "status": "pending",
+      "revision": 1,
+      "account": {
+        "provider": "sharepoint",
+        "subject": "subject-value",
+        "tenant_id": "tenant_id-value"
+      },
+      "display_name": "display_name-value",
+      "display_address": "display_address-value",
+      "display_address_verified": false,
+      "synchronization_available": false
+    },
+    "SourceConnectionPage": {
+      "items": [
+        {
+          "id": "id-value",
+          "provider": "sharepoint",
+          "status": "pending",
+          "revision": 1,
+          "account": {
+            "provider": "sharepoint",
+            "subject": "subject-value",
+            "tenant_id": "tenant_id-value"
+          },
+          "display_name": "display_name-value",
+          "display_address": "display_address-value",
+          "display_address_verified": false,
+          "synchronization_available": false
+        }
+      ],
+      "next_cursor": "next_cursor-value",
+      "synchronization_available": false
+    },
+    "SourceConnectionRevision": {
+      "expected_revision": 1
+    },
+    "SourceControlInput": {
+      "operation_id": "operation_id-valuexxxxxxxxxxxxxxxxxx",
+      "expected_revision": 1
+    },
+    "SourceControlOutput": {
+      "operation_id": "operation_id-value",
+      "receipt_id": "receipt_id-value",
+      "action": "sync",
+      "control_revision": 1,
+      "run_id": "run_id-value",
+      "disposition": "queued"
+    },
+    "SourceControlReceipt": {
+      "kind": "control",
+      "receipt": {
+        "operation_id": "operation_id-value",
+        "receipt_id": "receipt_id-value",
+        "action": "sync",
+        "control_revision": 1,
+        "run_id": "run_id-value",
+        "disposition": "queued"
+      }
+    },
+    "SourceDestinationPresentation": {
+      "segments": [
+        {
+          "id": "id-value",
+          "kind": "kind-value",
+          "name": "name-value"
+        }
+      ]
+    },
+    "SourceDestinationSegment": {
+      "id": "id-value",
+      "kind": "kind-value",
+      "name": "name-value"
+    },
+    "SourceDiscoveredMember": {
+      "locator": "locator-value",
+      "name": "name-value",
+      "ambiguous": false
+    },
+    "SourceExcludedItem": {
+      "item_id": "item_id-value",
+      "name": "name-value",
+      "kind": "file",
+      "relative_path": [
+        "relative_path-value"
+      ]
+    },
+    "SourceExcludedItemPage": {
+      "items": [
+        {
+          "item_id": "item_id-value",
+          "name": "name-value",
+          "kind": "file",
+          "relative_path": [
+            "relative_path-value"
+          ]
+        }
+      ],
+      "next_cursor": "next_cursor-value"
+    },
+    "SourceExistingPolicyReviewInput": {
+      "operation_id": "operation_id-valuexxxxxxxxxxxxxxxxxx",
+      "connection_id": "connection_id-value",
+      "drive_id": "drive_id-value",
+      "root_id": "root_id-value",
+      "destination": {
+        "workspace_id": "workspace_id-value",
+        "project_id": "project_id-value",
+        "parent_id": "parent_id-value"
+      },
+      "recursive": false,
+      "removal_policy": "retire",
+      "schema_version": 1,
+      "mode": "document",
+      "hierarchy": "preserve",
+      "excluded_ids": [
+        "excluded_ids-value"
+      ],
+      "formats": [
+        "formats-value"
+      ],
+      "schedule": {
+        "kind": "manual"
+      },
+      "replacement_resolutions": [
+        {
+          "object_id": "object_id-value",
+          "remote_version": "remote_version-value",
+          "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "baseline_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "new_locator_set_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "replacements": [
+            {
+              "new_locator": "new_locator-value",
+              "previous_table_id": "previous_table_id-value"
+            }
+          ],
+          "removed_table_ids": [
+            "removed_table_ids-value"
+          ]
+        }
+      ],
+      "validation_id": "validation_id-value",
+      "expected_revision": 1
+    },
+    "SourceFolderPage": {
+      "folder": {
+        "item_id": "item_id-value",
+        "name": "name-value",
+        "kind": "file",
+        "version": "version-value",
+        "size_bytes": 1,
+        "mime_type": "mime_type-value",
+        "parents": [
+          "parents-value"
+        ],
+        "can_download": false,
+        "modified_at": "modified_at-value"
+      },
+      "items": [
+        {
+          "item_id": "item_id-value",
+          "name": "name-value",
+          "kind": "file",
+          "version": "version-value",
+          "size_bytes": 1,
+          "mime_type": "mime_type-value",
+          "parents": [
+            "parents-value"
+          ],
+          "can_download": false,
+          "modified_at": "modified_at-value"
+        }
+      ],
+      "next_cursor": "next_cursor-value"
+    },
+    "SourceFormatCapability": {
+      "extension": "extension-value",
+      "mode": "document"
+    },
+    "SourceItemOutput": {
+      "item_id": "item_id-value",
+      "name": "name-value",
+      "kind": "file",
+      "version": "version-value",
+      "size_bytes": 1,
+      "mime_type": "mime_type-value",
+      "parents": [
+        "parents-value"
+      ],
+      "can_download": false,
+      "modified_at": "modified_at-value"
+    },
+    "SourceLocationOutput": {
+      "id": "id-value",
+      "name": "name-value",
+      "kind": "site"
+    },
+    "SourceLocationPage": {
+      "items": [
+        {
+          "id": "id-value",
+          "name": "name-value",
+          "kind": "site"
+        }
+      ],
+      "next_cursor": "next_cursor-value"
+    },
+    "SourceMappingOperational": {
+      "observed_at": "2026-10-27T12:34:56Z",
+      "policy_revision": 1,
+      "current_run": {
+        "id": "id-value",
+        "status": "queued",
+        "created_at": "2026-10-27T12:34:56Z",
+        "finished_at": "2026-10-27T12:34:56Z",
+        "policy_revision": 1,
+        "completion_outcome": "changes_applied"
+      },
+      "latest_run": {
+        "id": "id-value",
+        "status": "queued",
+        "created_at": "2026-10-27T12:34:56Z",
+        "finished_at": "2026-10-27T12:34:56Z",
+        "policy_revision": 1,
+        "completion_outcome": "changes_applied"
+      },
+      "last_complete_check": {
+        "run_id": "run_id-value",
+        "policy_revision": 1,
+        "checked_at": "2026-10-27T12:34:56Z",
+        "kind": "full"
+      },
+      "last_successful_sync": {
+        "run_id": "run_id-value",
+        "policy_revision": 1,
+        "finished_at": "2026-10-27T12:34:56Z",
+        "outcome": "changes_applied"
+      },
+      "next_check_at": "2026-10-27T12:34:56Z",
+      "schedule_state": "manual",
+      "dispatch_retry_not_before": "2026-10-27T12:34:56Z",
+      "status_reason": "requires_attention"
+    },
+    "SourceMappingOutput": {
+      "id": "id-value",
+      "revision": 1,
+      "policy_revision": 1,
+      "latest_review_revision": 1,
+      "control_revision": 1,
+      "connection_id": "connection_id-value",
+      "policy": {
+        "connection_id": "connection_id-value",
+        "drive_id": "drive_id-value",
+        "root_id": "root_id-value",
+        "destination": {
+          "workspace_id": "workspace_id-value",
+          "project_id": "project_id-value",
+          "parent_id": "parent_id-value"
+        },
+        "recursive": false,
+        "removal_policy": "retire",
+        "schema_version": 1,
+        "mode": "document",
+        "hierarchy": "preserve",
+        "excluded_ids": [
+          "excluded_ids-value"
+        ],
+        "formats": [
+          "formats-value"
+        ],
+        "schedule": {
+          "kind": "manual"
+        },
+        "replacement_resolutions": [
+          {
+            "object_id": "object_id-value",
+            "remote_version": "remote_version-value",
+            "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "baseline_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "new_locator_set_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "replacements": [
+              {
+                "new_locator": "new_locator-value",
+                "previous_table_id": "previous_table_id-value"
+              }
+            ],
+            "removed_table_ids": [
+              "removed_table_ids-value"
+            ]
+          }
+        ]
+      },
+      "presentation": {
+        "source_root": {
+          "name": "name-value",
+          "relative_path": [
+            "relative_path-value"
+          ]
+        },
+        "destination": {
+          "segments": [
+            {
+              "id": "id-value",
+              "kind": "kind-value",
+              "name": "name-value"
+            }
+          ]
+        },
+        "unavailable_reason": "access_denied"
+      },
+      "status": "reviewed",
+      "next_run_at": "2026-10-27T12:34:56Z",
+      "can_pause": false,
+      "can_resume": false,
+      "can_retire": false,
+      "can_sync": false,
+      "operational": {
+        "observed_at": "2026-10-27T12:34:56Z",
+        "policy_revision": 1,
+        "current_run": {
+          "id": "id-value",
+          "status": "queued",
+          "created_at": "2026-10-27T12:34:56Z",
+          "finished_at": "2026-10-27T12:34:56Z",
+          "policy_revision": 1,
+          "completion_outcome": "changes_applied"
+        },
+        "latest_run": {
+          "id": "id-value",
+          "status": "queued",
+          "created_at": "2026-10-27T12:34:56Z",
+          "finished_at": "2026-10-27T12:34:56Z",
+          "policy_revision": 1,
+          "completion_outcome": "changes_applied"
+        },
+        "last_complete_check": {
+          "run_id": "run_id-value",
+          "policy_revision": 1,
+          "checked_at": "2026-10-27T12:34:56Z",
+          "kind": "full"
+        },
+        "last_successful_sync": {
+          "run_id": "run_id-value",
+          "policy_revision": 1,
+          "finished_at": "2026-10-27T12:34:56Z",
+          "outcome": "changes_applied"
+        },
+        "next_check_at": "2026-10-27T12:34:56Z",
+        "schedule_state": "manual",
+        "dispatch_retry_not_before": "2026-10-27T12:34:56Z",
+        "status_reason": "requires_attention"
+      },
+      "operational_unavailable_reason": "access_denied"
+    },
+    "SourceMappingPage": {
+      "items": [
+        {
+          "id": "id-value",
+          "status": "reviewed",
+          "connection_id": "connection_id-value",
+          "policy_revision": 1,
+          "latest_review_revision": 1,
+          "control_revision": 1,
+          "next_run_at": "2026-10-27T12:34:56Z",
+          "presentation": {
+            "source_root": {
+              "name": "name-value",
+              "relative_path": [
+                "relative_path-value"
+              ]
+            },
+            "destination": {
+              "segments": [
+                {
+                  "id": "id-value",
+                  "kind": "kind-value",
+                  "name": "name-value"
+                }
+              ]
+            },
+            "unavailable_reason": "access_denied"
+          },
+          "operational": {
+            "observed_at": "2026-10-27T12:34:56Z",
+            "policy_revision": 1,
+            "current_run": {
+              "id": "id-value",
+              "status": "queued",
+              "created_at": "2026-10-27T12:34:56Z",
+              "finished_at": "2026-10-27T12:34:56Z",
+              "policy_revision": 1,
+              "completion_outcome": "changes_applied"
+            },
+            "latest_run": {
+              "id": "id-value",
+              "status": "queued",
+              "created_at": "2026-10-27T12:34:56Z",
+              "finished_at": "2026-10-27T12:34:56Z",
+              "policy_revision": 1,
+              "completion_outcome": "changes_applied"
+            },
+            "last_complete_check": {
+              "run_id": "run_id-value",
+              "policy_revision": 1,
+              "checked_at": "2026-10-27T12:34:56Z",
+              "kind": "full"
+            },
+            "last_successful_sync": {
+              "run_id": "run_id-value",
+              "policy_revision": 1,
+              "finished_at": "2026-10-27T12:34:56Z",
+              "outcome": "changes_applied"
+            },
+            "next_check_at": "2026-10-27T12:34:56Z",
+            "schedule_state": "manual",
+            "dispatch_retry_not_before": "2026-10-27T12:34:56Z",
+            "status_reason": "requires_attention"
+          },
+          "operational_unavailable_reason": "access_denied"
+        }
+      ],
+      "next_cursor": "next_cursor-value"
+    },
+    "SourceMappingPresentation": {
+      "source_root": {
+        "name": "name-value",
+        "relative_path": [
+          "relative_path-value"
+        ]
+      },
+      "destination": {
+        "segments": [
+          {
+            "id": "id-value",
+            "kind": "kind-value",
+            "name": "name-value"
+          }
+        ]
+      },
+      "unavailable_reason": "access_denied"
+    },
+    "SourceMappingSummary": {
+      "id": "id-value",
+      "status": "reviewed",
+      "connection_id": "connection_id-value",
+      "policy_revision": 1,
+      "latest_review_revision": 1,
+      "control_revision": 1,
+      "next_run_at": "2026-10-27T12:34:56Z",
+      "presentation": {
+        "source_root": {
+          "name": "name-value",
+          "relative_path": [
+            "relative_path-value"
+          ]
+        },
+        "destination": {
+          "segments": [
+            {
+              "id": "id-value",
+              "kind": "kind-value",
+              "name": "name-value"
+            }
+          ]
+        },
+        "unavailable_reason": "access_denied"
+      },
+      "operational": {
+        "observed_at": "2026-10-27T12:34:56Z",
+        "policy_revision": 1,
+        "current_run": {
+          "id": "id-value",
+          "status": "queued",
+          "created_at": "2026-10-27T12:34:56Z",
+          "finished_at": "2026-10-27T12:34:56Z",
+          "policy_revision": 1,
+          "completion_outcome": "changes_applied"
+        },
+        "latest_run": {
+          "id": "id-value",
+          "status": "queued",
+          "created_at": "2026-10-27T12:34:56Z",
+          "finished_at": "2026-10-27T12:34:56Z",
+          "policy_revision": 1,
+          "completion_outcome": "changes_applied"
+        },
+        "last_complete_check": {
+          "run_id": "run_id-value",
+          "policy_revision": 1,
+          "checked_at": "2026-10-27T12:34:56Z",
+          "kind": "full"
+        },
+        "last_successful_sync": {
+          "run_id": "run_id-value",
+          "policy_revision": 1,
+          "finished_at": "2026-10-27T12:34:56Z",
+          "outcome": "changes_applied"
+        },
+        "next_check_at": "2026-10-27T12:34:56Z",
+        "schedule_state": "manual",
+        "dispatch_retry_not_before": "2026-10-27T12:34:56Z",
+        "status_reason": "requires_attention"
+      },
+      "operational_unavailable_reason": "access_denied"
+    },
+    "SourceMappingValidationAbandonInput": {
+      "expected_revision": 1
+    },
+    "SourceMappingValidationContinueInput": {
+      "expected_revision": 1,
+      "continuation_token": "continuation_token-value"
+    },
+    "SourceMappingValidationInput": {
+      "connection_id": "connection_id-value",
+      "drive_id": "drive_id-value",
+      "root_id": "root_id-value",
+      "destination": {
+        "workspace_id": "workspace_id-value",
+        "project_id": "project_id-value",
+        "parent_id": "parent_id-value"
+      },
+      "recursive": false,
+      "removal_policy": "retire",
+      "schema_version": 1,
+      "mode": "document",
+      "hierarchy": "preserve",
+      "excluded_ids": [
+        "excluded_ids-value"
+      ],
+      "formats": [
+        "formats-value"
+      ],
+      "schedule": {
+        "kind": "manual"
+      },
+      "replacement_resolutions": [
+        {
+          "object_id": "object_id-value",
+          "remote_version": "remote_version-value",
+          "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "baseline_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "new_locator_set_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "replacements": [
+            {
+              "new_locator": "new_locator-value",
+              "previous_table_id": "previous_table_id-value"
+            }
+          ],
+          "removed_table_ids": [
+            "removed_table_ids-value"
+          ]
+        }
+      ],
+      "operation_id": "operation_id-value",
+      "mapping_id": "mapping_id-value",
+      "expected_revision": 1
+    },
+    "SourceMappingValidationItem": {
+      "item_id": "item_id-value",
+      "name": "name-value",
+      "kind": "file",
+      "version": "version-value",
+      "filename": "filename-value",
+      "export_mime": "export_mime-value",
+      "reason": "reason-value",
+      "relative_path": [
+        "relative_path-value"
+      ],
+      "destination_relative_path": [
+        "destination_relative_path-value"
+      ],
+      "size_bytes": 1,
+      "collision": "none",
+      "action": "create"
+    },
+    "SourceMappingValidationItemPage": {
+      "validation_id": "validation_id-value",
+      "revision": 1,
+      "items": [
+        {
+          "item_id": "item_id-value",
+          "name": "name-value",
+          "kind": "file",
+          "version": "version-value",
+          "filename": "filename-value",
+          "export_mime": "export_mime-value",
+          "reason": "reason-value",
+          "relative_path": [
+            "relative_path-value"
+          ],
+          "destination_relative_path": [
+            "destination_relative_path-value"
+          ],
+          "size_bytes": 1,
+          "collision": "none",
+          "action": "create"
+        }
+      ],
+      "visible_count": 1,
+      "next_cursor": "next_cursor-value",
+      "total": 1
+    },
+    "SourceMappingValidationOutput": {
+      "validation_id": "validation_id-value",
+      "revision": 1,
+      "state": "scanning",
+      "expires_at": "2026-10-27T12:34:56Z",
+      "continuation_token": "continuation_token-value",
+      "enumeration_complete": false,
+      "observed_count": 1,
+      "total": 1,
+      "manifest_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "reason_code": "SOURCE_NAME_COLLISION"
+    },
+    "SourcePolicyApplyInput": {
+      "operation_id": "operation_id-valuexxxxxxxxxxxxxxxxxx",
+      "expected_revision": 1,
+      "review_id": "review_id-value",
+      "review_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "SourcePolicyOperationOutput": {
+      "schema": "koinon.source-policy-operation.v1",
+      "receipt_id": "receipt_id-value",
+      "operation_id": "operation_id-value",
+      "action": "review",
+      "mapping_id": "mapping_id-value",
+      "policy_id": "policy_id-value",
+      "expected_policy_revision": 1,
+      "result_policy_revision": 1,
+      "review_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "review_expires_at": "2026-10-27T12:34:56Z",
+      "disposition": "reviewed"
+    },
+    "SourcePolicyReceipt": {
+      "kind": "policy",
+      "receipt": {
+        "schema": "koinon.source-policy-operation.v1",
+        "receipt_id": "receipt_id-value",
+        "operation_id": "operation_id-value",
+        "action": "review",
+        "mapping_id": "mapping_id-value",
+        "policy_id": "policy_id-value",
+        "expected_policy_revision": 1,
+        "result_policy_revision": 1,
+        "review_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "review_expires_at": "2026-10-27T12:34:56Z",
+        "disposition": "reviewed"
+      }
+    },
+    "SourcePolicyReviewInput": {
+      "operation_id": "operation_id-valuexxxxxxxxxxxxxxxxxx",
+      "connection_id": "connection_id-value",
+      "drive_id": "drive_id-value",
+      "root_id": "root_id-value",
+      "destination": {
+        "workspace_id": "workspace_id-value",
+        "project_id": "project_id-value",
+        "parent_id": "parent_id-value"
+      },
+      "recursive": false,
+      "removal_policy": "retire",
+      "schema_version": 1,
+      "mode": "document",
+      "hierarchy": "preserve",
+      "excluded_ids": [
+        "excluded_ids-value"
+      ],
+      "formats": [
+        "formats-value"
+      ],
+      "schedule": {
+        "kind": "manual"
+      },
+      "replacement_resolutions": [
+        {
+          "object_id": "object_id-value",
+          "remote_version": "remote_version-value",
+          "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "baseline_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "new_locator_set_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "replacements": [
+            {
+              "new_locator": "new_locator-value",
+              "previous_table_id": "previous_table_id-value"
+            }
+          ],
+          "removed_table_ids": [
+            "removed_table_ids-value"
+          ]
+        }
+      ],
+      "validation_id": "validation_id-value"
+    },
+    "SourcePreparationLimits": {
+      "max_active_per_owner": 1,
+      "max_scan_items": 1,
+      "max_lifetime_seconds": 1,
+      "lifetime_limited_by_session": true
+    },
+    "SourcePreparationPage": {
+      "items": [
+        {
+          "validation_id": "validation_id-value",
+          "revision": 1,
+          "state": "scanning",
+          "created_at": "2026-10-27T12:34:56Z",
+          "expires_at": "2026-10-27T12:34:56Z",
+          "can_resume": false,
+          "can_abandon": false,
+          "same_session": false,
+          "recovery_reason": "different_session"
+        }
+      ],
+      "next_cursor": "next_cursor-value",
+      "limits": {
+        "max_active_per_owner": 1,
+        "max_scan_items": 1,
+        "max_lifetime_seconds": 1,
+        "lifetime_limited_by_session": true
+      }
+    },
+    "SourcePreparationSummary": {
+      "validation_id": "validation_id-value",
+      "revision": 1,
+      "state": "scanning",
+      "created_at": "2026-10-27T12:34:56Z",
+      "expires_at": "2026-10-27T12:34:56Z",
+      "can_resume": false,
+      "can_abandon": false,
+      "same_session": false,
+      "recovery_reason": "different_session"
+    },
+    "SourcePreviewItem": {
+      "item_id": "item_id-value",
+      "name": "name-value",
+      "kind": "kind-value",
+      "version": "version-value",
+      "filename": "filename-value",
+      "export_mime": "export_mime-value",
+      "reason": "reason-value",
+      "ancestry": [
+        "ancestry-value"
+      ],
+      "relative_path": [
+        "relative_path-value"
+      ],
+      "destination_relative_path": [
+        "destination_relative_path-value"
+      ],
+      "collision": "none",
+      "size_bytes": 1,
+      "action": "create"
+    },
+    "SourcePreviousMember": {
+      "table_id": "table_id-value",
+      "catalog_table_id": "catalog_table_id-value",
+      "locator": "locator-value",
+      "name": "name-value"
+    },
+    "SourceProcessingLimits": {
+      "max_file_bytes": 1,
+      "max_batch_bytes": 1,
+      "max_expanded_bytes": 1,
+      "max_processing_seconds": 1,
+      "max_text_bytes": 1,
+      "max_chunks": 1
+    },
+    "SourceProcessingPresentation": {
+      "authority": "installation",
+      "revision": "revision-value",
+      "mode": "document",
+      "available": false,
+      "formats": [
+        "formats-value"
+      ],
+      "limits": {
+        "max_file_bytes": 1,
+        "max_batch_bytes": 1,
+        "max_expanded_bytes": 1,
+        "max_processing_seconds": 1,
+        "max_text_bytes": 1,
+        "max_chunks": 1
+      }
+    },
+    "SourceProviderCapability": {
+      "provider": "sharepoint",
+      "display_name": "display_name-value",
+      "consent_available": false,
+      "unavailable_reason": "disabled"
+    },
     "SourceReference": {
       "id": "id-value",
       "asset_id": "asset_id-value",
@@ -8774,6 +11940,321 @@
       "quote": "quote-value",
       "current_revision": "current_revision-value",
       "availability": "available"
+    },
+    "SourceReplacementPreview": {
+      "object_id": "object_id-value",
+      "remote_version": "remote_version-value",
+      "mapping_revision": 1,
+      "processing_revision": "processing_revision-value",
+      "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "baseline_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "new_locator_set_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "parser_fingerprint": "parser_fingerprint-value",
+      "previous_members": [
+        {
+          "table_id": "table_id-value",
+          "catalog_table_id": "catalog_table_id-value",
+          "locator": "locator-value",
+          "name": "name-value"
+        }
+      ],
+      "new_members": [
+        {
+          "locator": "locator-value",
+          "name": "name-value",
+          "ambiguous": false
+        }
+      ]
+    },
+    "SourceReplacementPreviewInput": {
+      "expected_revision": 1,
+      "remote_version": "remote_version-value"
+    },
+    "SourceReviewPage": {
+      "review_id": "review_id-value",
+      "normalized_policy": {
+        "connection_id": "connection_id-value",
+        "drive_id": "drive_id-value",
+        "root_id": "root_id-value",
+        "destination": {
+          "workspace_id": "workspace_id-value",
+          "project_id": "project_id-value",
+          "parent_id": "parent_id-value"
+        },
+        "recursive": false,
+        "removal_policy": "retire",
+        "schema_version": 1,
+        "mode": "document",
+        "hierarchy": "preserve",
+        "excluded_ids": [
+          "excluded_ids-value"
+        ],
+        "formats": [
+          "formats-value"
+        ],
+        "schedule": {
+          "kind": "manual"
+        },
+        "replacement_resolutions": [
+          {
+            "object_id": "object_id-value",
+            "remote_version": "remote_version-value",
+            "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "baseline_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "new_locator_set_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "replacements": [
+              {
+                "new_locator": "new_locator-value",
+                "previous_table_id": "previous_table_id-value"
+              }
+            ],
+            "removed_table_ids": [
+              "removed_table_ids-value"
+            ]
+          }
+        ]
+      },
+      "next_occurrence_at": "2026-10-27T12:34:56Z",
+      "validation_id": "validation_id-value",
+      "root_kind": "file",
+      "policy_revision": 1,
+      "review_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expires_at": "2026-10-27T12:34:56Z",
+      "items": [
+        {
+          "item_id": "item_id-value",
+          "name": "name-value",
+          "kind": "kind-value",
+          "version": "version-value",
+          "filename": "filename-value",
+          "export_mime": "export_mime-value",
+          "reason": "reason-value",
+          "ancestry": [
+            "ancestry-value"
+          ],
+          "relative_path": [
+            "relative_path-value"
+          ],
+          "destination_relative_path": [
+            "destination_relative_path-value"
+          ],
+          "collision": "none",
+          "size_bytes": 1,
+          "action": "create"
+        }
+      ],
+      "next_cursor": "next_cursor-value",
+      "enumeration_complete": false,
+      "total": 1,
+      "observed_count": 1,
+      "known_bytes": 1,
+      "unknown_size_count": 1,
+      "can_apply": false,
+      "destination": {
+        "segments": [
+          {
+            "id": "id-value",
+            "kind": "kind-value",
+            "name": "name-value"
+          }
+        ]
+      },
+      "processing": {
+        "authority": "installation",
+        "revision": "revision-value",
+        "mode": "document",
+        "available": false,
+        "formats": [
+          "formats-value"
+        ],
+        "limits": {
+          "max_file_bytes": 1,
+          "max_batch_bytes": 1,
+          "max_expanded_bytes": 1,
+          "max_processing_seconds": 1,
+          "max_text_bytes": 1,
+          "max_chunks": 1
+        }
+      },
+      "processing_unavailable_reason": "not_configured",
+      "source_root": {
+        "name": "name-value",
+        "relative_path": [
+          "relative_path-value"
+        ],
+        "item_id": "item_id-value",
+        "kind": "file"
+      }
+    },
+    "SourceReviewRootPresentation": {
+      "name": "name-value",
+      "relative_path": [
+        "relative_path-value"
+      ],
+      "item_id": "item_id-value",
+      "kind": "file"
+    },
+    "SourceRootPresentation": {
+      "name": "name-value",
+      "relative_path": [
+        "relative_path-value"
+      ]
+    },
+    "SourceRunItem": {
+      "id": "id-value",
+      "object_id": "object_id-value",
+      "generation": 1,
+      "remote_version": "remote_version-value",
+      "kind": "file",
+      "name": "name-value",
+      "relative_path": [
+        "relative_path-value"
+      ],
+      "status": "observed",
+      "error_code": "error_code-value",
+      "source_id": "source_id-value",
+      "asset_id": "asset_id-value",
+      "attempt_id": "attempt_id-value",
+      "updated_at": "2026-10-27T12:34:56Z"
+    },
+    "SourceRunItemPage": {
+      "items": [
+        {
+          "id": "id-value",
+          "object_id": "object_id-value",
+          "generation": 1,
+          "remote_version": "remote_version-value",
+          "kind": "file",
+          "name": "name-value",
+          "relative_path": [
+            "relative_path-value"
+          ],
+          "status": "observed",
+          "error_code": "error_code-value",
+          "source_id": "source_id-value",
+          "asset_id": "asset_id-value",
+          "attempt_id": "attempt_id-value",
+          "updated_at": "2026-10-27T12:34:56Z"
+        }
+      ],
+      "next_cursor": "next_cursor-value"
+    },
+    "SourceRunOutcomes": {
+      "scope": "authorized_run",
+      "observed_at": "2026-10-27T12:34:56Z",
+      "complete": false,
+      "total": 1,
+      "waiting": 1,
+      "processing": 1,
+      "searchable_files": 1,
+      "synchronized_folders": 1,
+      "skipped": 1,
+      "retired": 1,
+      "conflicted": 1,
+      "failed": 1,
+      "indeterminate": 1
+    },
+    "SourceRunOutput": {
+      "id": "id-value",
+      "mapping_id": "mapping_id-value",
+      "policy_revision": 1,
+      "control_revision": 1,
+      "status": "queued",
+      "stopping": false,
+      "retry_of_run_id": "retry_of_run_id-value",
+      "counters": {
+        "example": 1
+      },
+      "enumeration_complete": false,
+      "created_at": "2026-10-27T12:34:56Z",
+      "finished_at": "2026-10-27T12:34:56Z",
+      "can_cancel": false,
+      "can_retry": false,
+      "trigger_kind": "manual",
+      "updated_at": "2026-10-27T12:34:56Z",
+      "completion_outcome": "changes_applied",
+      "source_checked_at": "2026-10-27T12:34:56Z",
+      "retry_not_before": "2026-10-27T12:34:56Z",
+      "outcomes": {
+        "scope": "authorized_run",
+        "observed_at": "2026-10-27T12:34:56Z",
+        "complete": false,
+        "total": 1,
+        "waiting": 1,
+        "processing": 1,
+        "searchable_files": 1,
+        "synchronized_folders": 1,
+        "skipped": 1,
+        "retired": 1,
+        "conflicted": 1,
+        "failed": 1,
+        "indeterminate": 1
+      }
+    },
+    "SourceRunPage": {
+      "items": [
+        {
+          "id": "id-value",
+          "mapping_id": "mapping_id-value",
+          "policy_revision": 1,
+          "control_revision": 1,
+          "status": "queued",
+          "stopping": false,
+          "retry_of_run_id": "retry_of_run_id-value",
+          "counters": {
+            "example": 1
+          },
+          "enumeration_complete": false,
+          "created_at": "2026-10-27T12:34:56Z",
+          "finished_at": "2026-10-27T12:34:56Z",
+          "can_cancel": false,
+          "can_retry": false,
+          "trigger_kind": "manual",
+          "updated_at": "2026-10-27T12:34:56Z",
+          "completion_outcome": "changes_applied",
+          "source_checked_at": "2026-10-27T12:34:56Z",
+          "retry_not_before": "2026-10-27T12:34:56Z",
+          "outcomes": {
+            "scope": "authorized_run",
+            "observed_at": "2026-10-27T12:34:56Z",
+            "complete": false,
+            "total": 1,
+            "waiting": 1,
+            "processing": 1,
+            "searchable_files": 1,
+            "synchronized_folders": 1,
+            "skipped": 1,
+            "retired": 1,
+            "conflicted": 1,
+            "failed": 1,
+            "indeterminate": 1
+          }
+        }
+      ],
+      "next_cursor": "next_cursor-value"
+    },
+    "SourceRunReference": {
+      "id": "id-value",
+      "status": "queued",
+      "created_at": "2026-10-27T12:34:56Z",
+      "finished_at": "2026-10-27T12:34:56Z",
+      "policy_revision": 1,
+      "completion_outcome": "changes_applied"
+    },
+    "SourceScheduleCapability": {
+      "min_interval_seconds": 1,
+      "max_interval_seconds": 1,
+      "calendar_timezones": "iana",
+      "max_calendar_weekdays": 7
+    },
+    "SourceValidationLimits": {
+      "max_scan_items": 1,
+      "max_active_per_owner": 1,
+      "max_active_per_tenant": 1,
+      "max_records_per_tenant": 1,
+      "max_retained_bytes_per_tenant": 1,
+      "max_lifetime_seconds": 1,
+      "lifetime_limited_by_session": true
     },
     "SqlAttemptReceipt": {
       "result_id": "result_id-value",
@@ -9385,6 +12866,45 @@
       "has_previous": false,
       "current_snapshot_id": "current_snapshot_id-value"
     },
+    "TableSnapshotReadPage": {
+      "items": [
+        {
+          "dataset_id": "dataset_id-value",
+          "table_id": "table_id-value",
+          "native_dataset_id": "native_dataset_id-value",
+          "native_table_id": "native_table_id-value",
+          "snapshot_id": "snapshot_id-value",
+          "status": "recorded",
+          "snapshot_status": "PARTIAL",
+          "level": "file_section",
+          "operation": "upload",
+          "predecessor_snapshot_id": "predecessor_snapshot_id-value",
+          "artifact": {
+            "id": "id-value",
+            "original_filename": "original_filename-value",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "byte_size": 1,
+            "file_format": "file_format-value",
+            "compression": "compression-value",
+            "actor": "actor-value",
+            "admitted_at": "2026-10-27T12:34:56Z"
+          },
+          "sheet_or_json_path": "sheet_or_json_path-value",
+          "table_label": "table_label-value",
+          "parquet_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "parquet_byte_size": 1,
+          "schema_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "row_count": 1,
+          "actor": "actor-value",
+          "recorded_at": "2026-10-27T12:34:56Z"
+        }
+      ],
+      "next_cursor": "next_cursor-value",
+      "total": null,
+      "pages": null,
+      "total_is_exact": false,
+      "current_snapshot_id": "current_snapshot_id-value"
+    },
     "TableSnapshotSummary": {
       "dataset_id": "dataset_id-value",
       "table_id": "table_id-value",
@@ -9638,6 +13158,104 @@
       "display_name": "display_name-value",
       "address": "address-value"
     },
+    "VersionedExistingPolicyReviewInput": {
+      "operation_id": "operation_id-valuexxxxxxxxxxxxxxxxxx",
+      "schema_version": 2,
+      "source_kind": "folder",
+      "connection_id": "connection_id-value",
+      "drive_id": "drive_id-value",
+      "root_id": "root_id-value",
+      "destination": {
+        "workspace_id": "workspace_id-value",
+        "project_id": "project_id-value",
+        "parent_id": "parent_id-value"
+      },
+      "recursive": false,
+      "removal_policy": "retire",
+      "hierarchy": "preserve",
+      "excluded_ids": [
+        "excluded_ids-value"
+      ],
+      "schedule": {
+        "kind": "manual"
+      },
+      "replacement_resolutions": [
+        {
+          "object_id": "object_id-value",
+          "remote_version": "remote_version-value",
+          "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "baseline_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "new_locator_set_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "replacements": [
+            {
+              "new_locator": "new_locator-value",
+              "previous_table_id": "previous_table_id-value"
+            }
+          ],
+          "removed_table_ids": [
+            "removed_table_ids-value"
+          ]
+        }
+      ],
+      "processing_policy": {
+        "kind": "by_file_type",
+        "routing_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "included_formats": [
+          "included_formats-value"
+        ]
+      },
+      "validation_id": "validation_id-value",
+      "expected_revision": 1
+    },
+    "VersionedMappingValidationInput": {
+      "schema_version": 2,
+      "source_kind": "folder",
+      "connection_id": "connection_id-value",
+      "drive_id": "drive_id-value",
+      "root_id": "root_id-value",
+      "destination": {
+        "workspace_id": "workspace_id-value",
+        "project_id": "project_id-value",
+        "parent_id": "parent_id-value"
+      },
+      "recursive": false,
+      "removal_policy": "retire",
+      "hierarchy": "preserve",
+      "excluded_ids": [
+        "excluded_ids-value"
+      ],
+      "schedule": {
+        "kind": "manual"
+      },
+      "replacement_resolutions": [
+        {
+          "object_id": "object_id-value",
+          "remote_version": "remote_version-value",
+          "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "baseline_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "new_locator_set_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "replacements": [
+            {
+              "new_locator": "new_locator-value",
+              "previous_table_id": "previous_table_id-value"
+            }
+          ],
+          "removed_table_ids": [
+            "removed_table_ids-value"
+          ]
+        }
+      ],
+      "processing_policy": {
+        "kind": "by_file_type",
+        "routing_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "included_formats": [
+          "included_formats-value"
+        ]
+      },
+      "operation_id": "operation_id-value",
+      "mapping_id": "mapping_id-value",
+      "expected_revision": 1
+    },
     "WelcomeRecoveryAcknowledgement": {
       "original_delivery_id": "original_delivery_id-value",
       "delivery_id": "delivery_id-value",
@@ -9650,6 +13268,186 @@
       "expected_contact_revision": 1,
       "reason": "recipient_reported_not_received",
       "acknowledge_possible_duplicate": true
+    },
+    "WorkspaceQueryAccess": {
+      "tenant_id": "tenant_id-value",
+      "workspace_id": "workspace_id-value",
+      "allow_direct_sql": false,
+      "revision": 1
+    },
+    "WorkspaceQueryAccessInput": {
+      "allow_direct_sql": false,
+      "expected_revision": 1
+    },
+    "SourceOperationReceipt": {
+      "kind": "policy",
+      "receipt": {
+        "schema": "koinon.source-policy-operation.v1",
+        "receipt_id": "receipt_id-value",
+        "operation_id": "operation_id-value",
+        "action": "review",
+        "mapping_id": "mapping_id-value",
+        "policy_id": "policy_id-value",
+        "expected_policy_revision": 1,
+        "result_policy_revision": 1,
+        "review_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "review_expires_at": "2026-10-27T12:34:56Z",
+        "disposition": "reviewed"
+      }
+    },
+    "FolderOperationReceipt": {
+      "kind": "policy",
+      "receipt": {
+        "schema": "koinon.source-policy-operation.v2",
+        "receipt_id": "receipt_id-value",
+        "operation_id": "operation_id-value",
+        "action": "review",
+        "mapping_id": "mapping_id-value",
+        "policy_id": "policy_id-value",
+        "expected_policy_revision": 1,
+        "result_policy_revision": 1,
+        "review_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "review_expires_at": "2026-10-27T12:34:56Z",
+        "disposition": "reviewed"
+      }
+    },
+    "VersionedMappingOutput": {
+      "schema_version": 2,
+      "id": "id-value",
+      "revision": 1,
+      "policy_revision": 1,
+      "latest_review_revision": 1,
+      "control_revision": 1,
+      "connection_id": "connection_id-value",
+      "policy": {
+        "schema_version": 2,
+        "source_kind": "folder",
+        "connection_id": "connection_id-value",
+        "drive_id": "drive_id-value",
+        "root_id": "root_id-value",
+        "destination": {
+          "workspace_id": "workspace_id-value",
+          "project_id": "project_id-value",
+          "parent_id": "parent_id-value"
+        },
+        "recursive": false,
+        "removal_policy": "retire",
+        "hierarchy": "preserve",
+        "excluded_ids": [
+          "excluded_ids-value"
+        ],
+        "schedule": {
+          "kind": "manual"
+        },
+        "replacement_resolutions": [
+          {
+            "object_id": "object_id-value",
+            "remote_version": "remote_version-value",
+            "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "baseline_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "new_locator_set_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "replacements": [
+              {
+                "new_locator": "new_locator-value",
+                "previous_table_id": "previous_table_id-value"
+              }
+            ],
+            "removed_table_ids": [
+              "removed_table_ids-value"
+            ]
+          }
+        ],
+        "processing_policy": {
+          "kind": "by_file_type",
+          "routing_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "included_formats": [
+            "included_formats-value"
+          ],
+          "available_formats": [
+            "available_formats-value"
+          ],
+          "routes": [
+            {
+              "format": "format-value",
+              "mode": "document",
+              "processor_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ],
+          "exports": [
+            {
+              "source_mime": "source_mime-value",
+              "export_mime": "export_mime-value",
+              "format": "format-value",
+              "mode": "document"
+            }
+          ],
+          "processor_revisions": {
+            "example": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "processing_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      },
+      "presentation": {
+        "source_root": {
+          "name": "name-value",
+          "relative_path": [
+            "relative_path-value"
+          ]
+        },
+        "destination": {
+          "segments": [
+            {
+              "id": "id-value",
+              "kind": "kind-value",
+              "name": "name-value"
+            }
+          ]
+        },
+        "unavailable_reason": "access_denied"
+      },
+      "status": "reviewed",
+      "next_run_at": "2026-10-27T12:34:56Z",
+      "can_pause": false,
+      "can_resume": false,
+      "can_retire": false,
+      "can_sync": false,
+      "operational": {
+        "observed_at": "2026-10-27T12:34:56Z",
+        "policy_revision": 1,
+        "current_run": {
+          "id": "id-value",
+          "status": "queued",
+          "created_at": "2026-10-27T12:34:56Z",
+          "finished_at": "2026-10-27T12:34:56Z",
+          "policy_revision": 1,
+          "completion_outcome": "changes_applied"
+        },
+        "latest_run": {
+          "id": "id-value",
+          "status": "queued",
+          "created_at": "2026-10-27T12:34:56Z",
+          "finished_at": "2026-10-27T12:34:56Z",
+          "policy_revision": 1,
+          "completion_outcome": "changes_applied"
+        },
+        "last_complete_check": {
+          "run_id": "run_id-value",
+          "policy_revision": 1,
+          "checked_at": "2026-10-27T12:34:56Z",
+          "kind": "full"
+        },
+        "last_successful_sync": {
+          "run_id": "run_id-value",
+          "policy_revision": 1,
+          "finished_at": "2026-10-27T12:34:56Z",
+          "outcome": "changes_applied"
+        },
+        "next_check_at": "2026-10-27T12:34:56Z",
+        "schedule_state": "manual",
+        "dispatch_retry_not_before": "2026-10-27T12:34:56Z",
+        "status_reason": "requires_attention"
+      },
+      "operational_unavailable_reason": "access_denied"
     },
     "KnowledgeCommitOutcome": {
       "status": "committed",

@@ -18,8 +18,13 @@ from koinon.knowledge.bulk.structured_dtos import (
 )
 
 
-@pytest.mark.parametrize("incomplete", [False, True])
-async def test_prepared_dataset_resume_publishes_without_processing_replay(tmp_path, monkeypatch, incomplete):
+@pytest.mark.parametrize(
+    ("incomplete", "missing_source_producer"),
+    [(False, None), (True, None), (False, "prepare"), (False, "finalize")],
+)
+async def test_prepared_dataset_resume_publishes_without_processing_replay(
+    tmp_path, monkeypatch, incomplete, missing_source_producer
+):
     from flyquery.core.services.ingestion.reader import ColumnSchema, MaterialiseResult, ProposedTable
     from flyquery.core.services.ingestion.stages.parse import ParsedTable
 
@@ -57,13 +62,14 @@ async def test_prepared_dataset_resume_publishes_without_processing_replay(tmp_p
         destination=BulkDestination(workspace_id="workspace", project_id="project", parent_id="parent"),
     )
     active = {"gate": 0, "unit": 0}
+    source_admission = object() if missing_source_producer == "prepare" else None
     state = None
 
     @asynccontextmanager
     async def publication(*args):
         active["gate"] += 1
         try:
-            yield
+            yield source_admission
         finally:
             active["gate"] -= 1
 
@@ -141,6 +147,8 @@ async def test_prepared_dataset_resume_publishes_without_processing_replay(tmp_p
         assert values["extract_only"] is True and values["append_only"] is True and values["max_tables"] == 16
         ids = await values["reserve_tables"]((ProposedTable("facts", None, 1, 1),))
         assert state.plan and ids[0] == state.plan[0].table_id
+        assert state.plan[0].member_key == "root"
+        assert state.plan[0].parser_fingerprint == "koinon.source-member-locators.v1"
         parquet.write_bytes(b"parquet")
         return [
             ParsedTable(
@@ -210,6 +218,14 @@ async def test_prepared_dataset_resume_publishes_without_processing_replay(tmp_p
     pipeline = module.StructuredBulkPipeline(
         operations, queue, stores, workspaces, SimpleNamespace(get=lambda: object())
     )
+    if missing_source_producer == "prepare":
+        stores.get.return_value = None
+        with pytest.raises(ConflictException) as failed:
+            await pipeline.prepare(lease, identity, b"original")
+        assert failed.value.code == "SOURCE_PUBLICATION_DENIED"
+        assert state is None
+        receive.assert_not_awaited()
+        return
     if incomplete:
         with pytest.raises(ConflictException) as failed:
             await pipeline.prepare(lease, identity, b"original")
@@ -218,10 +234,28 @@ async def test_prepared_dataset_resume_publishes_without_processing_replay(tmp_p
     else:
         prepared = await pipeline.prepare(lease, identity, b"original")
         assert prepared.status == "prepared" and len(prepared.prepared) == 1
+        assert prepared.prepared[0].qualified_name == "bulk.facts"
+        assert prepared.prepared[0].sheet_or_json_path is None
+        legacy = prepared.prepared[0].model_dump(mode="json", by_alias=True)
+        legacy.pop("qualified_name")
+        legacy.pop("sheet_or_json_path", None)
+        from koinon.knowledge.bulk.structured_dtos import PreparedStructuredTable
+
+        restored = PreparedStructuredTable.model_validate(legacy)
+        assert restored.model_dump(mode="json", by_alias=True) == legacy
         stores.get.reset_mock()
         receive.reset_mock()
         parse.reset_mock()
         embed.reset_mock()
+        if missing_source_producer == "finalize":
+            source_admission = object()
+            pipeline.publishers = SimpleNamespace(get=lambda: None)
+            with pytest.raises(ConflictException) as failed:
+                await pipeline.finalize(lease, identity)
+            assert failed.value.code == "SOURCE_PUBLICATION_DENIED"
+            assert state.status == "prepared"
+            published.assert_not_awaited()
+            return
         final = await pipeline.finalize(lease, identity)
         assert final.status == "committed" and final.receipt.sha256 == identity.sha256
         receive.assert_not_awaited()
@@ -230,3 +264,93 @@ async def test_prepared_dataset_resume_publishes_without_processing_replay(tmp_p
         stores.get.assert_not_called()
         published.assert_awaited_once()
     assert not raw.exists() and not parquet.exists()
+
+
+@pytest.mark.parametrize("context", ["absent", "different", "expired", "detached"])
+async def test_source_stage_keeps_lease_check_outside_its_own_live_observer(context):
+    import asyncio
+    from contextvars import copy_context
+
+    from flyquery.core.services.ingestion import lineage
+
+    from koinon.integrations.content_sources.source_structured import StructuredSourceProducer
+    from koinon.knowledge.bulk.structured_pipeline import StructuredBulkPipeline
+
+    sink = SimpleNamespace(emit=AsyncMock())
+    producer = StructuredSourceProducer(
+        None,
+        None,
+        None,
+        SimpleNamespace(
+            actor="actor",
+            tenant_id="tenant",
+            workspace_id=uuid4(),
+            dataset_id=uuid4(),
+        ),
+        None,
+        SimpleNamespace(sink=lambda **kwargs: sink),
+        uuid4(),
+    )
+    queue = SimpleNamespace(
+        check=AsyncMock(side_effect=ConflictException("Lease expired", code="BULK_LEASE_LOST"))
+    )
+    pipeline = StructuredBulkPipeline(None, queue, None, None, None)
+
+    async def denied_stage():
+        with pytest.raises(ConflictException) as denied:
+            async with pipeline._stage(object(), producer.operation, producer, "run", "sample"):
+                pytest.fail("Revoked work entered the native sample stage")
+        assert denied.value.code == "BULK_LEASE_LOST"
+
+    if context == "absent":
+        await denied_stage()
+    elif context == "different":
+        with lineage.observe(sink):
+            await denied_stage()
+    elif context == "expired":
+        with lineage.observe(producer):
+            saved = copy_context()
+        assert not saved.run(lineage.is_observing, producer)
+        await asyncio.create_task(denied_stage(), context=saved)
+    else:
+        with lineage.observe(producer):
+            await asyncio.create_task(denied_stage())
+    sink.emit.assert_not_awaited()
+
+
+async def test_source_stage_releases_input_publication_before_external_work():
+    from flyquery.core.services.ingestion import lineage
+
+    from koinon.knowledge.bulk.structured_pipeline import StructuredBulkPipeline
+
+    execution, identity, admission = object(), object(), object()
+    held = False
+    events = []
+
+    @asynccontextmanager
+    async def publication(lease):
+        nonlocal held
+        assert lease is execution
+        held = True
+        try:
+            yield admission
+        finally:
+            held = False
+
+    async def emit(event, **values):
+        events.append((values["kind"], held))
+
+    producer = SimpleNamespace(
+        admission=admission,
+        execution=execution,
+        operation=identity,
+        current_for_task=True,
+        check=lambda: None,
+        emit=emit,
+    )
+    pipeline = StructuredBulkPipeline(None, SimpleNamespace(publication=publication), None, None, None)
+    with lineage.observe(producer):
+        async with pipeline._stage(execution, identity, producer, "abc", "sample"):
+            assert not held
+            assert events == [("stage_input", True)]
+    assert events == [("stage_input", True), ("stage_completed", False)]

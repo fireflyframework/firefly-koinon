@@ -29,18 +29,12 @@ h4 {
   font-size: 13px;
   font-weight: 600;
 }
-.recorded-content,
-blockquote {
+.recorded-content {
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   line-height: 1.7;
   font-size: 13px;
-}
-blockquote {
-  padding-left: 12px;
-  border-left: 2px solid var(--ui-line);
-  color: var(--ui-muted);
 }
 .source-error {
   margin: 16px 0;

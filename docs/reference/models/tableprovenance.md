@@ -145,291 +145,288 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Maximum items: `64`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "dataset_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Dataset Id",
-          "type": "string"
-        },
-        "table_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Table Id",
-          "type": "string"
-        },
-        "native_dataset_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Native Dataset Id",
-          "type": "string"
-        },
-        "native_table_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Native Table Id",
-          "type": "string"
-        },
-        "snapshot_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Snapshot Id",
-          "type": "string"
-        },
-        "status": {
-          "enum": [
-            "recorded",
-            "not_recorded"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "snapshot_status": {
-          "enum": [
-            "PARTIAL",
-            "READY",
-            "FAILED"
-          ],
-          "title": "Snapshot Status",
-          "type": "string"
-        },
-        "level": {
-          "const": "file_section",
-          "title": "Level",
-          "type": "string"
-        },
-        "operation": {
-          "anyOf": [
-            {
-              "enum": [
-                "upload",
-                "replace",
-                "reingest"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Operation"
-        },
-        "predecessor_snapshot_id": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Predecessor Snapshot Id"
-        },
-        "artifact": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/ProvenanceArtifact"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "sheet_or_json_path": {
-          "anyOf": [
-            {
-              "maxLength": 4096,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Sheet Or Json Path"
-        },
-        "table_label": {
-          "anyOf": [
-            {
-              "maxLength": 512,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Table Label"
-        },
-        "parquet_sha256": {
-          "anyOf": [
-            {
-              "pattern": "^[a-f0-9]{64}$",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Parquet Sha256"
-        },
-        "parquet_byte_size": {
-          "anyOf": [
-            {
-              "minimum": 0,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Parquet Byte Size"
-        },
-        "schema_sha256": {
-          "anyOf": [
-            {
-              "pattern": "^[a-f0-9]{64}$",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Schema Sha256"
-        },
-        "row_count": {
-          "anyOf": [
-            {
-              "minimum": 0,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Row Count"
-        },
-        "actor": {
-          "anyOf": [
-            {
-              "maxLength": 512,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Actor"
-        },
-        "recorded_at": {
-          "anyOf": [
-            {
-              "format": "date-time",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Recorded At"
-        },
-        "run_id": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Run Id"
-        },
-        "reader_implementation": {
-          "anyOf": [
-            {
-              "maxLength": 512,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Reader Implementation"
-        },
-        "reader_sha256": {
-          "anyOf": [
-            {
-              "pattern": "^[a-f0-9]{64}$",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Reader Sha256"
-        },
-        "parser_parameters": {
-          "anyOf": [
-            {
-              "additionalProperties": {
-                "$ref": "#/$defs/JsonValue"
-              },
-              "type": "object"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Parser Parameters"
-        },
-        "steps": {
-          "default": [],
-          "items": {
-            "$ref": "#/$defs/ProvenanceTransformStep"
-          },
-          "maxItems": 64,
-          "title": "Steps",
-          "type": "array"
-        }
-      },
-      "required": [
-        "dataset_id",
-        "table_id",
-        "native_dataset_id",
-        "native_table_id",
-        "snapshot_id",
-        "status",
-        "snapshot_status",
-        "level"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "dataset_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Dataset Id",
+      "type": "string"
+    },
+    "table_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Table Id",
+      "type": "string"
+    },
+    "native_dataset_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Native Dataset Id",
+      "type": "string"
+    },
+    "native_table_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Native Table Id",
+      "type": "string"
+    },
+    "snapshot_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Snapshot Id",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "recorded",
+        "not_recorded"
       ],
-      "title": "TableProvenance",
-      "type": "object"
+      "title": "Status",
+      "type": "string"
+    },
+    "snapshot_status": {
+      "enum": [
+        "PARTIAL",
+        "READY",
+        "FAILED"
+      ],
+      "title": "Snapshot Status",
+      "type": "string"
+    },
+    "level": {
+      "const": "file_section",
+      "title": "Level",
+      "type": "string"
+    },
+    "operation": {
+      "anyOf": [
+        {
+          "enum": [
+            "upload",
+            "replace",
+            "reingest"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Operation"
+    },
+    "predecessor_snapshot_id": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Predecessor Snapshot Id"
+    },
+    "artifact": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ProvenanceArtifact"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "sheet_or_json_path": {
+      "anyOf": [
+        {
+          "maxLength": 4096,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Sheet Or Json Path"
+    },
+    "table_label": {
+      "anyOf": [
+        {
+          "maxLength": 512,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Table Label"
+    },
+    "parquet_sha256": {
+      "anyOf": [
+        {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Parquet Sha256"
+    },
+    "parquet_byte_size": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Parquet Byte Size"
+    },
+    "schema_sha256": {
+      "anyOf": [
+        {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Schema Sha256"
+    },
+    "row_count": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Row Count"
+    },
+    "actor": {
+      "anyOf": [
+        {
+          "maxLength": 512,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Actor"
+    },
+    "recorded_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Recorded At"
+    },
+    "run_id": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Run Id"
+    },
+    "reader_implementation": {
+      "anyOf": [
+        {
+          "maxLength": 512,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reader Implementation"
+    },
+    "reader_sha256": {
+      "anyOf": [
+        {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reader Sha256"
+    },
+    "parser_parameters": {
+      "anyOf": [
+        {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Parser Parameters"
+    },
+    "steps": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/ProvenanceTransformStep"
+      },
+      "maxItems": 64,
+      "title": "Steps",
+      "type": "array"
     }
-    ```
+  },
+  "required": [
+    "dataset_id",
+    "table_id",
+    "native_dataset_id",
+    "native_table_id",
+    "snapshot_id",
+    "status",
+    "snapshot_status",
+    "level"
+  ],
+  "title": "TableProvenance",
+  "type": "object"
+}
+```

@@ -15,6 +15,7 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 | Field | Type | Required | Default |
 | --- | --- | --- | --- |
+| `reader_source_connections` | Array of [`ReaderSourceSelection`](readersourceselection.md) or `null` | No | `null` |
 | `snapshot_id` | `string` | Yes | Not specified |
 | `cells` | Array of [`CoordinateCellPosition`](coordinatecellposition.md) | Yes | Not specified |
 
@@ -23,6 +24,10 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Additional properties: permitted
 
 ## Field constraints
+
+### reader_source_connections
+
+- anyOf branch 1 (Array of [`ReaderSourceSelection`](readersourceselection.md)): Maximum items: `100`
 
 ### snapshot_id
 
@@ -34,38 +39,51 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - Minimum items: `1`
 - Maximum items: `1000`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "snapshot_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Snapshot Id",
-          "type": "string"
-        },
-        "cells": {
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "reader_source_connections": {
+      "anyOf": [
+        {
           "items": {
-            "$ref": "#/$defs/CoordinateCellPosition"
+            "$ref": "#/$defs/ReaderSourceSelection"
           },
-          "maxItems": 1000,
-          "minItems": 1,
-          "title": "Cells",
+          "maxItems": 100,
           "type": "array"
+        },
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "snapshot_id",
-        "cells"
       ],
-      "title": "CoordinateCellRequest",
-      "type": "object"
+      "default": null,
+      "title": "Reader Source Connections"
+    },
+    "snapshot_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Snapshot Id",
+      "type": "string"
+    },
+    "cells": {
+      "items": {
+        "$ref": "#/$defs/CoordinateCellPosition"
+      },
+      "maxItems": 1000,
+      "minItems": 1,
+      "title": "Cells",
+      "type": "array"
     }
-    ```
+  },
+  "required": [
+    "snapshot_id",
+    "cells"
+  ],
+  "title": "CoordinateCellRequest",
+  "type": "object"
+}
+```

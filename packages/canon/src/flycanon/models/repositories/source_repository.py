@@ -21,14 +21,16 @@ from __future__ import annotations
 from collections.abc import Sequence
 from contextlib import asynccontextmanager
 from typing import Any
+from uuid import uuid4
 
 from pyfly.data.relational.datasource_registry import DataSourceRegistry
 from pyfly.data.transaction import infrastructure_unit
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from flycanon.models.entities.source import SourceRow
 from flycanon.models.repositories._engine import build_session_factory
+from flycanon.models.repositories.native_writers import claim_source_writes
 
 
 class SourceRepository:
@@ -47,6 +49,33 @@ class SourceRepository:
     def session_factory(self) -> async_sessionmaker[AsyncSession]:
         """Registry-owned factory for product transaction composition."""
         return self._session_factory
+
+    async def candidate_pins(self, source_ids, *, tenant_id, workspace_id, statuses=None):
+        """Resolve bounded source identities before any RLM display metadata is loaded."""
+        from flycanon.core.services.query.provenance import DocumentCandidatePin
+        from flycanon.models.entities.source_lineage import source_heads
+
+        statement = (
+            select(SourceRow.id, source_heads.c.version_id, source_heads.c.extraction_id)
+            .outerjoin(
+                source_heads,
+                and_(
+                    source_heads.c.source_id == SourceRow.id,
+                    source_heads.c.tenant_id == SourceRow.tenant_id,
+                    source_heads.c.workspace_id == SourceRow.workspace_id,
+                ),
+            )
+            .where(
+                SourceRow.tenant_id == tenant_id,
+                SourceRow.workspace_id == workspace_id,
+                SourceRow.id.in_(source_ids),
+            )
+        )
+        if statuses:
+            statement = statement.where(SourceRow.status.in_(statuses))
+        async with self.session() as session:
+            rows = (await session.execute(statement)).all()
+        return tuple(DocumentCandidatePin("", row.id, row.version_id, row.extraction_id) for row in rows)
 
     @property
     def engine(self) -> AsyncEngine | None:
@@ -198,6 +227,9 @@ class SourceRepository:
 
     async def add(self, row: SourceRow) -> SourceRow:
         async with self.session() as session:
+            if row.id is None:
+                row.id = str(uuid4())
+            await claim_source_writes(session, row.tenant_id, row.workspace_id, [row.id])
             session.add(row)
             await session.flush()
             await session.refresh(row)
@@ -205,6 +237,7 @@ class SourceRepository:
 
     async def update(self, row: SourceRow) -> SourceRow:
         async with self.session() as session:
+            await claim_source_writes(session, row.tenant_id, row.workspace_id, [row.id])
             merged = await session.merge(row)
             await session.flush()
             return merged
@@ -215,5 +248,6 @@ class SourceRepository:
         check has already run before anything is removed.
         """
         async with self.session() as session:
+            await claim_source_writes(session, row.tenant_id, row.workspace_id, [row.id])
             merged = await session.merge(row)
             await session.delete(merged)

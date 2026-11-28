@@ -45,81 +45,78 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - anyOf branch 1 (`string`): Format: `"date-time"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "title": "Id",
-          "type": "string"
-        },
-        "delivery_id": {
-          "title": "Delivery Id",
-          "type": "string"
-        },
-        "source": {
-          "const": "operation_lookup",
-          "default": "operation_lookup",
-          "title": "Source",
-          "type": "string"
-        },
-        "operation_state": {
-          "enum": [
-            "checking",
-            "pending",
-            "accepted",
-            "rejected",
-            "unknown",
-            "unavailable"
-          ],
-          "title": "Operation State",
-          "type": "string"
-        },
-        "recipient_state": {
-          "const": "not_observed",
-          "default": "not_observed",
-          "title": "Recipient State",
-          "type": "string"
-        },
-        "checked_at": {
-          "anyOf": [
-            {
-              "format": "date-time",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Checked At"
-        },
-        "reason_code": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Reason Code"
-        }
-      },
-      "required": [
-        "id",
-        "delivery_id",
-        "operation_state"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "delivery_id": {
+      "title": "Delivery Id",
+      "type": "string"
+    },
+    "source": {
+      "const": "operation_lookup",
+      "default": "operation_lookup",
+      "title": "Source",
+      "type": "string"
+    },
+    "operation_state": {
+      "enum": [
+        "checking",
+        "pending",
+        "accepted",
+        "rejected",
+        "unknown",
+        "unavailable"
       ],
-      "title": "DeliveryOperationObservation",
-      "type": "object"
+      "title": "Operation State",
+      "type": "string"
+    },
+    "recipient_state": {
+      "const": "not_observed",
+      "default": "not_observed",
+      "title": "Recipient State",
+      "type": "string"
+    },
+    "checked_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Checked At"
+    },
+    "reason_code": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reason Code"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "delivery_id",
+    "operation_state"
+  ],
+  "title": "DeliveryOperationObservation",
+  "type": "object"
+}
+```

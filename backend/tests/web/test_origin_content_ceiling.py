@@ -5,16 +5,17 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from conftest import ISSUER, bearer
 
 from koinon.assistants.queue import AssistantQueue
 from koinon.assistants.service import AssistantService
 from koinon.assistants.settings import AssistantSettings
 from koinon.evidence.dtos import SourceReference
 from koinon.knowledge.capture_dtos import CapturedEvidence
+from tests.web.http_fixtures import ISSUER, bearer
 
 
 @pytest.mark.parametrize("fresh_retry", [False, True])
+@pytest.mark.parametrize("client", [{"database": "postgresql"}], indirect=True)
 def test_revoked_origin_token_cannot_replay_through_broader_owner_session(client, fresh_retry):
     context = client.native_app.state.context
     subject = ISSUER + "|admin"

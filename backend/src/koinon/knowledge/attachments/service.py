@@ -19,6 +19,7 @@ from koinon.knowledge.attachments.mappers import from_snapshot, history_summary,
 from koinon.knowledge.attachments.ports import (
     AttachmentBudget,
     AttachmentContent,
+    AttachmentPolicyRef,
     ChatAttachmentAccess,
     PrivateTextUnit,
 )
@@ -70,13 +71,16 @@ class AttachmentService(ChatAttachmentAccess):
                 "Select up to ten distinct private files", code="INVALID_ATTACHMENT_SELECTION"
             )
 
-    async def _rows(self, subject, tenant_id, thread_id, ids, *, lock=False):
+    async def _rows(self, subject, tenant_id, thread_id, ids, *, lock=False, identities_only=False):
         self.valid_ids(ids)
-        await self.authority.thread(subject, tenant_id, thread_id, active=True)
+        identity_options = {"identities_only": True} if identities_only else {}
+        await self.authority.thread(subject, tenant_id, thread_id, active=True, **identity_options)
         if not ids:
             return []
         async with self.data.scope(subject, tenant_id, thread_id):
-            rows = await self.records.selected(tenant_id, subject, thread_id, ids, lock=lock)
+            rows = await self.records.selected(
+                tenant_id, subject, thread_id, ids, lock=lock, **identity_options
+            )
         indexed = {row.id: row for row in rows}
         if set(indexed) != set(ids) or any(
             (row.subject, row.tenant_id, row.thread_id) != (subject, tenant_id, thread_id) for row in rows
@@ -90,18 +94,42 @@ class AttachmentService(ChatAttachmentAccess):
     async def validate_selection(self, subject, tenant_id, thread_id, ids):
         return tuple(reference(row) for row in await self._rows(subject, tenant_id, thread_id, ids))
 
-    async def _matching(self, subject, tenant_id, thread_id, refs):
+    async def _matching(self, subject, tenant_id, thread_id, refs, *, identities_only=False):
         if any(
             (ref.subject, ref.tenant_id, ref.thread_id) != (subject, tenant_id, thread_id) for ref in refs
         ):
             raise AccessDenied("Private attachment reference is unavailable", code="ATTACHMENT_UNAVAILABLE")
-        rows = await self._rows(subject, tenant_id, thread_id, [ref.id for ref in refs])
-        if tuple(reference(row) for row in rows) != refs:
+        rows = await self._rows(
+            subject,
+            tenant_id,
+            thread_id,
+            [ref.id for ref in refs],
+            **({"identities_only": True} if identities_only else {}),
+        )
+        current = tuple(
+            AttachmentPolicyRef(
+                **{key: getattr(row, key) for key in AttachmentPolicyRef.__dataclass_fields__}
+            )
+            if identities_only
+            else reference(row)
+            for row in rows
+        )
+        if current != refs:
             raise AccessDenied("Private attachment reference changed", code="ATTACHMENT_REFERENCE_CHANGED")
         return rows
 
     async def authorize_evidence(self, subject, tenant_id, thread_id, refs):
         await self._matching(subject, tenant_id, thread_id, refs)
+
+    async def authorize_identity(self, subject, tenant_id, thread_id, refs: tuple[AttachmentPolicyRef, ...]):
+        """Repeat the ordinary owner/scope/readiness/reference policy without filenames.
+
+        Complete run-link membership and retained snapshot integrity are checked by
+        the recorded-memory caller before supplying these attested identities.
+        """
+        if any(type(ref) is not AttachmentPolicyRef for ref in refs):
+            raise AccessDenied("Private attachment reference is unavailable", code="ATTACHMENT_UNAVAILABLE")
+        await self._matching(subject, tenant_id, thread_id, refs, identities_only=True)
 
     async def content_for_model(
         self, subject, tenant_id, thread_id, refs, *, question, budget: AttachmentBudget

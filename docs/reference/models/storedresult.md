@@ -78,118 +78,115 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Format: `"date-time"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "query_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Query Id",
-          "type": "string"
-        },
-        "asset_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Asset Id",
-          "type": "string"
-        },
-        "revision": {
-          "pattern": "^[a-f0-9]{64}$",
-          "title": "Revision",
-          "type": "string"
-        },
-        "row_count": {
-          "minimum": 0,
-          "title": "Row Count",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "query_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Query Id",
+      "type": "string"
+    },
+    "asset_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Asset Id",
+      "type": "string"
+    },
+    "revision": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Revision",
+      "type": "string"
+    },
+    "row_count": {
+      "minimum": 0,
+      "title": "Row Count",
+      "type": "integer"
+    },
+    "row_cap": {
+      "anyOf": [
+        {
+          "minimum": 1,
           "type": "integer"
         },
-        "row_cap": {
-          "anyOf": [
-            {
-              "minimum": 1,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Row Cap"
-        },
-        "truncated": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Truncated"
-        },
-        "completeness": {
-          "default": "unknown",
-          "enum": [
-            "bounded",
-            "unknown"
-          ],
-          "title": "Completeness",
-          "type": "string"
-        },
-        "byte_size": {
-          "minimum": 0,
-          "title": "Byte Size",
-          "type": "integer"
-        },
-        "columns": {
-          "default": [],
-          "items": {
-            "$ref": "#/$defs/ResultColumn"
-          },
-          "maxItems": 2000,
-          "title": "Columns",
-          "type": "array"
-        },
-        "snapshot_ids": {
-          "default": [],
-          "items": {
-            "maxLength": 64,
-            "minLength": 1,
-            "type": "string"
-          },
-          "maxItems": 500,
-          "title": "Snapshot Ids",
-          "type": "array"
-        },
-        "snapshot_manifest_complete": {
-          "default": false,
-          "title": "Snapshot Manifest Complete",
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Row Cap"
+    },
+    "truncated": {
+      "anyOf": [
+        {
           "type": "boolean"
         },
-        "expires_at": {
-          "format": "date-time",
-          "title": "Expires At",
-          "type": "string"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "query_id",
-        "asset_id",
-        "revision",
-        "row_count",
-        "row_cap",
-        "truncated",
-        "byte_size",
-        "expires_at"
       ],
-      "title": "StoredResult",
-      "type": "object"
+      "title": "Truncated"
+    },
+    "completeness": {
+      "default": "unknown",
+      "enum": [
+        "bounded",
+        "unknown"
+      ],
+      "title": "Completeness",
+      "type": "string"
+    },
+    "byte_size": {
+      "minimum": 0,
+      "title": "Byte Size",
+      "type": "integer"
+    },
+    "columns": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/ResultColumn"
+      },
+      "maxItems": 2000,
+      "title": "Columns",
+      "type": "array"
+    },
+    "snapshot_ids": {
+      "default": [],
+      "items": {
+        "maxLength": 64,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 500,
+      "title": "Snapshot Ids",
+      "type": "array"
+    },
+    "snapshot_manifest_complete": {
+      "default": false,
+      "title": "Snapshot Manifest Complete",
+      "type": "boolean"
+    },
+    "expires_at": {
+      "format": "date-time",
+      "title": "Expires At",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "query_id",
+    "asset_id",
+    "revision",
+    "row_count",
+    "row_cap",
+    "truncated",
+    "byte_size",
+    "expires_at"
+  ],
+  "title": "StoredResult",
+  "type": "object"
+}
+```

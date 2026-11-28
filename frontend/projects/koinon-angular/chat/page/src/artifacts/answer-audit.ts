@@ -15,16 +15,8 @@ import {
   signal,
   computed,
 } from '@angular/core';
-import {
-  KoinonButton,
-  KoinonCodeBlock,
-  KoinonDatePipe,
-  KoinonIcon,
-  KoinonSidePanel,
-  KoinonSkeleton,
-  KoinonTextPipe,
-  KoinonValuePipe,
-} from '@fireflyframework/koinon-angular';
+import { KoinonButton, KoinonDatePipe, KoinonIcon, KoinonSkeleton, KoinonTextPipe, KoinonValuePipe } from '@fireflyframework/koinon-angular/workbench/core';
+import { KoinonCodeBlock, KoinonSidePanel } from '@fireflyframework/koinon-angular/workbench/panels';
 import type {
   ChatMessage,
   Citation,
@@ -36,13 +28,14 @@ import type {
   SourceReference,
   ToolActivity,
 } from '@fireflyframework/koinon-sdk';
-import { registerKoinonSpanish } from '@fireflyframework/koinon-angular/workbench';
+import { registerKoinonSpanish } from '@fireflyframework/koinon-angular/workbench/core';
 import { AUDIT_RESULT_SPANISH } from './answer-audit-spanish';
 import { KoinonOpenUiArtifact } from '@fireflyframework/koinon-angular/chat/evidence';
+import { KoinonAssistant } from '@fireflyframework/koinon-angular/workbench/bootstrap';
 import { KoinonAnswerAuditState } from './answer-audit-state';
 import { KoinonRecordedOrigin } from './recorded-origin';
 import { KoinonRecordedDocumentSource } from './recorded-document-source';
-import { hasRecordedDocumentIdentity } from './recorded-document-source-state';
+import { hasRecordedDocumentIdentity, type RecordedSourceSelection } from './recorded-document-source-state';
 import { KoinonRecordedMemory } from './recorded-memory';
 registerKoinonSpanish(AUDIT_RESULT_SPANISH);
 
@@ -76,12 +69,13 @@ export class KoinonAnswerAudit implements OnChanges, OnDestroy {
   @Output() citationSelected = new EventEmitter<Citation>();
   @Output() conversationRequested = new EventEmitter<string>();
   readonly state = inject(KoinonAnswerAuditState);
+  private readonly assistant = inject(KoinonAssistant, { optional: true });
   private readonly tasks = inject(PendingTasks);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly tabs = ['overview', 'sources', 'execution'] as const;
   readonly tab = signal<'overview' | 'sources' | 'execution'>('overview');
   readonly sourceId = signal('');
-  readonly recordedSource = signal<SourceReference | null>(null);
+  readonly recordedSource = signal<RecordedSourceSelection | null>(null);
   readonly privateId = signal('');
   readonly attemptIndex = signal<number | null>(null);
   readonly readIndex = signal<number | null>(null);
@@ -200,7 +194,10 @@ export class KoinonAnswerAudit implements OnChanges, OnDestroy {
     this.scope = this.state.scopeKey();
     this.context = this.state.contextSnapshot();
     if (this.open && message && this.threadId)
-      this.tasks.run(() => this.state.open(this.threadId, message));
+      this.tasks.run(() => this.state.open(this.threadId, message, (threadId) => {
+        this.clearSelection();
+        void this.assistant?.recheckConversationAccess(threadId, message.id);
+      }));
   }
   ngOnDestroy() {
     this.state.clear();
@@ -211,8 +208,18 @@ export class KoinonAnswerAudit implements OnChanges, OnDestroy {
     this.closed.emit();
   }
   openSource(source: SourceReference) {
-    if (hasRecordedDocumentIdentity(source)) this.recordedSource.set({ ...source });
-    else this.resourceRequested.emit(source.asset_id);
+    if (!hasRecordedDocumentIdentity(source)) {
+      this.resourceRequested.emit(source.asset_id);
+      return;
+    }
+    const message = this.message;
+    const revision = this.state.manifest()?.revision;
+    const origin = message?.run_id
+      ? { kind: 'run' as const, run_id: message.run_id, message_id: message.id }
+      : message && this.threadId && revision
+        ? { kind: 'conversation' as const, thread_id: this.threadId, message_ids: [message.id], expected_manifest_revision: revision }
+        : null;
+    this.recordedSource.set({ source, origin });
   }
   loadPage(page: number) {
     this.tasks.run(() => this.state.loadActivity(page));

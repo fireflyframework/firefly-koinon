@@ -48,56 +48,53 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Exact value: `"not_observed"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "supported": {
-          "title": "Supported",
-          "type": "boolean"
-        },
-        "mechanism": {
-          "const": "mcp_apps",
-          "default": "mcp_apps",
-          "title": "Mechanism",
-          "type": "string"
-        },
-        "resource_uri": {
-          "const": "ui://koinon/knowledge-review",
-          "default": "ui://koinon/knowledge-review",
-          "title": "Resource Uri",
-          "type": "string"
-        },
-        "mime_type": {
-          "const": "text/html;profile=mcp-app",
-          "default": "text/html;profile=mcp-app",
-          "title": "Mime Type",
-          "type": "string"
-        },
-        "external_redirect": {
-          "const": false,
-          "default": false,
-          "title": "External Redirect",
-          "type": "boolean"
-        },
-        "client_support": {
-          "const": "not_observed",
-          "default": "not_observed",
-          "title": "Client Support",
-          "type": "string"
-        }
-      },
-      "required": [
-        "supported"
-      ],
-      "title": "McpReviewSupport",
-      "type": "object"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "supported": {
+      "title": "Supported",
+      "type": "boolean"
+    },
+    "mechanism": {
+      "const": "mcp_apps",
+      "default": "mcp_apps",
+      "title": "Mechanism",
+      "type": "string"
+    },
+    "resource_uri": {
+      "const": "ui://koinon/knowledge-review",
+      "default": "ui://koinon/knowledge-review",
+      "title": "Resource Uri",
+      "type": "string"
+    },
+    "mime_type": {
+      "const": "text/html;profile=mcp-app",
+      "default": "text/html;profile=mcp-app",
+      "title": "Mime Type",
+      "type": "string"
+    },
+    "external_redirect": {
+      "const": false,
+      "default": false,
+      "title": "External Redirect",
+      "type": "boolean"
+    },
+    "client_support": {
+      "const": "not_observed",
+      "default": "not_observed",
+      "title": "Client Support",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "supported"
+  ],
+  "title": "McpReviewSupport",
+  "type": "object"
+}
+```

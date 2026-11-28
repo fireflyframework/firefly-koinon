@@ -59,80 +59,77 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - anyOf branch 1 (`string`): Format: `"date-time"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Id",
-          "type": "string"
-        },
-        "title": {
-          "title": "Title",
-          "type": "string"
-        },
-        "revision": {
-          "pattern": "^[a-f0-9]{64}$",
-          "title": "Revision",
-          "type": "string"
-        },
-        "status": {
-          "enum": [
-            "active",
-            "revoked",
-            "expired"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "recipient_policy": {
-          "const": "organization_current_acl",
-          "default": "organization_current_acl",
-          "title": "Recipient Policy",
-          "type": "string"
-        },
-        "created_at": {
-          "format": "date-time",
-          "title": "Created At",
-          "type": "string"
-        },
-        "expires_at": {
-          "format": "date-time",
-          "title": "Expires At",
-          "type": "string"
-        },
-        "revoked_at": {
-          "anyOf": [
-            {
-              "format": "date-time",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Revoked At"
-        }
-      },
-      "required": [
-        "id",
-        "title",
-        "revision",
-        "status",
-        "created_at",
-        "expires_at"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Id",
+      "type": "string"
+    },
+    "title": {
+      "title": "Title",
+      "type": "string"
+    },
+    "revision": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Revision",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "active",
+        "revoked",
+        "expired"
       ],
-      "title": "Share",
-      "type": "object"
+      "title": "Status",
+      "type": "string"
+    },
+    "recipient_policy": {
+      "const": "organization_current_acl",
+      "default": "organization_current_acl",
+      "title": "Recipient Policy",
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "expires_at": {
+      "format": "date-time",
+      "title": "Expires At",
+      "type": "string"
+    },
+    "revoked_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Revoked At"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "title",
+    "revision",
+    "status",
+    "created_at",
+    "expires_at"
+  ],
+  "title": "Share",
+  "type": "object"
+}
+```

@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import type { AuthorizedApplication } from '@fireflyframework/koinon-sdk';
-import { mockService, context as fixtureContext } from './fixtures';
+import { accountMenuNames, mockService, context as fixtureContext } from './fixtures';
 
 const record = (
   id: string,
@@ -106,7 +106,7 @@ async function setup(page: Page, count = 4) {
 }
 async function open(page: Page, originWidth?: number) {
   await page.goto('/library');
-  await page.getByRole('button', { name: 'Account menu', exact: true }).click();
+  await page.getByRole('button', { name: accountMenuNames.en }).click();
   if (originWidth) await capture(page, `account-menu-${originWidth}`);
   await page.getByRole('menuitem', { name: 'Authorized applications', exact: true }).click();
   await expect(
@@ -269,7 +269,7 @@ for (const width of [1440, 390, 320])
     await page.setViewportSize({ width, height: 1000 });
     await setup(page);
     await page.goto('/library');
-    await page.getByRole('button', { name: 'Account menu', exact: true }).click();
+    await page.getByRole('button', { name: accountMenuNames.en }).click();
     await page.getByRole('menuitem', { name: 'Use dark theme', exact: true }).click();
     await expect(page.locator('ffk-workbench')).toHaveClass(/koinon-dark/);
     await page.getByRole('menuitem', { name: 'Authorized applications', exact: true }).click();
@@ -317,7 +317,7 @@ test('embedded identity change clears an in-flight permission view without showi
       });
     });
   await bind();
-  await page.getByRole('button', { name: 'Account menu', exact: true }).click();
+  await page.getByRole('button', { name: accountMenuNames.en }).click();
   await page.getByRole('menuitem', { name: 'Authorized applications', exact: true }).click();
   await page
     .locator('.application-row')
@@ -493,7 +493,7 @@ test('embedded account navigation emits host events without rewriting its URL', 
       element.setAttribute('data-account-section', String((event as CustomEvent).detail)),
     );
   });
-  await page.getByRole('button', { name: 'Account menu', exact: true }).click();
+  await page.getByRole('button', { name: accountMenuNames.en }).click();
   await page.getByRole('menuitem', { name: 'Authorized applications', exact: true }).click();
   await expect(
     page.getByRole('heading', { name: 'Authorized applications', exact: true }),

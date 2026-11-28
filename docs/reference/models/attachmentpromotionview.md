@@ -39,99 +39,96 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Additional properties: [`JsonValue`](jsonvalue.md)
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "promotion_id": {
-          "title": "Promotion Id",
-          "type": "string"
-        },
-        "attachment_id": {
-          "title": "Attachment Id",
-          "type": "string"
-        },
-        "action": {
-          "enum": [
-            "add",
-            "replace_document",
-            "replace_table"
-          ],
-          "title": "Action",
-          "type": "string"
-        },
-        "source": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/PromotedCatalogEntry"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "assets": {
-          "items": {
-            "$ref": "#/$defs/PromotedCatalogEntry"
-          },
-          "title": "Assets",
-          "type": "array"
-        },
-        "asset": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/PromotedCatalogEntry"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "table": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/PromotedCatalogEntry"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "version": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/PromotedCatalogEntry"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "effects": {
-          "additionalProperties": {
-            "$ref": "#/$defs/JsonValue"
-          },
-          "title": "Effects",
-          "type": "object"
-        }
-      },
-      "required": [
-        "promotion_id",
-        "attachment_id",
-        "action"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "promotion_id": {
+      "title": "Promotion Id",
+      "type": "string"
+    },
+    "attachment_id": {
+      "title": "Attachment Id",
+      "type": "string"
+    },
+    "action": {
+      "enum": [
+        "add",
+        "replace_document",
+        "replace_table"
       ],
-      "title": "AttachmentPromotionView",
+      "title": "Action",
+      "type": "string"
+    },
+    "source": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PromotedCatalogEntry"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "assets": {
+      "items": {
+        "$ref": "#/$defs/PromotedCatalogEntry"
+      },
+      "title": "Assets",
+      "type": "array"
+    },
+    "asset": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PromotedCatalogEntry"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "table": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PromotedCatalogEntry"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "version": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PromotedCatalogEntry"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "effects": {
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      },
+      "title": "Effects",
       "type": "object"
     }
-    ```
+  },
+  "required": [
+    "promotion_id",
+    "attachment_id",
+    "action"
+  ],
+  "title": "AttachmentPromotionView",
+  "type": "object"
+}
+```

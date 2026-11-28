@@ -1,5 +1,6 @@
 # Copyright 2026 Firefly Software Foundation
 # SPDX-License-Identifier: Apache-2.0
+import ast
 import hashlib
 import json
 import re
@@ -104,11 +105,28 @@ branch_interfaces = {}
 
 def union_name(schema):
     variants = schema.get("oneOf", schema.get("anyOf", []))
-    if not schema.get("discriminator") or not all("$ref" in variant for variant in variants):
+    if not variants or not all("$ref" in variant for variant in variants):
         return None
     refs = tuple(variant["$ref"].split("/")[-1] for variant in variants)
+    folder_unions = {
+        frozenset(("FolderMappingValidationInput", "SourceMappingValidationInput")): "VersionedMappingValidationInput",
+        frozenset(("FolderExistingPolicyReviewInput", "SourceExistingPolicyReviewInput")): "VersionedExistingPolicyReviewInput",
+        frozenset(("AcceptedFolderMappingPolicy", "MappingReviewInput")): "VersionedMappingPolicy",
+        frozenset(("FolderMappingOutput", "LegacyMappingOutput")): "VersionedMappingOutput",
+        frozenset(("FolderMappingSummary", "LegacyMappingSummary")): "VersionedMappingSummary",
+        frozenset(("FolderPolicyReceipt", "SourceControlReceipt")): "FolderOperationReceipt",
+    }
+    folder_name = folder_unions.get(frozenset(refs))
+    if folder_name:
+        unions[folder_name] = ("kind" if folder_name == "FolderOperationReceipt" else "schema_version", refs)
+        for branch in refs:
+            branch_interfaces.setdefault(branch, set()).add(folder_name)
+        return folder_name
+    if not schema.get("discriminator"):
+        return None
     name = "IdentityProviderCredential" if "KeycloakCredential" in refs else "IdentityProviderSettings" if "KeycloakSettings" in refs else "AttachmentPromotionInput" if "AddKnowledge" in refs else "ExportReviewRequest" if "ConversationExportInput" in refs else None
     name = name or ("KnowledgeCommitOutcome" if "CommittedKnowledge" in refs else "KnowledgeOrigin" if "UserStatementOrigin" in refs else "KnowledgeEvidence" if "UserStatementEvidence" in refs else None)
+    name = name or ("SourceOperationReceipt" if "SourcePolicyReceipt" in refs else "SourceSchedule" if "ManualSchedule" in refs else None)
     if name:
         unions[name] = (schema["discriminator"]["propertyName"], refs)
         for branch in refs:
@@ -196,6 +214,20 @@ def nullable(s):
     return any(v.get("type") == "null" for v in s.get("anyOf", []))
 
 
+folder_models = {
+    node.name
+    for module in ("folder_sources", "folder_upgrades")
+    for node in ast.parse((root / f"../python/src/koinon_sdk/{module}.py").read_text()).body
+    if isinstance(node, ast.ClassDef)
+}
+# New schema names must not rename enum types already used by legacy consumers.
+for legacy_name, definition in defs.items():
+    if legacy_name in folder_models:
+        continue
+    for field, value in definition.get("properties", {}).items():
+        java_type(value, legacy_name, field)
+
+
 request_names = {
     x["request_schema"]
     for x in json.loads((root / "../contract/operations.json").read_text())[
@@ -250,7 +282,9 @@ for name, definition in defs.items():
         + "(\n"
         + ("    " if fields else "")
         + ",\n    ".join(
-            "@JsonProperty(" + json.dumps(wire) + ") " + kind + " " + key
+            ("@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS) "
+             if name in folder_models and wire in definition.get("required", []) and nullable(properties[wire])
+             else "") + "@JsonProperty(" + json.dumps(wire) + ") " + kind + " " + key
             for wire, key, kind, _, _ in fields
         )
         + "\n) " + ("implements " + ",".join(sorted(branch_interfaces[name])) + " " if name in branch_interfaces else "") + "{\n"
@@ -296,13 +330,14 @@ for name, definition in defs.items():
             + ",".join("null" if wire == "source_reference" else key for wire, key, _, _, _ in fields)
             + ");}\n"
         )
-    if name == "RlmToolReceipt":
-        previous = [field for field in fields if field[0] != "knowledge_item_ids"]
+    if name in {"RlmToolReceipt", "FolderReviewPage"}:
+        added = "knowledge_item_ids" if name == "RlmToolReceipt" else "missing_processing_roles"
+        previous = [field for field in fields if field[0] != added]
         body += (
-            "    public RlmToolReceipt("
+            "    public " + name + "("
             + ", ".join(kind + " " + key for _, key, kind, _, _ in previous)
             + "){this("
-            + ",".join("List.of()" if wire == "knowledge_item_ids" else key for wire, key, _, _, _ in fields)
+            + ",".join("List.of()" if wire == added else key for wire, key, _, _, _ in fields)
             + ");}\n"
         )
     if name == "AttachmentObservation":
@@ -322,7 +357,9 @@ for name, definition in defs.items():
     for wire, key, kind, raw, wrapped in fields:
         if wrapped:
             continue
-        if name == "RlmToolReceipt" and wire in {"source_ids", "knowledge_item_ids"}:
+        if (name == "RlmToolReceipt" and wire in {"source_ids", "knowledge_item_ids"}) or (
+            name == "FolderReviewPage" and wire == "missing_processing_roles"
+        ):
             copies.append(key + "=" + key + "==null?List.of():List.copyOf(" + key + ");")
             continue
         if kind == "JsonNode":
@@ -429,7 +466,7 @@ for name, definition in defs.items():
 for name, (discriminator, branches) in unions.items():
     body = header + "import com.fasterxml.jackson.annotation.JsonSubTypes;\nimport com.fasterxml.jackson.annotation.JsonTypeInfo;\n"
     body += '@JsonTypeInfo(use=JsonTypeInfo.Id.NAME,include=JsonTypeInfo.As.EXISTING_PROPERTY,property=' + json.dumps(discriminator) + ',visible=true)\n@JsonSubTypes({'
-    body += ",".join("@JsonSubTypes.Type(value=" + branch + ".class,name=" + json.dumps(defs[branch]["properties"][discriminator]["const"]) + ")" for branch in branches)
+    body += ",".join("@JsonSubTypes.Type(value=" + branch + ".class,name=" + json.dumps(str(defs[branch]["properties"][discriminator]["const"])) + ")" for branch in branches)
     body += "})\npublic sealed interface " + name + " permits " + ",".join(branches) + " {}\n"
     emit(out / (name + ".java"), body)
 enums["EvidenceKind"] = defs["EvidenceResult"]["properties"]["kind"]["enum"]

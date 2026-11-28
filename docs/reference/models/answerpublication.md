@@ -34,43 +34,40 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Exact value: `128`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "format": {
-          "const": "verified-unicode-v1",
-          "title": "Format",
-          "type": "string"
-        },
-        "chunk_size": {
-          "const": 128,
-          "title": "Chunk Size",
-          "type": "integer"
-        },
-        "chunk_count": {
-          "title": "Chunk Count",
-          "type": "integer"
-        },
-        "text_sha256": {
-          "title": "Text Sha256",
-          "type": "string"
-        }
-      },
-      "required": [
-        "format",
-        "chunk_size",
-        "chunk_count",
-        "text_sha256"
-      ],
-      "title": "AnswerPublication",
-      "type": "object"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "format": {
+      "const": "verified-unicode-v1",
+      "title": "Format",
+      "type": "string"
+    },
+    "chunk_size": {
+      "const": 128,
+      "title": "Chunk Size",
+      "type": "integer"
+    },
+    "chunk_count": {
+      "title": "Chunk Count",
+      "type": "integer"
+    },
+    "text_sha256": {
+      "title": "Text Sha256",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "format",
+    "chunk_size",
+    "chunk_count",
+    "text_sha256"
+  ],
+  "title": "AnswerPublication",
+  "type": "object"
+}
+```

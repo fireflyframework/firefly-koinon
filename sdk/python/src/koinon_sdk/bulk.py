@@ -3,7 +3,7 @@
 """Generated wire fields.
 
 Source: backend/src/koinon/knowledge/bulk/dtos.py
-SHA256: 386e34fbad191b69e53de8fc51d216db6ae4fbdb3101885416f47e7916867062
+SHA256: 38803da494d2f3792e424057343066c43acb240526ae6fe3f34c74fcf1325a67
 
 Server authorization and semantic validation remain authoritative.
 """
@@ -11,7 +11,7 @@ Server authorization and semantic validation remain authoritative.
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import AwareDatetime, Field
 
 from koinon_sdk._base import InputModel, ResponseModel
 
@@ -27,6 +27,14 @@ BatchStatus = Literal[
 
 class Input(InputModel):
     pass
+
+
+class NativeFailureProof(Input):
+    version_id: Identifier
+    event_id: Identifier
+    failed_at: AwareDatetime
+    attempt: int = Field(strict=True, ge=1, le=2147483647)
+    attempt_started_at: AwareDatetime
 
 
 class BulkDestination(Input):

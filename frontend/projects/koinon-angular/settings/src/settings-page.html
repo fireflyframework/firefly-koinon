@@ -30,8 +30,8 @@
           <h2>{{ group.label | ffkText }}</h2>
           @for (tab of tabsFor(group); track tab.id) {
             <button
-              [class.active]="section() === tab.id"
-              [attr.aria-current]="section() === tab.id ? 'page' : null"
+              [class.active]="displayedSection() === tab.id"
+              [attr.aria-current]="displayedSection() === tab.id ? 'page' : null"
               (click)="openSection(tab.id)"
             >
               <ffk-icon [name]="tab.icon" /><span>{{ tab.label | ffkText }}</span>
@@ -47,7 +47,7 @@
       >{{ 'Settings section' | ffkText
       }}<select
         [attr.aria-label]="'Settings section' | ffkText"
-        [ngModel]="section()"
+        [ngModel]="displayedSection()"
         (ngModelChange)="openSection($event)"
       >
         @for (group of groups; track group.id) {
@@ -70,20 +70,6 @@
     @if (navigationCollapsed()) {
       <h1 class="sr-only collapsed-heading">{{ 'Settings' | ffkText }}</h1>
     }
-    @if (c.pending() && section() !== 'health') {
-      <div class="settings-loading"><ffk-skeleton width="58%" height="3px" label="Working" /></div>
-    }
-    @if (c.error() && section() !== 'health') {
-      <div class="error" role="alert">
-        <ffk-icon name="alert" /><span>{{ c.error() | ffkText }}</span>
-      </div>
-    }
-    @if (formError()) {
-      <div class="error" role="alert">{{ formError() | ffkText }}</div>
-    }
-    @if (c.notice() && section() !== 'health') {
-      <p class="notice" role="status">{{ c.notice() | ffkText }}</p>
-    }
     @if (departureReview()) {
       <section
         class="settings-departure"
@@ -101,6 +87,23 @@
           }}</ffk-button>
         </div>
       </section>
+    }
+    @if (displayedSection() === 'query-access') {
+      <ffk-workspace-query-access />
+    } @else {
+    @if (c.pending() && section() !== 'health') {
+      <div class="settings-loading"><ffk-skeleton width="58%" height="3px" label="Working" /></div>
+    }
+    @if (c.error() && section() !== 'health') {
+      <div class="error" role="alert">
+        <ffk-icon name="alert" /><span>{{ c.error() | ffkText }}</span>
+      </div>
+    }
+    @if (formError()) {
+      <div class="error" role="alert">{{ formError() | ffkText }}</div>
+    }
+    @if (c.notice() && section() !== 'health') {
+      <p class="notice" role="status">{{ c.notice() | ffkText }}</p>
     }
     @if (!editor()) {
       @if (section() === 'health' && tabAllowed({ id: 'health', permission: 'audit:read' })) {
@@ -240,7 +243,9 @@
       }
       @if (section() === 'answers') {
         @defer (on immediate) {
-          <ffk-knowledge-behavior (sectionRequested)="openSection($event)" />
+          <ffk-knowledge-behavior (sectionRequested)="openSection($event)"
+            [canOpenResource]="!!actions?.resource" (resourceRequested)="actions?.resource?.($event)"
+            (indexRequested)="openKnowledgeSection({section: 'storage', workspaceId: $event, domain: 'documents'})" />
         }
       }
       @if (section() === 'models') {
@@ -279,18 +284,36 @@
           <div class="assistant-first-start">
             <h3>{{ 'Set up your organization assistant' | ffkText }}</h3>
             @if (usableProviders().length) {
-              <p>{{ 'Create an agent configuration with its model and knowledge tools, check it, then select it in Organization chat.' | ffkText }}</p>
-              <ffk-button variant="primary" icon="plus" (click)="beginAgent()">{{ 'Create assistant configuration' | ffkText }}</ffk-button>
+              <p>
+                {{
+                  'Create an agent configuration with its model and knowledge tools, check it, then select it in Organization chat.'
+                    | ffkText
+                }}
+              </p>
+              <ffk-button variant="primary" icon="plus" (click)="beginAgent()">{{
+                'Create assistant configuration' | ffkText
+              }}</ffk-button>
             } @else {
-              <p>{{ 'A model connection is needed before an assistant can be configured. Review a connection and its offered checks first.' | ffkText }}</p>
+              <p>
+                {{
+                  'A model connection is needed before an assistant can be configured. Review a connection and its offered checks first.'
+                    | ffkText
+                }}
+              </p>
               @if (allowed('providers:write')) {
-                <ffk-button variant="quiet" icon="link" (click)="openSection('providers')">{{ 'Manage connections' | ffkText }}</ffk-button>
+                <ffk-button variant="quiet" icon="link" (click)="openSection('providers')">{{
+                  'Manage connections' | ffkText
+                }}</ffk-button>
               }
             }
           </div>
         }
         <ffk-organization-chat-settings />
-        <details class="additional-agents" [open]="additionalAgentsExpanded()" (toggle)="additionalAgentsExpanded.set($any($event.target).open)">
+        <details
+          class="additional-agents"
+          [open]="additionalAgentsExpanded()"
+          (toggle)="additionalAgentsExpanded.set($any($event.target).open)"
+        >
           <summary>{{ 'Additional agent configurations' | ffkText }}</summary>
           <p>
             {{
@@ -732,7 +755,9 @@
               <tr>
                 <td>{{ source.name }}</td>
                 <td>
-                  <ffk-badge>{{ status(source.status) | ffkText }}</ffk-badge>
+                  <ffk-badge [tone]="tone(source.status)">{{
+                    status(source.status) | ffkText
+                  }}</ffk-badge>
                 </td>
                 <td>
                   <ffk-button variant="quiet" (click)="actions?.resource?.(source.id)">{{
@@ -858,10 +883,9 @@
                   }
                 </td>
                 <td>
-                  <ffk-badge
-                    [tone]="tone(job.status)"
-                    >{{ status(job.status) | ffkText }}</ffk-badge
-                  >
+                  <ffk-badge [tone]="tone(job.status)">{{
+                    status(job.status) | ffkText
+                  }}</ffk-badge>
                 </td>
                 <td>{{ job.progress | ffkValue }}%</td>
                 <td>
@@ -918,6 +942,7 @@
           <p>{{ 'No deployment model connections were returned.' | ffkText }}</p>
         }
       </details>
+    }
     }
   </section>
 </div>

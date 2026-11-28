@@ -41,6 +41,7 @@ async function open(
   page: Page,
   options: {
     handshake?: boolean;
+    opaqueHost?: boolean;
     denied?: boolean;
     body?: string;
     expires?: string;
@@ -96,6 +97,16 @@ async function open(
   });</script></body></html>`,
     }),
   );
+  if (options.opaqueHost) {
+    await page.route('**/controlled-mcp-shell', (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: '<iframe sandbox="allow-scripts" src="/controlled-mcp-host"></iframe>',
+      }),
+    );
+    await page.goto('/controlled-mcp-shell');
+    return page.frameLocator('iframe').frameLocator('iframe');
+  }
   await page.goto('/controlled-mcp-host');
   return page.frameLocator('iframe');
 }
@@ -127,6 +138,31 @@ test('requires an explicit in-chat approval and sends the exact private challeng
   });
   expect(calls[0].arguments.idempotency_key).toMatch(/^[a-f0-9-]{36}$/);
   await expect(approve).toBeDisabled();
+});
+test('addresses the approval to the origin that completed initialization', async ({ page }) => {
+  const app = await open(page);
+  await expect(app.getByRole('heading', { name: 'Service ownership', exact: true })).toBeVisible();
+  await app.locator('body').evaluate(() => {
+    const host = window.parent;
+    const post = host.postMessage;
+    host.postMessage = (message: unknown, target: string | WindowPostMessageOptions = {}) => {
+      if (message && typeof message === 'object' && Reflect.get(message, 'method') === 'tools/call') {
+        Reflect.set(window, 'approvalTarget', target);
+      }
+      Reflect.apply(post, host, [message, target]);
+    };
+  });
+  await app.getByRole('checkbox', { name: /I approve this exact change/ }).check();
+  await app.getByRole('button', { name: 'Approve & save', exact: true }).click();
+  expect(await app.locator('body').evaluate(() => Reflect.get(window, 'approvalTarget')))
+    .toBe(new URL(page.url()).origin);
+});
+
+test('completes an explicit approval through an opaque sandbox host', async ({ page }) => {
+  const app = await open(page, { opaqueHost: true });
+  await app.getByRole('checkbox', { name: /I approve this exact change/ }).check();
+  await app.getByRole('button', { name: 'Approve & save', exact: true }).click();
+  await expect(app.getByRole('status')).toContainText('Knowledge saved');
 });
 test('unsupported hosts cannot approve and never redirect to another site', async ({ page }) => {
   const app = await open(page, { handshake: false });

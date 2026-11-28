@@ -67,7 +67,7 @@ The caller owns the event loop, client lifecycle and token renewal. Register the
 
 The [complete Java example](headless-java.md) includes Java 21 records, lazy paging and a demand-aware SSE subscriber with explicit connection ownership.
 
-The Java 21 SDK uses the JDK HTTP client and Jackson. Its Maven coordinates are `org.fireflyframework:koinon-sdk:26.11.12`. This SDK is built from `sdk/java`; a local package qualification does not publish it to Maven Central.
+The Java 21 SDK uses the JDK HTTP client and Jackson. Its Maven coordinates are `org.fireflyframework:koinon-sdk:26.11.13`. This SDK is built from `sdk/java`; a local package qualification does not publish it to Maven Central.
 
 ```java
 import java.net.URI;
@@ -105,6 +105,8 @@ Content replacement and reingestion require the current revision. The SDK sends 
 Submit a conversation run with a caller-generated `client_request_id`. Reuse that identifier only for the same message and scope. The server returns the existing submission for an identical request and rejects conflicting reuse.
 
 Consume `knowledge.chat.events` in TypeScript or the Python client's `events` context manager. Save the last fully processed event ID and provide `Last-Event-ID` on a new stream. Handle `message_reset` by replacing the affected partial message, and handle terminal completion, failure and cancellation explicitly. Closing a stream releases the connection; use the cancel endpoint to stop the server run. The SDKs never silently reconnect or retry writes.
+
+If a message-page GET or a new event stream returns HTTP 409 with code `CONVERSATION_READ_BUSY`, the worker advanced the conversation during the read. Wait briefly and retry the same GET a limited number of times. Keep the original message cursor or last processed event ID. Once retries are exhausted, let the reader refresh the conversation. A 401 requires sign-in, and a 403 ends the read.
 
 OpenUI artifacts contain only registered component names and evidence references. Resolve their data through the result endpoint for the same organization, run and conversation owner. Do not execute arbitrary HTML, JavaScript or URLs from a model response.
 

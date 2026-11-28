@@ -1,6 +1,6 @@
 # Counts-only PostgreSQL worker autoscaling
 
-The fixed query is `SELECT koinon_operations.worker_demand_v1()`. It returns one nonnegative integer: ready plus active demand across the same ten specifications used by `WorkerBacklog.snapshot()`. Every queue is capped at 100,000 observations, so the aggregate is at most 1,000,000. The function uses the database clock on every query. It returns no job identifiers, source bytes, prompts, addresses or credentials. Query failures remain errors, never an invented zero.
+The fixed query is `SELECT koinon_operations.worker_demand_v1()`. It returns one nonnegative integer: ready plus active demand across the same eleven specifications used by `WorkerBacklog.snapshot()`. Every queue is capped at 100,000 observations, so the aggregate is at most 1,100,000. The function uses the database clock on every query. It returns no job identifiers, source bytes, prompts, addresses or credentials. Query failures remain errors, never an invented zero.
 
 Keep at least one worker: periodic retention, reconciliation and some exhausted-attempt cleanup in the older queues are maintenance outside this demand contract. Active demand does not prevent a platform from selecting a busy replica for removal; native drain and lease fencing remain necessary. This contract is source-qualified separately from a managed deployment or capacity measurement.
 

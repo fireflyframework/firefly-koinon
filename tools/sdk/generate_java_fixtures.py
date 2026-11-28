@@ -100,6 +100,18 @@ fixtures = {
         "TableReplacement",
     ]
 }
+# A partial verification can encounter an unreadable file. Keep the original
+# identity redacted and retain explicit nulls in the cross-language fixtures.
+fixtures["FolderUpgradeOutput"].update(
+    operation_id="00000000-0000-4000-8000-000000000001",
+    state="access_required", total=3, verified=2, failed=1, sealed=True,
+    expires_at="2026-10-28T12:34:56Z", issue="denied",
+)
+for optional in ("object_id", "retry_after"):
+    fixtures["FolderUpgradeOutput"].pop(optional)
+fixtures["FolderUpgradeItemsOutput"] = {
+    "items": [{"state": "access_required", "object_id": None}], "next_cursor": None,
+}
 if "OrganizationKnowledgeSnapshot" in fixtures:
     fixtures["OrganizationKnowledgeSnapshot"] = fixture({"$ref": "#/$defs/OrganizationKnowledgeSnapshot"})
 fixtures["EvidenceResult"] = {

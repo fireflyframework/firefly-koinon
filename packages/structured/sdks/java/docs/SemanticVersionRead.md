@@ -14,10 +14,14 @@ Read representation of a flyquery_semantic_versions row.  Field names follow the
 |**definitionYaml** | **String** |  |  |
 |**id** | **UUID** |  |  |
 |**kind** | **String** |  |  |
-|**parentId** | **UUID** |  |  |
+|**metricId** | **UUID** |  |  |
 |**tenantId** | **String** |  |  |
-|**version** | **Integer** |  |  |
+|**versionNumber** | **Integer** |  |  |
 |**workspaceId** | **UUID** |  |  |
 
 
 
+
+## Compatibility accessors
+
+The response uses `metric_id` and `version_number`. Existing accessors for `parent_id` and `version` continue to address those values. Deserialization accepts both property names and serialization uses the canonical names.

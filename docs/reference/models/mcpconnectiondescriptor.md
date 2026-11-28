@@ -50,113 +50,110 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Exact value: `"not_verified"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "enabled": {
-          "title": "Enabled",
-          "type": "boolean"
-        },
-        "local_only": {
-          "default": false,
-          "title": "Local Only",
-          "type": "boolean"
-        },
-        "endpoint": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Endpoint"
-        },
-        "transport": {
-          "const": "streamable-http",
-          "default": "streamable-http",
-          "title": "Transport",
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+    },
+    "local_only": {
+      "default": false,
+      "title": "Local Only",
+      "type": "boolean"
+    },
+    "endpoint": {
+      "anyOf": [
+        {
           "type": "string"
         },
-        "authentication": {
-          "items": {
-            "enum": [
-              "personal_token",
-              "oauth"
-            ],
-            "type": "string"
-          },
-          "title": "Authentication",
-          "type": "array"
-        },
-        "clients": {
-          "default": [],
-          "items": {
-            "$ref": "#/$defs/McpRegisteredClient"
-          },
-          "title": "Clients",
-          "type": "array"
-        },
-        "oauth_enabled": {
-          "title": "Oauth Enabled",
-          "type": "boolean"
-        },
-        "oauth_registration": {
-          "anyOf": [
-            {
-              "const": "pre_registered",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Oauth Registration"
-        },
-        "supported_scopes": {
-          "items": {
-            "type": "string"
-          },
-          "title": "Supported Scopes",
-          "type": "array"
-        },
-        "tools": {
-          "items": {
-            "$ref": "#/$defs/McpToolCapability"
-          },
-          "title": "Tools",
-          "type": "array"
-        },
-        "review": {
-          "$ref": "#/$defs/McpReviewSupport"
-        },
-        "client_acceptance": {
-          "const": "not_verified",
-          "default": "not_verified",
-          "title": "Client Acceptance",
-          "type": "string"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "enabled",
-        "endpoint",
-        "authentication",
-        "oauth_enabled",
-        "oauth_registration",
-        "supported_scopes",
-        "tools",
-        "review"
       ],
-      "title": "McpConnectionDescriptor",
-      "type": "object"
+      "title": "Endpoint"
+    },
+    "transport": {
+      "const": "streamable-http",
+      "default": "streamable-http",
+      "title": "Transport",
+      "type": "string"
+    },
+    "authentication": {
+      "items": {
+        "enum": [
+          "personal_token",
+          "oauth"
+        ],
+        "type": "string"
+      },
+      "title": "Authentication",
+      "type": "array"
+    },
+    "clients": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/McpRegisteredClient"
+      },
+      "title": "Clients",
+      "type": "array"
+    },
+    "oauth_enabled": {
+      "title": "Oauth Enabled",
+      "type": "boolean"
+    },
+    "oauth_registration": {
+      "anyOf": [
+        {
+          "const": "pre_registered",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Oauth Registration"
+    },
+    "supported_scopes": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Supported Scopes",
+      "type": "array"
+    },
+    "tools": {
+      "items": {
+        "$ref": "#/$defs/McpToolCapability"
+      },
+      "title": "Tools",
+      "type": "array"
+    },
+    "review": {
+      "$ref": "#/$defs/McpReviewSupport"
+    },
+    "client_acceptance": {
+      "const": "not_verified",
+      "default": "not_verified",
+      "title": "Client Acceptance",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "enabled",
+    "endpoint",
+    "authentication",
+    "oauth_enabled",
+    "oauth_registration",
+    "supported_scopes",
+    "tools",
+    "review"
+  ],
+  "title": "McpConnectionDescriptor",
+  "type": "object"
+}
+```

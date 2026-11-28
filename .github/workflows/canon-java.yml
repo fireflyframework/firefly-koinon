@@ -1,0 +1,50 @@
+# Copyright 2026 Firefly Software Foundation
+# SPDX-License-Identifier: Apache-2.0
+name: Canon Java SDK
+
+on:
+  push:
+    branches: [main]
+    paths: ["packages/canon/sdks/java/**", ".github/workflows/canon-java.yml"]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths: ["packages/canon/sdks/java/**", ".github/workflows/canon-java.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: canon-java-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  canon-java:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+          cache-dependency-path: |
+            packages/canon/sdks/java/pom.xml
+            packages/canon/sdks/java/consumer-test/pom.xml
+      - name: Test and install the Canon SDK
+        run: mvn --batch-mode --no-transfer-progress -f packages/canon/sdks/java/pom.xml -DfailIfNoTests=true install
+      - name: Verify the installed SDK in a synchronous Boot application
+        run: mvn --batch-mode --no-transfer-progress -f packages/canon/sdks/java/consumer-test/pom.xml -DfailIfNoTests=true -Dsurefire.reportNameSuffix=sync verify
+      - name: Verify the installed SDK in a reactive Boot application
+        run: mvn --batch-mode --no-transfer-progress -f packages/canon/sdks/java/consumer-test/pom.xml -Preactive -DfailIfNoTests=true -Dsurefire.reportNameSuffix=reactive verify
+      - name: Upload Maven test reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: canon-java-test-reports
+          path: packages/canon/sdks/java/**/target/surefire-reports/TEST-*.xml
+          retention-days: 7

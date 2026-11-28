@@ -51,65 +51,62 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - anyOf branch 1 (`integer`): Minimum: `64`
 - anyOf branch 1 (`integer`): Maximum: `4096`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "workspace_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Workspace Id",
-          "type": "string"
-        },
-        "domain": {
-          "enum": [
-            "documents",
-            "structured"
-          ],
-          "title": "Domain",
-          "type": "string"
-        },
-        "provider_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Provider Id",
-          "type": "string"
-        },
-        "model_id": {
-          "maxLength": 255,
-          "minLength": 1,
-          "title": "Model Id",
-          "type": "string"
-        },
-        "expected_dimensions": {
-          "anyOf": [
-            {
-              "maximum": 4096,
-              "minimum": 64,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Expected Dimensions"
-        }
-      },
-      "required": [
-        "workspace_id",
-        "domain",
-        "provider_id",
-        "model_id"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "workspace_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Workspace Id",
+      "type": "string"
+    },
+    "domain": {
+      "enum": [
+        "documents",
+        "structured"
       ],
-      "title": "IndexPlanInput",
-      "type": "object"
+      "title": "Domain",
+      "type": "string"
+    },
+    "provider_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Provider Id",
+      "type": "string"
+    },
+    "model_id": {
+      "maxLength": 255,
+      "minLength": 1,
+      "title": "Model Id",
+      "type": "string"
+    },
+    "expected_dimensions": {
+      "anyOf": [
+        {
+          "maximum": 4096,
+          "minimum": 64,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Expected Dimensions"
     }
-    ```
+  },
+  "required": [
+    "workspace_id",
+    "domain",
+    "provider_id",
+    "model_id"
+  ],
+  "title": "IndexPlanInput",
+  "type": "object"
+}
+```

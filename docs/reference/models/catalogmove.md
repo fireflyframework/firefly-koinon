@@ -39,41 +39,38 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Format: `"date-time"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "parent_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Parent Id",
-          "type": "string"
-        },
-        "expected_parent_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Expected Parent Id",
-          "type": "string"
-        },
-        "expected_updated_at": {
-          "format": "date-time",
-          "title": "Expected Updated At",
-          "type": "string"
-        }
-      },
-      "required": [
-        "parent_id",
-        "expected_parent_id",
-        "expected_updated_at"
-      ],
-      "title": "CatalogMove",
-      "type": "object"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "parent_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Parent Id",
+      "type": "string"
+    },
+    "expected_parent_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Expected Parent Id",
+      "type": "string"
+    },
+    "expected_updated_at": {
+      "format": "date-time",
+      "title": "Expected Updated At",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "parent_id",
+    "expected_parent_id",
+    "expected_updated_at"
+  ],
+  "title": "CatalogMove",
+  "type": "object"
+}
+```

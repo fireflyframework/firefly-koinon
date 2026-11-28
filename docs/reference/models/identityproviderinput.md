@@ -60,118 +60,115 @@ Required means the key must be present. Nullable means its value may be `null`; 
 - anyOf branch 1 (`string`): Minimum length: `1`
 - anyOf branch 1 (`string`): Maximum length: `120`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "kind": {
-          "enum": [
-            "keycloak",
-            "entra",
-            "google_workspace"
-          ],
-          "title": "Kind",
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "kind": {
+      "enum": [
+        "keycloak",
+        "entra",
+        "google_workspace"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "name": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    },
+    "broker_alias": {
+      "anyOf": [
+        {
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
           "type": "string"
         },
-        "name": {
-          "maxLength": 120,
-          "minLength": 1,
-          "title": "Name",
-          "type": "string"
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Broker Alias"
+    },
+    "settings": {
+      "discriminator": {
+        "mapping": {
+          "entra": "#/$defs/EntraSettings",
+          "google_workspace": "#/$defs/GoogleWorkspaceSettings",
+          "keycloak": "#/$defs/KeycloakSettings"
         },
-        "broker_alias": {
-          "anyOf": [
-            {
-              "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Broker Alias"
+        "propertyName": "kind"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/KeycloakSettings"
         },
-        "settings": {
+        {
+          "$ref": "#/$defs/EntraSettings"
+        },
+        {
+          "$ref": "#/$defs/GoogleWorkspaceSettings"
+        }
+      ],
+      "title": "Settings"
+    },
+    "credential": {
+      "anyOf": [
+        {
           "discriminator": {
             "mapping": {
-              "entra": "#/$defs/EntraSettings",
-              "google_workspace": "#/$defs/GoogleWorkspaceSettings",
-              "keycloak": "#/$defs/KeycloakSettings"
+              "entra": "#/$defs/EntraCredential",
+              "google_workspace": "#/$defs/GoogleCredential",
+              "keycloak": "#/$defs/KeycloakCredential"
             },
             "propertyName": "kind"
           },
           "oneOf": [
             {
-              "$ref": "#/$defs/KeycloakSettings"
+              "$ref": "#/$defs/KeycloakCredential"
             },
             {
-              "$ref": "#/$defs/EntraSettings"
+              "$ref": "#/$defs/EntraCredential"
             },
             {
-              "$ref": "#/$defs/GoogleWorkspaceSettings"
+              "$ref": "#/$defs/GoogleCredential"
             }
-          ],
-          "title": "Settings"
+          ]
         },
-        "credential": {
-          "anyOf": [
-            {
-              "discriminator": {
-                "mapping": {
-                  "entra": "#/$defs/EntraCredential",
-                  "google_workspace": "#/$defs/GoogleCredential",
-                  "keycloak": "#/$defs/KeycloakCredential"
-                },
-                "propertyName": "kind"
-              },
-              "oneOf": [
-                {
-                  "$ref": "#/$defs/KeycloakCredential"
-                },
-                {
-                  "$ref": "#/$defs/EntraCredential"
-                },
-                {
-                  "$ref": "#/$defs/GoogleCredential"
-                }
-              ]
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Credential"
-        },
-        "credential_reference": {
-          "anyOf": [
-            {
-              "maxLength": 120,
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Credential Reference"
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "kind",
-        "name",
-        "settings"
       ],
-      "title": "IdentityProviderInput",
-      "type": "object"
+      "default": null,
+      "title": "Credential"
+    },
+    "credential_reference": {
+      "anyOf": [
+        {
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Credential Reference"
     }
-    ```
+  },
+  "required": [
+    "kind",
+    "name",
+    "settings"
+  ],
+  "title": "IdentityProviderInput",
+  "type": "object"
+}
+```

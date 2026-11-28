@@ -41,6 +41,7 @@ from pyfly.web import (
 from starlette.requests import Request
 
 from flyquery.core.services.auth.agent_token_service import AgentTokenService
+from flyquery.core.services.semantic.authored import authoring_options, read_options, semantic_page
 from flyquery.core.services.semantic.semantic_service import SemanticService
 from flyquery.interfaces.pagination import Paginated
 from flyquery.interfaces.semantic import (
@@ -99,7 +100,9 @@ class AgentSemanticMetricsController:
         await self._verify(http_request, _SCOPE_AUTHOR)
         ctx = tenant_context_from_request(http_request)
         ws = uuid.UUID(str(ctx.workspace_id))
-        row = await self._service.create(ctx.tenant_id, ws, body, actor=ctx.actor or "agent")
+        row = await self._service.create(
+            ctx.tenant_id, ws, body, actor=ctx.actor or "agent", **authoring_options(http_request)
+        )
         return SemanticMetricRead.model_validate(row)
 
     @get_mapping("")
@@ -115,17 +118,20 @@ class AgentSemanticMetricsController:
         await self._verify(http_request, _SCOPE_READ)
         ctx = tenant_context_from_request(http_request)
         ws = uuid.UUID(str(ctx.workspace_id))
-        rows = await self._service.list(ctx.tenant_id, ws, dataset_id=dataset_id, status=status)
+        rows = await self._service.list(
+            ctx.tenant_id, ws, dataset_id=dataset_id, status=status, **read_options(http_request)
+        )
         items = [SemanticMetricRead.model_validate(r) for r in rows]
-        sliced = items[offset : offset + limit]
-        return Paginated.of(sliced, total=len(items), limit=limit, offset=offset)
+        return semantic_page(http_request, items, limit, offset)
 
     @get_mapping("/{metric_id}")
     async def get_metric(self, http_request: Request, metric_id: PathVar[uuid.UUID]) -> SemanticMetricRead:
         """Fetch a single metric (agent-tier)."""
         await self._verify(http_request, _SCOPE_READ)
         ctx = tenant_context_from_request(http_request)
-        row = await self._service.get(ctx.tenant_id, uuid.UUID(str(ctx.workspace_id)), metric_id)
+        row = await self._service.get(
+            ctx.tenant_id, uuid.UUID(str(ctx.workspace_id)), metric_id, **read_options(http_request)
+        )
         if row is None:
             raise ResourceNotFound(f"metric {metric_id!r} not found")
         return SemanticMetricRead.model_validate(row)
@@ -141,7 +147,12 @@ class AgentSemanticMetricsController:
         await self._verify(http_request, _SCOPE_AUTHOR)
         ctx = tenant_context_from_request(http_request)
         row = await self._service.update(
-            ctx.tenant_id, uuid.UUID(str(ctx.workspace_id)), metric_id, body, actor=ctx.actor or "agent"
+            ctx.tenant_id,
+            uuid.UUID(str(ctx.workspace_id)),
+            metric_id,
+            body,
+            actor=ctx.actor or "agent",
+            **authoring_options(http_request),
         )
         return SemanticMetricRead.model_validate(row)
 
@@ -150,7 +161,9 @@ class AgentSemanticMetricsController:
         """Publish a metric (agent-tier)."""
         await self._verify(http_request, _SCOPE_AUTHOR)
         ctx = tenant_context_from_request(http_request)
-        row = await self._service.publish(ctx.tenant_id, uuid.UUID(str(ctx.workspace_id)), metric_id)
+        row = await self._service.publish(
+            ctx.tenant_id, uuid.UUID(str(ctx.workspace_id)), metric_id, **authoring_options(http_request)
+        )
         return SemanticMetricRead.model_validate(row)
 
     @post_mapping("/{metric_id}:retire")
@@ -158,16 +171,24 @@ class AgentSemanticMetricsController:
         """Retire a metric (agent-tier)."""
         await self._verify(http_request, _SCOPE_AUTHOR)
         ctx = tenant_context_from_request(http_request)
-        row = await self._service.retire(ctx.tenant_id, uuid.UUID(str(ctx.workspace_id)), metric_id)
+        row = await self._service.retire(
+            ctx.tenant_id, uuid.UUID(str(ctx.workspace_id)), metric_id, **authoring_options(http_request)
+        )
         return SemanticMetricRead.model_validate(row)
 
     @get_mapping("/{metric_id}/history")
     async def history(
-        self, http_request: Request, metric_id: PathVar[uuid.UUID]
+        self,
+        http_request: Request,
+        metric_id: PathVar[uuid.UUID],
+        limit: QueryParam[int] = None,
+        offset: QueryParam[int] = 0,
     ) -> Paginated[SemanticVersionRead]:
-        """Return version history for a metric (agent-tier)."""
+        """Return metric versions in chronological order."""
         await self._verify(http_request, _SCOPE_READ)
         ctx = tenant_context_from_request(http_request)
-        rows = await self._service.list_history(ctx.tenant_id, uuid.UUID(str(ctx.workspace_id)), metric_id)
+        rows = await self._service.list_history(
+            ctx.tenant_id, uuid.UUID(str(ctx.workspace_id)), metric_id, **read_options(http_request)
+        )
         items = [SemanticVersionRead.model_validate(r) for r in rows]
-        return Paginated.of(items, total=len(items))
+        return semantic_page(http_request, items, limit, offset)

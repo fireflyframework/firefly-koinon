@@ -32,35 +32,32 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Additional properties: [`AssetAvailability`](assetavailability.md)
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "observed_at": {
-          "format": "date-time",
-          "title": "Observed At",
-          "type": "string"
-        },
-        "items": {
-          "additionalProperties": {
-            "$ref": "#/$defs/AssetAvailability"
-          },
-          "title": "Items",
-          "type": "object"
-        }
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "observed_at": {
+      "format": "date-time",
+      "title": "Observed At",
+      "type": "string"
+    },
+    "items": {
+      "additionalProperties": {
+        "$ref": "#/$defs/AssetAvailability"
       },
-      "required": [
-        "observed_at",
-        "items"
-      ],
-      "title": "AvailabilityResponse",
+      "title": "Items",
       "type": "object"
     }
-    ```
+  },
+  "required": [
+    "observed_at",
+    "items"
+  ],
+  "title": "AvailabilityResponse",
+  "type": "object"
+}
+```

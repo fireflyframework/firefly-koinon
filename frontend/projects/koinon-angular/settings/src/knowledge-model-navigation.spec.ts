@@ -239,7 +239,7 @@ it('separates answer behavior from model assignments and places source processin
   const parent = TestBed.createComponent(KoinonSettingsPage).componentInstance;
   expect(
     parent.tabsFor(parent.groups.find((group) => group.id === 'knowledge')!).map((tab) => tab.id),
-  ).toEqual(['knowledge', 'providers', 'models', 'answers', 'agents', 'storage']);
+  ).toEqual(['knowledge', 'providers', 'models', 'answers', 'query-access', 'agents', 'storage']);
   expect(
     parent.tabsFor(parent.groups.find((group) => group.id === 'operations')!).map((tab) => tab.id),
   ).toContain('sources');

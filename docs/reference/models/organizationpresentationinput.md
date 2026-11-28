@@ -38,46 +38,43 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"organization"`, `"personal"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "expected_revision": {
-          "maximum": 2147483646,
-          "minimum": 0,
-          "title": "Expected Revision",
-          "type": "integer"
-        },
-        "name_mode": {
-          "default": null,
-          "enum": [
-            "organization",
-            "personal"
-          ],
-          "title": "Name Mode",
-          "type": "string"
-        },
-        "avatar_mode": {
-          "default": null,
-          "enum": [
-            "organization",
-            "personal"
-          ],
-          "title": "Avatar Mode",
-          "type": "string"
-        }
-      },
-      "required": [
-        "expected_revision"
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "expected_revision": {
+      "maximum": 2147483646,
+      "minimum": 0,
+      "title": "Expected Revision",
+      "type": "integer"
+    },
+    "name_mode": {
+      "default": null,
+      "enum": [
+        "organization",
+        "personal"
       ],
-      "title": "OrganizationPresentationInput",
-      "type": "object"
+      "title": "Name Mode",
+      "type": "string"
+    },
+    "avatar_mode": {
+      "default": null,
+      "enum": [
+        "organization",
+        "personal"
+      ],
+      "title": "Avatar Mode",
+      "type": "string"
     }
-    ```
+  },
+  "required": [
+    "expected_revision"
+  ],
+  "title": "OrganizationPresentationInput",
+  "type": "object"
+}
+```

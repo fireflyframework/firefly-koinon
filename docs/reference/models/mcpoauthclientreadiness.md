@@ -32,59 +32,56 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Each item: Allowed values: `"mcp_endpoint"`, `"oauth_enabled"`, `"oauth_encryption_key"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": false,
-      "properties": {
-        "ready": {
-          "title": "Ready",
-          "type": "boolean"
-        },
-        "endpoint_enabled": {
-          "title": "Endpoint Enabled",
-          "type": "boolean"
-        },
-        "oauth_enabled": {
-          "title": "Oauth Enabled",
-          "type": "boolean"
-        },
-        "encryption_configured": {
-          "title": "Encryption Configured",
-          "type": "boolean"
-        },
-        "missing_configuration": {
-          "items": {
-            "enum": [
-              "mcp_endpoint",
-              "oauth_enabled",
-              "oauth_encryption_key"
-            ],
-            "type": "string"
-          },
-          "title": "Missing Configuration",
-          "type": "array"
-        },
-        "static_clients_read_only": {
-          "default": true,
-          "title": "Static Clients Read Only",
-          "type": "boolean"
-        }
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "ready": {
+      "title": "Ready",
+      "type": "boolean"
+    },
+    "endpoint_enabled": {
+      "title": "Endpoint Enabled",
+      "type": "boolean"
+    },
+    "oauth_enabled": {
+      "title": "Oauth Enabled",
+      "type": "boolean"
+    },
+    "encryption_configured": {
+      "title": "Encryption Configured",
+      "type": "boolean"
+    },
+    "missing_configuration": {
+      "items": {
+        "enum": [
+          "mcp_endpoint",
+          "oauth_enabled",
+          "oauth_encryption_key"
+        ],
+        "type": "string"
       },
-      "required": [
-        "ready",
-        "endpoint_enabled",
-        "oauth_enabled",
-        "encryption_configured",
-        "missing_configuration"
-      ],
-      "title": "McpOAuthClientReadiness",
-      "type": "object"
+      "title": "Missing Configuration",
+      "type": "array"
+    },
+    "static_clients_read_only": {
+      "default": true,
+      "title": "Static Clients Read Only",
+      "type": "boolean"
     }
-    ```
+  },
+  "required": [
+    "ready",
+    "endpoint_enabled",
+    "oauth_enabled",
+    "encryption_configured",
+    "missing_configuration"
+  ],
+  "title": "McpOAuthClientReadiness",
+  "type": "object"
+}
+```

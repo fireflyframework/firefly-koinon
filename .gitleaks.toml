@@ -1,0 +1,516 @@
+# Keep every built-in detector. Exceptions require BOTH an exact reviewed source
+# line and an exact file path, and apply only to the generic-api-key rule.
+# Changed values, additional content, different paths and other rules remain scanned.
+# The optional leading newline matches the scanner line buffer, not arbitrary content.
+# Generated examples are defined in packages/structured/src/flyquery/web/openapi_headers.py.
+# Historical digests are verified by packages/structured/scripts/check_lockstep.py.
+title = "Koinon reviewed non-secret literals"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Synthetic Parquet object location in a parsing-result fixture."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q                parquet_key="parquet/owned",\E$''']
+paths = [
+  '''(?:^|/)backend/tests/knowledge/bulk/test_bulk_structured_pipeline\.py$''',
+]
+
+[[allowlists]]
+description = "Verified SHA-256 of brand/tokens.json; content integrity metadata, not a credential."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q    "brand/tokens.json": "6236e3197662e607d05b7e5d958efaf29f064d59284eaed7a1027bfedd4dfff2",\E$''']
+paths = [
+  '''(?:^|/)integrations/plugins/catalog/koinon/SOURCES\.json$''',
+]
+
+[[allowlists]]
+description = "Explicitly abbreviated narrative token; not a complete authentication credential."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q  "token": "agt_a1b2c3d4_e5f6...32hex"\E$''']
+paths = [
+  '''(?:^|/)packages/canon/docs/payload\-reference\.md$''',
+]
+
+[[allowlists]]
+description = "In-process header parsing fixture; sample cannot be issued by the agent-token generator."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q            "X-Agent-Token": "agt_abc12345_secretpart",\E$''']
+paths = [
+  '''(?:^|/)packages/canon/provenance/upstream\-tests/unit/conventions/test_deps\.py$''',
+  '''(?:^|/)packages/canon/tests/unit/conventions/test_deps\.py$''',
+]
+
+[[allowlists]]
+description = "Unit-test request deduplication key; authentication uses a separate generated token."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q        request_factory = lambda: _req(token, idempotency_key="src-K1")  # noqa: E731\E$''']
+paths = [
+  '''(?:^|/)packages/canon/provenance/upstream\-tests/unit/test_agent_idempotency_replay\.py$''',
+  '''(?:^|/)packages/canon/tests/unit/test_agent_idempotency_replay\.py$''',
+]
+
+[[allowlists]]
+description = "Unit-test request deduplication key; authentication uses a separate generated token."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q        await controller.submit(_req(token, idempotency_key="src-K1"), _submit_source_payload())\E$''']
+paths = [
+  '''(?:^|/)packages/canon/provenance/upstream\-tests/unit/test_agent_idempotency_replay\.py$''',
+  '''(?:^|/)packages/canon/tests/unit/test_agent_idempotency_replay\.py$''',
+]
+
+[[allowlists]]
+description = "Unit-test request deduplication key; authentication uses a separate generated token."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q        await controller.submit(_req(token, idempotency_key="src-K2"), _submit_source_payload())\E$''']
+paths = [
+  '''(?:^|/)packages/canon/provenance/upstream\-tests/unit/test_agent_idempotency_replay\.py$''',
+  '''(?:^|/)packages/canon/tests/unit/test_agent_idempotency_replay\.py$''',
+]
+
+[[allowlists]]
+description = "Unit-test request deduplication key; authentication uses a separate generated token."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q            _req(token, idempotency_key="q-K1"), AnswerRequest(question="why?", top_k=3)\E$''']
+paths = [
+  '''(?:^|/)packages/canon/provenance/upstream\-tests/unit/test_agent_idempotency_replay\.py$''',
+  '''(?:^|/)packages/canon/tests/unit/test_agent_idempotency_replay\.py$''',
+]
+
+[[allowlists]]
+description = "Unit-test request deduplication key; authentication uses a separate generated token."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q        await controller.answer(_req(token, idempotency_key="q-K1"), AnswerRequest(question="why?", top_k=3))\E$''']
+paths = [
+  '''(?:^|/)packages/canon/provenance/upstream\-tests/unit/test_agent_idempotency_replay\.py$''',
+  '''(?:^|/)packages/canon/tests/unit/test_agent_idempotency_replay\.py$''',
+]
+
+[[allowlists]]
+description = "Unit-test request deduplication key; authentication uses a separate generated token."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q        await controller.answer(_req(token, idempotency_key="q-K2"), AnswerRequest(question="why?", top_k=3))\E$''']
+paths = [
+  '''(?:^|/)packages/canon/provenance/upstream\-tests/unit/test_agent_idempotency_replay\.py$''',
+  '''(?:^|/)packages/canon/tests/unit/test_agent_idempotency_replay\.py$''',
+]
+
+[[allowlists]]
+description = "Unit-test request deduplication key; authentication uses a separate generated token."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q            _req(token, idempotency_key="s-K1"), SearchRequest(query="x", top_k=3)\E$''']
+paths = [
+  '''(?:^|/)packages/canon/provenance/upstream\-tests/unit/test_agent_idempotency_replay\.py$''',
+  '''(?:^|/)packages/canon/tests/unit/test_agent_idempotency_replay\.py$''',
+]
+
+[[allowlists]]
+description = "Unit-test request deduplication key; authentication uses a separate generated token."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q        await controller.search(_req(token, idempotency_key="s-K1"), SearchRequest(query="x", top_k=3))\E$''']
+paths = [
+  '''(?:^|/)packages/canon/provenance/upstream\-tests/unit/test_agent_idempotency_replay\.py$''',
+  '''(?:^|/)packages/canon/tests/unit/test_agent_idempotency_replay\.py$''',
+]
+
+[[allowlists]]
+description = "Unit-test request deduplication key; authentication uses a separate generated token."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q        await controller.search(_req(token, idempotency_key="s-K2"), SearchRequest(query="x", top_k=3))\E$''']
+paths = [
+  '''(?:^|/)packages/canon/provenance/upstream\-tests/unit/test_agent_idempotency_replay\.py$''',
+  '''(?:^|/)packages/canon/tests/unit/test_agent_idempotency_replay\.py$''',
+]
+
+[[allowlists]]
+description = "Unit-test request deduplication key; authentication uses a separate generated token."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q            _req(token, idempotency_key="cand-K1"),\E$''']
+paths = [
+  '''(?:^|/)packages/canon/provenance/upstream\-tests/unit/test_agent_idempotency_replay\.py$''',
+  '''(?:^|/)packages/canon/tests/unit/test_agent_idempotency_replay\.py$''',
+]
+
+[[allowlists]]
+description = "Unit-test request deduplication key; authentication uses a separate generated token."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q            _req(token, idempotency_key="cand-K2"),\E$''']
+paths = [
+  '''(?:^|/)packages/canon/provenance/upstream\-tests/unit/test_agent_idempotency_replay\.py$''',
+  '''(?:^|/)packages/canon/tests/unit/test_agent_idempotency_replay\.py$''',
+]
+
+[[allowlists]]
+description = "Unit-test request deduplication key; authentication uses a separate generated token."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q        _request(token, idempotency_key="rep-key-1"),\E$''']
+paths = [
+  '''(?:^|/)packages/canon/provenance/upstream\-tests/unit/test_agent_sources_replace_delete\.py$''',
+  '''(?:^|/)packages/canon/tests/unit/test_agent_sources_replace_delete\.py$''',
+]
+
+[[allowlists]]
+description = "Unit-test request deduplication key; authentication uses a separate generated token."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q        _request(token, idempotency_key="rep-K1"),\E$''']
+paths = [
+  '''(?:^|/)packages/canon/provenance/upstream\-tests/unit/test_agent_sources_replace_delete\.py$''',
+  '''(?:^|/)packages/canon/tests/unit/test_agent_sources_replace_delete\.py$''',
+]
+
+[[allowlists]]
+description = "Unit-test request deduplication key; authentication uses a separate generated token."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q            _request(token, idempotency_key="key"),\E$''']
+paths = [
+  '''(?:^|/)packages/canon/provenance/upstream\-tests/unit/test_agent_sources_replace_delete\.py$''',
+  '''(?:^|/)packages/canon/provenance/upstream\-tests/unit/test_agent_surface\.py$''',
+  '''(?:^|/)packages/canon/tests/unit/test_agent_sources_replace_delete\.py$''',
+  '''(?:^|/)packages/canon/tests/unit/test_agent_surface\.py$''',
+]
+
+[[allowlists]]
+description = "Unit-test request deduplication key; authentication uses a separate generated token."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q    result = await controller.remove(_request(token, idempotency_key="del-key-1"), "src-1")\E$''']
+paths = [
+  '''(?:^|/)packages/canon/provenance/upstream\-tests/unit/test_agent_sources_replace_delete\.py$''',
+  '''(?:^|/)packages/canon/tests/unit/test_agent_sources_replace_delete\.py$''',
+]
+
+[[allowlists]]
+description = "Unit-test request deduplication key; authentication uses a separate generated token."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q    await controller.remove(_request(token, idempotency_key="del-K1"), "src-1")\E$''']
+paths = [
+  '''(?:^|/)packages/canon/provenance/upstream\-tests/unit/test_agent_sources_replace_delete\.py$''',
+  '''(?:^|/)packages/canon/tests/unit/test_agent_sources_replace_delete\.py$''',
+]
+
+[[allowlists]]
+description = "Unit-test request deduplication key; authentication uses a separate generated token."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q        await controller.remove(_request(token, idempotency_key="key"), "src-1")\E$''']
+paths = [
+  '''(?:^|/)packages/canon/provenance/upstream\-tests/unit/test_agent_sources_replace_delete\.py$''',
+  '''(?:^|/)packages/canon/tests/unit/test_agent_sources_replace_delete\.py$''',
+]
+
+[[allowlists]]
+description = "Unit-test request deduplication key; authentication uses a separate generated token."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q        await controller.remove(_request(token, idempotency_key="key"), "src-missing")\E$''']
+paths = [
+  '''(?:^|/)packages/canon/provenance/upstream\-tests/unit/test_agent_sources_replace_delete\.py$''',
+  '''(?:^|/)packages/canon/tests/unit/test_agent_sources_replace_delete\.py$''',
+]
+
+[[allowlists]]
+description = "Unit-test request deduplication key; authentication uses a separate generated token."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q        _request(token, idempotency_key="shared-K"),\E$''']
+paths = [
+  '''(?:^|/)packages/canon/provenance/upstream\-tests/unit/test_agent_sources_replace_delete\.py$''',
+  '''(?:^|/)packages/canon/tests/unit/test_agent_sources_replace_delete\.py$''',
+]
+
+[[allowlists]]
+description = "Unit-test request deduplication key; authentication uses a separate generated token."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q    await controller.remove(_request(token, idempotency_key="shared-K"), "src-1")\E$''']
+paths = [
+  '''(?:^|/)packages/canon/provenance/upstream\-tests/unit/test_agent_sources_replace_delete\.py$''',
+  '''(?:^|/)packages/canon/tests/unit/test_agent_sources_replace_delete\.py$''',
+]
+
+[[allowlists]]
+description = "Unit-test request deduplication key; authentication uses a separate generated token."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q            _request(token, idempotency_key="src-key-1"),\E$''']
+paths = [
+  '''(?:^|/)packages/canon/provenance/upstream\-tests/unit/test_agent_surface\.py$''',
+  '''(?:^|/)packages/canon/tests/unit/test_agent_surface\.py$''',
+]
+
+[[allowlists]]
+description = "Unit-test request deduplication key; authentication uses a separate generated token."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q                _request(token, idempotency_key="key"),\E$''']
+paths = [
+  '''(?:^|/)packages/canon/provenance/upstream\-tests/unit/test_agent_surface\.py$''',
+  '''(?:^|/)packages/canon/tests/unit/test_agent_surface\.py$''',
+]
+
+[[allowlists]]
+description = "Unit-test request deduplication key; authentication uses a separate generated token."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q            _request(token, idempotency_key="q-key-1"),\E$''']
+paths = [
+  '''(?:^|/)packages/canon/provenance/upstream\-tests/unit/test_agent_surface\.py$''',
+  '''(?:^|/)packages/canon/tests/unit/test_agent_surface\.py$''',
+]
+
+[[allowlists]]
+description = "Unit-test request deduplication key; authentication uses a separate generated token."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q            _request(token, idempotency_key="s-key-1"),\E$''']
+paths = [
+  '''(?:^|/)packages/canon/provenance/upstream\-tests/unit/test_agent_surface\.py$''',
+  '''(?:^|/)packages/canon/tests/unit/test_agent_surface\.py$''',
+]
+
+[[allowlists]]
+description = "Unit-test request deduplication key; authentication uses a separate generated token."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q            _request(token, idempotency_key="cand-key-1"),\E$''']
+paths = [
+  '''(?:^|/)packages/canon/provenance/upstream\-tests/unit/test_agent_surface\.py$''',
+  '''(?:^|/)packages/canon/tests/unit/test_agent_surface\.py$''',
+]
+
+[[allowlists]]
+description = "Fixed sandbox-isolation marker written only to temporary test storage and environment."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q    secret = "owned-monty-secret-731"\E$''']
+paths = [
+  '''(?:^|/)packages/canon/tests/native/test_monty_rlm\.py$''',
+]
+
+[[allowlists]]
+description = "Verified SHA-256 of the named upstream test; content integrity metadata."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q  "integration/test_openapi_snapshot.py": "79cfe1253b43e8b3278d9a6585725ef480d5f704a9d570863357e1f73ed01fd1",\E$''']
+paths = [
+  '''(?:^|/)packages/structured/provenance/upstream\-test\-hashes\.json$''',
+]
+
+[[allowlists]]
+description = "Verified SHA-256 of the named upstream test; content integrity metadata."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q  "integration/test_agent_tokens.py": "ad7e6b21b71eb43636100537934dbe5db695a6ee0f3e0e8ea89bfe2fe21bf542",\E$''']
+paths = [
+  '''(?:^|/)packages/structured/provenance/upstream\-test\-hashes\.json$''',
+]
+
+[[allowlists]]
+description = "Verified SHA-256 of the named upstream test; content integrity metadata."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q  "integration/test_openapi_headers.py": "c149197915db2f514f62139dc7b66951a42b26cd84df9f43c167da7b48ec0dbb",\E$''']
+paths = [
+  '''(?:^|/)packages/structured/provenance/upstream\-test\-hashes\.json$''',
+]
+
+[[allowlists]]
+description = "Historical malformed emulator fixture; invalid Base64 and rejected by Azure Blob authentication."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q    ACCOUNT_KEY = "Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tiqIFBg=="\E$''']
+paths = [
+  '''(?:^|/)packages/structured/provenance/upstream\-tests/integration/conftest\.py$''',
+]
+
+[[allowlists]]
+description = "Verified normalized historical source digest; scripts/check_lockstep.py validates this pin."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q  "src/flyquery/core/services/auth/agent_token_service.py": "a157e08cd2566702a2c54407bb97be5db26f2c9687e272d1fec46e9e7210a83a",\E$''']
+paths = [
+  '''(?:^|/)packages/structured/scripts/lockstep_pins\.json$''',
+]
+
+[[allowlists]]
+description = "Verified normalized historical source digest; scripts/check_lockstep.py validates this pin."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q  "src/flyquery/web/controllers/agent_tokens_controller.py": "7efab747869868baea61d0ca7c15a846373a1b79cc2a314b24f6a1fe3be47695",\E$''']
+paths = [
+  '''(?:^|/)packages/structured/scripts/lockstep_pins\.json$''',
+]
+
+[[allowlists]]
+description = "Verified normalized historical source digest; scripts/check_lockstep.py validates this pin."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q  "src/flyquery/web/openapi_override.py": "878219bc713efe57a9206a3bc0313a56e5fe7006cc86e8610504d939611af099"\E$''']
+paths = [
+  '''(?:^|/)packages/structured/scripts/lockstep_pins\.json$''',
+]
+
+[[allowlists]]
+description = "Generated OpenAPI header example; does not match the service token issuance format."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q        String xAgentToken = "fqt_live_aBcDeF1234567890aBcDeF1234567890"; // String | Machine-to-machine bearer token. Replaces X-Tenant-Id and X-Workspace-Id on agent-tier endpoints -- the token's claims encode the tenant + workspace + scopes. Issue via ``POST /api/v1/agent-tokens``.\E$''']
+paths = [
+  '''(?:^|/)packages/structured/sdks/java/docs/AgentConversationsApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/java/docs/AgentDatasetsApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/java/docs/AgentExamplesApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/java/docs/AgentGlossaryApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/java/docs/AgentIngestJobsApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/java/docs/AgentQueryApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/java/docs/AgentRelationsApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/java/docs/AgentSemanticDimensionsApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/java/docs/AgentSemanticMetricsApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/java/docs/AgentSqlExecuteApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/java/docs/AgentTablesApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/java/docs/AgentVersionApi\.md$''',
+]
+
+[[allowlists]]
+description = "Generated OpenAPI idempotency example; request deduplication identifier, not authentication."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q        String idempotencyKey = "ingest-2026-05-23-abc123"; // String | Optional client-supplied idempotency key for mutating operations. The first request with a key persists its result; subsequent requests with the same key + same tenant return the cached response. Keys expire after 24h.\E$''']
+paths = [
+  '''(?:^|/)packages/structured/sdks/java/docs/AgentConversationsApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/java/docs/AgentExamplesApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/java/docs/AgentGlossaryApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/java/docs/AgentIngestJobsApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/java/docs/AgentQueryApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/java/docs/AgentSemanticDimensionsApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/java/docs/AgentSemanticMetricsApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/java/docs/AgentSqlExecuteApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/java/docs/AgentTokensApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/java/docs/ConversationsApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/java/docs/DatasetsApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/java/docs/ExamplesApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/java/docs/FilesApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/java/docs/GlossaryApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/java/docs/IngestJobsApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/java/docs/QueryApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/java/docs/RelationsApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/java/docs/SchemaChangesApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/java/docs/SchemaObjectsApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/java/docs/SemanticDimensionsApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/java/docs/SemanticMetricsApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/java/docs/SqlExecuteApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/java/docs/TablesDeriveApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/java/docs/WorkspacesApi\.md$''',
+]
+
+[[allowlists]]
+description = "Generated OpenAPI idempotency example; request deduplication identifier, not authentication."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q    idempotency_key = 'ingest-2026-05-23-abc123' # str | Optional client-supplied idempotency key for mutating operations. The first request with a key persists its result; subsequent requests with the same key + same tenant return the cached response. Keys expire after 24h. (optional)\E$''']
+paths = [
+  '''(?:^|/)packages/structured/sdks/python/docs/AgentConversationsApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/python/docs/AgentExamplesApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/python/docs/AgentGlossaryApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/python/docs/AgentIngestJobsApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/python/docs/AgentQueryApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/python/docs/AgentSemanticDimensionsApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/python/docs/AgentSemanticMetricsApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/python/docs/AgentSqlExecuteApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/python/docs/AgentTokensApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/python/docs/ConversationsApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/python/docs/DatasetsApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/python/docs/ExamplesApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/python/docs/FilesApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/python/docs/GlossaryApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/python/docs/IngestJobsApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/python/docs/QueryApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/python/docs/RelationsApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/python/docs/SchemaChangesApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/python/docs/SchemaObjectsApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/python/docs/SemanticDimensionsApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/python/docs/SemanticMetricsApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/python/docs/SqlExecuteApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/python/docs/TablesDeriveApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/python/docs/WorkspacesApi\.md$''',
+]
+
+[[allowlists]]
+description = "Generated OpenAPI header example; does not match the service token issuance format."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\n?\Q    x_agent_token = 'fqt_live_aBcDeF1234567890aBcDeF1234567890' # str | Machine-to-machine bearer token. Replaces X-Tenant-Id and X-Workspace-Id on agent-tier endpoints -- the token's claims encode the tenant + workspace + scopes. Issue via ``POST /api/v1/agent-tokens``.\E$''']
+paths = [
+  '''(?:^|/)packages/structured/sdks/python/docs/AgentConversationsApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/python/docs/AgentDatasetsApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/python/docs/AgentExamplesApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/python/docs/AgentGlossaryApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/python/docs/AgentIngestJobsApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/python/docs/AgentQueryApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/python/docs/AgentRelationsApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/python/docs/AgentSemanticDimensionsApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/python/docs/AgentSemanticMetricsApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/python/docs/AgentSqlExecuteApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/python/docs/AgentTablesApi\.md$''',
+  '''(?:^|/)packages/structured/sdks/python/docs/AgentVersionApi\.md$''',
+]

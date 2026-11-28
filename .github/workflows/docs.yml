@@ -7,6 +7,7 @@ on:
     branches: [main]
     paths: ["docs/**", "docs_theme/**", "mkdocs.yml", "tools/docs/**", "tools/sdk/**", "sdk/contract/**", ".github/workflows/docs.yml"]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths: ["docs/**", "docs_theme/**", "mkdocs.yml", "tools/docs/**", "tools/sdk/**", "sdk/contract/**", ".github/workflows/docs.yml"]
   workflow_dispatch:
 
@@ -19,10 +20,13 @@ concurrency:
 
 jobs:
   build:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:

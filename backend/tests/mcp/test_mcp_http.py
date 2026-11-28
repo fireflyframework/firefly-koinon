@@ -2,11 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 from datetime import UTC, datetime, timedelta
 
-from http_fixtures import ISSUER, bearer
-from http_fixtures import client as client
 from mcp.types import CLIENT_CAPABILITIES_META_KEY, PROTOCOL_VERSION_META_KEY
 
 from koinon.mcp.server import REVIEW_TOOLS
+from tests.mcp.http_fixtures import ISSUER, bearer
+from tests.mcp.http_fixtures import client as client
 
 HEADERS = {"Accept": "application/json, text/event-stream", "Content-Type": "application/json"}
 

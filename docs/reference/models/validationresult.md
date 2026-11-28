@@ -32,59 +32,56 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Allowed values: `"ready"`, `"needs_setup"`, `"unverified"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "connected": {
-          "default": false,
-          "title": "Connected",
-          "type": "boolean"
-        },
-        "discovered": {
-          "default": false,
-          "title": "Discovered",
-          "type": "boolean"
-        },
-        "provider_id": {
-          "title": "Provider Id",
-          "type": "string"
-        },
-        "revision": {
-          "title": "Revision",
-          "type": "integer"
-        },
-        "status": {
-          "enum": [
-            "ready",
-            "needs_setup",
-            "unverified"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "checks": {
-          "items": {
-            "$ref": "#/$defs/SetupCheck"
-          },
-          "title": "Checks",
-          "type": "array"
-        }
-      },
-      "required": [
-        "provider_id",
-        "revision",
-        "status",
-        "checks"
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "connected": {
+      "default": false,
+      "title": "Connected",
+      "type": "boolean"
+    },
+    "discovered": {
+      "default": false,
+      "title": "Discovered",
+      "type": "boolean"
+    },
+    "provider_id": {
+      "title": "Provider Id",
+      "type": "string"
+    },
+    "revision": {
+      "title": "Revision",
+      "type": "integer"
+    },
+    "status": {
+      "enum": [
+        "ready",
+        "needs_setup",
+        "unverified"
       ],
-      "title": "ValidationResult",
-      "type": "object"
+      "title": "Status",
+      "type": "string"
+    },
+    "checks": {
+      "items": {
+        "$ref": "#/$defs/SetupCheck"
+      },
+      "title": "Checks",
+      "type": "array"
     }
-    ```
+  },
+  "required": [
+    "provider_id",
+    "revision",
+    "status",
+    "checks"
+  ],
+  "title": "ValidationResult",
+  "type": "object"
+}
+```

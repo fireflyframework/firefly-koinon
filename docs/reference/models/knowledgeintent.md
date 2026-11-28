@@ -97,178 +97,175 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - Format: `"date-time"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Id",
-          "type": "string"
-        },
-        "revision": {
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Id",
+      "type": "string"
+    },
+    "revision": {
+      "minimum": 1,
+      "title": "Revision",
+      "type": "integer"
+    },
+    "tenant_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Tenant Id",
+      "type": "string"
+    },
+    "owner_subject": {
+      "maxLength": 512,
+      "minLength": 1,
+      "title": "Owner Subject",
+      "type": "string"
+    },
+    "action": {
+      "enum": [
+        "create_draft",
+        "create_published",
+        "update_draft",
+        "update_published",
+        "publish_draft"
+      ],
+      "title": "Action",
+      "type": "string"
+    },
+    "destination": {
+      "$ref": "#/$defs/KnowledgeDestination"
+    },
+    "target_item_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Target Item Id",
+      "type": "string"
+    },
+    "expected_version": {
+      "anyOf": [
+        {
           "minimum": 1,
-          "title": "Revision",
           "type": "integer"
         },
-        "tenant_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Tenant Id",
-          "type": "string"
-        },
-        "owner_subject": {
-          "maxLength": 512,
-          "minLength": 1,
-          "title": "Owner Subject",
-          "type": "string"
-        },
-        "action": {
-          "enum": [
-            "create_draft",
-            "create_published",
-            "update_draft",
-            "update_published",
-            "publish_draft"
-          ],
-          "title": "Action",
-          "type": "string"
-        },
-        "destination": {
-          "$ref": "#/$defs/KnowledgeDestination"
-        },
-        "target_item_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Target Item Id",
-          "type": "string"
-        },
-        "expected_version": {
-          "anyOf": [
-            {
-              "minimum": 1,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Expected Version"
-        },
-        "before": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/KnowledgeContent"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "after": {
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Expected Version"
+    },
+    "before": {
+      "anyOf": [
+        {
           "$ref": "#/$defs/KnowledgeContent"
         },
-        "evidence": {
-          "items": {
-            "discriminator": {
-              "mapping": {
-                "document_passage": "#/$defs/DocumentEvidence",
-                "external_proposal": "#/$defs/ExternalProposalEvidence",
-                "structured_snapshot": "#/$defs/StructuredEvidence",
-                "user_statement": "#/$defs/UserStatementEvidence"
-              },
-              "propertyName": "kind"
-            },
-            "oneOf": [
-              {
-                "$ref": "#/$defs/UserStatementEvidence"
-              },
-              {
-                "$ref": "#/$defs/DocumentEvidence"
-              },
-              {
-                "$ref": "#/$defs/StructuredEvidence"
-              },
-              {
-                "$ref": "#/$defs/ExternalProposalEvidence"
-              }
-            ]
-          },
-          "maxItems": 500,
-          "minItems": 1,
-          "title": "Evidence",
-          "type": "array"
-        },
-        "authorization_digest": {
-          "pattern": "^[a-f0-9]{64}$",
-          "title": "Authorization Digest",
-          "type": "string"
-        },
-        "remembered_context_present": {
-          "default": false,
-          "title": "Remembered Context Present",
-          "type": "boolean"
-        },
-        "status": {
-          "enum": [
-            "preview",
-            "committing",
-            "committed",
-            "cancelled",
-            "stale",
-            "unresolved"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "created_at": {
-          "format": "date-time",
-          "title": "Created At",
-          "type": "string"
-        },
-        "expires_at": {
-          "format": "date-time",
-          "title": "Expires At",
-          "type": "string"
-        },
-        "receipt": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/KnowledgeCommitReceipt"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
+        {
+          "type": "null"
         }
-      },
-      "required": [
-        "id",
-        "revision",
-        "tenant_id",
-        "owner_subject",
-        "action",
-        "destination",
-        "target_item_id",
-        "after",
-        "evidence",
-        "authorization_digest",
-        "status",
-        "created_at",
-        "expires_at"
       ],
-      "title": "KnowledgeIntent",
-      "type": "object"
+      "default": null
+    },
+    "after": {
+      "$ref": "#/$defs/KnowledgeContent"
+    },
+    "evidence": {
+      "items": {
+        "discriminator": {
+          "mapping": {
+            "document_passage": "#/$defs/DocumentEvidence",
+            "external_proposal": "#/$defs/ExternalProposalEvidence",
+            "structured_snapshot": "#/$defs/StructuredEvidence",
+            "user_statement": "#/$defs/UserStatementEvidence"
+          },
+          "propertyName": "kind"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/UserStatementEvidence"
+          },
+          {
+            "$ref": "#/$defs/DocumentEvidence"
+          },
+          {
+            "$ref": "#/$defs/StructuredEvidence"
+          },
+          {
+            "$ref": "#/$defs/ExternalProposalEvidence"
+          }
+        ]
+      },
+      "maxItems": 500,
+      "minItems": 1,
+      "title": "Evidence",
+      "type": "array"
+    },
+    "authorization_digest": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Authorization Digest",
+      "type": "string"
+    },
+    "remembered_context_present": {
+      "default": false,
+      "title": "Remembered Context Present",
+      "type": "boolean"
+    },
+    "status": {
+      "enum": [
+        "preview",
+        "committing",
+        "committed",
+        "cancelled",
+        "stale",
+        "unresolved"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "expires_at": {
+      "format": "date-time",
+      "title": "Expires At",
+      "type": "string"
+    },
+    "receipt": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/KnowledgeCommitReceipt"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     }
-    ```
+  },
+  "required": [
+    "id",
+    "revision",
+    "tenant_id",
+    "owner_subject",
+    "action",
+    "destination",
+    "target_item_id",
+    "after",
+    "evidence",
+    "authorization_digest",
+    "status",
+    "created_at",
+    "expires_at"
+  ],
+  "title": "KnowledgeIntent",
+  "type": "object"
+}
+```

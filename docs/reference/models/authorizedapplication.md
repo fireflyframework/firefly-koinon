@@ -56,117 +56,114 @@ Required means the key must be present. Nullable means its value may be `null`; 
 
 - anyOf branch 1 (`string`): Format: `"date-time"`
 
-
 ## Exact JSON Schema
 
 This is a schema definition, not an example request. It preserves all declared keywords, including constraints not summarized above.
 
-??? note "Complete JSON Schema"
-
-    ```json
-    {
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "title": "Id",
-          "type": "string"
-        },
-        "client_id": {
-          "title": "Client Id",
-          "type": "string"
-        },
-        "name": {
-          "title": "Name",
-          "type": "string"
-        },
-        "resource": {
-          "title": "Resource",
-          "type": "string"
-        },
-        "tenant_id": {
-          "title": "Tenant Id",
-          "type": "string"
-        },
-        "tenant_name": {
-          "title": "Tenant Name",
-          "type": "string"
-        },
-        "workspace_id": {
-          "title": "Workspace Id",
-          "type": "string"
-        },
-        "workspace_name": {
-          "title": "Workspace Name",
-          "type": "string"
-        },
-        "scopes": {
-          "items": {
-            "type": "string"
-          },
-          "title": "Scopes",
-          "type": "array"
-        },
-        "status": {
-          "enum": [
-            "active",
-            "expired",
-            "revoked"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "connected_at": {
-          "format": "date-time",
-          "title": "Connected At",
-          "type": "string"
-        },
-        "expires_at": {
-          "format": "date-time",
-          "title": "Expires At",
-          "type": "string"
-        },
-        "last_used_at": {
-          "anyOf": [
-            {
-              "format": "date-time",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Last Used At"
-        },
-        "revoked_at": {
-          "anyOf": [
-            {
-              "format": "date-time",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Revoked At"
-        }
+```json
+{
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "client_id": {
+      "title": "Client Id",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "resource": {
+      "title": "Resource",
+      "type": "string"
+    },
+    "tenant_id": {
+      "title": "Tenant Id",
+      "type": "string"
+    },
+    "tenant_name": {
+      "title": "Tenant Name",
+      "type": "string"
+    },
+    "workspace_id": {
+      "title": "Workspace Id",
+      "type": "string"
+    },
+    "workspace_name": {
+      "title": "Workspace Name",
+      "type": "string"
+    },
+    "scopes": {
+      "items": {
+        "type": "string"
       },
-      "required": [
-        "id",
-        "client_id",
-        "name",
-        "resource",
-        "tenant_id",
-        "tenant_name",
-        "workspace_id",
-        "workspace_name",
-        "scopes",
-        "status",
-        "connected_at",
-        "expires_at",
-        "last_used_at",
-        "revoked_at"
+      "title": "Scopes",
+      "type": "array"
+    },
+    "status": {
+      "enum": [
+        "active",
+        "expired",
+        "revoked"
       ],
-      "title": "AuthorizedApplication",
-      "type": "object"
+      "title": "Status",
+      "type": "string"
+    },
+    "connected_at": {
+      "format": "date-time",
+      "title": "Connected At",
+      "type": "string"
+    },
+    "expires_at": {
+      "format": "date-time",
+      "title": "Expires At",
+      "type": "string"
+    },
+    "last_used_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Last Used At"
+    },
+    "revoked_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Revoked At"
     }
-    ```
+  },
+  "required": [
+    "id",
+    "client_id",
+    "name",
+    "resource",
+    "tenant_id",
+    "tenant_name",
+    "workspace_id",
+    "workspace_name",
+    "scopes",
+    "status",
+    "connected_at",
+    "expires_at",
+    "last_used_at",
+    "revoked_at"
+  ],
+  "title": "AuthorizedApplication",
+  "type": "object"
+}
+```

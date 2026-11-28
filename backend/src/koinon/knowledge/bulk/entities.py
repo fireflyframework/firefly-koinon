@@ -120,6 +120,8 @@ class BulkQuota(Base):
     id: Mapped[str] = mapped_column(String(96), primary_key=True)
     reserved_bytes: Mapped[int] = mapped_column(BigInteger, default=0)
     active_uploads: Mapped[int] = mapped_column(default=0)
+    last_intake_tenant: Mapped[str | None] = mapped_column(String(64))
+    last_query_tenant: Mapped[str | None] = mapped_column(String(64))
 
 
 class BulkUploadState(Base):

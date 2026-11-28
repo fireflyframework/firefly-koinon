@@ -6,7 +6,6 @@ export const RECORDED_SOURCE_SPANISH: Readonly<Record<string, string>> = {
     'Esta es la versión registrada que se utilizó para responder tu pregunta.',
   'Loading recorded source': 'Cargando la fuente registrada',
   'Verified source content': 'Contenido verificado de la fuente',
-  'Saved quotation': 'Fragmento guardado',
   'Version details': 'Detalles de la versión',
   'Original version': 'Versión original',
   'Recorded extraction': 'Extracción registrada',
