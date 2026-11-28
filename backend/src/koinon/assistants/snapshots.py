@@ -12,6 +12,7 @@ from pyfly.kernel import InvalidRequestException, ServiceUnavailableException
 from pyfly.security.context import SecurityContext
 from pyfly.security.context_holder import SecurityContextHolder
 
+from koinon.assistants.audit_dtos import NativeReadReceipt
 from koinon.assistants.lifecycle import timestamp
 from koinon.assistants.memory.egress import MemoryEgress
 from koinon.assistants.memory.egress_dtos import MemoryConversationSnapshot
@@ -171,6 +172,30 @@ class ConversationSnapshots(ConversationSnapshotPort, ConversationOutputPort):
                 subject, tenant_id, run.id, reader_subject=current_history_reader(subject)
             )
 
+    async def _observed_assets(self, subject, tenant_id, result, assets):
+        rows = result.payload.get("native_reads", [])
+        if not isinstance(rows, list) or len(rows) > 512:
+            raise AccessDenied("Native evidence is unavailable", code="EVIDENCE_UNAVAILABLE")
+        workspaces = {}
+        for row in rows:
+            try:
+                read = NativeReadReceipt.model_validate(row)
+            except ValueError as exc:
+                raise AccessDenied("Native evidence is unavailable", code="EVIDENCE_UNAVAILABLE") from exc
+            if (
+                read.result_id != result.id
+                or read.generation_id != result.payload.get("generation_id")
+                or read.tenant_id != tenant_id
+                or read.entity_id not in assets
+            ):
+                raise AccessDenied("Native evidence is outside the result scope", code="EVIDENCE_UNAVAILABLE")
+            if read.entity_id not in workspaces:
+                entry = await self.assistants.catalog.get(subject, tenant_id, read.entity_id)
+                workspaces[read.entity_id] = entry.workspace_id
+            if read.workspace_id != workspaces[read.entity_id]:
+                raise AccessDenied("Native evidence workspace has changed", code="EVIDENCE_UNAVAILABLE")
+        return set(workspaces)
+
     async def _sources(self, subject, tenant_id, run, message):
         from koinon.answers.receipts import verified_release
 
@@ -225,7 +250,9 @@ class ConversationSnapshots(ConversationSnapshotPort, ConversationOutputPort):
                     raise AccessDenied(
                         "Source provenance is unavailable", code="EVIDENCE_UNAVAILABLE"
                     ) from exc
-                if {value.asset_id for value in values} != assets:
+                cited = {value.asset_id for value in values}
+                observed = await self._observed_assets(subject, tenant_id, result, assets)
+                if cited | observed != assets or (observed - cited and release is None):
                     raise AccessDenied(
                         "Source provenance exceeds the recorded scope", code="EVIDENCE_UNAVAILABLE"
                     )

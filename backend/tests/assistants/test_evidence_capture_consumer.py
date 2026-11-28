@@ -4,7 +4,7 @@ from dataclasses import replace
 from hashlib import sha256
 
 import pytest
-from pyfly.kernel import InvalidRequestException
+from pyfly.kernel import InvalidRequestException, ResourceNotFoundException
 from test_catalog_proposals import claim_document_run
 from test_service import assistants as assistants
 
@@ -65,6 +65,63 @@ async def test_only_separate_typed_receipt_can_make_new_source_manifest_complete
     assert snapshot.source_manifest_complete is True
     assert snapshot.sources[0].used_revision == source.used_revision
     assert snapshot.sources[0].current_revision is None
+
+
+async def test_snapshot_authorizes_observed_documents_and_only_returns_cited_sources(assistants):
+    from koinon.answers.dtos import EvidenceAnswerPlan
+    from koinon.assistants.memory.service import PersonalConversationMemory
+    from koinon.knowledge.capture_dtos import CapturedEvidence, NativeReadFingerprint
+
+    service, context, run, cited, data, source = await fixture(assistants)
+    observed = await service.catalog.create(
+        "issuer|admin", "north", kind="document", name="Other PDF", parent_id=cited.parent_id
+    )
+    assets = [cited.id, observed.id]
+    run.scope = {"asset_ids": assets}
+    await service.runs.save(run)
+    thread = await service.threads.find_by_id(run.thread_id)
+    thread.scope = run.scope
+    await service.threads.save(thread)
+    queue = context.get_bean(AssistantQueue)
+    generation = await queue.begin_generation(
+        run.id, "proposal-worker", model_id="controlled", model_class="controlled", api="chat"
+    )
+    await context.get_bean(PersonalConversationMemory).build(run, generation_id=generation)
+    observation = NativeReadFingerprint(
+        stage="rlm.corpus",
+        domain="documents",
+        tenant_id="north",
+        workspace_id=observed.workspace_id,
+        entity_id=observed.id,
+        content_sha256=sha256(observed.name.encode()).hexdigest(),
+        source_ids=(observed.parent_id,),
+        snapshot_ids=(),
+        read_kind="metadata",
+    )
+    await queue.evidence(
+        run.id,
+        "proposal-worker",
+        "search",
+        data,
+        assets,
+        capture=CapturedEvidence(data, (source,), True, native_reads=(observation,)),
+    )
+    (fact,) = await queue.fact_pool(run.id, "proposal-worker")
+    await queue.release_answer(
+        run.id,
+        "proposal-worker",
+        EvidenceAnswerPlan(outcome="answer", quotes=[{"fact_id": fact.id, "quote": fact.text}]),
+        "en",
+    )
+    await queue.finish(run.id, "proposal-worker")
+    snapshots = context.get_bean(ConversationSnapshotPort)
+    snapshot = await snapshots.snapshot("issuer|admin", "north", run.thread_id, [run.message_id])
+    assert snapshot.source_manifest_complete
+    assert [item.id for item in snapshot.sources] == [source.id]
+
+    await service.catalog.delete("issuer|admin", "north", observed.id)
+    with pytest.raises((AccessDenied, ResourceNotFoundException)):
+        await snapshots.snapshot("issuer|admin", "north", run.thread_id, [run.message_id])
 
 
 async def test_nested_model_json_cannot_be_promoted_to_trusted_source_provenance(assistants):
