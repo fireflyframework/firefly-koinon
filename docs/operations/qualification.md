@@ -224,6 +224,13 @@ without changing its baseline. The complete run took 101 minutes 11 seconds.
 The worker source was identical on `81b0a539`. These timings measure one simulated
 tenant with local storage. Live Drive request counts are reported above.
 
+On November 28, the same local workload published 1,025 files in 89 minutes
+51 seconds. Verification took 21 minutes 32 seconds. A second application of
+the approved mapping returned the same receipt. The test matched all 1,025
+verified file identities to their destination records. After those checks
+passed, Docker reported an error removing the temporary MinIO image. The test
+runner recorded a teardown error.
+
 | Component | Verified locally | Production status |
 | --- | --- | --- |
 | Folder synchronization | With restricted PostgreSQL roles and versioned MinIO, the public API accepted a folder containing a PDF and a workbook and queued a single sync. After a worker shutdown and API restart, replaying the operations returned the same receipts and run ID. Without a ready worker, the review remained available and no run started. When the worker clock was one minute ahead of PostgreSQL, renaming a source file preserved its catalog identity. The synchronization wizard and run history passed 47 Chromium journeys. | The same folder also published and replaced a document in a TLS-protected Chroma index on local Linux ARM64. Both the provider revision and the processing revision matched the stored generation after restart. The separate 1,025-file conversion is documented below. Native GitHub reference runs remain pending. |
