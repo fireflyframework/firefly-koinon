@@ -11,8 +11,9 @@ This walkthrough helps you choose the right installation, connect your account a
 | Where you work | What to set up | Detailed walkthrough |
 | --- | --- | --- |
 | Claude in the browser or its remote connector interface | A remote MCP connector with your own account | [Connect Claude](connect-claude.md) |
-| Claude Desktop with a local extension | The branded MCPB, your installation URL and a scoped personal token | [Install the desktop extension](../integrations/desktop.md) |
+| Claude Desktop with a local extension | The desktop extension, your installation URL, and browser sign-in or a scoped personal token | [Install the desktop extension](../integrations/desktop.md) |
 | Claude Code | The koinon skills plugin and a separately configured connection, or an operator-generated connection profile | [Install the plugin](../integrations/plugins.md#install-in-claude-code) |
+| Codex CLI or Gemini CLI | A Streamable HTTP connection with a personal token restricted to your workspace | [Connect a command-line client](#connect-a-command-line-client) |
 | ChatGPT | A custom MCP plugin and account linking; workspace administrators can also distribute the instruction plugin from GitHub | [Connect ChatGPT](connect-chatgpt.md) |
 | Grok | A custom remote MCP connector; team provisioning may be required first | [Connect Grok](connect-grok.md) |
 | Another MCP host | Its supported remote connection or MCPB installation method | [Authentication requirements](../operations/mcp-authentication.md) |
@@ -26,6 +27,36 @@ Ask your administrator for the MCP URL shown by your installation, the supported
 For OAuth, the operator registers the client and its exact callback first. You then sign in as yourself and review the requested access. For the desktop PAT bridge, create a personal token with only the intended scopes and space restrictions, and enter it in the extension's protected configuration. A personal token is not an OAuth client secret. Never paste either into a conversation or include it in a URL.
 
 Follow the selected client's guide before continuing. If its authentication options do not support the server's pre-registered OAuth client, ask the operator to resolve that mismatch. Installing a different instruction package cannot repair account linking.
+
+### Connect a command-line client
+
+Copy the full MCP URL from your installation. In **API tokens**, create a token for the
+workspace you want to search, with `catalog:read` and `knowledge:search`. Make the URL
+available to your client as `KOINON_MCP_URL` and supply the token through the
+`KOINON_TOKEN` environment variable using your usual secret manager.
+
+**Codex CLI.** Register the endpoint from the shell where those variables are available.
+
+```bash
+codex mcp add koinon --url "$KOINON_MCP_URL" --bearer-token-env-var KOINON_TOKEN
+```
+
+**Gemini CLI.** Add the `koinon` entry to `mcpServers` in your user
+`~/.gemini/settings.json`. Gemini reads both values from its environment at startup.
+
+```json
+{
+  "mcpServers": {
+    "koinon": {
+      "httpUrl": "${KOINON_MCP_URL}",
+      "headers": { "Authorization": "Bearer ${KOINON_TOKEN}" }
+    }
+  }
+}
+```
+
+Open the client and ask it to find a document in the selected workspace. Compare
+the citation with the version in Library. See the [installed client test results](../operations/qualification.md#installed-assistant-clients).
 
 ## 3. Install the instructions where supported
 

@@ -93,6 +93,23 @@ Keep the original errors alongside these results so the release reviewer can
 assess the remaining coverage. For Gitleaks, retain the repository configuration
 with the report. Its fixture exceptions match a specific path and literal.
 
+## Installed assistant clients
+
+On candidate `1a6e946b`, a local test synchronized a PDF and exercised these clients
+against the running koinon MCP server with a workspace-scoped personal token.
+
+| Client | Connection exercised |
+| --- | --- |
+| Codex CLI 0.167.2 | App server over Streamable HTTP |
+| Claude Code 2.1.331 | Streamable HTTP, and a separate run through the packaged desktop bridge |
+| Gemini CLI 0.70.0 | Headless CLI over Streamable HTTP, and a separate run with its bundled MCP client |
+
+Each of the five runs retrieved the synchronized PDF with its Canon version. Removing
+source access returned zero hits and citations. Restoring access recovered the same
+version. Revoking the personal token then returned HTTP 401 in the existing session.
+A local model fixture supplied the tool calls. Hosted account linking and tool use in
+ChatGPT, Claude, and Grok still require a reachable HTTPS installation and user consent.
+
 ## Integration candidate, November 21, 2026
 
 The installed Codex client retrieved a PDF published by a folder sync and cited the version
