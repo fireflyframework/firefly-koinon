@@ -395,6 +395,30 @@ async def test_reloaded_child_profile_is_checked_before_a_queued_folder_lease(
                 await worker.tick()
             assert jobs() == before
 
+            profile(native.set(database=native.database + "_absent"))
+            with pytest.raises(ValueError, match="unavailable") as failure:
+                await worker.tick()
+            assert native.password not in str(failure.value)
+            assert jobs() == before
+
+            # Accept both isolated child connections and withhold the PostgreSQL handshake.
+            connections = []
+
+            def hold_connection(reader, writer):
+                connections.append(writer)
+
+            async with await asyncio.start_server(hold_connection, "127.0.0.1", 0) as stalled:
+                try:
+                    profile(native.set(host="127.0.0.1", port=stalled.sockets[0].getsockname()[1]))
+                    with pytest.raises(ValueError, match="timed out"):
+                        await worker.tick()
+                    assert len(connections) == 2
+                    assert jobs() == before
+                finally:
+                    for writer in connections:
+                        writer.close()
+                        await writer.wait_closed()
+
             async def revoke_grant():
                 with source_database[2].begin() as session:
                     session.execute(

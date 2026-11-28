@@ -7,11 +7,26 @@ import hashlib
 import json
 import sys
 import time
+from enum import IntEnum
 from pathlib import Path
 
 from pyfly.data.relational.datasource_registry import DataSourceRegistry
 
-from koinon.integrations.content_sources.database_topology import database_challenge, native_login
+from koinon.integrations.content_sources.database_topology import (
+    FolderDatabaseTimeout,
+    FolderDatabaseUnavailable,
+    check_with_timeout_recovery,
+    database_challenge,
+    database_check,
+    native_login,
+)
+
+
+class ProbeStatus(IntEnum):
+    VERIFIED = 0
+    REJECTED = 10
+    TIMED_OUT = 11
+    UNAVAILABLE = 12
 
 
 def profile_digest(environment: dict[str, str]) -> bytes:
@@ -34,37 +49,45 @@ class FolderClaimedProfileCheck:
             if revision == self._validated and time.monotonic() < self._expires:
                 return
             self._validated = None
-            async with asyncio.timeout(20), self.primary.engine.begin() as primary:
-                pid, key = await database_challenge(primary)
-                if key is None:
-                    raise ValueError
-                process = await asyncio.create_subprocess_exec(
-                    sys.executable,
-                    "-I",
-                    "-B",
-                    "-m",
-                    "koinon.integrations.content_sources.child_database_topology",
-                    str(pid),
-                    str(key),
-                    env=environment,
-                    stdin=asyncio.subprocess.DEVNULL,
-                    stdout=asyncio.subprocess.DEVNULL,
-                    stderr=asyncio.subprocess.DEVNULL,
-                )
-                try:
-                    if await process.wait() != 0:
-                        raise ValueError
-                finally:
-                    if process.returncode is None:
-                        process.kill()
-                        await process.wait()
+            await check_with_timeout_recovery(lambda: self._check_once(environment))
             if profile_digest(environment) != revision:
-                raise ValueError
+                raise ValueError("The claimed file profile changed during verification.")
             self._validated, self._expires = revision, time.monotonic() + 60
-        except Exception:
-            raise ValueError(
-                "The claimed file profile must use restricted roles on the same PostgreSQL database."
-            ) from None
+        except OSError:
+            raise ValueError("The claimed file profile is unavailable.") from None
+
+    async def _check_once(self, environment: dict[str, str]) -> None:
+        async with asyncio.timeout(20), self.primary.engine.begin() as primary:
+            pid, key = await database_challenge(primary)
+            if key is None:
+                raise FolderDatabaseUnavailable()
+            process = await asyncio.create_subprocess_exec(
+                sys.executable,
+                "-I",
+                "-B",
+                "-m",
+                "koinon.integrations.content_sources.child_database_topology",
+                str(pid),
+                str(key),
+                env=environment,
+                stdin=asyncio.subprocess.DEVNULL,
+                stdout=asyncio.subprocess.DEVNULL,
+                stderr=asyncio.subprocess.DEVNULL,
+            )
+            try:
+                status = await process.wait()
+            finally:
+                if process.returncode is None:
+                    process.kill()
+                    await process.wait()
+            if status == ProbeStatus.REJECTED:
+                raise ValueError(
+                    "The claimed file profile must use restricted roles on the same PostgreSQL database."
+                )
+            if status == ProbeStatus.TIMED_OUT:
+                raise FolderDatabaseTimeout()
+            if status != ProbeStatus.VERIFIED:
+                raise FolderDatabaseUnavailable()
 
 
 async def probe(pid: int, key: int) -> bool:
@@ -105,5 +128,19 @@ async def probe(pid: int, key: int) -> bool:
         await registry.close()
 
 
+async def probe_status(pid: int, key: int) -> ProbeStatus:
+    try:
+        verified = await database_check(lambda: probe(pid, key))
+        return ProbeStatus.VERIFIED if verified else ProbeStatus.REJECTED
+    except FolderDatabaseTimeout:
+        return ProbeStatus.TIMED_OUT
+    except FolderDatabaseUnavailable:
+        return ProbeStatus.UNAVAILABLE
+    except ValueError:
+        return ProbeStatus.REJECTED
+    except Exception:
+        return ProbeStatus.UNAVAILABLE
+
+
 if __name__ == "__main__":
-    raise SystemExit(0 if asyncio.run(probe(int(sys.argv[1]), int(sys.argv[2]))) else 1)
+    raise SystemExit(asyncio.run(probe_status(int(sys.argv[1]), int(sys.argv[2]))))

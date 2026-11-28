@@ -4,8 +4,12 @@
 
 import asyncio
 import secrets
+from collections.abc import Awaitable, Callable
 
+from asyncpg import PostgresError
 from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
 
 async def database_challenge(primary):
@@ -49,23 +53,52 @@ async def native_login(native, pid, key, mode=None):
     return result
 
 
+class FolderDatabaseTimeout(ValueError):
+    def __init__(self):
+        super().__init__("Folder sync database readiness check timed out or was canceled by PostgreSQL.")
+
+
+class FolderDatabaseUnavailable(ValueError):
+    def __init__(self):
+        super().__init__("Folder sync database readiness check is unavailable.")
+
+
+async def database_check[T](attempt: Callable[[], Awaitable[T]]) -> T:
+    try:
+        return await attempt()
+    except (TimeoutError, PoolTimeoutError):
+        raise FolderDatabaseTimeout() from None
+    except DBAPIError as error:
+        if getattr(error.orig, "sqlstate", None) == "57014":  # PostgreSQL canceled the statement
+            raise FolderDatabaseTimeout() from None
+        raise FolderDatabaseUnavailable() from None
+    except (PostgresError, OSError):
+        raise FolderDatabaseUnavailable() from None
+
+
+async def check_with_timeout_recovery[T](attempt: Callable[[], Awaitable[T]]) -> T:
+    """Retry once after the transaction owner has unwound the timed-out challenge."""
+    try:
+        return await database_check(attempt)
+    except FolderDatabaseTimeout:
+        pass
+    return await database_check(attempt)
+
+
 async def verify_folder_databases(primary, sources):
     """Pin the caller's primary transaction while each configured writer answers its challenge."""
     if not sources:
         return
-    try:
-        async with asyncio.timeout(5):
-            pid, key = await database_challenge(primary)
-            if key is None:
-                raise ValueError
-            logins = set()
-            for source in sources:
-                async with source.engine.connect() as connection:
-                    login = await native_login(connection, pid, key)
-                if not login or login in logins:
-                    raise ValueError
-                logins.add(login)
-    except Exception:
-        raise ValueError(
-            "Folder sync requires restricted writer roles on the same PostgreSQL database."
-        ) from None
+    async with asyncio.timeout(5):
+        pid, key = await database_challenge(primary)
+        if key is None:
+            raise FolderDatabaseUnavailable()
+        logins = set()
+        for source in sources:
+            async with source.engine.connect() as connection:
+                login = await native_login(connection, pid, key)
+            if not login or login in logins:
+                raise ValueError(
+                    "Folder sync requires restricted writer roles on the same PostgreSQL database."
+                )
+            logins.add(login)

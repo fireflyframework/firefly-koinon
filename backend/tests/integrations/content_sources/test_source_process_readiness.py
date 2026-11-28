@@ -203,6 +203,58 @@ def other_cluster(provisioned_source_processes, tmp_path):
             subprocess.run([*command, "stop"], check=True, capture_output=True, timeout=30)
 
 
+def mounted_source_context(urls, role, location):
+    from flycanon.config import CanonSettings
+    from pyfly.context import ApplicationContext
+    from pyfly.core import Config
+
+    from koinon.integrations.content_sources.process_readiness import register_source_process
+    from koinon.integrations.content_sources.read_repository import SourceReadRepository
+
+    api = urls["KOINON_DATABASE_URL"]
+    publisher = urls["KOINON_ANSWER_PUBLISHER_DATABASE_URL"]
+    executor = urls["KOINON_CLAIMED_DATABASE_URL"]
+    primary = {"api": api, "worker": publisher, "claimed": executor, "supervisor": publisher}[role]
+    context = ApplicationContext(
+        Config(
+            {
+                "koinon": {
+                    "process": {"role": role},
+                    "answers": {
+                        "release_proofs": {
+                            "api_role": api.username,
+                            "publisher_role": publisher.username,
+                            "executor_role": executor.username,
+                        }
+                    },
+                },
+                "pyfly": {
+                    "banner": {"mode": "off"},
+                    "eda": {"provider": "memory"},
+                    "data": {
+                        "relational": {
+                            "enabled": True,
+                            "ddl-auto": "none",
+                            "url": primary.set(drivername="postgresql+asyncpg").render_as_string(
+                                hide_password=False
+                            ),
+                            "datasources": {
+                                "documents": {"url": location.render_as_string(hide_password=False)}
+                            },
+                        }
+                    },
+                },
+            }
+        )
+    )
+    context.container.register_instance(
+        CanonSettings, CanonSettings(datasource_name="documents"), name="canon.settings"
+    )
+    context.register_bean(SourceReadRepository)
+    register_source_process(context)
+    return context
+
+
 @pytest.mark.integration
 @pytest.mark.parametrize(
     "role,foreign",
@@ -211,61 +263,14 @@ def other_cluster(provisioned_source_processes, tmp_path):
 async def test_folder_startup_rejects_split_database_before_serving_or_claiming(
     provisioned_source_processes, role, foreign, request
 ):
-    from flycanon.config import CanonSettings
-    from pyfly.context import ApplicationContext
-    from pyfly.core import Config
-
-    from koinon.integrations.content_sources.process_readiness import register_source_process
-    from koinon.integrations.content_sources.read_repository import SourceReadRepository
-
     _, urls = provisioned_source_processes
-    api = urls["KOINON_DATABASE_URL"]
-    publisher = urls["KOINON_ANSWER_PUBLISHER_DATABASE_URL"]
-    executor = urls["KOINON_CLAIMED_DATABASE_URL"]
-    primary = {"api": api, "worker": publisher, "claimed": executor, "supervisor": publisher}[role]
     native = urls["KOINON_CANON_DATABASE_URL"].set(drivername="postgresql+asyncpg")
 
     for shared in (True, False):
         location = native.set(host="localhost", database=native.database if shared else "postgres")
         if not shared and foreign:
             location = request.getfixturevalue("other_cluster")
-        context = ApplicationContext(
-            Config(
-                {
-                    "koinon": {
-                        "process": {"role": role},
-                        "answers": {
-                            "release_proofs": {
-                                "api_role": api.username,
-                                "publisher_role": publisher.username,
-                                "executor_role": executor.username,
-                            }
-                        },
-                    },
-                    "pyfly": {
-                        "banner": {"mode": "off"},
-                        "eda": {"provider": "memory"},
-                        "data": {
-                            "relational": {
-                                "enabled": True,
-                                "ddl-auto": "none",
-                                "url": primary.set(drivername="postgresql+asyncpg").render_as_string(
-                                    hide_password=False
-                                ),
-                                "datasources": {
-                                    "documents": {"url": location.render_as_string(hide_password=False)}
-                                },
-                            }
-                        },
-                    },
-                }
-            )
-        )
-        context.container.register_instance(
-            CanonSettings, CanonSettings(datasource_name="documents"), name="canon.settings"
-        )
-        context.register_bean(SourceReadRepository)
-        register_source_process(context)
+        context = mounted_source_context(urls, role, location)
         try:
             if shared:
                 await context.start()
@@ -275,3 +280,77 @@ async def test_folder_startup_rejects_split_database_before_serving_or_claiming(
                 assert native.password not in str(rejected.value)
         finally:
             await context.stop()
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "first_timeout",
+        "persistent_timeout",
+        "statement_timeout",
+        "database_unavailable",
+        "wrong_login",
+        "cancel",
+    ],
+)
+async def test_mounted_writer_startup_failures(provisioned_source_processes, monkeypatch, fault):
+    import asyncio
+
+    from sqlalchemy import text
+
+    from koinon.integrations.content_sources import database_topology
+
+    _, urls = provisioned_source_processes
+    native = urls["KOINON_CANON_DATABASE_URL"].set(drivername="postgresql+asyncpg")
+    challenges = []
+    native_login = database_topology.native_login
+
+    async def check_writer(connection, pid, key):
+        if challenges:
+            old_pid, old_key = challenges[0]
+            old_lock = await connection.scalar(
+                text(
+                    "SELECT EXISTS (SELECT FROM pg_locks WHERE locktype='advisory' AND pid=:pid "
+                    "AND classid=CAST(:hi AS bigint)::oid AND objid=CAST(:lo AS bigint)::oid)"
+                ),
+                {"pid": old_pid, "hi": old_key >> 32 & 0xFFFFFFFF, "lo": old_key & 0xFFFFFFFF},
+            )
+            assert not old_lock
+        challenges.append((pid, key))
+        if fault == "cancel":
+            raise asyncio.CancelledError
+        if fault == "statement_timeout":
+            await connection.execute(text("SET LOCAL statement_timeout = '10ms'"))
+            await connection.execute(text("SELECT pg_sleep(30)"))
+        if fault == "persistent_timeout" or fault == "first_timeout" and len(challenges) == 1:
+            await connection.execute(text("SELECT pg_sleep(30)"))
+        return await native_login(connection, pid, key)
+
+    monkeypatch.setattr(database_topology, "native_login", check_writer)
+    if fault == "database_unavailable":
+        native = native.set(database=native.database + "_absent")
+    if fault == "wrong_login":
+        native = urls["KOINON_DATABASE_URL"].set(drivername="postgresql+asyncpg")
+    context = mounted_source_context(urls, "api", native)
+    try:
+        if fault == "first_timeout":
+            await context.start()
+            assert len(challenges) == 2
+        elif fault == "cancel":
+            with pytest.raises(asyncio.CancelledError):
+                await context.start()
+            assert len(challenges) == 1
+        else:
+            expected, attempts = {
+                "persistent_timeout": ("timed out", 2),
+                "statement_timeout": ("timed out", 2),
+                "database_unavailable": ("unavailable", 0),
+                "wrong_login": ("restricted writer roles", 1),
+            }[fault]
+            with pytest.raises(BeanCreationException, match=expected) as rejected:
+                await context.start()
+            assert native.password not in str(rejected.value)
+            assert len(challenges) == attempts
+    finally:
+        await context.stop()

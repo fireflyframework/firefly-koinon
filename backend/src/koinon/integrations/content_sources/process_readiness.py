@@ -9,10 +9,14 @@ from pyfly.context import ApplicationContext
 from pyfly.context.lifecycle import post_construct
 from pyfly.data.relational.datasource_registry import DataSourceRegistry
 from pyfly.data.relational.sqlalchemy import transactional
+from pyfly.data.transaction import Propagation
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 
-from koinon.integrations.content_sources.database_topology import verify_folder_databases
+from koinon.integrations.content_sources.database_topology import (
+    check_with_timeout_recovery,
+    verify_folder_databases,
+)
 from koinon.integrations.content_sources.operation_privileges import operation_privileges_match
 from koinon.integrations.content_sources.read_repository import SourceReadRepository
 from koinon.operations.process import proof_identities, verify_isolated_process_identity
@@ -80,8 +84,11 @@ class SourceProcessReadiness:
         self.container, self.datasources = container, datasources
 
     @post_construct
-    @transactional(read_only=True, read_from_primary=True)
     async def check(self):
+        await check_with_timeout_recovery(self._check_once)
+
+    @transactional(read_only=True, read_from_primary=True, propagation=Propagation.REQUIRES_NEW)
+    async def _check_once(self):
         primary = self.repository._require_session()
         await verify_source_process(primary, self.process)
         sources = []

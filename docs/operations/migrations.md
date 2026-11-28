@@ -24,6 +24,17 @@ Provisioning refuses an existing role with conflicting superuser/RLS privileges.
 
 An unqualified `alembic_version` table requires reviewed history mapping. Do not stamp, delete version rows or replay migrations to bypass this guard. This deployment does not automatically adopt a separate installation's data. Back up first, test the exact upgrade on a restored copy, then schedule migration and restart separately. Automatic downgrade is disabled; use a reviewed recovery plan.
 
+## Diagnose a folder database startup failure
+
+Folder synchronization checks the database connection and writer roles before accepting work.
+Use the startup message to choose the next check.
+
+| Startup message | What to check |
+| --- | --- |
+| Database readiness check timed out | Check PostgreSQL response times and connection pool saturation. Startup retries a timed-out check once in a fresh transaction. |
+| Database readiness check is unavailable | Confirm that the process can connect to each configured database endpoint. Check the PostgreSQL and application logs for that startup attempt. |
+| Restricted writer roles required on the same PostgreSQL database | Verify the database name and effective login for each runtime connection. Compare the roles and grants with the provisioning procedure above. |
+
 ## Enable mixed-folder processing
 
 Use the same installation ingestion profile for the API and every worker. It determines the file formats, parser limits and processing revisions shown during folder review. Set up the versioned, retained object store before starting workers. A worker checks that it can retain and read an exact version.
