@@ -1,6 +1,7 @@
 # Copyright 2026 Firefly Software Foundation
 # SPDX-License-Identifier: Apache-2.0
 import json
+from contextlib import AsyncExitStack, asynccontextmanager
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -619,7 +620,57 @@ async def glossary_constant_metric(glossary_database, glossary_column):
     return SimpleNamespace(id=row["id"], receipt=descriptor.provenance_id(0))
 
 
+@asynccontextmanager
+async def glossary_clients(app, validator, membership, route_prefix, workspace):
+    from urllib.parse import unquote
+
+    import httpx
+    from pyfly.security.oauth2.session_security_filter import OAuth2SessionSecurityFilter
+    from pyfly.session.adapters.memory import InMemorySessionStore
+    from pyfly.session.filter import SessionFilter
+    from pyfly.web.adapters.starlette.filter_chain import WebFilterChainMiddleware
+    from pyfly.web.adapters.starlette.filters.csrf_filter import CsrfFilter
+    from pyfly.web.adapters.starlette.filters.transaction_id_filter import TransactionIdFilter
+
+    from koinon.security.oidc import ApiBearerFilter
+    from tests.web.http_fixtures import bearer
+
+    session_store = InMemorySessionStore() if route_prefix.startswith("/bff/") else None
+    security = (
+        [SessionFilter(session_store), OAuth2SessionSecurityFilter(), CsrfFilter()]
+        if session_store is not None
+        else [ApiBearerFilter(validator)]
+    )
+    app.add_middleware(WebFilterChainMiddleware, filters=[TransactionIdFilter(), *security, membership])
+    async with AsyncExitStack() as stack:
+        clients = {}
+        for subject in ("author", "observer"):
+            client = await stack.enter_async_context(
+                httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="https://koinon.test")
+            )
+            identity = bearer(subject)
+            if session_store is None:
+                client.headers.update(identity)
+            else:
+                session_id = uuid4().hex
+                token = identity["Authorization"].removeprefix("Bearer ")
+                await session_store.save(
+                    session_id, {"SECURITY_CONTEXT": validator.to_security_context(token)}, 600
+                )
+                client.cookies.set("PYFLY_SESSION", session_id, domain="koinon.test", path="/")
+                await client.get(
+                    route_prefix + "/glossary",
+                    headers={"X-Tenant-ID": "retained", "X-Workspace-ID": workspace},
+                )
+                client.headers["X-XSRF-TOKEN"] = unquote(client.cookies["XSRF-TOKEN"])
+            clients[subject] = client
+        yield clients["author"], clients["observer"]
+
+
 @pytest.mark.integration
+@pytest.mark.parametrize(
+    "route_prefix", ["/api/v1/structured", "/bff/api/v1/structured"], ids=["bearer", "session"]
+)
 @pytest.mark.parametrize("reference_kind", [None, "column", "metric"])
 async def test_authored_glossary_lifecycles_keep_the_original_receipt(
     glossary_database,
@@ -627,12 +678,11 @@ async def test_authored_glossary_lifecycles_keep_the_original_receipt(
     glossary_constant_metric,
     source_database,
     reference_kind,
+    route_prefix,
 ):
     import asyncio
-    from contextlib import asynccontextmanager
     from uuid import uuid4
 
-    import httpx
     import jwt
     from flyquery.core.services.glossary.glossary_repository import GlossaryRepository
     from flyquery.core.services.glossary.glossary_service import GlossaryService
@@ -644,8 +694,6 @@ async def test_authored_glossary_lifecycles_keep_the_original_receipt(
     from pyfly.core import Config
     from pyfly.data.transaction import infrastructure_unit
     from pyfly.web.adapters.starlette.controller import ControllerRegistrar
-    from pyfly.web.adapters.starlette.filter_chain import WebFilterChainMiddleware
-    from pyfly.web.adapters.starlette.filters.transaction_id_filter import TransactionIdFilter
     from sqlalchemy import text
     from starlette.applications import Starlette
 
@@ -666,11 +714,11 @@ async def test_authored_glossary_lifecycles_keep_the_original_receipt(
     from koinon.knowledge.legacy_read import LegacyReadAdmission
     from koinon.knowledge.repositories import DomainBindingRepository
     from koinon.knowledge.service import KnowledgeFacade, KnowledgeSettings
-    from koinon.security.oidc import ApiBearerFilter, IdentityTokenValidator
+    from koinon.security.oidc import IdentityTokenValidator
     from koinon.web.domain_errors import register_domain_problems
     from koinon.web.legacy_security import LegacyMembershipFilter
     from koinon.web.projection import register_controller
-    from tests.web.http_fixtures import ISSUER, KEY, bearer
+    from tests.web.http_fixtures import ISSUER, KEY
 
     registry, workspaces, roles = glossary_database
     (workspace, native_workspace), (other, other_native) = workspaces
@@ -719,13 +767,10 @@ async def test_authored_glossary_lifecycles_keep_the_original_receipt(
         audiences=["koinon-api"],
         jwks_fetcher=lambda uri, **limits: json.dumps({"keys": [jwk]}).encode(),
     )
-    app.add_middleware(
-        WebFilterChainMiddleware, filters=[TransactionIdFilter(), ApiBearerFilter(validator), filter_]
-    )
 
     async def mutate(base, selected_workspace, method, payload, term=None, *, operation=None):
         path = base if term is None else f"{base}/{term.id}"
-        headers = {**bearer("author"), "X-Tenant-ID": "retained", "X-Workspace-ID": selected_workspace}
+        headers = {"X-Tenant-ID": "retained", "X-Workspace-ID": selected_workspace}
         headers["Idempotency-Key"] = str(operation or uuid4())
         if term is not None:
             headers["If-Match"] = term.updated_at.isoformat()
@@ -749,13 +794,28 @@ async def test_authored_glossary_lifecycles_keep_the_original_receipt(
                     )
                 ).one()
 
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+    async with glossary_clients(app, validator, filter_, route_prefix, workspace) as (client, observer):
         for cls, prefix in ((GlossaryController, ""), (AgentGlossaryController, "/agent")):
-            base = "/api/v1/structured" + prefix + "/glossary"
+            base = route_prefix + prefix + "/glossary"
             payload = {"term": cls.__name__, "definition": "Initial"}
-            forbidden = await client.post(
+            if route_prefix.startswith("/bff/"):
+                request_without_csrf = client.build_request(
+                    "POST",
+                    base,
+                    headers={
+                        "X-Tenant-ID": "retained",
+                        "X-Workspace-ID": workspace,
+                        "Idempotency-Key": str(uuid4()),
+                    },
+                    json=payload,
+                )
+                del request_without_csrf.headers["X-XSRF-TOKEN"]
+                rejected = await client.send(request_without_csrf)
+                assert rejected.status_code == 403, rejected.text
+                assert rejected.json()["error"] == "CSRF token missing"
+            forbidden = await observer.post(
                 base,
-                headers={**bearer("observer"), "X-Tenant-ID": "retained", "X-Workspace-ID": workspace},
+                headers={"X-Tenant-ID": "retained", "X-Workspace-ID": workspace},
                 json=payload,
             )
             assert forbidden.status_code == 403, forbidden.text
@@ -774,7 +834,6 @@ async def test_authored_glossary_lifecycles_keep_the_original_receipt(
                 base,
                 json={**payload, "definition": "Changed command"},
                 headers={
-                    **bearer("author"),
                     "X-Tenant-ID": "retained",
                     "X-Workspace-ID": workspace,
                     "Idempotency-Key": str(create_operation),
@@ -804,7 +863,6 @@ async def test_authored_glossary_lifecycles_keep_the_original_receipt(
                         base,
                         json=payload,
                         headers={
-                            **bearer("author"),
                             "X-Tenant-ID": "retained",
                             "X-Workspace-ID": workspace,
                             "Idempotency-Key": str(create_operation),
@@ -816,7 +874,6 @@ async def test_authored_glossary_lifecycles_keep_the_original_receipt(
                         base,
                         json={**payload, "term": "Unavailable metric owner"},
                         headers={
-                            **bearer("author"),
                             "X-Tenant-ID": "retained",
                             "X-Workspace-ID": workspace,
                             "Idempotency-Key": str(uuid4()),
@@ -827,7 +884,6 @@ async def test_authored_glossary_lifecycles_keep_the_original_receipt(
                         f"{base}/{term.id}",
                         json={"definition": "Archived owner update"},
                         headers={
-                            **bearer("author"),
                             "X-Tenant-ID": "retained",
                             "X-Workspace-ID": workspace,
                             "If-Match": term.updated_at.isoformat(),
@@ -853,7 +909,6 @@ async def test_authored_glossary_lifecycles_keep_the_original_receipt(
                         f"{base}/{term.id}",
                         json={"definition": "Revoked before write"},
                         headers={
-                            **bearer("author"),
                             "X-Tenant-ID": "retained",
                             "X-Workspace-ID": workspace,
                             "If-Match": term.updated_at.isoformat(),
@@ -897,7 +952,6 @@ async def test_authored_glossary_lifecycles_keep_the_original_receipt(
                         f"{base}/{term.id}",
                         json={"definition": "Rebound before write"},
                         headers={
-                            **bearer("author"),
                             "X-Tenant-ID": "retained",
                             "X-Workspace-ID": workspace,
                             "If-Match": term.updated_at.isoformat(),
@@ -917,7 +971,6 @@ async def test_authored_glossary_lifecycles_keep_the_original_receipt(
             unchanged = await client.put(
                 f"{base}/{term.id}",
                 headers={
-                    **bearer("author"),
                     "X-Tenant-ID": "retained",
                     "X-Workspace-ID": workspace,
                     "If-Match": term.updated_at.isoformat(),
@@ -956,7 +1009,6 @@ async def test_authored_glossary_lifecycles_keep_the_original_receipt(
                         base,
                         json=payload,
                         headers={
-                            **bearer("author"),
                             "X-Tenant-ID": "retained",
                             "X-Workspace-ID": workspace,
                             "Idempotency-Key": str(create_operation),
@@ -972,7 +1024,6 @@ async def test_authored_glossary_lifecycles_keep_the_original_receipt(
                     f"{endpoint}/{previous.id}",
                     json={"definition": definition},
                     headers={
-                        **bearer("author"),
                         "X-Tenant-ID": "retained",
                         "X-Workspace-ID": workspace,
                         "If-Match": previous.updated_at.isoformat(),
@@ -998,7 +1049,6 @@ async def test_authored_glossary_lifecycles_keep_the_original_receipt(
             changed_delete = await client.delete(
                 f"{base}/{term.id}",
                 headers={
-                    **bearer("author"),
                     "X-Tenant-ID": "retained",
                     "X-Workspace-ID": workspace,
                     "If-Match": "2020-01-01T00:00:00+00:00",
@@ -1009,7 +1059,6 @@ async def test_authored_glossary_lifecycles_keep_the_original_receipt(
             foreign_delete = await client.delete(
                 f"{base}/{term.id}",
                 headers={
-                    **bearer("author"),
                     "X-Tenant-ID": "retained",
                     "X-Workspace-ID": other,
                     "If-Match": term.updated_at.isoformat(),
