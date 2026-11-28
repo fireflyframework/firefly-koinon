@@ -46,8 +46,11 @@ export class KoinonWorkspaceQueryAccess {
       (workspaces.length === 1 ? workspaces[0].id : '')
     );
   });
+  readonly selectedWorkspace = computed(() =>
+    this.workspaces().find((row) => row.id === this.selected()),
+  );
   private readonly scope = computed(() => {
-    const workspace = this.workspaces().find((row) => row.id === this.selected());
+    const workspace = this.selectedWorkspace();
     if (!workspace) return null;
     return {
       tenant: workspace.tenant_id,

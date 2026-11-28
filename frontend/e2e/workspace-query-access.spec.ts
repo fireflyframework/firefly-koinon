@@ -1,10 +1,38 @@
 // Copyright 2026 Firefly Software Foundation SPDX-License-Identifier: Apache-2.0
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { context, entry, mockService, openAdministration } from './fixtures';
+
+const sharedPrefix =
+  'International research and regulatory evidence — ' + 'WorkspaceIdentifier'.repeat(5);
+const workspaceNames = [sharedPrefix + ' East', sharedPrefix + ' West'];
+
+async function expectVisibleFocus(button: Locator) {
+  await expect(button).toBeFocused();
+  const contrast = await button.evaluate((element) => {
+    const style = getComputedStyle(element);
+    if (
+      !element.matches(':focus-visible') ||
+      style.outlineStyle === 'none' ||
+      parseFloat(style.outlineWidth) < 2
+    )
+      return 0;
+    const luminance = (rgb: string) => {
+      const [r, g, b] = rgb.match(/[\d.]+/g)!.map((value) => {
+        const channel = Number(value) / 255;
+        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const foreground = luminance(style.outlineColor),
+      background = luminance(style.backgroundColor);
+    return (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
+  });
+  expect(contrast).toBeGreaterThanOrEqual(3);
+}
 
 async function setup(
   page: Page,
-  scenario: 'save' | 'conflict' | 'denied' | 'viewer' = 'save',
+  scenario: 'save' | 'conflict' | 'denied' | 'viewer' | 'long' = 'save',
   spanish = false,
 ) {
   await mockService(page);
@@ -17,8 +45,17 @@ async function setup(
       json: {
         ...context,
         tenants: [{ ...context.tenants[0], permissions: ['catalog:read', 'query:execute'] }],
-        workspaces: [...context.workspaces, entry('other', 'workspace', 'Other workspace', null)],
-        workspace_permissions: { 'workspace-one': permissions, other: ['query:execute'] },
+        workspaces:
+          scenario === 'long'
+            ? [
+                entry('workspace-one', 'workspace', workspaceNames[0], null),
+                entry('other', 'workspace', workspaceNames[1], null),
+              ]
+            : [...context.workspaces, entry('other', 'workspace', 'Other workspace', null)],
+        workspace_permissions: {
+          'workspace-one': permissions,
+          other: scenario === 'long' ? permissions : ['query:execute'],
+        },
       },
     }),
   );
@@ -63,14 +100,16 @@ async function setup(
   return { writes, reads };
 }
 
-for (const [width, theme, spanish] of [
-  [1440, 'light', false],
-  [390, 'dark', true],
+for (const [width, theme, spanish, forcedColors] of [
+  [1440, 'light', false, 'none'],
+  [390, 'dark', true, 'none'],
+  [1440, 'dark', false, 'active'],
 ] as const)
-  test(`a workspace administrator saves direct SQL explicitly at ${width}px in ${theme}`, async ({
+  test(`a workspace administrator saves direct SQL explicitly at ${width}px in ${theme} with forced colors ${forcedColors}`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ forcedColors });
     await page.addInitScript((theme) => localStorage.setItem('koinon-theme', theme), theme);
     const { writes, reads } = await setup(page, 'save', spanish);
     const errors: string[] = [];
@@ -106,7 +145,7 @@ for (const [width, theme, spanish] of [
     expect(writes).toEqual([]);
     await expect(save).toBeEnabled();
     await page.keyboard.press('Tab');
-    await expect(save).toBeFocused();
+    await expectVisibleFocus(save);
     await page.keyboard.press('Enter');
     await expect(panel.getByRole('status')).toHaveText(
       spanish ? 'Acceso a consultas guardado.' : 'Query access saved.',
@@ -166,3 +205,27 @@ test('ordinary query permission grants no Settings entry or direct settings rout
   await expect(page.getByRole('menuitem', { name: 'Settings', exact: true })).toHaveCount(0);
   expect(reads).toEqual([]);
 });
+
+for (const width of [390, 1440])
+  test(`the complete selected workspace identity is visible at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await setup(page, 'long');
+    await page.goto('/settings');
+    const panel = page.locator('ffk-workspace-query-access');
+    const select = panel.getByRole('combobox');
+    for (const [index, id] of ['workspace-one', 'other'].entries()) {
+      await select.selectOption(id);
+      await expect(select).toHaveAccessibleDescription(workspaceNames[index]);
+      const fullName = panel.locator(`[id="${await select.getAttribute('aria-describedby')}"]`);
+      await expect(fullName).toBeVisible();
+      expect(
+        await fullName.evaluate((element) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          return [...range.getClientRects()].every(
+            (line) => line.left >= 0 && line.right <= innerWidth,
+          );
+        }),
+      ).toBe(true);
+    }
+  });
