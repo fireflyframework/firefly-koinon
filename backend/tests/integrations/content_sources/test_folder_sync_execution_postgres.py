@@ -4,14 +4,14 @@
 
 from contextlib import asynccontextmanager
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from hashlib import sha256
 from types import SimpleNamespace
 from uuid import uuid4
 
 import psycopg
 import pytest
-from sqlalchemy import inspect, select
+from sqlalchemy import func, inspect, select
 from test_connection_lifecycle import lifecycle as lifecycle
 from test_file_processing import accepted_policy, capabilities
 from test_mapping_policy_service import empty_listing as empty_listing
@@ -168,9 +168,9 @@ async def folder_execution(source_sessions, source_database):
         destination={"workspace_id": "workspace", "project_id": "project", "parent_id": "folder"},
         processing_policy=accepted_policy(current),
     )
-    now = datetime.now(UTC)
     operation, receipt = str(uuid4()), str(uuid4())
     async with sessions.begin() as session:
+        now = (await session.execute(select(func.clock_timestamp()))).scalar_one()
         connection = await session.get(PersonalSourceConnection, "connection")
         connection.config_fingerprint = "a" * 64
         authority, digest = source_authority(connection)
@@ -261,6 +261,7 @@ async def folder_execution(source_sessions, source_database):
                 payload_hash="e" * 64,
                 payload={},
                 status="queued",
+                available_at=now,
             )
         )
         await session.flush()
@@ -285,6 +286,7 @@ async def folder_execution(source_sessions, source_database):
         lease = await SourceRunRepository(session=session).claim(
             "retained", "issuer|alice", "mixed-run", "worker"
         )
+        assert lease is not None, "Expected the queued folder run to be claimable immediately"
     return SimpleNamespace(sessions=sessions, lease=lease, capabilities=current, policy=selected)
 
 
