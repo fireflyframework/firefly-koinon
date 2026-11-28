@@ -4,7 +4,7 @@
   "license": "Apache-2.0",
   "api_prefix": "/api/v1",
   "status": "Canonical API contract; development snapshot",
-  "canonical_operation_count": 358,
+  "canonical_operation_count": 360,
   "qualified_compatibility_operations": [
     {
       "operation": "GlossaryController.create",
@@ -13007,6 +13007,82 @@
       "success_status": 200,
       "source_sha256": "f2ce97dde30d65300a91cc9f6ba46d187abe10f1cdd27d9b4c2fc893ae24aa2e",
       "declaring_source_sha256": "f2ce97dde30d65300a91cc9f6ba46d187abe10f1cdd27d9b4c2fc893ae24aa2e",
+      "encoding": "application/json",
+      "headers": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tenants/{tenant_id}/workspaces/{workspace_id}/knowledge/query-access",
+      "category": "canonical",
+      "operation": "WorkspaceQueryAccessController.get",
+      "source": "backend/src/koinon/knowledge/query_access/controllers.py",
+      "line": 19,
+      "declaring_source": "backend/src/koinon/knowledge/query_access/controllers.py",
+      "declaring_class": "WorkspaceQueryAccessController",
+      "parameters": [
+        {
+          "name": "tenant_id",
+          "annotation": "PathVar[str]",
+          "location": "path",
+          "required": true
+        },
+        {
+          "name": "workspace_id",
+          "annotation": "PathVar[str]",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "return_annotation": "WorkspaceQueryAccess",
+      "sdk_python": "workspace_query_access",
+      "sdk_typescript": "workspaceQueryAccess.get",
+      "sdk_java": "client.organizationKnowledge.workspaceQueryAccess",
+      "request_schema": null,
+      "response_schema": "WorkspaceQueryAccess",
+      "success_status": 200,
+      "source_sha256": "114c2b1c05bb0744e3cff1a25d25bcef39fb153be820282515db34d54e8ed3e8",
+      "declaring_source_sha256": "114c2b1c05bb0744e3cff1a25d25bcef39fb153be820282515db34d54e8ed3e8",
+      "encoding": "application/json",
+      "headers": []
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/tenants/{tenant_id}/workspaces/{workspace_id}/knowledge/query-access",
+      "category": "canonical",
+      "operation": "WorkspaceQueryAccessController.update",
+      "source": "backend/src/koinon/knowledge/query_access/controllers.py",
+      "line": 25,
+      "declaring_source": "backend/src/koinon/knowledge/query_access/controllers.py",
+      "declaring_class": "WorkspaceQueryAccessController",
+      "parameters": [
+        {
+          "name": "tenant_id",
+          "annotation": "PathVar[str]",
+          "location": "path",
+          "required": true
+        },
+        {
+          "name": "workspace_id",
+          "annotation": "PathVar[str]",
+          "location": "path",
+          "required": true
+        },
+        {
+          "name": "body",
+          "annotation": "Valid[Body[WorkspaceQueryAccessInput]]",
+          "location": "body",
+          "required": true
+        }
+      ],
+      "return_annotation": "WorkspaceQueryAccess",
+      "sdk_python": "update_workspace_query_access",
+      "sdk_typescript": "workspaceQueryAccess.update",
+      "sdk_java": "client.organizationKnowledge.updateWorkspaceQueryAccess",
+      "request_schema": "WorkspaceQueryAccessInput",
+      "response_schema": "WorkspaceQueryAccess",
+      "success_status": 200,
+      "source_sha256": "114c2b1c05bb0744e3cff1a25d25bcef39fb153be820282515db34d54e8ed3e8",
+      "declaring_source_sha256": "114c2b1c05bb0744e3cff1a25d25bcef39fb153be820282515db34d54e8ed3e8",
       "encoding": "application/json",
       "headers": []
     },

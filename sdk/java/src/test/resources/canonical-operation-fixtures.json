@@ -16340,6 +16340,58 @@
     "idempotency": false
   },
   {
+    "operation": "WorkspaceQueryAccessController.get",
+    "group": "OrganizationKnowledgeApi",
+    "group_scoped": true,
+    "method": "workspaceQueryAccess",
+    "http": "GET",
+    "path": "/api/v1/tenants/tenant value/workspaces/workspace_id value/knowledge/query-access",
+    "ids": {
+      "tenant_id": "tenant value",
+      "workspace_id": "workspace_id value"
+    },
+    "query": {},
+    "filter": null,
+    "request": null,
+    "response": "WorkspaceQueryAccess",
+    "body": {
+      "tenant_id": "tenant_id-value",
+      "workspace_id": "workspace_id-value",
+      "allow_direct_sql": false,
+      "revision": 1
+    },
+    "status": 200,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
+    "operation": "WorkspaceQueryAccessController.update",
+    "group": "OrganizationKnowledgeApi",
+    "group_scoped": true,
+    "method": "updateWorkspaceQueryAccess",
+    "http": "PUT",
+    "path": "/api/v1/tenants/tenant value/workspaces/workspace_id value/knowledge/query-access",
+    "ids": {
+      "tenant_id": "tenant value",
+      "workspace_id": "workspace_id value"
+    },
+    "query": {},
+    "filter": null,
+    "request": "WorkspaceQueryAccessInput",
+    "response": "WorkspaceQueryAccess",
+    "body": {
+      "tenant_id": "tenant_id-value",
+      "workspace_id": "workspace_id-value",
+      "allow_direct_sql": false,
+      "revision": 1
+    },
+    "status": 200,
+    "encoding": "application/json",
+    "precondition": false,
+    "idempotency": false
+  },
+  {
     "operation": "KnowledgeReadController.schema_read",
     "group": "DatasetsApi",
     "group_scoped": true,

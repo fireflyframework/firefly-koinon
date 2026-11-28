@@ -442,6 +442,8 @@ from koinon_sdk.organization_knowledge import (
     StructuredKnowledgeBounds,
     StructuredKnowledgeCapabilities,
     StructuredKnowledgeSettings,
+    WorkspaceQueryAccess,
+    WorkspaceQueryAccessInput,
 )
 from koinon_sdk.organization_people import (
     OrganizationDirectorySettings,
@@ -551,6 +553,8 @@ __all__ = [
     "KnowledgeIntegerBounds",
     "KnowledgeNumberBounds",
     "OrganizationKnowledgeCapabilities",
+    "WorkspaceQueryAccess",
+    "WorkspaceQueryAccessInput",
     "OrganizationKnowledgeSettings",
     "OrganizationKnowledgeSettingsInput",
     "OrganizationKnowledgeSnapshot",

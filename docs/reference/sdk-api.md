@@ -2,7 +2,7 @@
 
 Python, Java and TypeScript expose the same canonical headless API. The table records concrete SDK methods; it does not count browser-only authentication or retained domain routes outside this contract.
 
-This canonical contract contains 358 operations. Resource operations require the caller's current membership, permissions and resource scope. Bearer credentials also enforce their saved expiry and bounds. Authorized-application management requires a verified interactive user session; personal tokens and application credentials cannot manage authorizations. [Read about authorized applications](../guides/authorized-applications.md).
+This canonical contract contains 360 operations. Resource operations require the caller's current membership, permissions and resource scope. Bearer credentials also enforce their saved expiry and bounds. Authorized-application management requires a verified interactive user session; personal tokens and application credentials cannot manage authorizations. [Read about authorized applications](../guides/authorized-applications.md).
 
 [Download the operation manifest](sdk-contract.json) and [complete wire schemas](sdk-schemas.json). The maintained generator checks source mappings and schemas without starting the backend.
 
@@ -307,6 +307,8 @@ TypeScript communications methods use the separately loaded `createCommunication
 | [`POST /api/v1/tenants/{tenant_id}/datasets/{dataset_id}/tables/{table_id}/coordinates/read`](api/sources.md#tableprovenancereadcontroller-manifest-read) | `read_table_coordinates` | `dataset.readTableCoordinates` | `client.datasets.readTableCoordinates` | `TableCoordinateManifest` |
 | [`POST /api/v1/tenants/{tenant_id}/datasets/{dataset_id}/tables/{table_id}/coordinates/rows/read`](api/sources.md#tableprovenancereadcontroller-rows-read) | `read_table_coordinate_rows` | `dataset.readTableCoordinateRows` | `client.datasets.readTableCoordinateRows` | `TableRowRangePage` |
 | [`POST /api/v1/tenants/{tenant_id}/datasets/{dataset_id}/tables/{table_id}/coordinates/columns/read`](api/sources.md#tableprovenancereadcontroller-columns-read) | `read_table_coordinate_columns` | `dataset.readTableCoordinateColumns` | `client.datasets.readTableCoordinateColumns` | `TableColumnBindingPage` |
+| [`GET /api/v1/tenants/{tenant_id}/workspaces/{workspace_id}/knowledge/query-access`](api/knowledge-services.md#workspacequeryaccesscontroller-get) | `workspace_query_access` | `workspaceQueryAccess.get` | `client.organizationKnowledge.workspaceQueryAccess` | `WorkspaceQueryAccess` |
+| [`PUT /api/v1/tenants/{tenant_id}/workspaces/{workspace_id}/knowledge/query-access`](api/knowledge-services.md#workspacequeryaccesscontroller-update) | `update_workspace_query_access` | `workspaceQueryAccess.update` | `client.organizationKnowledge.updateWorkspaceQueryAccess` | `WorkspaceQueryAccess` |
 | [`POST /api/v1/tenants/{tenant_id}/datasets/{dataset_id}/schema/read`](api/sources.md#knowledgereadcontroller-schema-read) | `read_dataset_schema` | `dataset.readSchema` | `client.datasets.readSchema` | `DatasetSchema` |
 | [`POST /api/v1/tenants/{tenant_id}/lineage/read`](api/sources.md#knowledgereadcontroller-lineage-read) | `read_lineage` | `readLineage` | `client.knowledge.readLineage` | `Lineage` |
 | [`POST /api/v1/tenants/{tenant_id}/documents/{document_id}/chunks/read`](api/sources.md#knowledgereadcontroller-document-chunks-read) | `read_document_chunks` | `documents.readChunks` | `client.documents.readChunks` | `DocumentChunks` |

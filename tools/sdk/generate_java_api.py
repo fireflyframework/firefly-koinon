@@ -93,6 +93,7 @@ add("ExternalFileReviewController", "ExternalFileReviewsApi", {"cleanup": "clean
 add("OrganizationChatController", "OrganizationChatApi", {"get": "get", "update": "update"})
 add("BrandingDefaultsController", "BrandingDefaultsApi", {"defaults": "defaults"})
 add("OrganizationBrandingController", "OrganizationBrandingApi", {"get": "get", "update": "update", "reset": "reset"})
+add("WorkspaceQueryAccessController", "OrganizationKnowledgeApi", {"get": "workspaceQueryAccess", "update": "updateWorkspaceQueryAccess"})
 add("OrganizationKnowledgeController", "OrganizationKnowledgeApi", {"get": "get", "update": "update"})
 add("KnowledgeModeController", "KnowledgeModesApi", {"create": "create", "current": "current", "get": "get", "targets": "targets", "recoveries": "recoveries", "cancel": "cancel", "retry": "retry"})
 add("CorporateProfilesController", "CorporateProfilesApi", {

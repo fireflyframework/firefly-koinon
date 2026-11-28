@@ -3573,5 +3573,15 @@ export interface WelcomeRecoveryInput {
  "reason": "recipient_reported_not_received";
  "acknowledge_possible_duplicate": true;
 }
+export interface WorkspaceQueryAccess {
+ "tenant_id": string;
+ "workspace_id": string;
+ "allow_direct_sql": boolean;
+ "revision": number;
+}
+export interface WorkspaceQueryAccessInput {
+ "allow_direct_sql": boolean;
+ "expected_revision": number;
+}
 export type AttachmentStatus = AttachmentView["status"];
 export type AttachmentKind = AttachmentView["kind"];

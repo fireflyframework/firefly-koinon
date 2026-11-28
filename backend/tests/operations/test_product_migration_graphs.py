@@ -66,7 +66,10 @@ def test_structured_product_extension_preserves_standalone_head():
     standalone.set_main_option("path_separator", "os")
     assert ScriptDirectory.from_config(standalone).get_heads() == ["0016_live_table_names"]
     product = ScriptDirectory.from_config(deploy.history_config("structured", versions, None))
-    assert product.get_heads() == ["0033_metadata_command_results"]
+    assert product.get_heads() == ["0034_workspace_query_access"]
+    assert (
+        product.get_revision("0034_workspace_query_access").down_revision == "0033_metadata_command_results"
+    )
     assert (
         product.get_revision("0033_metadata_command_results").down_revision
         == "0032_metadata_authoring_commands"

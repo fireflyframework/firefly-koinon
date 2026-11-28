@@ -73,7 +73,7 @@ Execution-use evidence belongs to the answer invocation, which can include self-
 
 ## Structured queries
 
-These options configure the real request-local query pipeline. They do not enable direct SQL, change the SQL firewall, or authorize derived-knowledge publication.
+These options configure the query pipeline for natural-language questions. To let an integration submit read-only SQL statements, [configure direct SQL for its workspace](../guides/api-permissions.md#allow-direct-sql-in-one-workspace). The SQL firewall and the permissions for publishing derived knowledge apply independently.
 
 | Structured parameter | Accepted values |
 | --- | --- |

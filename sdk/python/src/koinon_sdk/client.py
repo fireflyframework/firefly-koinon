@@ -226,6 +226,8 @@ from koinon_sdk.organization_filters import (
 from koinon_sdk.organization_knowledge import (
     OrganizationKnowledgeSettings,
     OrganizationKnowledgeSettingsInput,
+    WorkspaceQueryAccess,
+    WorkspaceQueryAccessInput,
 )
 from koinon_sdk.organization_people import (
     OrganizationDirectorySettings,
@@ -1893,6 +1895,28 @@ class KoinonClient(
                 self._tenant(tenant_id) + "/branding/reset",
                 json=value.model_dump(mode="json", exclude_unset=True),
             )
+        )
+
+    async def workspace_query_access(self, tenant_id: str, workspace_id: str) -> WorkspaceQueryAccess:
+        path = (
+            self._tenant(tenant_id)
+            + "/workspaces/"
+            + quote(workspace_id, safe="")
+            + "/knowledge/query-access"
+        )
+        return WorkspaceQueryAccess.model_validate(await self._request("GET", path))
+
+    async def update_workspace_query_access(
+        self, tenant_id: str, workspace_id: str, value: WorkspaceQueryAccessInput
+    ) -> WorkspaceQueryAccess:
+        path = (
+            self._tenant(tenant_id)
+            + "/workspaces/"
+            + quote(workspace_id, safe="")
+            + "/knowledge/query-access"
+        )
+        return WorkspaceQueryAccess.model_validate(
+            await self._request("PUT", path, json=value.model_dump(mode="json"))
         )
 
     async def organization_knowledge_settings(self, tenant_id: str) -> OrganizationKnowledgeSettings:

@@ -54,3 +54,21 @@ test('mode preparation preserves tenant encoding, stable request keys and revisi
  assert.deepEqual(calls[3].options.query,{after:'cursor/one',limit:25});
  assert.deepEqual(calls[5].options.body,revision);
 });
+
+test('workspace query access preserves workspace scope and optimistic concurrency', async () => {
+ const calls = [];
+ const client = new KoinonClient({transport: {request: async (method, path, options) => {
+  calls.push({method, path, options});
+  return {tenant_id: 'north/one', workspace_id: 'research/one', allow_direct_sql: method === 'PUT', revision: calls.length};
+ }}});
+ const options = {headers: {'X-Test': 'request-option'}};
+ const current = await client.workspaceQueryAccess.get('north/one', 'research/one', options);
+ const input = {allow_direct_sql: true, expected_revision: current.revision};
+ const updated = await client.workspaceQueryAccess.update('north/one', 'research/one', input, options);
+ const path = '/tenants/north%2Fone/workspaces/research%2Fone/knowledge/query-access';
+ assert.deepEqual(calls, [
+  {method: 'GET', path, options},
+  {method: 'PUT', path, options: {...options, body: input}},
+ ]);
+ assert.equal(updated.allow_direct_sql, true);
+});

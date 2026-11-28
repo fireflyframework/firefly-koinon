@@ -135,3 +135,15 @@ class OrganizationKnowledgeSnapshot(KnowledgePolicyValue):
         if self.digest != snapshot_digest(self.model_dump(mode="json", exclude={"digest"})):
             raise ValueError("The effective knowledge settings digest does not match its snapshot")
         return self
+
+
+class WorkspaceQueryAccessInput(KnowledgePolicyValue):
+    allow_direct_sql: bool = Field(strict=True)
+    expected_revision: int = Field(ge=0, strict=True)
+
+
+class WorkspaceQueryAccess(KnowledgePolicyValue):
+    tenant_id: str
+    workspace_id: str
+    allow_direct_sql: bool
+    revision: int = Field(ge=0)

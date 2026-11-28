@@ -3,7 +3,7 @@
 
 # Wire models
 
-The canonical schema contains 584 definitions and 569 named model aliases. Supporting definitions are included so every schema reference can be followed. Language-specific generated names can differ from wire names; consult the SDK imports in the workflow guides.
+The canonical schema contains 586 definitions and 571 named model aliases. Supporting definitions are included so every schema reference can be followed. Language-specific generated names can differ from wire names; consult the SDK imports in the workflow guides.
 
 Each page lists field presence, nullability, defaults, and validation constraints. The downloadable [complete schema](../sdk-schemas.json) remains the machine-readable contract.
 
@@ -661,3 +661,5 @@ Each page lists field presence, nullability, defaults, and validation constraint
 
 - [`WelcomeRecoveryAcknowledgement`](welcomerecoveryacknowledgement.md)
 - [`WelcomeRecoveryInput`](welcomerecoveryinput.md)
+- [`WorkspaceQueryAccess`](workspacequeryaccess.md)
+- [`WorkspaceQueryAccessInput`](workspacequeryaccessinput.md)

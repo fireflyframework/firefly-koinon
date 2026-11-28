@@ -76,6 +76,7 @@ AREAS = (
             "KnowledgeIndexesController",
             "KnowledgeAvailabilityController",
             "OrganizationKnowledgeController",
+            "WorkspaceQueryAccessController",
             "KnowledgeModeController",
         ),
     ),

@@ -17,7 +17,7 @@ import type {McpOAuthClient,McpOAuthClientCredential,McpOAuthClientInput,McpOAut
 import type {McpOAuthClientFilter} from './types.js';
 import type {BrandingValues,OrganizationBranding,OrganizationBrandingInput,BrandingResetInput} from './generated.js';
 import type {OrganizationChatSettings,OrganizationChatSettingsInput} from './generated.js';
-import type {OrganizationKnowledgeSettings,OrganizationKnowledgeSettingsInput,KnowledgeModeCurrentView,KnowledgeModeRevisionInput,KnowledgeModeTargetPage,KnowledgeModeRecoveryPage,KnowledgeModeTransitionView} from './generated.js';
+import type {WorkspaceQueryAccess,WorkspaceQueryAccessInput,OrganizationKnowledgeSettings,OrganizationKnowledgeSettingsInput,KnowledgeModeCurrentView,KnowledgeModeRevisionInput,KnowledgeModeTargetPage,KnowledgeModeRecoveryPage,KnowledgeModeTransitionView} from './generated.js';
 import type {DocumentVersion,DocumentVersionPage,DocumentExtractionPage,DocumentPartPage,DocumentPartContent} from './generated.js';
 import type {AnswerAudit,ActivitySummary,ActivityWindow} from './generated.js';
 import type {AuthorizedApplication} from './generated.js';
@@ -58,6 +58,17 @@ export class KoinonClient {
    get:(tenantId:string,options:RequestOptions={})=>transport.request<OrganizationBranding>('GET',tenant(tenantId)+'/branding',options),
    update:(tenantId:string,input:OrganizationBrandingInput,options:RequestOptions={})=>transport.request<OrganizationBranding>('PUT',tenant(tenantId)+'/branding',{...options,body:input}),
    reset:(tenantId:string,input:BrandingResetInput,options:RequestOptions={})=>transport.request<OrganizationBranding>('POST',tenant(tenantId)+'/branding/reset',{...options,body:input}),
+  };
+ }
+ get workspaceQueryAccess(){
+  const transport = this.options.transport;
+  const path = (tenantId: string, workspaceId: string) =>
+   tenant(tenantId) + '/workspaces/' + id(workspaceId) + '/knowledge/query-access';
+  return {
+   get: (tenantId: string, workspaceId: string, options: RequestOptions = {}) =>
+    transport.request<WorkspaceQueryAccess>('GET', path(tenantId, workspaceId), options),
+   update: (tenantId: string, workspaceId: string, input: WorkspaceQueryAccessInput, options: RequestOptions = {}) =>
+    transport.request<WorkspaceQueryAccess>('PUT', path(tenantId, workspaceId), {...options, body: input}),
   };
  }
  get organizationKnowledge(){

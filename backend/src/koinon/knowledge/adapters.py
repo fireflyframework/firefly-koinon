@@ -1262,6 +1262,7 @@ class NativeDomains:
         _query_publication_guard: QueryPublicationGuard | None = None,
         _source_operation=None,
         _query_local_authorize=None,
+        _direct_policy_confirm=None,
     ):
         from flyquery.core.services.datasets.dataset_service import DatasetService
         from flyquery.core.services.query.runtime import StructuredQueryRuntimeFactory
@@ -1333,6 +1334,7 @@ class NativeDomains:
                             _capture,
                             _source_operation,
                             _query_local_authorize,
+                            direct_policy_confirm=_direct_policy_confirm,
                         )
                     else:
                         response = await executor.execute(scope, body)
@@ -1427,6 +1429,7 @@ class NativeDomains:
         pipeline=None,
         commit=None,
         publication_guard=None,
+        direct_policy_confirm=None,
     ):
         from pyfly.data.relational.datasource_registry import DataSourceRegistry
         from pyfly.data.transaction import infrastructure_unit
@@ -1442,6 +1445,8 @@ class NativeDomains:
                     if publication_guard is not None:
                         await guards.enter_async_context(publication_guard())
                     async with infrastructure_unit(self._resolve(DataSourceRegistry).get("structured")):
+                        if direct_policy_confirm is not None:
+                            await direct_policy_confirm(publication=True)
                         result = (
                             await pipeline.publish(prepared)
                             if pipeline is not None

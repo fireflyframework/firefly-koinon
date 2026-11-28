@@ -26,6 +26,8 @@ Use the linked wire models for field constraints. Operation metadata does not en
 - [Activate (KnowledgeIndexesController)](#knowledgeindexescontroller-activate) (POST)
 - [Cancel (KnowledgeIndexesController)](#knowledgeindexescontroller-cancel) (POST)
 - [Resume (KnowledgeIndexesController)](#knowledgeindexescontroller-resume) (POST)
+- [Get (WorkspaceQueryAccessController)](#workspacequeryaccesscontroller-get) (GET)
+- [Update (WorkspaceQueryAccessController)](#workspacequeryaccesscontroller-update) (PUT)
 - [Get (OrganizationKnowledgeController)](#organizationknowledgecontroller-get) (GET)
 - [Update (OrganizationKnowledgeController)](#organizationknowledgecontroller-update) (PUT)
 - [Create (KnowledgeModeController)](#knowledgemodecontroller-create) (POST)
@@ -785,6 +787,93 @@ Encoding identifies the upload, stream, or download format when applicable; othe
 ### Headers
 
 - `Idempotency-Key (required; caller-supplied stable operation key)`
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: WorkspaceQueryAccessController.get -->
+<a id="workspacequeryaccesscontroller-get"></a>
+
+## Get (WorkspaceQueryAccessController)
+
+```http
+GET /api/v1/tenants/{tenant_id}/workspaces/{workspace_id}/knowledge/query-access
+```
+
+Contract operation: `WorkspaceQueryAccessController.get`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `workspace_query_access` |
+| TypeScript | `workspaceQueryAccess.get` |
+| Java | `client.organizationKnowledge.workspaceQueryAccess` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `workspace_id` | path | `PathVar[str]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | No request schema declared |
+| Response schema | [`WorkspaceQueryAccess`](../models/workspacequeryaccess.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
+
+Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
+
+<!-- operation: WorkspaceQueryAccessController.update -->
+<a id="workspacequeryaccesscontroller-update"></a>
+
+## Update (WorkspaceQueryAccessController)
+
+```http
+PUT /api/v1/tenants/{tenant_id}/workspaces/{workspace_id}/knowledge/query-access
+```
+
+Contract operation: `WorkspaceQueryAccessController.update`.
+
+| SDK | Method |
+| --- | --- |
+| Python | `update_workspace_query_access` |
+| TypeScript | `workspaceQueryAccess.update` |
+| Java | `client.organizationKnowledge.updateWorkspaceQueryAccess` |
+
+### Parameters
+
+These are the declared path, query, and body arguments. Multipart and binary inputs are described by their request schema below. SDK argument names may follow each language’s conventions.
+
+| Name | Location | Declared type | Required | Default |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | path | `PathVar[str]` | Yes | Not specified |
+| `workspace_id` | path | `PathVar[str]` | Yes | Not specified |
+| `body` | body | `Valid[Body[WorkspaceQueryAccessInput]]` | Yes | Not specified |
+
+### Request and response
+
+| Contract | Value |
+| --- | --- |
+| Request schema | [`WorkspaceQueryAccessInput`](../models/workspacequeryaccessinput.md) |
+| Response schema | [`WorkspaceQueryAccess`](../models/workspacequeryaccess.md) |
+| Success status | `200` |
+| Declared encoding | `application/json` |
+
+Encoding identifies the upload, stream, or download format when applicable; otherwise it is JSON. It is not a declaration that a GET request has a body.
+
+### Headers
+
+No operation-specific headers are declared in the canonical metadata.
 
 Authentication and resource bounds still apply. See [request behavior](../sdk-api.md#request-behavior) and the [SDK runtime reference](../sdk-runtime.md).
 

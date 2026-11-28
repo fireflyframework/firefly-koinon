@@ -294,6 +294,8 @@
   "TableProvenanceReadController.manifest_read": "client.datasets.readTableCoordinates",
   "TableProvenanceReadController.rows_read": "client.datasets.readTableCoordinateRows",
   "TableProvenanceReadController.columns_read": "client.datasets.readTableCoordinateColumns",
+  "WorkspaceQueryAccessController.get": "client.organizationKnowledge.workspaceQueryAccess",
+  "WorkspaceQueryAccessController.update": "client.organizationKnowledge.updateWorkspaceQueryAccess",
   "KnowledgeReadController.schema_read": "client.datasets.readSchema",
   "KnowledgeReadController.lineage_read": "client.knowledge.readLineage",
   "KnowledgeReadController.document_chunks_read": "client.documents.readChunks",

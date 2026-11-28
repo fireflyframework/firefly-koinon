@@ -1,6 +1,7 @@
 # Copyright 2026 Firefly Software Foundation
 # SPDX-License-Identifier: Apache-2.0
 from dataclasses import dataclass
+from functools import partial
 from hashlib import sha256
 from uuid import uuid4
 
@@ -11,6 +12,7 @@ from pyfly.kernel import (
     DuplicateKeyException,
     InvalidRequestException,
     PayloadTooLargeException,
+    ServiceUnavailableException,
 )
 
 from koinon.catalog.errors import AccessDenied, InvalidHierarchy
@@ -22,6 +24,7 @@ from koinon.knowledge.bulk_queries.query_ports import QueryAuthorize, QueryCommi
 from koinon.knowledge.capture_receipt import NativeEvidenceReceipt
 from koinon.knowledge.curated.ports import CuratedCorpusPort
 from koinon.knowledge.entities import DomainBinding
+from koinon.knowledge.query_access.ports import WorkspaceQueryPolicyPort
 from koinon.knowledge.repositories import DomainBindingRepository
 from koinon.knowledge.search_dtos import SearchAdmission
 from koinon.organization_knowledge.runtime import settings_for_operation
@@ -55,11 +58,13 @@ class KnowledgeFacade:
         curated: Provider[CuratedCorpusPort | None] | None = None,
         knowledge_settings: OrganizationKnowledgeService | None = None,
         source_reader: Provider[SourceReader | None] | None = None,
+        query_policy: WorkspaceQueryPolicyPort | None = None,
     ):
         self.catalog, self.bindings, self.domains, self.settings = catalog, bindings, domains, settings
         self.curated = curated
         self.knowledge_settings = knowledge_settings
         self.source_reader = source_reader
+        self.query_policy = query_policy
 
     async def authorize_source_entries(
         self,
@@ -152,6 +157,18 @@ class KnowledgeFacade:
                     code="BINDING_SCOPE_MISMATCH",
                 )
         return binding
+
+    async def direct_sql_binding(self, tenant_id, workspace):
+        binding = await self.binding(tenant_id, workspace.id, "structured", entry=workspace)
+        aliases = await self.bindings.find_all(
+            tenant_id=tenant_id,
+            native_workspace_id=binding.native_workspace_id,
+            domain="structured",
+            entity_kind="workspace",
+        )
+        if {row.catalog_id for row in aliases} != {workspace.id}:
+            raise AccessDenied("Structured workspace binding is ambiguous", code="BINDING_SCOPE_MISMATCH")
+        return binding.native_workspace_id
 
     async def _bind(self, subject, tenant_id, entry, domain, native_id, native_workspace_id, details=None):
         rows = await self.bindings.find_all(tenant_id=tenant_id, catalog_id=entry.id, domain=domain)
@@ -702,6 +719,26 @@ class KnowledgeFacade:
 
             bind_structured_source(_capture, source_operation, dataset_id, binding)
 
+        confirm_direct_policy = None
+        if sql is not None:
+            if self.query_policy is None or source_operation is None:
+                raise ServiceUnavailableException(
+                    "Direct SQL requires workspace policy and source authorization",
+                    code="QUERY_POLICY_UNAVAILABLE",
+                )
+            if await self.direct_sql_binding(tenant_id, chain[-1]) != binding.native_workspace_id:
+                raise AccessDenied("Structured workspace binding changed", code="BINDING_SCOPE_MISMATCH")
+            direct_policy = await self.query_policy.read(subject, tenant_id, binding.native_workspace_id)
+            direct_policy.require_enabled()
+
+            confirm_direct_policy = partial(
+                self.query_policy.confirm,
+                subject,
+                tenant_id,
+                binding.native_workspace_id,
+                direct_policy.revision,
+            )
+
         async def authorize_model():
             if _query_authorize is not None:
                 await _query_authorize()
@@ -720,7 +757,18 @@ class KnowledgeFacade:
             current = await self._chain(subject, tenant_id, dataset_id, "query:execute")
             self._ready_dataset(current[0])
 
+            if confirm_direct_policy is not None:
+                current_dataset = await self.binding(tenant_id, dataset_id, "structured", entry=current[0])
+                if (
+                    current_dataset.native_id != binding.native_id
+                    or await self.direct_sql_binding(tenant_id, current[-1]) != binding.native_workspace_id
+                ):
+                    raise AccessDenied("Structured query binding changed", code="BINDING_SCOPE_MISMATCH")
+
         result = await self.domains.query(
+            **(
+                {"_direct_policy_confirm": confirm_direct_policy} if confirm_direct_policy is not None else {}
+            ),
             tenant_id=tenant_id,
             workspace_id=binding.native_workspace_id,
             catalog_workspace_id=chain[0].workspace_id,
@@ -745,6 +793,9 @@ class KnowledgeFacade:
         )
         if source_operation is not None:
             await source_operation.release()
+        if confirm_direct_policy is not None:
+            await local_authorize()
+            await confirm_direct_policy(publication=False)
         return {**result, "knowledge_settings_snapshot": policy.model_dump(mode="json")}
 
     async def schema(self, subject, tenant_id, dataset_id, *, _capture: NativeEvidenceReceipt | None = None):

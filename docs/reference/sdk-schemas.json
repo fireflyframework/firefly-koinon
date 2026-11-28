@@ -36747,6 +36747,56 @@
       "title": "WelcomeRecoveryInput",
       "type": "object"
     },
+    "WorkspaceQueryAccess": {
+      "additionalProperties": false,
+      "properties": {
+        "tenant_id": {
+          "title": "Tenant Id",
+          "type": "string"
+        },
+        "workspace_id": {
+          "title": "Workspace Id",
+          "type": "string"
+        },
+        "allow_direct_sql": {
+          "title": "Allow Direct Sql",
+          "type": "boolean"
+        },
+        "revision": {
+          "minimum": 0,
+          "title": "Revision",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "tenant_id",
+        "workspace_id",
+        "allow_direct_sql",
+        "revision"
+      ],
+      "title": "WorkspaceQueryAccess",
+      "type": "object"
+    },
+    "WorkspaceQueryAccessInput": {
+      "additionalProperties": false,
+      "properties": {
+        "allow_direct_sql": {
+          "title": "Allow Direct Sql",
+          "type": "boolean"
+        },
+        "expected_revision": {
+          "minimum": 0,
+          "title": "Expected Revision",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "allow_direct_sql",
+        "expected_revision"
+      ],
+      "title": "WorkspaceQueryAccessInput",
+      "type": "object"
+    },
     "SourceOperationReceipt": {
       "discriminator": {
         "mapping": {
@@ -38280,6 +38330,12 @@
     },
     "OrganizationKnowledgeSnapshot": {
       "$ref": "#/$defs/OrganizationKnowledgeSnapshot"
+    },
+    "WorkspaceQueryAccessInput": {
+      "$ref": "#/$defs/WorkspaceQueryAccessInput"
+    },
+    "WorkspaceQueryAccess": {
+      "$ref": "#/$defs/WorkspaceQueryAccess"
     },
     "KnowledgeModeTransitionView": {
       "$ref": "#/$defs/KnowledgeModeTransitionView"

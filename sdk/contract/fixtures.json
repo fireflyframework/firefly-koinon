@@ -13257,6 +13257,16 @@
       "reason": "recipient_reported_not_received",
       "acknowledge_possible_duplicate": true
     },
+    "WorkspaceQueryAccess": {
+      "tenant_id": "tenant_id-value",
+      "workspace_id": "workspace_id-value",
+      "allow_direct_sql": false,
+      "revision": 1
+    },
+    "WorkspaceQueryAccessInput": {
+      "allow_direct_sql": false,
+      "expected_revision": 1
+    },
     "SourceOperationReceipt": {
       "kind": "policy",
       "receipt": {
