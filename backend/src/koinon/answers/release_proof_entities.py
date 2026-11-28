@@ -537,10 +537,11 @@ def install_release_proof_guards(metadata, connection, **kwargs):
     created = {table.name for table in kwargs.get("tables", ())}
     if not {table.name for table in PROOF_TABLES}.issubset(created):
         return
-    from koinon.answers.release_proof_guards import guard_statements
+    from koinon.answers.release_proof_guards import NATIVE_READ_CAPTURE_SQL, guard_statements
 
     for statement in guard_statements():
         connection.execute(text(statement))
+    connection.execute(text(NATIVE_READ_CAPTURE_SQL))
     if {table.name for table in COVERAGE_TABLES}.issubset(created):
         from koinon.answers.release_proof_guards import coverage_statements
 

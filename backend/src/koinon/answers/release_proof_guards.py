@@ -38,7 +38,7 @@ SET search_path=pg_catalog,public AS $$
 $$
 """
 
-CAPTURE_SQL = r"""
+_CAPTURE_BODY = r"""
 CREATE OR REPLACE FUNCTION public.koinon_capture_release_proof(release_id text)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER
 SET search_path=pg_catalog,public AS $$
@@ -122,6 +122,7 @@ BEGIN
   a->>'run_id'=u.id)
     OR generation_id IS NOT NULL AND (p.id=generation_id OR p.payload->>'generation_id'=generation_id)
   ) THEN RETURN NULL; END IF;
+  /* pinned evidence scope check */
   pins:=pins||jsonb_build_array(jsonb_build_object('result_id',p.id,'result_kind',p.kind,
    'canonical_sha256',pin->>'sha256','native_sha256',public.koinon_release_native_hash('pin',
       jsonb_build_array(p.id,p.run_id,p.kind,p.payload::text))));
@@ -136,16 +137,7 @@ BEGIN
    manifest:=p.payload::jsonb->'source_manifest';
    IF manifest->>'version'='1' AND manifest->'complete'='true'::jsonb
       AND jsonb_typeof(manifest->'sources')='array' THEN
-    IF jsonb_array_length(manifest->'sources')>500 THEN RAISE EXCEPTION 'manifest identity bound' USING
-  ERRCODE='P5501'; END IF;
-    IF jsonb_typeof(p.payload::jsonb->'asset_ids') IS DISTINCT FROM 'array' THEN
-      RAISE EXCEPTION 'manifest scope is missing' USING ERRCODE='P5503'; END IF;
-    IF (SELECT coalesce(jsonb_agg(a ORDER BY a),'[]') FROM
-        (SELECT DISTINCT value AS a FROM jsonb_array_elements(p.payload::jsonb->'asset_ids')) assets)
-      IS DISTINCT FROM
-       (SELECT coalesce(jsonb_agg(a ORDER BY a),'[]') FROM
-        (SELECT DISTINCT value->'asset_id' AS a FROM jsonb_array_elements(manifest->'sources')) assets)
-    THEN RAISE EXCEPTION 'manifest source scope conflict' USING ERRCODE='P5503'; END IF;
+    /* historical manifest check */
     FOR occurrence IN SELECT value FROM jsonb_array_elements(manifest->'sources')
        WHERE value->>'id'=ref->>'id' LOOP
      IF public.koinon_release_source_identity(occurrence.value) IS DISTINCT FROM identity THEN
@@ -187,6 +179,75 @@ EXCEPTION WHEN invalid_text_representation OR numeric_value_out_of_range OR inva
  RETURN NULL;
 END $$
 """
+
+# Revision 0056 checked scope while traversing source references. Keep its replay stable.
+_CAPTURE_SCOPE_0056 = r"""
+    IF jsonb_array_length(manifest->'sources')>500 THEN RAISE EXCEPTION 'manifest identity bound' USING
+  ERRCODE='P5501'; END IF;
+    IF jsonb_typeof(p.payload::jsonb->'asset_ids') IS DISTINCT FROM 'array' THEN
+      RAISE EXCEPTION 'manifest scope is missing' USING ERRCODE='P5503'; END IF;
+    IF (SELECT coalesce(jsonb_agg(a ORDER BY a),'[]') FROM
+        (SELECT DISTINCT value AS a FROM jsonb_array_elements(p.payload::jsonb->'asset_ids')) assets)
+      IS DISTINCT FROM
+       (SELECT coalesce(jsonb_agg(a ORDER BY a),'[]') FROM
+        (SELECT DISTINCT value->'asset_id' AS a FROM jsonb_array_elements(manifest->'sources')) assets)
+    THEN RAISE EXCEPTION 'manifest source scope conflict' USING ERRCODE='P5503'; END IF;
+"""
+_CAPTURE_SCOPE_0101 = r"""
+  manifest:=p.payload::jsonb->'source_manifest';
+  IF p.kind<>'attachment' AND manifest->>'version'='1' AND manifest->'complete'='true'::jsonb
+      AND jsonb_typeof(manifest->'sources')='array' THEN
+   IF jsonb_typeof(p.payload::jsonb->'asset_ids') IS DISTINCT FROM 'array'
+      OR jsonb_typeof(coalesce(p.payload::jsonb->'native_reads','[]'))<>'array' THEN
+    RAISE EXCEPTION 'invalid evidence asset scope' USING ERRCODE='P5503'; END IF;
+   IF jsonb_array_length(manifest->'sources')>500
+      OR jsonb_array_length(coalesce(p.payload::jsonb->'native_reads','[]'))>512 THEN
+    RAISE EXCEPTION 'manifest identity bound' USING ERRCODE='P5501'; END IF;
+   IF jsonb_array_length(coalesce(p.payload::jsonb->'native_reads','[]'))>0 AND
+      (coalesce(p.payload::jsonb->'origin_token_id','null') IS DISTINCT FROM
+        coalesce(to_jsonb(u.access_token_id),'null')
+       OR EXISTS (
+        SELECT FROM jsonb_array_elements(p.payload::jsonb->'native_reads') AS reads(v)
+        WHERE jsonb_typeof(v) IS DISTINCT FROM 'object'
+        OR v->'result_id' IS DISTINCT FROM to_jsonb(p.id)
+        OR coalesce(v->'generation_id','null') IS DISTINCT FROM
+           coalesce(p.payload::jsonb->'generation_id','null')
+        OR v->'tenant_id' IS DISTINCT FROM to_jsonb(u.tenant_id)
+        OR jsonb_typeof(v->'entity_id') IS DISTINCT FROM 'string'
+        OR length(v->>'entity_id') NOT BETWEEN 1 AND 64
+        OR jsonb_typeof(v->'workspace_id') IS DISTINCT FROM 'string'
+        OR length(v->>'workspace_id') NOT BETWEEN 1 AND 64
+        OR (u.scope->>'workspace_id' IS NOT NULL
+            AND v->>'workspace_id' IS DISTINCT FROM u.scope->>'workspace_id')
+        OR coalesce(v->>'domain','') NOT IN ('documents','knowledge','structured')
+        OR jsonb_typeof(v->'stage') IS DISTINCT FROM 'string'
+        OR length(coalesce(v->>'stage','')) NOT BETWEEN 1 AND 64
+        OR jsonb_typeof(v->'content_sha256') IS DISTINCT FROM 'string'
+        OR NOT coalesce(v->>'content_sha256','') ~ '^[a-f0-9]{64}$'
+       )) THEN RAISE EXCEPTION 'native read scope conflict' USING ERRCODE='P5503'; END IF;
+   -- An observed asset controls visibility. Only a manifest source can support a citation.
+   IF (SELECT coalesce(jsonb_agg(a ORDER BY a),'[]') FROM
+       (SELECT DISTINCT value AS a FROM jsonb_array_elements(p.payload::jsonb->'asset_ids')) assets)
+     IS DISTINCT FROM
+      (SELECT coalesce(jsonb_agg(a ORDER BY a),'[]') FROM
+       (SELECT value->'asset_id' AS a FROM jsonb_array_elements(manifest->'sources')
+        UNION SELECT value->'entity_id' FROM jsonb_array_elements(p.payload::jsonb->'native_reads')) assets)
+    THEN RAISE EXCEPTION 'manifest source scope conflict' USING ERRCODE='P5503'; END IF;
+  END IF;
+"""
+
+
+def _capture_sql(*, pin_scope: str = "", source_scope: str = "") -> str:
+    return _CAPTURE_BODY.replace("/* pinned evidence scope check */", pin_scope).replace(
+        "/* historical manifest check */", source_scope
+    )
+
+
+CAPTURE_SQL = _capture_sql(source_scope=_CAPTURE_SCOPE_0056)
+# CREATE OR REPLACE preserves the isolated owner, EXECUTE grants, and dependants.
+NATIVE_READ_CAPTURE_SQL = _capture_sql(pin_scope=_CAPTURE_SCOPE_0101).replace(
+    "SET search_path=pg_catalog,public", "SET search_path=pg_catalog,public SET TimeZone='UTC'"
+)
 
 INSERT_GUARD_SQL = r"""
 CREATE OR REPLACE FUNCTION public.koinon_release_proof_immutable()

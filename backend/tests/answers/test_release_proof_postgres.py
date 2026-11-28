@@ -689,6 +689,102 @@ def test_deferred_constraint_rejects_header_without_exact_children(proof_databas
         )
 
 
+@pytest.fixture(scope="module")
+def native_read_proof_database():
+    yield from _proof_database("heads")
+
+
+def capture_with_native_read(db, *, changed=None, cite_observed=False):
+    case = seed(db)
+    # A corpus enumeration can observe metadata for an asset that supplies no cited text.
+    case.payload["asset_ids"].append("observed-only")
+    read = {
+        "result_id": case.ids["pin"],
+        "generation_id": case.ids["generation"],
+        "stage": "rlm.corpus",
+        "domain": "documents",
+        "tenant_id": case.ids["tenant"],
+        "workspace_id": "workspace",
+        "entity_id": "observed-only",
+        "content_sha256": "c" * 64,
+        "source_ids": ["observed-source"],
+        "read_kind": "metadata",
+    }
+    case.payload["native_reads"] = [read]
+    if changed:
+        key, value = changed
+        if key in {"asset_ids", "origin_token_id"}:
+            case.payload[key] = value
+        else:
+            read[key] = value
+    if cite_observed:
+        case.release["release"]["source_refs"].append(
+            dict(case.release["release"]["source_refs"][0], id="metadata-only", asset_id="observed-only")
+        )
+    case.release["release"]["result_pins"][0]["sha256"] = digest({"kind": "search", "payload": case.payload})
+    case.release["seal_sha256"] = digest(case.release["release"])
+    case.release["context_sha256"] = context_hash(case.release["seal_sha256"], 0)
+    with psycopg.connect(str(db.url)) as owner:
+        owner.execute(
+            "UPDATE koinon_chat_tool_results SET payload=%s WHERE id=%s",
+            (Json(case.payload), case.ids["pin"]),
+        )
+        insert_release(owner, case)
+    with psycopg.connect(str(db.url.set(username=db.roles["maintenance"]))) as maintenance:
+        return capture(maintenance, case)
+
+
+@pytest.mark.parametrize("cite_observed", [False, True])
+def test_observed_native_assets_do_not_become_citation_sources(native_read_proof_database, cite_observed):
+    state = capture_with_native_read(native_read_proof_database, cite_observed=cite_observed)
+    assert state.header.provenance_complete is not cite_observed
+    assert [(source.asset_id, source.source_reference_id) for source in state.sources] == [
+        ("asset-a", "source-a")
+    ]
+
+
+@pytest.mark.parametrize(
+    "changed",
+    [
+        ("result_id", "other-result"),
+        ("generation_id", "prior-generation"),
+        ("tenant_id", "other-tenant"),
+        ("origin_token_id", "other-token"),
+        ("asset_ids", ["asset-a", "asset-b", "observed-only", "unobserved"]),
+        ("asset_ids", ["asset-a", "asset-b"]),
+        ("entity_id", None),
+    ],
+)
+def test_mismatched_native_pin_scope_rejects_proof(native_read_proof_database, changed):
+    with pytest.raises(psycopg.Error) as failure:
+        capture_with_native_read(native_read_proof_database, changed=changed)
+    assert failure.value.sqlstate == "P5503"
+
+
+def test_native_scope_upgrade_preserves_legacy_proof_identity_and_permissions():
+    def function_properties(connection):
+        return connection.execute(
+            """SELECT proowner::regrole::text,proacl::text,prosecdef,proconfig FROM pg_proc
+               WHERE oid='public.koinon_capture_release_proof(text)'::regprocedure"""
+        ).fetchone()
+
+    for db in _proof_database("koinon_0100_feed_indexes"):
+        case = seed(db)
+        with psycopg.connect(str(db.url)) as owner:
+            insert_release(owner, case)
+            previous = capture(owner, case)
+            properties = function_properties(owner)
+        with db.engine.begin() as connection:
+            config = load("deploy/migrate.py").history_config(
+                "native", ROOT / "deploy/migrations/native_versions", connection
+            )
+            command.upgrade(config, "koinon_0101_native_proof_scope")
+        with psycopg.connect(str(db.url)) as owner:
+            assert capture(owner, case) == previous
+            assert function_properties(owner) == properties
+        assert capture_with_native_read(db).header.provenance_complete
+
+
 def test_source_conflict_is_not_silently_dropped(proof_database):
     db = proof_database
     case = seed(db)
