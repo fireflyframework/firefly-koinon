@@ -780,6 +780,7 @@ async def test_queue_source_denial_precedes_executor_metadata_and_model(pg_assis
         "denied",
         "revoked_during_model",
         "tool_answer",
+        "sibling_searches",
         "revoked_after_tool",
         "automatic_title",
         "title_membership",
@@ -928,7 +929,7 @@ async def test_real_queued_model_source_boundaries(pg_assistants, monkeypatch, c
                 .values(status="disconnected", revision=2)
             )
 
-    if case in {"tool_answer", "revoked_after_tool"}:
+    if case in {"tool_answer", "sibling_searches", "revoked_after_tool"}:
         from koinon.knowledge.evidence_capture import NativeKnowledgeEvidence
 
         source = SourceReference(
@@ -976,7 +977,7 @@ async def test_real_queued_model_source_boundaries(pg_assistants, monkeypatch, c
         if case == "revoked_during_model":
             await disconnect()
         plan = {"outcome": "insufficient_evidence", "language": "en"}
-        if case in {"tool_answer", "revoked_after_tool"}:
+        if case in {"tool_answer", "sibling_searches", "revoked_after_tool"}:
             returned = [
                 part
                 for message in messages
@@ -984,7 +985,11 @@ async def test_real_queued_model_source_boundaries(pg_assistants, monkeypatch, c
                 if isinstance(part, ToolReturnPart) and part.tool_name == "search_knowledge"
             ]
             if not returned:
-                yield {0: DeltaToolCall(name="search_knowledge", json_args=json.dumps({"question": "quote"}))}
+                searches = ["first quote", "second quote"] if case == "sibling_searches" else ["quote"]
+                yield {
+                    index: DeltaToolCall(name="search_knowledge", json_args=json.dumps({"question": query}))
+                    for index, query in enumerate(searches)
+                }
                 return
             assert not (await service.message_repository.find_by_id(run.message_id)).text
             fact = returned[-1].content["answer_facts"][0]
@@ -1029,14 +1034,18 @@ async def test_real_queued_model_source_boundaries(pg_assistants, monkeypatch, c
         await context.get_bean(AssistantExecutor).generate(run.id, "model-worker")
         assert (await service.runs.find_by_id(run.id)).status == "completed"
         assert (await service.message_repository.find_by_id(run.message_id)).answer_policy["outcome"] == (
-            "grounded" if case == "tool_answer" else "refused"
+            "grounded" if case in {"tool_answer", "sibling_searches"} else "refused"
         )
-        if case == "tool_answer":
+        if case in {"tool_answer", "sibling_searches"}:
             assert (
                 "A protected quotation." in (await service.message_repository.find_by_id(run.message_id)).text
             )
-    assert len(calls) == (0 if case in {"denied", "saved_changed"} else 2 if case == "tool_answer" else 1)
-    assert len(native_calls) == (1 if case in {"tool_answer", "revoked_after_tool"} else 0)
+    assert len(calls) == (
+        0 if case in {"denied", "saved_changed"} else 2 if case in {"tool_answer", "sibling_searches"} else 1
+    )
+    assert len(native_calls) == {"tool_answer": 1, "sibling_searches": 2, "revoked_after_tool": 1}.get(
+        case, 0
+    )
     if native_calls:
         assert native_calls[0][0:2] == (actor, "north")
         assert native_calls[0][2]["asset_ids"] == ["asset"]

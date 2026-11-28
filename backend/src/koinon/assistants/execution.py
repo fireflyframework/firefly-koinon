@@ -785,16 +785,18 @@ class AssistantExecutor:
 
                 invalid_selection = False
                 try:
-                    result = await agent.run(
-                        user_prompt,
-                        message_history=history,
-                        event_stream_handler=observe_model_events,
-                        usage_limits=UsageLimits(
-                            request_limit=12,
-                            tool_calls_limit=12,
-                            input_tokens_limit=self.assistants.settings.max_context_tokens,
-                        ),
-                    )
+                    # Each tool appends to the evidence snapshot its siblings must authorize.
+                    with agent.agent.parallel_tool_call_execution_mode("sequential"):
+                        result = await agent.run(
+                            user_prompt,
+                            message_history=history,
+                            event_stream_handler=observe_model_events,
+                            usage_limits=UsageLimits(
+                                request_limit=12,
+                                tool_calls_limit=12,
+                                input_tokens_limit=self.assistants.settings.max_context_tokens,
+                            ),
+                        )
                     plan = EvidenceAnswerPlan.model_validate(result.output)
                 except (UnexpectedModelBehavior, ValidationError):
                     invalid_selection = True
