@@ -72,7 +72,7 @@ If Koinon reports that earlier imports could not be verified, keep the folder pa
 
 ### Follow later changes and recover a file
 
-The first run checks the contents of your selected folder against its rules. Later runs check for changes since the previous check. For example, if a colleague adds a PDF to an included subfolder and updates a selected workbook, the next check can import the PDF and update the existing tables. Both files belong to the same synchronization. If Koinon detects a local edit or needs to match changed workbook tables to existing ones, it keeps the previous content for review. To change the selection, schedule, or handling of removals, open **View synchronization**, then **Edit rules** and review the new settings.
+The first run checks the contents of your selected folder against its rules. Later runs pick up changes from the last completed check. If the provider’s saved position expires, Koinon checks the selection again, which can take longer. For example, if a colleague adds a PDF to an included subfolder and updates a selected workbook, the next check can import the PDF and update the existing tables. Both files belong to the same synchronization. If Koinon detects a local edit or needs to match changed workbook tables to existing ones, it keeps the previous content for review. To change the selection, schedule, or handling of removals, open **View synchronization**, then **Edit rules** and review the new settings.
 
 Open **View synchronization** to see where the folder stands.
 
