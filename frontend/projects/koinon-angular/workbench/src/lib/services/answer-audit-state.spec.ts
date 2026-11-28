@@ -114,6 +114,32 @@ it('loads observed server pages25 and source metadata without resolving any resu
   expect(state.result()?.kind).toBe('query');
   expect(calls.filter((row) => row.path.includes('/results/'))).toHaveLength(1);
 });
+it('drops the previous activity and ignores an in-flight audit after the next page is denied', async () => {
+  let finishAudit: ((value: AnswerAudit) => void) | undefined;
+  let auditReads = 0;
+  const { state } = setup(async <T>(_method: HttpMethod, path: string, options: RequestOptions = {}) => {
+    if (path.endsWith('/audit')) {
+      if (++auditReads === 1) return emptyAudit as T;
+      return new Promise<T>(resolve => { finishAudit = value => resolve(value as T); });
+    }
+    if (options.query?.['page'] === 2) throw new KoinonError(403, 'FORBIDDEN', 'Activity unavailable');
+    return {
+      items: [{ call_id: 'saved', tool_name: 'query_dataset', summary: 'Previously visible' }],
+      total: 26, page: 1, pages: 2, page_size: 25,
+    } as T;
+  });
+  await state.open('thread', message);
+  expect(state.activity()?.items[0].summary).toBe('Previously visible');
+  expect(state.audit()?.run_id).toBe('run');
+  const stale = state.loadAudit();
+  await vi.waitFor(() => expect(finishAudit).toBeDefined());
+  await state.loadActivity(2);
+  finishAudit!(emptyAudit);
+  await stale;
+  expect(state.activity()).toBeNull();
+  expect(state.audit()).toBeNull();
+  expect(state.activityError()).toBe('Activity unavailable');
+});
 it('does not fabricate a trace or fetch protected metadata for a legacy answer without a run', async () => {
   let calls = 0;
   const { state } = setup(async <T>() => {

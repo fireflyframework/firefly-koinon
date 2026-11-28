@@ -31,6 +31,7 @@ import type {
 import { registerKoinonSpanish } from '@fireflyframework/koinon-angular/workbench/core';
 import { AUDIT_RESULT_SPANISH } from './answer-audit-spanish';
 import { KoinonOpenUiArtifact } from '@fireflyframework/koinon-angular/chat/evidence';
+import { KoinonAssistant } from '@fireflyframework/koinon-angular/workbench/bootstrap';
 import { KoinonAnswerAuditState } from './answer-audit-state';
 import { KoinonRecordedOrigin } from './recorded-origin';
 import { KoinonRecordedDocumentSource } from './recorded-document-source';
@@ -68,6 +69,7 @@ export class KoinonAnswerAudit implements OnChanges, OnDestroy {
   @Output() citationSelected = new EventEmitter<Citation>();
   @Output() conversationRequested = new EventEmitter<string>();
   readonly state = inject(KoinonAnswerAuditState);
+  private readonly assistant = inject(KoinonAssistant, { optional: true });
   private readonly tasks = inject(PendingTasks);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly tabs = ['overview', 'sources', 'execution'] as const;
@@ -192,7 +194,10 @@ export class KoinonAnswerAudit implements OnChanges, OnDestroy {
     this.scope = this.state.scopeKey();
     this.context = this.state.contextSnapshot();
     if (this.open && message && this.threadId)
-      this.tasks.run(() => this.state.open(this.threadId, message));
+      this.tasks.run(() => this.state.open(this.threadId, message, (threadId) => {
+        this.clearSelection();
+        void this.assistant?.recheckConversationAccess(threadId, message.id);
+      }));
   }
   ngOnDestroy() {
     this.state.clear();

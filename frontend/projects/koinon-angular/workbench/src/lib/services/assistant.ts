@@ -141,6 +141,22 @@ export class KoinonAssistant implements OnDestroy {
     if (action === 'older') void this.loadOlder();
     else void this.selectThread(thread.id, thread);
   }
+  private discardDeniedConversation(error: unknown, epoch: number, thread: string) {
+    if (
+      !this.currentRead(epoch, thread) ||
+      !(error instanceof KoinonError) ||
+      (error.status !== 401 && error.status !== 403)
+    ) return false;
+    this.running.set(false);
+    this.newConversation();
+    this.streamText = '';
+    this.toolActivity.set('');
+    this.eventCursors.clear();
+    this.activityPages.clear();
+    this.activityGenerations.clear();
+    this.fail(error);
+    return true;
+  }
   private fail(error: unknown, read: 'thread' | 'older' = 'thread') {
     this.busyRead.set(this.isBusyRead(error) ? read : null);
     const message =
@@ -337,10 +353,31 @@ export class KoinonAssistant implements OnDestroy {
       try {
         return await client.chat.messages(tenant, thread, { query, signal });
       } catch (error) {
+        this.discardDeniedConversation(error, epoch, thread);
         if (!this.isBusyRead(error) || attempt >= 2) throw error;
         await this.reconnectDelay(signal, 300 * 2 ** attempt);
       }
     }
+  }
+  async recheckConversationAccess(thread: string, messageId: string) {
+    const epoch = this.epoch;
+    if (!this.currentRead(epoch, thread)) return;
+    const inspected = this.messages().find(message => message.id === messageId);
+    try {
+      const page = await this.readMessages(epoch, thread);
+      if (!page || !this.currentRead(epoch, thread)) return;
+      const verified = page.items.find(message => message.id === messageId);
+      if (verified) {
+        this.messages.update(messages => messages.map(message => message === inspected ? verified : message));
+        return;
+      }
+    } catch {
+      if (!this.currentRead(epoch, thread)) return;
+    }
+    // The inspected answer is outside the verified page, or access is uncertain.
+    // Reopen the thread to drop cached pages and resume any still-authorized run.
+    this.running.set(false);
+    await this.selectThread(thread, this.activeThread());
   }
   private async reload(epoch: number, thread = this.threadId()) {
     const result = await this.readMessages(epoch, thread);
@@ -353,7 +390,13 @@ export class KoinonAssistant implements OnDestroy {
     }
   }
   private async refreshThread(epoch: number, thread = this.threadId()) {
-    const canonical = await this.clients.get().chat.get(this.f.tenantId(), thread);
+    let canonical: ChatThread;
+    try {
+      canonical = await this.clients.get().chat.get(this.f.tenantId(), thread);
+    } catch (error) {
+      this.discardDeniedConversation(error, epoch, thread);
+      throw error;
+    }
     if (epoch !== this.epoch || thread !== this.threadId() || canonical.id !== thread) return;
     if (canonical.revision >= (this.activeRecord()?.revision ?? 0))
       this.activeRecord.set(canonical);
@@ -566,7 +609,7 @@ export class KoinonAssistant implements OnDestroy {
           await this.loadThreads({ page: this.historyPage()?.page ?? 1 });
       }
     } catch (error) {
-      if (current()) this.fail(error);
+      if (current() && !this.discardDeniedConversation(error, epoch, thread)) this.fail(error);
     } finally {
       if (epoch === this.epoch) {
         this.running.set(false);
@@ -619,6 +662,7 @@ export class KoinonAssistant implements OnDestroy {
         return reset;
       });
       await this.reload(epoch);
+      if (epoch !== this.epoch) return false;
       const hydrated = this.messages().find((message) => message.id === run.message_id);
       if (hydrated?.event_cursor) this.streamText = hydrated.text;
     }

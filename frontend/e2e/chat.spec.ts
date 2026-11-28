@@ -15,6 +15,7 @@ async function assistantFixture(
     audit?: boolean;
     multipleAgents?: boolean;
     answerActions?: boolean;
+    moreActivity?: boolean;
     helpLanguage?: 'en' | 'es';
     helpText?: string;
     stream?: { url: string; completed: () => boolean };
@@ -198,8 +199,8 @@ async function assistantFixture(
         items: options.helpLanguage ? [] : activities,
         page: 1,
         page_size: 25,
-        total: options.helpLanguage ? 0 : activities.length,
-        pages: 1,
+        total: options.moreActivity ? 26 : options.helpLanguage ? 0 : activities.length,
+        pages: options.moreActivity ? 2 : 1,
       });
     if (path.endsWith('/agents'))
       return json({
@@ -535,6 +536,63 @@ test('offers a keyboard retry after busy reads exhaust without resubmitting the 
   await expect(retry).toHaveCount(0);
   expect(submissions).toBe(1);
 });
+
+test('clears the displayed answer when its next history read is denied', async ({ page }) => {
+  await assistantFixture(page);
+  await ask(page);
+  const evidence = page.getByRole('cell', { name: 'North', exact: true });
+  await expect(evidence).toBeVisible();
+  await page.route('**/chat/threads/*/messages*', route =>
+    route.fulfill({ status: 403, json: { code: 'FORBIDDEN', detail: 'Read permission revoked' } }),
+  );
+  await page.getByRole('textbox', { name: 'Message koinon' }).fill('Follow up');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Read permission revoked' })).toBeVisible();
+  await expect(page.getByText(
+    'North has 18 service cases; South has 12. The policy assigns review to the service owner.',
+    { exact: true },
+  )).toHaveCount(0);
+  await expect(evidence).toHaveCount(0);
+});
+
+for (const outcome of ['conversation revoked', 'answer withdrawn', 'activity denied', 'service unavailable'] as const) {
+  test(`updates an open answer audit after paging reports ${outcome}`, async ({ page }) => {
+    await assistantFixture(page, { audit: true, moreActivity: true });
+    await ask(page);
+    await page.getByRole('button', { name: 'Audit', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Answer audit', exact: true });
+    await dialog.getByRole('tab', { name: 'Execution', exact: true }).click();
+    const row = dialog.getByText('Read 2 returned rows', { exact: true });
+    await expect(row).toBeVisible();
+    await page.route('**/chat/runs/run-one/activity?**', route =>
+      route.fulfill({ status: outcome === 'service unavailable' ? 503 : 403,
+        json: { detail: 'Activity could not be read' } }),
+    );
+    if (outcome === 'conversation revoked')
+      await page.route('**/chat/threads/*/messages*', route =>
+        route.fulfill({ status: 403, json: { detail: 'Conversation access revoked' } }),
+      );
+    if (outcome === 'answer withdrawn')
+      await page.route('**/chat/threads/*/messages*', route =>
+        route.fulfill({ json: { items: [], next_cursor: null } }),
+      );
+    await dialog.getByRole('button', { name: 'Next', exact: true }).press('Enter');
+    const answer = page.getByText(
+      'North has 18 service cases; South has 12. The policy assigns review to the service owner.',
+      { exact: true },
+    );
+    if (outcome === 'conversation revoked' || outcome === 'answer withdrawn') {
+      await expect(answer).toHaveCount(0);
+      await expect(row).toHaveCount(0);
+    } else {
+      await expect(dialog.getByText('Activity could not be read', { exact: true })).toBeVisible();
+      if (outcome === 'activity denied') await expect(row).toHaveCount(0);
+      else await expect(row).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(answer).toBeVisible();
+    }
+  });
+}
 
 for (const status of [401, 403]) {
   test(`keeps a ${status} read denial final after submitting a question`, async ({ page }) => {
