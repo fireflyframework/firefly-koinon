@@ -324,6 +324,11 @@ class DocumentFixture:
         return 1
 
 
+class ExecutionDocumentFixture(DocumentFixture):
+    def _execution_read(self, key, *, as_pages):
+        return self.pages(key) if as_pages else self[key]
+
+
 async def run_documents(session, observer, docs):
     with provenance.observe(observer, tenant_id="fixture", workspace_id="workspace", actor="owner"):
         provenance.current().source_ids.add("text-fixture")
@@ -1153,7 +1158,7 @@ async def test_native_typed_abstention_exports_only_intact_observations_after_cl
     from flycanon.core.services.sources.lineage.dtos import DocumentCitationRef
 
     ref = DocumentCitationRef("native-source", "version", "extraction", "part", "f" * 64, 3, "recorded_loader")
-    class Original(DocumentFixture):
+    class Original(ExecutionDocumentFixture):
         def citation_ref(self, key, page, quote):
             assert key == "source-id" and page == 0 and quote == "source scalar"
             if case == "changed" and closed:
@@ -1162,7 +1167,8 @@ async def test_native_typed_abstention_exports_only_intact_observations_after_cl
 
     page = {"filing": "source-id", "page": 0}
     actions = iter(({"read": [page, {"filing": "missing", "page": 0}] if case == "partial" else page},
-                    {"code": "final('legacy', found=False)"} if case == "legacy" else {"abstain": "unknown"}))
+                    {"code": "final('legacy', found=False)"} if case == "legacy" else {"abstain": "unknown"},
+                    {"sufficient": case == "legacy"}))
     def respond(messages, info):
         assert getattr(session, "accepted_document_abstention", None) is None
         return ModelResponse(parts=[TextPart(json.dumps(next(actions)))])
@@ -1177,7 +1183,7 @@ async def test_native_typed_abstention_exports_only_intact_observations_after_cl
             raise RuntimeError("cleanup failed")
     monkeypatch.setattr(MontyExecutor, "close", close)
     with bound(factory, model) as client:
-        session = RLMSession(client, max_iters=2, sub_budget=0)
+        session = RLMSession(client, max_iters=3, sub_budget=0)
         class Admission(Observer):
             async def authorize(self):
                 if case == "revoked" and closed:
@@ -1303,7 +1309,7 @@ async def test_document_plan_skips_a_duplicate_release_and_guides_page_continuat
 async def test_early_abstention_needs_a_new_model_decision_after_observing_the_corpus(factory):
     from flycanon.core.services.sources.lineage.dtos import DocumentCitationRef
 
-    class Original(DocumentFixture):
+    class Original(ExecutionDocumentFixture):
         def keys(self):
             return ["source-id", "appendix"]
         def __contains__(self, key):
@@ -1314,40 +1320,45 @@ async def test_early_abstention_needs_a_new_model_decision_after_observing_the_c
         def citation_ref(self, key, page, quote):
             return DocumentCitationRef(key, "v", "e", "part", "f" * 64, 0, "recorded_loader")
 
+    question = "What was the calibration cost?"
     docs = Original()
     calls = []
     def respond(messages, info):
         calls.append(messages)
         if len(calls) == 1:
             action = {"read": {"filing": "source-id", "page": 0}}
+        elif info.model_request_parameters.output_object.name == "EvidenceSufficiency":
+            evidence = json.loads(messages[-1].parts[0].content)
+            assert evidence["question"] == question
+            expected = ["Measurement notes"] if len(calls) == 3 else ["Measurement notes", "Calibration only"]
+            assert [doc["text"] for doc in evidence["documents"]] == expected
+            action = {"sufficient": False}
         else:
-            if len(calls) == 3:
-                assert "Calibration only" in messages[-1].parts[0].content
             action = {"abstain": "missing"}
         return ModelResponse(parts=[TextPart(json.dumps(action))])
 
     model = FunctionModel(respond, profile={"supports_json_schema_output": True})
     with bound(factory, model) as client:
-        session = RLMSession(client, max_iters=3, sub_budget=0)
-        assert (await run_documents(session, Observer(), docs))[2]
-    assert len(calls) == 3
+        session = RLMSession(client, max_iters=4, sub_budget=0)
+        assert (await _query_immutable_originals(session, docs, question))[2]
+    assert len(calls) == 4
     assert session.accepted_document_abstention
     assert {span[2] for span in session.accepted_document_abstention} == {"Measurement notes", "Calibration only"}
 
 async def test_repeat_of_verified_excerpt_preserves_a_complete_abstention_receipt(factory):
     from flycanon.core.services.sources.lineage.dtos import DocumentCitationRef
 
-    class Original(DocumentFixture):
+    class Original(ExecutionDocumentFixture):
         def citation_ref(self, key, page, quote):
             return DocumentCitationRef("source", "v", "e", "part", "f" * 64, 0, "recorded_loader")
 
     docs = Original()
     read = {"read": {"filing": "source-id", "page": 0}}
-    actions = iter((read, read, {"abstain": "not in the source"}))
+    actions = iter((read, read, {"abstain": "not in the source"}, {"sufficient": False}))
     model = FunctionModel(lambda *args: ModelResponse(parts=[TextPart(json.dumps(next(actions)))]),
                           profile={"supports_json_schema_output": True})
     with bound(factory, model) as client:
-        session = RLMSession(client, max_iters=3, sub_budget=0)
+        session = RLMSession(client, max_iters=4, sub_budget=0)
         assert (await run_documents(session, Observer(), docs))[2]
     assert session.accepted_document_abstention
     assert [(offset, text) for _, offset, text in session.accepted_document_abstention] == [(0, "source scalar")]
@@ -1465,10 +1476,12 @@ async def test_support_assessment_cannot_validate_a_citation_that_was_unread_whe
         pytest.param(4, "", None, id="expanded-evidence-on-the-last-turn"),
         pytest.param(3, "", None, id="insufficient-assessment-on-the-last-turn"),
         pytest.param(4, "z" * 2400, None, id="incomplete-invoice-at-the-turn-limit"),
+        pytest.param(7, "z" * 2400, "83 euros", id="answer-after-a-page-continuation"),
     ],
 )
+@pytest.mark.parametrize("abstain", [False, True], ids=["answer", "abstention"])
 async def test_insufficient_subgroup_cannot_certify_absence_when_another_original_supplies_the_fact(
-    factory, turn_budget, invoice_padding, expected_answer,
+    factory, turn_budget, invoice_padding, expected_answer, abstain,
 ):
     from flycanon.core.services.sources.lineage.dtos import DocumentCitationRef
 
@@ -1499,12 +1512,12 @@ async def test_insufficient_subgroup_cannot_certify_absence_when_another_origina
             if turn == 1:
                 action = {"read": dispatch}
             elif turn == 2:
-                action = {"answer": {"text": "The dispatch does not give a price.", "citations": [dispatch]}}
-            elif invoice_padding:
-                action = {"read": {"filing": "invoice", "page": 0, "offset": 1600}}
+                action = ({"abstain": "The price is missing."} if abstain else
+                          {"answer": {"text": "The dispatch does not give a price.", "citations": [dispatch]}})
             else:
                 assert "83 euros" in messages[-1].parts[0].content
-                action = {"answer": {"text": "83 euros", "citations": [invoice]}}
+                cited = {**invoice, "offset": 1600} if invoice_padding else invoice
+                action = {"answer": {"text": "83 euros", "citations": [cited]}}
         return ModelResponse(parts=[TextPart(json.dumps(action))])
 
     with bound(factory, FunctionModel(respond, profile={"supports_json_schema_output": True})) as client:
@@ -1518,4 +1531,97 @@ async def test_insufficient_subgroup_cannot_certify_absence_when_another_origina
             answer, citations, missing = await _query_immutable_originals(session, Original(), "What was billed?")
             assert (answer, missing) == (expected_answer, False)
             assert [c["filing"] for c in citations] == ["invoice"]
+    assert session.accepted_document_abstention is None
+
+
+@pytest.mark.parametrize(
+    ("turn_budget", "quantity", "repeat", "expected"),
+    [
+        pytest.param(4, "received", False, "17 cartons", id="answerable"),
+        pytest.param(4, "returned", False, "0 cartons", id="explicit-zero"),
+        pytest.param(3, "received", True, None, id="last-turn-assessment"),
+        pytest.param(2, "received", True, None, id="last-turn-abstention"),
+        pytest.param(5, "received", True, None, id="repeated-abstention"),
+    ],
+)
+async def test_formal_abstention_requires_a_question_specific_evidence_decision(
+    factory, turn_budget, quantity, repeat, expected,
+):
+    from flycanon.core.services.sources.lineage.dtos import DocumentCitationRef
+
+    question = f"How many cartons were {quantity}?"
+    source = "Receipt Cedar records 17 cartons received and 0 cartons returned."
+    page = {"filing": "source-id", "page": 0}
+
+    class Receipt(ExecutionDocumentFixture):
+        def pages(self, key):
+            return [source]
+
+        def citation_ref(self, key, page, quote):
+            return DocumentCitationRef(key, "v", "e", "part", "f" * 64, page, "recorded_loader")
+
+    calls = []
+    def respond(messages, info):
+        name = info.model_request_parameters.output_object.name
+        calls.append(name)
+        if name == "EvidenceSufficiency":
+            evidence = json.loads(messages[-1].parts[0].content)
+            assert evidence["question"] == question
+            assert evidence["documents"] == [{"document": "source-id", "page": 0, "text": source}]
+            action = {"sufficient": True}
+        elif len(calls) == 1:
+            action = {"read": page}
+        elif len(calls) == 2 or repeat:
+            action = {"abstain": "The quantity is missing."}
+        else:
+            assert source in messages[-1].parts[0].content
+            action = {"answer": {"text": expected, "citations": [page]}}
+        return ModelResponse(parts=[TextPart(json.dumps(action))])
+
+    with bound(factory, FunctionModel(respond, profile={"supports_json_schema_output": True})) as client:
+        session = RLMSession(client, max_iters=turn_budget, sub_budget=0)
+        if expected:
+            answer, citations, missing = await _query_immutable_originals(session, Receipt(), question)
+            assert (answer, missing) == (expected, False)
+            assert [citation["content"] for citation in citations] == [source]
+        elif turn_budget == 3:
+            with pytest.raises(ServiceUnavailableException) as error:
+                await _query_immutable_originals(session, Receipt(), question)
+            assert error.value.code == "RLM_TOOL_PROTOCOL_REQUIRED"
+        else:
+            _, citations, missing = await _query_immutable_originals(session, Receipt(), question)
+            assert missing and not citations
+    assert session.accepted_document_abstention is None
+    assert calls.count("EvidenceSufficiency") == int(turn_budget > 2)
+
+
+@pytest.mark.parametrize("page_count,page_size", [(5, 24), (1, 4100)])
+async def test_full_reads_outside_the_assessment_limits_cannot_certify_absence(factory, page_count, page_size):
+    from flycanon.core.services.sources.lineage.dtos import DocumentCitationRef
+
+    originals = {str(index): "x" * page_size for index in range(page_count)}
+
+    class Originals(ExecutionDocumentFixture):
+        def keys(self):
+            return list(originals)
+
+        def __contains__(self, key):
+            return key in originals
+
+        def pages(self, key):
+            return [originals[key]]
+
+        def citation_ref(self, key, page, quote):
+            return DocumentCitationRef(key, "v", "e", "part", "f" * 64, page, "recorded_loader")
+
+    actions = [{"read": {"filing": key, "page": 0, "offset": offset}}
+               for key, text in originals.items() for offset in range(0, len(text), 1600)]
+    actions.append({"abstain": "The total is missing."})
+    responses = iter(actions)
+    model = FunctionModel(lambda *args: ModelResponse(parts=[TextPart(json.dumps(next(responses)))]),
+                          profile={"supports_json_schema_output": True})
+    with bound(factory, model) as client:
+        session = RLMSession(client, max_iters=len(actions) + 1, sub_budget=0)
+        _, citations, missing = await _query_immutable_originals(session, Originals(), "What was the total?")
+    assert missing and not citations
     assert session.accepted_document_abstention is None
