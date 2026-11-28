@@ -41,7 +41,7 @@ registerKoinonSpanish(SOURCE_SPANISH);
     </p>
     @if (!f.authRequired()) {
       @if (state.capabilities(); as capability) {
-        <div class="actions" [attr.aria-label]="'Connect account' | ffkText">
+        <div class="actions" role="group" [attr.aria-label]="'Connect account' | ffkText">
           @for (provider of capability.providers; track provider.provider) {
             @if (provider.consent_available) {
               <button
