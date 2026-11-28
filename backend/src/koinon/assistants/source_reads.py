@@ -27,8 +27,12 @@ if TYPE_CHECKING:
     from koinon.assistants.service import AssistantService
 
 
-def unavailable():
-    return AccessDenied("Conversation changed or is unavailable; reload it", code="CONVERSATION_READ_CHANGED")
+class _HistoryChanged(AccessDenied):
+    """The captured identities changed after admission."""
+
+
+def unavailable(error_type=AccessDenied):
+    return error_type("Conversation changed or is unavailable; reload it", code="CONVERSATION_READ_CHANGED")
 
 
 @dataclass
@@ -177,7 +181,7 @@ async def compare(capture, session):
         await identities(session, capture.owner, capture.tenant, capture.thread_id, capture.selection)
         != capture.identity
     ):
-        raise unavailable()
+        raise unavailable(_HistoryChanged)
 
 
 def protected_hydration(function):
@@ -315,24 +319,34 @@ async def history_read(
         _capture.reset(token)
 
 
-def source_history(*, by="thread", transfer=False):
+def source_history(*, by="thread", transfer=False, retry_changes=False):
     def decorate(function):
         @wraps(function)
         async def wrapped(self, subject, tenant_id, identifier, *args, **kwargs):
             assistants = getattr(self, "assistants", self)
             reader = kwargs.get("reader_subject") if transfer else None
-            selection = None
-            if by == "thread":
-                selection = await select_history(assistants, identifier, function.__name__, args, kwargs)
-            async with history_read(
-                assistants,
-                reader or subject,
-                tenant_id,
-                owner=subject,
-                selection=selection,
-                **{f"{by}_id": identifier},
-            ):
-                return await function(self, subject, tenant_id, identifier, *args, **kwargs)
+            # A nested read belongs to its caller's capture and cannot replace it.
+            retries = 2 if retry_changes and _capture.get() is None else 0
+            while True:
+                try:
+                    selection = None
+                    if by == "thread":
+                        selection = await select_history(
+                            assistants, identifier, function.__name__, args, kwargs
+                        )
+                    async with history_read(
+                        assistants,
+                        reader or subject,
+                        tenant_id,
+                        owner=subject,
+                        selection=selection,
+                        **{f"{by}_id": identifier},
+                    ):
+                        return await function(self, subject, tenant_id, identifier, *args, **kwargs)
+                except _HistoryChanged:
+                    if retries == 0:
+                        raise
+                    retries -= 1
 
         # Public history reads suspend an ambient replica or write transaction before
         # candidate admission; every subsequent hydration owns a primary read unit.

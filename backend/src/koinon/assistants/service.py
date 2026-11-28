@@ -182,7 +182,7 @@ class AssistantService:
     async def messages(self, subject: str, tenant_id: str, thread_id: str) -> list[dict]:
         return (await self.message_page(subject, tenant_id, thread_id, limit=100))["items"]
 
-    @source_history()
+    @source_history(retry_changes=True)
     async def message_page(
         self, subject: str, tenant_id: str, thread_id: str, *, before=None, limit=50
     ) -> dict:
@@ -409,7 +409,7 @@ class AssistantService:
         await self.runs.save(run)
         return event
 
-    @source_history(by="run")
+    @source_history(by="run", retry_changes=True)
     async def run_events(self, subject: str, tenant_id: str, run_id: str, after=0) -> list[dict]:
         run = await self.owned_run(subject, tenant_id, run_id)
         try:

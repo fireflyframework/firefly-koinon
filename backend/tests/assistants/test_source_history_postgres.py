@@ -1503,13 +1503,13 @@ async def test_new_result_between_admission_and_hydration_is_denied(pg_assistant
         pg_assistants, monkeypatch
     )
     original = reader.runs
-    injected = False
+    admissions = 0
 
     async def changed(*args, **kwargs):
-        nonlocal injected
+        nonlocal admissions
+        admissions += 1
         operation = await original(*args, **kwargs)
-        if not injected:
-            injected = True
+        if admissions == 1:
             async with sessions.begin() as session:
                 session.add(
                     ToolResult(
@@ -1522,8 +1522,9 @@ async def test_new_result_between_admission_and_hydration_is_denied(pg_assistant
         return operation
 
     monkeypatch.setattr(reader, "runs", changed)
-    with pytest.raises(AccessDenied):
+    with pytest.raises(SourceError, match="^unavailable$"):
         await service.message_page("owner", "north", snapshot.thread_id)
+    assert admissions == 2
 
 
 async def test_metadata_preserves_safe_titles_without_releasing_unknown_ai_title(pg_assistants, monkeypatch):
