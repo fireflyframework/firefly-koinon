@@ -44,8 +44,12 @@ class StructuredSourceProducer:
             authorize=self.authorize,
         )
 
+    @property
+    def current_for_task(self) -> bool:
+        return self.active and self.task is asyncio.current_task()
+
     def check(self):
-        if not self.active or self.task is not asyncio.current_task():
+        if not self.current_for_task:
             raise denied()
 
     def close(self):

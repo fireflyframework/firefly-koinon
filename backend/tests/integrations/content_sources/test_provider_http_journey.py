@@ -384,6 +384,14 @@ async def test_google_folder_worker_publishes_each_download_and_retains_exact_mi
                 ).scalar_one()
                 == "changes_applied"
             )
+        # One PDF and one worksheet beneath the selected folder share this provider budget.
+        metadata_reads = [
+            path
+            for method, path, query in provider_http.requests
+            if method == "GET" and path.startswith("/drive/v3/files/") and "alt" not in query
+        ]
+        assert {"/drive/v3/files/file", "/drive/v3/files/sheet"} <= set(metadata_reads)
+        assert len(metadata_reads) <= 441
         downloads = [path for _, path, query in provider_http.requests if query.get("alt") == "media"]
         assert downloads == ["/drive/v3/files/file", "/drive/v3/files/sheet"]
     finally:

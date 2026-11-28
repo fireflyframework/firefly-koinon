@@ -102,6 +102,12 @@ def observe(sink: LineageSink):
         _current.reset(token)
 
 
+def is_observing(sink: LineageSink) -> bool:
+    """Whether the exact sink will receive events in the current live scope."""
+    lease = _current.get()
+    return lease is not None and lease.active and lease.sink is sink
+
+
 async def emit(event: str, **values):
     lease = _current.get()
     if lease is None:

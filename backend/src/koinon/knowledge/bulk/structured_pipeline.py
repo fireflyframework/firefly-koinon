@@ -5,7 +5,7 @@
 import asyncio
 import hashlib
 import json
-from contextlib import asynccontextmanager, suppress
+from contextlib import AsyncExitStack, ExitStack, asynccontextmanager, suppress
 from pathlib import Path
 from uuid import UUID, uuid5
 
@@ -104,6 +104,29 @@ class StructuredBulkPipeline:
         )
         async with gate as admission:
             yield admission
+
+    @asynccontextmanager
+    async def _admission(self, execution, producer, identity):
+        if producer is None:
+            await self._check(execution, producer)
+        async with self._publication(execution, producer) as admission:
+            self._source_authority(admission, producer, execution, identity)
+            yield admission
+
+    @asynccontextmanager
+    async def _stage(self, execution, identity, producer, run_id, name):
+        stage = lineage.stage(run_id, name)
+        async with AsyncExitStack() as lifecycle:
+            if getattr(producer, "current_for_task", False) is True and lineage.is_observing(producer):
+                # The source sink records the stage input under this same publication fence.
+                # The stage body and its completion acquire fresh authority after the fence closes.
+                async with self._publication(execution, producer) as admission:
+                    self._source_authority(admission, producer, execution, identity)
+                    await lifecycle.enter_async_context(stage)
+            else:
+                await self._check(execution, producer)
+                await lifecycle.enter_async_context(stage)
+            yield
 
     async def _check(self, execution, producer):
         if isinstance(execution, SourceReplacementExecution):
@@ -205,47 +228,44 @@ class StructuredBulkPipeline:
                     "Discovery bytes differ from admission", code="BULK_ORIGINAL_INTEGRITY"
                 )
             replacement = (*replacement[:3], evidence)
-        await self._check(lease, _source_producer)
-        settings = self.operations.configuration()
-        with resource_scope(settings):
-            native = self.operations.native()
-            store, workspaces = self.stores.get(), self.workspaces.get()
-            if store is None or workspaces is None:
-                raise ServiceUnavailableException(
-                    "Native dataset resources are unavailable", code="BULK_NATIVE_REQUIRED"
-                )
-            async with (
-                self._publication(lease, _source_producer) as admission,
-                self.operations.write() as unit,
-            ):
-                self._source_authority(admission, _source_producer, lease, identity)
-                current = await unit.get(identity)
-                if retained_admission is not None:
-                    if current != retained_admission:
+        with ExitStack() as resources:
+            async with self._admission(lease, _source_producer, identity) as admission:
+                settings = self.operations.configuration()
+                resources.enter_context(resource_scope(settings))
+                native = self.operations.native()
+                store, workspaces = self.stores.get(), self.workspaces.get()
+                if store is None or workspaces is None:
+                    raise ServiceUnavailableException(
+                        "Native dataset resources are unavailable", code="BULK_NATIVE_REQUIRED"
+                    )
+                async with self.operations.write() as unit:
+                    current = await unit.get(identity)
+                    if retained_admission is not None:
+                        if current != retained_admission:
+                            raise ConflictException(
+                                "Replacement recovery identity differs", code="BULK_NATIVE_RECEIPT_CONFLICT"
+                            )
+                    elif current is not None:
                         raise ConflictException(
-                            "Replacement recovery identity differs", code="BULK_NATIVE_RECEIPT_CONFLICT"
+                            "Existing native work requires receipt reconciliation",
+                            code="BULK_NATIVE_OUTCOME_UNRESOLVED",
                         )
-                elif current is not None:
-                    raise ConflictException(
-                        "Existing native work requires receipt reconciliation",
-                        code="BULK_NATIVE_OUTCOME_UNRESOLVED",
-                    )
-                if replacement is not None and retained_admission is None:
-                    assert _source_producer is not None
-                    baseline, baseline_sha256, members, _ = replacement
-                    await unit.admit_replacement(
-                        identity,
-                        source_attempt_id=_source_producer.attempt_id,
-                        baseline=baseline,
-                        baseline_sha256=baseline_sha256,
-                    )
-                    planned = await unit.plan_replacement(identity, members)
-                    binding = await _source_producer.freeze(admission, planned.replacement_plan)
-                    await unit.bind_publication(identity, binding)
-                elif replacement is None and _source_producer is None:
-                    await unit.admit(identity)
-                elif replacement is None and _source_producer is not None:
-                    await unit.admit(identity, source_attempt_id=_source_producer.attempt_id)
+                    if replacement is not None and retained_admission is None:
+                        assert _source_producer is not None
+                        baseline, baseline_sha256, members, _ = replacement
+                        await unit.admit_replacement(
+                            identity,
+                            source_attempt_id=_source_producer.attempt_id,
+                            baseline=baseline,
+                            baseline_sha256=baseline_sha256,
+                        )
+                        planned = await unit.plan_replacement(identity, members)
+                        binding = await _source_producer.freeze(admission, planned.replacement_plan)
+                        await unit.bind_publication(identity, binding)
+                    elif replacement is None and _source_producer is None:
+                        await unit.admit(identity)
+                    elif replacement is None and _source_producer is not None:
+                        await unit.admit(identity, source_attempt_id=_source_producer.attempt_id)
             plans: tuple[StructuredTablePlan, ...] = ()
             received: ReceiveResult | None = None
             parsed: list[ParsedTable] = []
@@ -394,27 +414,15 @@ class StructuredBulkPipeline:
                     )
                 prepared = []
                 for plan, table in zip(plans, parsed, strict=True):
-                    await self._check(lease, _source_producer)
-                    if (
-                        table.table_id != plan.table_id
-                        or table.name != plan.name
-                        or not table.local_parquet_path
-                    ):
-                        raise ConflictException(
-                            "Materialized table identity differs", code="BULK_NATIVE_RECEIPT_CONFLICT"
-                        )
-                    receipt = table.lineage_receipt or {}
-                    run_id = receipt.get("run_id")
-                    if not run_id:
-                        raise ConflictException(
-                            "Native extraction has no immutable lineage", code="BULK_NATIVE_RECEIPT_REQUIRED"
-                        )
                     if _source_producer is not None:
-                        async with (
-                            self._publication(lease, _source_producer),
-                            self.operations.write() as unit,
-                        ):
-                            await unit.materialize_table(identity, plan, table)
+                        async with self._publication(lease, _source_producer) as admission:
+                            self._source_authority(admission, _source_producer, lease, identity)
+                            receipt, run_id = self._materialized_lineage(plan, table)
+                            async with self.operations.write() as unit:
+                                await unit.materialize_table(identity, plan, table)
+                    else:
+                        await self._check(lease, _source_producer)
+                        receipt, run_id = self._materialized_lineage(plan, table)
                     reconciled = await run_reconcile(
                         tenant_id=identity.tenant_id,
                         workspace_id=identity.workspace_id,
@@ -431,8 +439,7 @@ class StructuredBulkPipeline:
                             else {}
                         ),
                     )
-                    await self._check(lease, _source_producer)
-                    async with lineage.stage(run_id, "sample"):
+                    async with self._stage(lease, identity, _source_producer, run_id, "sample"):
                         await run_sample(
                             tenant_id=identity.tenant_id,
                             snapshot_id=plan.snapshot_id,
@@ -441,8 +448,7 @@ class StructuredBulkPipeline:
                             settings=settings,
                             **({"guard": _source_producer} if _source_producer is not None else {}),
                         )
-                    await self._check(lease, _source_producer)
-                    async with lineage.stage(run_id, "profile"):
+                    async with self._stage(lease, identity, _source_producer, run_id, "profile"):
                         await run_profile(
                             tenant_id=identity.tenant_id,
                             snapshot_id=plan.snapshot_id,
@@ -452,8 +458,7 @@ class StructuredBulkPipeline:
                             settings=settings,
                             **({"guard": _source_producer} if _source_producer is not None else {}),
                         )
-                    await self._check(lease, _source_producer)
-                    async with lineage.stage(run_id, "embed"):
+                    async with self._stage(lease, identity, _source_producer, run_id, "embed"):
                         embedded = await run_embed(
                             tenant_id=identity.tenant_id,
                             snapshot_id=plan.snapshot_id,
@@ -507,6 +512,20 @@ class StructuredBulkPipeline:
                     with suppress(OSError):
                         Path(received.local_temp_path).unlink(missing_ok=True)
 
+    @staticmethod
+    def _materialized_lineage(plan, table):
+        if table.table_id != plan.table_id or table.name != plan.name or not table.local_parquet_path:
+            raise ConflictException(
+                "Materialized table identity differs", code="BULK_NATIVE_RECEIPT_CONFLICT"
+            )
+        receipt = table.lineage_receipt or {}
+        run_id = receipt.get("run_id")
+        if not run_id:
+            raise ConflictException(
+                "Native extraction has no immutable lineage", code="BULK_NATIVE_RECEIPT_REQUIRED"
+            )
+        return receipt, run_id
+
     async def finalize(
         self, lease: BulkLease, identity: StructuredOperationIdentity, *, _source_producer=None
     ) -> StructuredOperationState:
@@ -530,15 +549,16 @@ class StructuredBulkPipeline:
             raise ConflictException(
                 "The dataset requires its exact source producer", code="SOURCE_PUBLICATION_DENIED"
             )
-        await self._check(lease, _source_producer)
-        native = self.operations.native()
-        publisher = self.publishers.get()
-        if publisher is None:
-            raise ServiceUnavailableException(
-                "Native publication is unavailable", code="BULK_NATIVE_REQUIRED"
-            )
-        async with self._publication(lease, _source_producer) as admission, self.operations.write() as unit:
-            self._source_authority(admission, _source_producer, lease, identity)
+        async with (
+            self._admission(lease, _source_producer, identity) as admission,
+            self.operations.write() as unit,
+        ):
+            native = self.operations.native()
+            publisher = self.publishers.get()
+            if publisher is None:
+                raise ServiceUnavailableException(
+                    "Native publication is unavailable", code="BULK_NATIVE_REQUIRED"
+                )
             state = await unit.publication(identity)
             if _source_producer is not None and (
                 state.source_attempt_id != _source_producer.attempt_id or not state.source_publication_sha256
