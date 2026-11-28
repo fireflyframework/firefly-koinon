@@ -120,8 +120,7 @@ async def consume_memory_admission(actor, tenant, identifiers, *, captures=(), r
         }
     ):
         raise SourceError("authority_changed")
-    if await _identity(value.assistants, value.run_id, value.worker_id) != value.identity:
-        raise SourceError("authority_changed")
+    await _confirm_identity(value.assistants, value.run_id, value.worker_id, value.identity)
     value.memory_consumed = True
     return True
 
@@ -252,6 +251,17 @@ async def _identity(assistants, run_id, worker_id):
     return row, results, memory, messages
 
 
+async def _confirm_identity(assistants, run_id, worker_id, expected):
+    current = await _identity(assistants, run_id, worker_id)
+    previous_run = expected[0]._asdict()
+    current_run = current[0]._asdict()
+    # The same worker can extend its live lease while the source provider checks access.
+    previous_deadline = previous_run.pop("lease_until")
+    current_deadline = current_run.pop("lease_until")
+    if current_deadline < previous_deadline or current_run != previous_run or current[1:] != expected[1:]:
+        raise SourceError("authority_changed")
+
+
 async def _lock_run(assistants, row):
     session = assistants.runs._require_session()
     for entity, predicate in (
@@ -324,8 +334,7 @@ async def run_source_unit(
                 )
             )
             await _lock_run(assistants, row)
-            if await _identity(assistants, run_id, worker_id) != identity:
-                raise SourceError("authority_changed")
+            await _confirm_identity(assistants, run_id, worker_id, identity)
             value = _Admission(
                 row.subject,
                 row.tenant_id,
@@ -391,8 +400,7 @@ async def run_source_unit(
         if write:
             await _lock_run(assistants, row)
         await confirm_selection(reader, row.subject, row.tenant_id, selection, local=True)
-        if await _identity(assistants, run_id, worker_id) != identity:
-            raise SourceError("authority_changed")
+        await _confirm_identity(assistants, run_id, worker_id, identity)
         if _capture_digest(capture) != capture_sha256:
             raise SourceError("authority_changed")
         value = _Admission(
@@ -427,8 +435,7 @@ async def run_source_unit(
     await operation.release()
     await confirm_selection(reader, row.subject, row.tenant_id, selection)
     async with primary_authority(fresh=True):
-        if await _identity(assistants, run_id, worker_id) != released_identity:
-            raise SourceError("authority_changed")
+        await _confirm_identity(assistants, run_id, worker_id, released_identity)
 
 
 def queue_source_unit(function):
