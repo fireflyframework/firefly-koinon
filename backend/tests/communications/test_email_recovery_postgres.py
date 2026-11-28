@@ -16,12 +16,14 @@ from psycopg import sql
 from pyfly.data.transaction.registry import TransactionManagerRegistry, bind_registry
 from sqlalchemy import create_engine
 from sqlalchemy.engine import make_url
+from test_bootstrap_welcome import observation, pending
 from test_native_delivery_flow import owned_transport
 from test_welcome_recovery import prepared, request
 
+from koinon.communications.bootstrap_contacts import BootstrapContacts
 from koinon.communications.outbox import CommunicationOutbox
 from koinon.communications.recovery_entities import WelcomeRecoveryRecord
-from koinon.communications.repositories import OutboxRepository
+from koinon.communications.repositories import BootstrapContactRepository, OutboxRepository
 from koinon.communications.submission import EmailSubmission
 
 ROOT = Path(__file__).parents[3]
@@ -34,7 +36,7 @@ spec.loader.exec_module(roles)
 
 
 @pytest.fixture
-async def pg_email(tmp_path, monkeypatch):
+async def pg_email_context(tmp_path, monkeypatch):
     uri = os.environ.get("KOINON_EMAIL_RECOVERY_TEST_PG_URL")
     if not uri:
         pytest.skip("Requires an explicitly owned PostgreSQL fixture")
@@ -74,47 +76,68 @@ async def pg_email(tmp_path, monkeypatch):
     generator = fixtures.email_context.__wrapped__(tmp_path)
     context, directory = await anext(generator)
     try:
-        authority, target_contact, original = await prepared(context, correlate=True)
-        with engine.connect() as connection:
-            before = connection.exec_driver_sql(
-                "SELECT to_jsonb(o)::text FROM koinon_communication_outbox o WHERE id=%s", (original.id,)
-            ).scalar_one()
-        upgrade("koinon_0041_email_recovery")
-        from koinon.communications.observation_entities import (
-            DeliveryBindingRecord,
-            DeliveryInspectionRecord,
-            DeliveryObservationRecord,
-        )
-
-        with engine.connect() as connection:
-            for model in (
-                WelcomeRecoveryRecord,
-                DeliveryBindingRecord,
-                DeliveryInspectionRecord,
-                DeliveryObservationRecord,
-            ):
-                names = (
-                    connection.exec_driver_sql(
-                        "SELECT column_name FROM information_schema.columns "
-                        "WHERE table_schema='public' AND table_name=%s ORDER BY ordinal_position",
-                        (model.__tablename__,),
-                    )
-                    .scalars()
-                    .all()
-                )
-                assert names == list(model.__table__.c.keys())
-        with engine.connect() as connection:
-            assert (
-                connection.exec_driver_sql(
-                    "SELECT to_jsonb(o)::text FROM koinon_communication_outbox o WHERE id=%s", (original.id,)
-                ).scalar_one()
-                == before
-            )
-        yield context, directory, authority, target_contact, original, target, engine
+        yield context, directory, target, engine, upgrade
     finally:
         await generator.aclose()
         engine.dispose()
         # This new owned database and roles remain available for independent review.
+
+
+@pytest.fixture
+async def pg_email(pg_email_context):
+    context, directory, target, engine, upgrade = pg_email_context
+    authority, target_contact, original = await prepared(context, correlate=True)
+    with engine.connect() as connection:
+        before = connection.exec_driver_sql(
+            "SELECT to_jsonb(o)::text FROM koinon_communication_outbox o WHERE id=%s", (original.id,)
+        ).scalar_one()
+    upgrade("koinon_0041_email_recovery")
+    from koinon.communications.observation_entities import (
+        DeliveryBindingRecord,
+        DeliveryInspectionRecord,
+        DeliveryObservationRecord,
+    )
+
+    with engine.connect() as connection:
+        for model in (
+            WelcomeRecoveryRecord,
+            DeliveryBindingRecord,
+            DeliveryInspectionRecord,
+            DeliveryObservationRecord,
+        ):
+            names = (
+                connection.exec_driver_sql(
+                    "SELECT column_name FROM information_schema.columns "
+                    "WHERE table_schema='public' AND table_name=%s ORDER BY ordinal_position",
+                    (model.__tablename__,),
+                )
+                .scalars()
+                .all()
+            )
+            assert names == list(model.__table__.c.keys())
+    with engine.connect() as connection:
+        assert (
+            connection.exec_driver_sql(
+                "SELECT to_jsonb(o)::text FROM koinon_communication_outbox o WHERE id=%s", (original.id,)
+            ).scalar_one()
+            == before
+        )
+    return context, directory, authority, target_contact, original, target, engine
+
+
+@pytest.mark.integration
+async def test_concurrent_operator_imports_have_one_durable_native_pg_admission(pg_email_context):
+    context, _, _, _, upgrade = pg_email_context
+    upgrade("head")
+    await pending(context)
+    service = context.get_bean(BootstrapContacts)
+    first, second = await asyncio.gather(service.admit(observation()), service.admit(observation()))
+
+    assert first.id == second.id and first.event_id == second.event_id
+    contacts = await context.get_bean(BootstrapContactRepository).find_all()
+    assert [(contact.id, contact.event_id) for contact in contacts] == [(first.id, first.event_id)]
+    welcomes = await context.get_bean(OutboxRepository).find_all(kind="welcome")
+    assert [event.id for event in welcomes] == [first.event_id]
 
 
 @pytest.mark.integration

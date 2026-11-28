@@ -278,21 +278,6 @@ async def test_initial_contact_is_not_a_general_security_or_digest_target(email_
         assert await context.get_bean(BootstrapContacts).prepare(event) is None
 
 
-async def test_concurrent_operator_imports_have_one_durable_native_pg_admission(email_context):
-    import asyncio
-
-    from pyfly.data.relational.datasource_registry import DataSourceRegistry
-
-    context, _ = email_context
-    if context.get_bean(DataSourceRegistry).primary.engine.dialect.name != "postgresql":
-        pytest.skip("The concurrent row-lock proof requires the owned native PostgreSQL fixture")
-    await pending(context)
-    service = context.get_bean(BootstrapContacts)
-    first, second = await asyncio.gather(service.admit(observation()), service.admit(observation()))
-    assert first.id == second.id and first.event_id == second.event_id
-    assert len(await context.get_bean(OutboxRepository).find_all(kind="welcome")) == 1
-
-
 @pytest.mark.parametrize(
     "clock, observed, admitted",
     [
