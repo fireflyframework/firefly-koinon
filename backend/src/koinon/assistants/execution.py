@@ -14,7 +14,7 @@ from pydantic_ai import Tool as PydanticTool
 from pydantic_ai.exceptions import ModelRetry, UnexpectedModelBehavior
 from pydantic_ai.messages import ModelRequest, SystemPromptPart, UserPromptPart
 from pydantic_ai.models import ModelRequestParameters
-from pydantic_ai.usage import UsageLimits
+from pydantic_ai.usage import RunUsage, UsageLimits
 from pyfly.agentic.factory import AgentFactory
 from pyfly.agentic.models import ModelFactory
 from pyfly.agentic.prompts import PromptLoader
@@ -44,6 +44,7 @@ from koinon.assistants.lifecycle import timestamp
 from koinon.assistants.memory.service import PersonalConversationMemory
 from koinon.assistants.model_bindings import BorrowedModel, bind_model
 from koinon.assistants.queue import AssistantQueue
+from koinon.assistants.response_language import recover_turn_language
 from koinon.assistants.run_sources import run_choices, run_source_unit
 from koinon.assistants.service import AssistantService
 from koinon.assistants.source_model import SourceAuthorizedModel
@@ -796,7 +797,7 @@ class AssistantExecutor:
                 from koinon.answers.rendering import AnswerSelectionError
 
                 selection_errors: list[str] = []
-                selected_language = effective_language(preferences)
+                selected_language = None
                 has_facts = False
 
                 @agent.agent.output_validator
@@ -826,6 +827,12 @@ class AssistantExecutor:
                     async for _ in events:
                         pass
 
+                usage = RunUsage()
+                limits = UsageLimits(
+                    request_limit=12,
+                    tool_calls_limit=12,
+                    input_tokens_limit=self.assistants.settings.max_context_tokens,
+                )
                 invalid_selection = False
                 try:
                     # Each tool appends to the evidence snapshot its siblings must authorize.
@@ -834,15 +841,25 @@ class AssistantExecutor:
                             user_prompt,
                             message_history=history,
                             event_stream_handler=observe_model_events,
-                            usage_limits=UsageLimits(
-                                request_limit=12,
-                                tool_calls_limit=12,
-                                input_tokens_limit=self.assistants.settings.max_context_tokens,
-                            ),
+                            usage=usage,
+                            usage_limits=limits,
                         )
                     plan = EvidenceAnswerPlan.model_validate(result.output)
                 except (UnexpectedModelBehavior, ValidationError):
                     invalid_selection = True
+                    if selected_language is None:
+                        remaining = self.assistants.settings.run_timeout_seconds - (
+                            asyncio.get_running_loop().time() - started
+                        )
+                        selected_language = await recover_turn_language(
+                            user_message.text,
+                            model=model,
+                            settings=resolver.settings_for(spec),
+                            limits=limits,
+                            usage=usage,
+                            timeout=min(6.0, remaining - 2),
+                        )
+                    selected_language = effective_language(preferences, turn=selected_language)
                     plan = EvidenceAnswerPlan(outcome="insufficient_evidence")
                     has_facts = await self.queue.validate_answer_plan(
                         run_id, worker_id, plan, selected_language, private_facts=tuple(private_facts)
