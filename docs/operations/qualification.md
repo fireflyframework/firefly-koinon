@@ -4,11 +4,19 @@ The [26.11.12 release notes](../releases/26.11.12.md) describe the current packa
 
 ## Folder synchronization and Chroma, November 27, 2026
 
-Candidate `1ed7d265` synchronized three files from a designated Google Drive test folder
+Candidate `81b0a539` synchronized three files from a designated Google Drive test folder
 using read-only access. One recursive mapping published the PDF and Word document to Canon
 and the workbook in a subfolder to Structured. The sync reported `changes_applied`.
 Each published digest matched the corresponding test file. Reading each retained MinIO
 object by its exact version returned the same bytes, and all three originals had legal holds.
+
+A separate live Drive test on the same candidate edited one workbook after its first
+import. The scheduler picked up the edit and changed the stored cell from 12 to 19
+in the original table. A subsequent manual check reported `no_changes` and preserved
+the snapshot. The destination still held one table and one asset. Both retained
+versions matched the workbook bytes and had legal holds. Across those three runs,
+the worker made 846 file metadata requests and two downloads. To size an actual
+deployment, [measure Drive quota consumption for your folders](workers.md#measure-google-drive-capacity-for-a-folder-sync).
 
 The folder-recovery wizard passed in Chromium against PostgreSQL and MinIO. After the
 browser lost the response to a verification request, refreshing recovered the same
@@ -183,6 +191,13 @@ table count, retained bytes and MinIO legal hold. All 1,025 object versions were
 distinct. This replay measured CSV and workbook publication from a simulated
 provider. The paused-folder verification, review and apply timings below come
 from separate runs.
+
+On `069f7e85`, the simulator published all 1,025 files on their first attempt in
+78 minutes 16 seconds. The test then verified every retained version and its legal
+hold, checked 1,282 table receipts, and reviewed and reapplied the paused mapping
+without changing its baseline. The complete run took 101 minutes 11 seconds.
+The worker source was identical on `81b0a539`. These timings measure one simulated
+tenant with local storage. Live Drive request counts are reported above.
 
 | Component | Verified locally | Production status |
 | --- | --- | --- |
