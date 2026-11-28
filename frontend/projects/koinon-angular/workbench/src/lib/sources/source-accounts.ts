@@ -19,6 +19,12 @@ import type {
 } from './source-contracts';
 export type ReaderMode = 'saved' | 'explicit' | 'local';
 const EMPTY: ConnectionPage = { items: [], next_cursor: null, synchronization_available: false };
+function completionIsUncertain(error: unknown): boolean {
+  if (error instanceof TypeError) return true; // A failed fetch may have reached the server.
+  if (!(error instanceof Error) || !('status' in error)) return false;
+  const status = error.status;
+  return typeof status === 'number' && (status === 0 || status === 408 || status >= 500);
+}
 interface Snapshot {
   generation: number;
   key: string;
@@ -212,20 +218,34 @@ export class KoinonSourceAccounts implements OnDestroy {
     const snapshot = this.capture();
     this.writing.set(true);
     this.failure.set('');
+    this.message.set('');
+    let failure = 'Account connection could not be completed. Try again.';
     try {
-      await this.clients
-        .getTransport()!
-        .request<SourceConnection>('POST', this.root() + '/authorizations/complete', {
-          body: { challenge_id: challenge.challenge_id, state, code },
-        });
+      try {
+        await this.clients
+          .getTransport()!
+          .request<SourceConnection>('POST', this.root() + '/authorizations/complete', {
+            body: { challenge_id: challenge.challenge_id, state, code },
+          });
+      } catch (error) {
+        if (!this.current(snapshot)) return false;
+        if (!completionIsUncertain(error)) throw error;
+        // The grant may have committed before the response was lost.
+        failure = 'Account connection could not be verified. Try again.';
+        const row = await this.api().get(this.f.tenantId(), challenge.connection_id);
+        if (!this.current(snapshot)) return false;
+        if (row.id !== challenge.connection_id || row.status !== 'connected') {
+          this.failure.set(failure);
+          return false;
+        }
+      }
       if (!this.current(snapshot)) return false;
       await this.load();
-      if (!this.current(snapshot)) return false;
+      if (!this.current(snapshot) || this.error() || this.loading()) return false;
       this.message.set('Account connected.');
       return true;
     } catch (error) {
-      if (this.current(snapshot))
-        this.fail(error, 'Account connection could not be completed. Try again.');
+      if (this.current(snapshot)) this.fail(error, failure);
       return false;
     } finally {
       if (this.current(snapshot)) this.writing.set(false);

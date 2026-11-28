@@ -1217,16 +1217,22 @@ test('synchronization code remains lazy and account errors retain no protected r
   await expect(page.locator('body')).not.toContainText(account.display_name);
 });
 
-for (const validState of [true, false]) {
-  test(`source consent requires registered callback and matching state: ${validState}`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
+for (const outcome of ['connected', 'wrong state', 'lost acknowledgement'] as const) {
+  const validState = outcome !== 'wrong state';
+  const timeout = outcome === 'lost acknowledgement';
+  const name = timeout
+    ? 'source consent recovers the connected account after a completion timeout'
+    : `source consent requires registered callback and matching state: ${validState}`;
+  test(name, async ({ page, context, baseURL }) => {
     const callback = new URL('/source-callback', baseURL);
     await service(page);
     const completed: unknown[] = [];
     let connected = false;
+    let accountReads = 0;
+    await page.route('**/content-sources/connections/account', (route) => {
+      accountReads++;
+      return route.fulfill({ json: account });
+    });
     await page.route('**/content-sources/connections?**', (route) =>
       route.fulfill({
         json: {
@@ -1250,6 +1256,7 @@ for (const validState of [true, false]) {
     await page.route('**/content-sources/authorizations/complete', (route) => {
       completed.push(route.request().postDataJSON());
       connected = true;
+      if (timeout) return route.fulfill({ status: 504, json: { code: 'OPERATION_TIMEOUT' } });
       return route.fulfill({ json: account });
     });
     await context.route('**/provider-consent?**', (route) =>
@@ -1272,7 +1279,7 @@ for (const validState of [true, false]) {
       }),
     ).toBeVisible();
     const opened = page.waitForEvent('popup');
-    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await page.getByRole('button', { name: 'Continue', exact: true }).press('Enter');
     const popup = await opened;
     await popup.waitForURL('**/provider-consent?state=expected-state');
     callback.searchParams.set('code', 'one-time-code');
@@ -1280,6 +1287,7 @@ for (const validState of [true, false]) {
     await popup.goto(callback.href, { waitUntil: 'commit' });
     if (validState) {
       await expect(page.getByText('Account connected.', { exact: true })).toBeVisible();
+      expect(accountReads).toBe(timeout ? 1 : 0);
       expect(completed).toEqual([
         { challenge_id: 'challenge', state: 'expected-state', code: 'one-time-code' },
       ]);

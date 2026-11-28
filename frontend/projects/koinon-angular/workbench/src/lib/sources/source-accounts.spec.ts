@@ -45,6 +45,91 @@ function setup(
   return { state: TestBed.inject(KoinonSourceAccounts), facade };
 }
 describe('personal source account selection', () => {
+  const challenge = {
+    connection_id: 'one',
+    challenge_id: 'challenge',
+    authorization_url: 'https://accounts.example.test/authorize',
+    expires_at: '2099-01-01T00:00:00Z',
+    callback_uri: 'https://app.example.test/source-callback',
+  };
+  const timedOut = Object.assign(Error('Operation timed out'), { status: 504 });
+
+  it('recovers a committed account after a lost completion response without repeating consent', async () => {
+    const requests: string[] = [];
+    const { state } = setup(async (method, path) => {
+      requests.push(method + ' ' + path);
+      if (method === 'POST') throw timedOut;
+      return path.endsWith('/one')
+        ? connection
+        : { items: [connection], next_cursor: null, synchronization_available: true };
+    });
+    expect(await state.complete(challenge, 'state', 'code')).toBe(true);
+    expect(state.notice()).toBe('Account connected.');
+    expect(state.page().items).toEqual([connection]);
+    expect(state.error()).toBe('');
+    expect(requests).toEqual([
+      'POST /tenants/tenant/content-sources/authorizations/complete',
+      'GET /tenants/tenant/content-sources/connections/one',
+      'GET /tenants/tenant/content-sources/connections',
+    ]);
+  });
+
+  for (const [id, status] of [
+    ['one', 'pending'],
+    ['different', 'connected'],
+  ]) {
+    it('withholds success when the recovery read returns ' + id + ' as ' + status, async () => {
+      const { state } = setup(async (method) => {
+        if (method === 'POST') throw timedOut;
+        return { ...connection, id, status };
+      });
+      expect(await state.complete(challenge, 'state', 'code')).toBe(false);
+      expect(state.notice()).toBe('');
+      expect(state.error()).toBeTruthy();
+      expect(state.page().items).toEqual([]);
+    });
+  }
+
+  it('discards recovery results when the active session changes during the authorized read', async () => {
+    const { state, facade } = setup(async (method) => {
+      if (method === 'POST') throw timedOut;
+      facade.context.set({ subject: 'new-reader', tenants: [], workspaces: [], memberships: [] });
+      return connection;
+    });
+    expect(await state.complete(challenge, 'state', 'code')).toBe(false);
+    expect(state.notice()).toBe('');
+    expect(state.error()).toBe('');
+    expect(state.page().items).toEqual([]);
+  });
+
+  for (const status of [403, 503]) {
+    it('withholds the recovered notice when account refresh returns ' + status, async () => {
+      const { state } = setup(async (method, path) => {
+        if (method === 'POST') throw timedOut;
+        if (path.endsWith('/one')) return connection;
+        throw Object.assign(Error('private detail'), { status });
+      });
+      expect(await state.complete(challenge, 'state', 'code')).toBe(false);
+      expect(state.error()).toBe(
+        status === 403
+          ? 'Access changed. Check your account and try again.'
+          : 'Could not load accounts. Try again.',
+      );
+      expect(state.notice()).toBe('');
+      expect(state.page().items).toEqual([]);
+    });
+  }
+
+  it('honors access denial on the recovery read', async () => {
+    const { state } = setup(async (method) => {
+      if (method === 'POST') throw timedOut;
+      throw Object.assign(Error('private detail'), { status: 403 });
+    });
+    expect(await state.complete(challenge, 'state', 'code')).toBe(false);
+    expect(state.error()).toBe('Access changed. Check your account and try again.');
+    expect(state.notice()).toBe('');
+    expect(state.page().items).toEqual([]);
+  });
   it('keeps an empty authorized page continuable without inventing totals', async () => {
     const cursors: unknown[] = [];
     const { state } = setup(async (_method, _path, options) => {
