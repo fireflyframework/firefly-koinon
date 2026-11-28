@@ -1143,6 +1143,72 @@ async def test_page_captured_before_retry_cannot_use_post_reset_empty_manifest(a
     assert (await service.runs.find_by_id(run.id)).status == "queued"
 
 
+async def test_new_generation_cannot_replace_captured_personal_memory(assistants, monkeypatch):
+    import asyncio
+    from contextvars import Context
+
+    from koinon.assistants.memory.repositories import ChatMemoryRepository
+    from koinon.catalog.errors import AccessDenied
+
+    service, _, queue, _, _, _, _, target, run, _ = await memory_pair(assistants)
+    original = ChatMemoryRepository.active_manifests
+    replaced = False
+
+    async def start_another_generation(repository, *args, **kwargs):
+        nonlocal replaced
+        if not replaced:
+            replaced = True
+            await asyncio.create_task(
+                queue.begin_generation(
+                    run.id, "pair-worker", model_id="controlled", model_class="controlled", api="chat"
+                ),
+                context=Context(),
+            )
+        return await original(repository, *args, **kwargs)
+
+    monkeypatch.setattr(ChatMemoryRepository, "active_manifests", start_another_generation)
+    with pytest.raises(AccessDenied):
+        await service.message_page("issuer|admin", "north", target["id"])
+    assert replaced
+
+
+@pytest.mark.parametrize("surface", ["messages", "events"])
+async def test_busy_history_rechecks_memory_origin_after_last_append(assistants, monkeypatch, surface):
+    from sqlalchemy import update
+    from test_live_history_reads_postgres import overlap
+
+    from koinon.assistants.lifecycle import timestamp
+    from koinon.catalog.errors import AccessDenied
+    from koinon.tokens.entities import PersonalToken
+
+    engine = await native_tokens(assistants, [token_row("busy-origin", ["catalog:read", "chat:use"])])
+    service, _, queue, _, _, _, _, target, run, _ = await memory_pair(
+        assistants, origin_token_id="busy-origin"
+    )
+    writes = 0
+
+    async def advance():
+        nonlocal writes
+        writes += 1
+        assert writes <= 4
+        await queue.append(run.id, "pair-worker", "message_delta", {"text": "."})
+        if writes == 4:
+            async with engine.begin() as connection:
+                await connection.execute(
+                    update(PersonalToken)
+                    .where(PersonalToken.id == "busy-origin")
+                    .values(revoked_at=timestamp())
+                )
+
+    overlap(monkeypatch, advance)
+    with pytest.raises(AccessDenied):
+        if surface == "messages":
+            await service.message_page("issuer|admin", "north", target["id"])
+        else:
+            await service.run_events("issuer|admin", "north", run.id, after=run.sequence)
+    assert writes == 4
+
+
 async def test_event_capture_reset_is_checked_at_final_statement(assistants, monkeypatch):
     from koinon.assistants.memory.authority_repository import ChatMemoryAuthorityRepository
     from koinon.assistants.memory.projections import MemoryOutputCapture
@@ -1171,13 +1237,12 @@ async def test_event_capture_reset_is_checked_at_final_statement(assistants, mon
     assert reset
 
 
-async def test_changed_page_is_denied_and_incremental_polling_recovers(assistants, monkeypatch):
+async def test_appended_page_returns_reauthorized_output_at_latest_cursor(assistants, monkeypatch):
     import asyncio
     from contextvars import copy_context
 
     from koinon.assistants.memory.repositories import ChatMemoryRepository
     from koinon.assistants.source_reads import _capture
-    from koinon.catalog.errors import AccessDenied
 
     service, history, queue, memory, folder, source, old, target, run, generation = await memory_pair(
         assistants
@@ -1203,10 +1268,9 @@ async def test_changed_page_is_denied_and_incremental_polling_recovers(assistant
         return await original(repository, *args, **kwargs)
 
     monkeypatch.setattr(ChatMemoryRepository, "active_manifests", append_before_memory)
-    with pytest.raises(AccessDenied):
-        await service.message_page("issuer|admin", "north", target["id"])
-    assert appended
     page = await service.message_page("issuer|admin", "north", target["id"])
+    assert appended
+    assert page == await service.message_page("issuer|admin", "north", target["id"])
     answer = next(item for item in page["items"] if item.get("run_id") == run.id)
     from koinon.answers.receipts import legacy_notice
 

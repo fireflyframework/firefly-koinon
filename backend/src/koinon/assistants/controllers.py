@@ -22,6 +22,7 @@ from koinon.assistants.dtos import RunInput, ThreadInput
 from koinon.assistants.history.service import ChatHistoryService
 from koinon.assistants.memory.projections import MemoryOutputCapture
 from koinon.assistants.service import AssistantService
+from koinon.assistants.source_reads import ConversationReadBusy
 from koinon.catalog.errors import AccessDenied
 from koinon.security.identity import identity_from_request
 
@@ -142,6 +143,9 @@ class AssistantController:
                         if run.status in {"completed", "failed", "cancelled"} and int(after) >= run.sequence:
                             return
                         pending = None
+                        await asyncio.sleep(0.5)
+                    except ConversationReadBusy:
+                        # An open SSE response keeps its HTTP status and resumes at its last delivered ID.
                         await asyncio.sleep(0.5)
                     except AccessDenied:
                         yield SseEvent(

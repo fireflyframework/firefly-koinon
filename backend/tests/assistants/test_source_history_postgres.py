@@ -1691,3 +1691,37 @@ async def test_title_model_boundary_rejects_nonparent_or_active_unit(pg_assistan
         with pytest.raises(AccessDenied):
             await asyncio.create_task(invoke(), context=saved)
     assert reached == []
+
+
+@pytest.mark.parametrize("surface", ["messages", "events"])
+async def test_busy_history_rechecks_source_access_on_the_last_advance(pg_assistants, monkeypatch, surface):
+    from test_live_history_reads_postgres import overlap
+
+    service, _, snapshot, _, remote, _, _ = await native_imported_output(pg_assistants, monkeypatch)
+    [run] = await service.runs.find_all(thread_id=snapshot.thread_id)
+    writes = 0
+    checked_after_last_write = False
+    original = remote.check
+
+    async def deny_after_latest_advance(*args, **kwargs):
+        nonlocal checked_after_last_write
+        if writes == 4:
+            checked_after_last_write = True
+            raise SourceError("access_denied")
+        return await original(*args, **kwargs)
+
+    async def advance():
+        nonlocal writes
+        writes += 1
+        assert writes <= 4
+        current = await service.runs.find_by_id(run.id)
+        await service.record_event(current, "tool_activity", {"stage": "starting"})
+
+    monkeypatch.setattr(remote, "check", deny_after_latest_advance)
+    overlap(monkeypatch, advance)
+    with pytest.raises(SourceError, match="^access_denied$"):
+        if surface == "messages":
+            await service.message_page("owner", "north", snapshot.thread_id)
+        else:
+            await service.run_events("owner", "north", run.id, after=run.sequence)
+    assert writes == 4 and checked_after_last_write

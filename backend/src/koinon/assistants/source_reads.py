@@ -5,6 +5,7 @@
 import asyncio
 import base64
 import json
+from collections import Counter, defaultdict
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
@@ -15,7 +16,9 @@ from inspect import signature
 from typing import TYPE_CHECKING
 
 from pyfly.data.transaction import Propagation, current_unit_of_work, transactional
-from sqlalchemy import String, and_, cast, func, literal, or_, select, true
+from pyfly.kernel import ConflictException
+from sqlalchemy import String, and_, case, cast, func, literal, or_, select, true
+from sqlalchemy.dialects.postgresql import JSONB
 
 from koinon.assistants.entities import ChatEvent, ChatMessage, ChatRun, ChatThread, ToolResult
 from koinon.catalog.errors import AccessDenied
@@ -27,12 +30,146 @@ if TYPE_CHECKING:
     from koinon.assistants.service import AssistantService
 
 
+class ConversationReadBusy(ConflictException):
+    """A live GET exhausted its attempts and freshly verified access to the advancing history."""
+
+    def __init__(self):
+        super().__init__("Conversation is updating. Retry this read.", code="CONVERSATION_READ_BUSY")
+
+
 class _HistoryChanged(AccessDenied):
     """The captured identities changed after admission."""
 
 
 def unavailable(error_type=AccessDenied):
     return error_type("Conversation changed or is unavailable; reload it", code="CONVERSATION_READ_CHANGED")
+
+
+# New worker output may be reauthorized. Every other change requires an independent request.
+_LIVE_EVENT_TYPES = {
+    "tool_activity",
+    "message_delta",
+    "message_metadata",
+    "citation",
+    "openui_delta",
+    "proposal_updated",
+    "completed",
+    "failed",
+    "cancelled",
+}
+_LIVE_RESULT_KINDS = {
+    "generation",
+    "search",
+    "query",
+    "schema",
+    "lineage",
+    "attachment",
+    "observation",
+    "proposal",
+    "product_context",
+    "answer_release",
+}
+
+
+@dataclass
+class _LiveHistoryRetry:
+    """Preserve admitted history across every comparison, including the gap between attempts."""
+
+    previous: tuple | None = None
+
+    def check(self, current):
+        if self.previous is None:
+            self.previous = current
+            return
+        thread, runs, messages, results, events = self.previous
+        new_thread, new_runs, new_messages, new_results, new_events = current
+        if thread != new_thread or len(runs) != len(new_runs) or len(messages) != len(new_messages):
+            raise unavailable()
+
+        previous_events = set(events)
+        current_events = set(new_events)
+        additions = current_events - previous_events
+        if not previous_events.issubset(current_events):
+            raise unavailable()
+        added_counts = Counter(row.run_id for row in additions)
+        event_types = defaultdict(set)
+        for event in additions:
+            event_types[event.run_id].add(event.type)
+        advancing_messages = {}
+        finished_runs = set()
+        cursors = {}
+        for prior, latest in zip(runs, new_runs, strict=True):
+            # Only the sequence and forward worker status may change within an admitted run.
+            if (
+                prior.id != latest.id
+                or prior[3:] != latest[3:]
+                or latest.sequence - prior.sequence != added_counts[prior.id]
+            ):
+                raise unavailable()
+            if prior.status != latest.status and (
+                prior.status not in {"queued", "running"}
+                or latest.status not in {"running", "completed", "failed", "cancelled"}
+                or prior.sequence == latest.sequence
+            ):
+                raise unavailable()
+            cursors[prior.id] = prior.sequence
+            if prior.sequence < latest.sequence and prior.status in {"queued", "running"}:
+                advancing_messages[prior.message_id] = latest
+                if latest.status in {"completed", "failed"}:
+                    finished_runs.add(prior.id)
+
+        for prior, latest in zip(messages, new_messages, strict=True):
+            if prior == latest:
+                continue
+            run = advancing_messages.get(prior.id)
+            if run is None or prior[:2] != latest[:2] or prior.created_at != latest.created_at:
+                raise unavailable()
+            if prior.status != latest.status and latest.status != run.status:
+                raise unavailable()
+            # Each worker mutation records the event that updates this portion of the message.
+            mutations = ("message_delta", "openui_delta", "message_metadata", "citation", "message_metadata")
+            if any(
+                old != new and event not in event_types[run.id]
+                for old, new, event in zip(prior[3:8], latest[3:8], mutations, strict=True)
+            ):
+                raise unavailable()
+
+        if any(row.type not in _LIVE_EVENT_TYPES or row.sequence <= cursors[row.run_id] for row in additions):
+            raise unavailable()
+
+        # A new generation may start after a prior reset, but replacing the active one drops its manifest.
+        resets = {}
+        for row in events:
+            if row.type == "message_reset":
+                resets[row.run_id] = max(resets.get(row.run_id, 0), row.sequence)
+        old_ids = {row.id for row in results}
+        active_generations = {}
+        for row in new_results:
+            if row.id not in old_ids and row.kind not in _LIVE_RESULT_KINDS:
+                raise unavailable()
+            if row.kind != "generation":
+                continue
+            if row.start_sequence is None:
+                raise unavailable()
+            if row.start_sequence >= resets.get(row.run_id, 0):
+                active_generations.setdefault(row.run_id, set()).add(row.id)
+        if any(len(ids) > 1 and ids - old_ids for ids in active_generations.values()):
+            raise unavailable()
+
+        current_results = {row.id: row for row in new_results}
+        for prior in results:
+            latest = current_results.get(prior.id)
+            # finish() seals the existing generation by setting its status and finished_at.
+            if prior != latest and not (
+                latest is not None
+                and prior.kind == "generation"
+                and prior.run_id in finished_runs
+                and prior[:3] == latest[:3]
+                and prior[4:] == latest[4:]
+            ):
+                raise unavailable()
+
+        self.previous = current
 
 
 @dataclass
@@ -48,6 +185,8 @@ class HistoryCapture:
     hydration_unit: object | None = None
     selection: dict = field(default_factory=dict)
     assistants: "AssistantService | None" = None
+    retry: _LiveHistoryRetry | None = None
+    authority_only: bool = False
 
     @property
     def run_ids(self):
@@ -61,7 +200,7 @@ class HistoryCapture:
 _capture: ContextVar[HistoryCapture | None] = ContextVar("assistant_history_capture", default=None)
 
 
-async def identities(session, owner, tenant, thread_id, selection=None):
+async def identities(session, owner, tenant, thread_id, selection=None, *, live=False):
     """Database-side hashes compare protected values without returning their bodies."""
     selection = selection or {}
     postgres = session.bind.dialect.name == "postgresql"
@@ -144,6 +283,16 @@ async def identities(session, owner, tenant, thread_id, selection=None):
         return tuple(thread), runs, messages, (), ()
     if selection.get("user_prompt_only"):
         return tuple(thread), runs, messages, (), ()
+    # Keep the persisted evidence fingerprint format unchanged for ordinary fixed reads.
+    completion_identity = ()
+    if live and postgres:
+        stable_generation = cast(ToolResult.payload, JSONB).delete_path(["generation", "finished_at"])
+        stable_generation = stable_generation.delete_path(["generation", "status"])
+        completion_identity = (case((ToolResult.kind == "generation", fingerprint(stable_generation))),)
+    if live:
+        completion_identity += (
+            ToolResult.payload["generation"]["start_sequence"].as_integer().label("start_sequence"),
+        )
     results = tuple(
         (
             await session.execute(
@@ -153,6 +302,7 @@ async def identities(session, owner, tenant, thread_id, selection=None):
                     ToolResult.kind,
                     fingerprint(ToolResult.payload),
                     ToolResult.created_at,
+                    *completion_identity,
                 )
                 .where(ToolResult.run_id.in_(run_ids))
                 .order_by(ToolResult.id)
@@ -163,7 +313,13 @@ async def identities(session, owner, tenant, thread_id, selection=None):
     events = tuple(
         (
             await session.execute(
-                select(ChatEvent.id, ChatEvent.run_id, ChatEvent.sequence, fingerprint(ChatEvent.data))
+                select(
+                    ChatEvent.id,
+                    ChatEvent.run_id,
+                    ChatEvent.sequence,
+                    fingerprint(ChatEvent.data),
+                    *((ChatEvent.type,) if live else ()),
+                )
                 .where(ChatEvent.run_id.in_(run_ids))
                 .order_by(ChatEvent.id)
                 .limit(10001)
@@ -177,10 +333,29 @@ async def identities(session, owner, tenant, thread_id, selection=None):
 
 async def compare(capture, session):
     capture.assert_current()
-    if (
-        await identities(session, capture.owner, capture.tenant, capture.thread_id, capture.selection)
-        != capture.identity
-    ):
+    current = await identities(
+        session,
+        capture.owner,
+        capture.tenant,
+        capture.thread_id,
+        capture.selection,
+        live=capture.retry is not None,
+    )
+    if current != capture.identity:
+        if capture.retry is None:
+            raise unavailable()
+        capture.retry.check(current)
+        # The final authorization pass returns no history. Harmless body and cursor updates may
+        # continue while it checks the fixed results, generation, run status and source grants.
+        if (
+            capture.authority_only
+            and capture.identity[3] == current[3]
+            and all(
+                prior.status == latest.status
+                for prior, latest in zip(capture.identity[1], current[1], strict=True)
+            )
+        ):
+            return
         raise unavailable(_HistoryChanged)
 
 
@@ -254,6 +429,8 @@ async def history_read(
     local_only=False,
     operation=None,
     selection=None,
+    retry=None,
+    busy_page_limit=None,
 ) -> AsyncIterator[HistoryCapture]:
     owner = owner or actor
     current = _capture.get()
@@ -277,7 +454,9 @@ async def history_read(
             selection = {"run_ids": (run_id,)}
         if not isinstance(thread_id, str):
             raise unavailable()
-        identity = await identities(session, owner, tenant, thread_id, selection)
+        identity = await identities(session, owner, tenant, thread_id, selection, live=retry is not None)
+        if retry is not None:
+            retry.check(identity)
     reader = assistants.source_reader.get() if assistants.source_reader is not None else None
     run_ids = tuple(row[0] for row in identity[1])
     if reader is None and run_ids and not (selection or {}).get("user_prompt_only"):
@@ -303,13 +482,24 @@ async def history_read(
                 actor, tenant, run_ids[start : start + 100], operation=operation, owner=owner
             )
     capture = HistoryCapture(
-        actor, owner, tenant, thread_id, identity, operation, selection=selection or {}, assistants=assistants
+        actor,
+        owner,
+        tenant,
+        thread_id,
+        identity,
+        operation,
+        selection=selection or {},
+        assistants=assistants,
+        retry=retry,
+        authority_only=busy_page_limit is not None,
     )
     async with primary_authority(fresh=True):
         await compare(capture, assistants.threads._require_session())
     token = _capture.set(capture)
     try:
         yield capture
+        if capture.authority_only:
+            await _verify_busy_authority(assistants, capture, run_id, busy_page_limit)
         if operation is not None:
             await operation.release()
         async with primary_authority(fresh=True):
@@ -317,6 +507,34 @@ async def history_read(
     finally:
         capture.active = False
         _capture.reset(token)
+
+
+async def _verify_busy_authority(assistants, capture, run_id, page_limit):
+    """Check the same reader, visible message attachments, results, and memory without building output."""
+    from koinon.assistants.memory.projections import MemoryOutputCapture
+
+    subject, tenant = capture.actor, capture.tenant
+    if run_id is not None:
+        await assistants.owned_run(subject, tenant, run_id)
+        return
+
+    await assistants.thread_identity(subject, tenant, capture.thread_id)
+    message_ids = capture.selection["message_ids"][:page_limit]
+    visible_runs = [row for row in capture.identity[1] if row.message_id in message_ids]
+    for row in visible_runs:
+        await assistants.authorize_results(subject, tenant, row.id, require_memory=False)
+    attachments = assistants._attachment_access()
+    if attachments is not None:
+        for identifier in message_ids:
+            await attachments.summaries_for_message(subject, tenant, capture.thread_id, identifier)
+    memory = assistants.memory.get() if assistants.memory is not None else None
+    if memory is not None:
+        await memory.authorize_many(
+            subject,
+            tenant,
+            tuple(row.id for row in visible_runs),
+            captures=tuple(MemoryOutputCapture(row.id, "sequence", row.sequence) for row in visible_runs),
+        )
 
 
 def source_history(*, by="thread", transfer=False, retry_changes=False):
@@ -327,26 +545,35 @@ def source_history(*, by="thread", transfer=False, retry_changes=False):
             reader = kwargs.get("reader_subject") if transfer else None
             # A nested read belongs to its caller's capture and cannot replace it.
             retries = 2 if retry_changes and _capture.get() is None else 0
+            retry = _LiveHistoryRetry() if retries else None
+            selection = None
+            if by == "thread":
+                selection = await select_history(assistants, identifier, function.__name__, args, kwargs)
+            verify_busy = False
             while True:
                 try:
-                    selection = None
-                    if by == "thread":
-                        selection = await select_history(
-                            assistants, identifier, function.__name__, args, kwargs
-                        )
                     async with history_read(
                         assistants,
                         reader or subject,
                         tenant_id,
                         owner=subject,
                         selection=selection,
+                        retry=retry,
+                        busy_page_limit=kwargs.get("limit", 50) if verify_busy else None,
                         **{f"{by}_id": identifier},
-                    ):
-                        return await function(self, subject, tenant_id, identifier, *args, **kwargs)
+                    ) as capture:
+                        if not verify_busy:
+                            return await function(self, subject, tenant_id, identifier, *args, **kwargs)
+                        await assistants.thread_identity(subject, tenant_id, capture.thread_id)
+                    raise ConversationReadBusy()
                 except _HistoryChanged:
-                    if retries == 0:
+                    if retry is None or verify_busy:
                         raise
-                    retries -= 1
+                    # After three unstable reads, check current authority without rendering another response.
+                    if retries == 0:
+                        verify_busy = True
+                    else:
+                        retries -= 1
 
         # Public history reads suspend an ambient replica or write transaction before
         # candidate admission; every subsequent hydration owns a primary read unit.
