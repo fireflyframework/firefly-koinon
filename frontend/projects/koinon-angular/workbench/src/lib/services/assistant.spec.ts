@@ -325,6 +325,70 @@ for (const status of [401, 403])
     expect(assistant.error()).toBe('Observed request failure');
   });
 
+for (const scenario of [
+  'recovers',
+  'exhausts',
+  'forbidden',
+  'unauthenticated',
+  'other conflict',
+  'switch thread',
+]) {
+  it(`handles a message page that ${scenario} without changing its cursor or replaying a mutation`, async () => {
+    const attempts: unknown[] = [];
+    const writes: string[] = [];
+    const transport: KoinonTransport = {
+      request: async <T>(method: HttpMethod, path: string, options?: RequestOptions) => {
+        if (method !== 'GET') writes.push(path);
+        if (path.endsWith('/messages')) {
+          if (!options?.query?.['before'])
+            return { items: [message('current', 'Current answer')], next_cursor: 'opaque' } as T;
+          attempts.push(options.query['before']);
+          if (scenario === 'recovers' && attempts.length === 2)
+            return { items: [message('older', 'Earlier answer')], next_cursor: null } as T;
+          const status =
+            scenario === 'forbidden' ? 403 : scenario === 'unauthenticated' ? 401 : 409;
+          throw new KoinonError(
+            status,
+            scenario === 'other conflict' ? 'OTHER' : 'CONVERSATION_READ_BUSY',
+            'History is busy',
+          );
+        }
+        return {} as T;
+      },
+      stream: () => {
+        throw new Error('Unexpected stream');
+      },
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        KoinonFacade,
+        KoinonAssistant,
+        ...provideKoinonClient(new KoinonClient({ transport }), transport),
+      ],
+    });
+    TestBed.inject(KoinonFacade).tenantId.set('tenant');
+    const assistant = TestBed.inject(KoinonAssistant);
+    const thread = { id: 'thread', title: 'Original', scope: {}, revision: 1 } as NonNullable<
+      ReturnType<typeof assistant.activeThread>
+    >;
+    await assistant.selectThread(thread.id, thread);
+    const pending = assistant.loadOlder();
+    if (scenario === 'switch thread') {
+      await Promise.resolve();
+      await assistant.selectThread('next', { ...thread, id: 'next' });
+    }
+    await pending;
+    expect(writes).toEqual([]);
+    expect(attempts).toEqual(
+      Array(scenario === 'recovers' ? 2 : scenario === 'exhausts' ? 3 : 1).fill('opaque'),
+    );
+    expect(assistant.messages().some((row) => row.text === 'Earlier answer')).toBe(
+      scenario === 'recovers',
+    );
+    if (scenario === 'switch thread') expect(assistant.error()).toBe('');
+  });
+}
+
 it('resumes an interrupted event stream from the last cursor without resubmitting the question', async () => {
   let submitted = 0,
     streams = 0,

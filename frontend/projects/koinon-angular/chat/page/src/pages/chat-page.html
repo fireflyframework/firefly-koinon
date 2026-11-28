@@ -2,8 +2,11 @@
 <h1 class="sr-only">{{ 'Chat' | ffkText }}</h1>
 @if (a.error()) {
   <div class="chat-error" role="alert">
-    <ffk-icon name="alert" /><span>{{ a.error() }}</span
-    ><ffk-button
+    <ffk-icon name="alert" /><span>{{ a.error() }}</span>
+    @if (a.busyRead()) {
+      <ffk-button variant="quiet" (click)="a.retryBusyRead()">{{ 'Retry' | ffkText }}</ffk-button>
+    }
+    <ffk-button
       variant="quiet"
       icon="close"
       [label]="'Dismiss chat error' | ffkText"

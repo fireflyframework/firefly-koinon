@@ -215,6 +215,7 @@ export class KoinonChatPage implements OnInit, AfterViewInit, OnDestroy {
     }
   }
   ngOnDestroy() {
+    this.a.leaveConversationView();
     this.observer?.disconnect();
     this.closeArtifact();
   }
