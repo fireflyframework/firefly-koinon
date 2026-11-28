@@ -2,17 +2,20 @@
 # SPDX-License-Identifier: Apache-2.0
 """Admit exact whole-view parts before RLM code receives their bytes."""
 
+import json
+from dataclasses import astuple, replace
 from hashlib import sha256
 from threading import get_ident
 
 from flycanon.core.services.query import provenance
-from flycanon.core.services.sources.lineage.dtos import WholeDocumentRead
+from flycanon.core.services.sources.lineage.dtos import DocumentCitationRef, WholeDocumentRead
 from pyfly.kernel import ServiceUnavailableException
 
 from koinon.knowledge.capture_dtos import DocumentRead, NativeDatabaseContext, NativeReadFingerprint
 
 _MODELS = frozenset({"rlm.root", "rlm.submodel", "rlm.forced_final", "rlm.selector"})
 EXECUTION_READ = "rlm.execution_read.v1"
+DOCUMENT_ABSTENTION = "rlm.document_abstention.v1"
 
 
 def unavailable():
@@ -244,6 +247,80 @@ def execution_views(receipt):
     return frozenset(observed)
 
 
+def document_abstention(receipt, reads, scope):
+    """Bind the host-accepted terminal to the original spans delivered in its own run."""
+    tool_scope(receipt, scope)
+    if not receipt.single_document_group or scope.knowledge_ids or receipt.operation != "search":
+        return
+    if receipt.abstention_reads or type(reads) is not tuple or not 0 < len(reads) <= receipt.limits.reads:
+        raise unavailable()
+    executed = execution_views(receipt)
+    rows = {
+        row.entity_id: row
+        for row in receipt.native_reads
+        if row.workspace_id == scope.workspace_id and row.stage == EXECUTION_READ
+    }
+    terminal, pins, parts = [], set(), set()
+    for ref, offset, text in reads:
+        if (
+            type(ref) is not DocumentCitationRef
+            or type(offset) is not int
+            or offset < 0
+            or not isinstance(text, str)
+            or not text
+        ):
+            raise unavailable()
+        key = (scope.workspace_id, ref.source_id)
+        if key not in executed or ref.source_id not in scope.source_ids:
+            raise unavailable()
+        view = receipt._rlm_execution_views[key]
+        page = next((p for p in view.pages if p.part_id == ref.part_id), None)
+        if (
+            page is None
+            or (view.source_version_id, view.extraction_id, page.sha256, page.page, page.page_basis)
+            != (ref.source_version_id, ref.extraction_id, ref.sha256, ref.recorded_page, ref.page_basis)
+            or (page.text[offset : offset + len(text)] != text)
+        ):
+            raise unavailable()
+        pin = provenance.DocumentCandidatePin(
+            "", ref.source_id, ref.source_version_id, ref.extraction_id, ref.part_id
+        )
+        pins.add(pin)
+        parts.add(ref.part_id)
+        manifest = (
+            DOCUMENT_ABSTENTION,
+            scope.tenant_id,
+            scope.workspace_id,
+            astuple(ref),
+            offset,
+            len(text),
+            sha256(text.encode()).hexdigest(),
+        )
+        digest = sha256(json.dumps(manifest, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
+        terminal.append(replace(rows[ref.source_id], stage=DOCUMENT_ABSTENTION, content_sha256=digest))
+    provenance.authority(scope)
+    provenance.authorize_document_pins_sync(tuple(pins))
+    receipt.budget.check(receipt, reads=terminal)
+    receipt.abstention_reads = tuple(terminal)
+    receipt.abstention_parts = frozenset(parts)
+
+
+def verified_document_abstention(receipt, data, admitted):
+    from flycanon.core.services.query.answer_release import INSUFFICIENT_EVIDENCE
+
+    return bool(
+        receipt.abstention_parts
+        and receipt.abstention_reads
+        and not receipt.curated_rlm.admissions
+        and {row.workspace_id for row in receipt.abstention_reads}
+        == {key[0] for key in receipt.canonical_documents}
+        and data.get("answer") == INSUFFICIENT_EVIDENCE
+        and data.get("hits") == []
+        and data.get("citations") == []
+        and _verified_document_trace(receipt, admitted)
+    )
+
+
 def _citation_field(citation, name):
     metadata = citation.get("metadata") or {}
     nested, direct = metadata.get(name), citation.get(name)
@@ -252,10 +329,10 @@ def _citation_field(citation, name):
     return nested if nested is not None else direct
 
 
-def _verified_document_answer(receipt, data, admitted):
+def _verified_document_trace(receipt, admitted):
     views = getattr(receipt, "_rlm_document_views", {})
-    parts = {page.part_id: (key, view, page) for key, view in views.items() for page in view.pages}
-    if set(parts) != set(receipt.documents):
+    part_ids = {page.part_id for view in views.values() for page in view.pages}
+    if part_ids != set(receipt.documents):
         return False
     reads, models, released = set(), set(), set()
     for row in receipt.native_reads:
@@ -291,8 +368,15 @@ def _verified_document_answer(receipt, data, admitted):
                     models.add(key)
             elif row.stage != "rlm.corpus" or row.read_kind != "metadata":
                 return False
-    if set(views) - reads or set(views) - models or released != execution_views(receipt):
+    return not (set(views) - reads or set(views) - models) and released == execution_views(receipt)
+
+
+def _verified_document_answer(receipt, data, admitted):
+    if not _verified_document_trace(receipt, admitted):
         return False
+    views = getattr(receipt, "_rlm_document_views", {})
+    parts = {page.part_id: (key, view, page) for key, view in views.items() for page in view.pages}
+    released = execution_views(receipt)
     citations = data.get("citations")
     if not isinstance(citations, list) or not citations:
         return False

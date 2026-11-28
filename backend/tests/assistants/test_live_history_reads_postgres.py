@@ -19,6 +19,7 @@ from koinon.assistants.entities import ChatMessage
 from koinon.assistants.queue import AssistantQueue
 from koinon.catalog.errors import AccessDenied
 from koinon.catalog.repositories import MembershipRepository
+from koinon.knowledge.capture_dtos import CapturedEvidence
 
 pytestmark = pytest.mark.integration
 OWNER = "issuer|admin"
@@ -69,9 +70,14 @@ def overlap(monkeypatch, commit):
     return attempts
 
 
-async def test_worker_completion_returns_fresh_page_at_original_cursor(live_read, monkeypatch):
-    surface, read, run, queue, _ = live_read
+@pytest.mark.parametrize("revoke", [False, True], ids=["authorized", "revoked"])
+async def test_worker_completion_returns_fresh_page_at_original_cursor(live_read, monkeypatch, revoke):
+    surface, read, run, queue, context = live_read
     await queue.begin_generation(run.id, "live-worker", model_id="model", model_class="local", api="chat")
+    data = {"hits": []}
+    card_id = await queue.evidence(
+        run.id, "live-worker", "search", data, [], capture=CapturedEvidence(data, (), True)
+    )
     completed = False
 
     async def finish():
@@ -82,12 +88,19 @@ async def test_worker_completion_returns_fresh_page_at_original_cursor(live_read
                 "live-worker",
                 EvidenceAnswerPlan(outcome="insufficient_evidence"),
                 "en",
-                refusal_code="KNOWLEDGE_ONLY",
+                refusal_code="ANSWER_SELECTION_INVALID",
             )
             await queue.finish(run.id, "live-worker")
             completed = True
+            if revoke:
+                await context.get_bean(MembershipRepository).delete_by_id("admin")
 
     overlap(monkeypatch, finish)
+    if revoke:
+        with pytest.raises(AccessDenied) as denied:
+            await read()
+        assert completed and denied.value.code == "ACCESS_DENIED"
+        return
     result = await read()
     assert completed
     if surface == "events":
@@ -95,10 +108,17 @@ async def test_worker_completion_returns_fresh_page_at_original_cursor(live_read
         assert ids == sorted(set(ids)) and min(ids) > run.sequence
         assert result[-1]["type"] == "completed"
         assert any(event["type"] == "message_delta" for event in result)
+        assert not any(event["type"] == "openui_delta" for event in result)
+        policy = next(
+            event["data"]["answer_policy"] for event in result if event["type"] == "message_metadata"
+        )
+        assert policy["code"] == "ANSWER_SELECTION_INVALID"
     else:
         [message] = result["items"]
         assert (message["id"], message["status"]) == (run.message_id, "completed")
-        assert message["text"]
+        assert message["text"] and message["answer_policy"]["code"] == "ANSWER_SELECTION_INVALID"
+        assert message["artifacts"] == []
+    assert card_id not in str(result)
 
 
 @pytest.mark.parametrize("revoke_at", [None, 3, 4])

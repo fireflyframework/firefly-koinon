@@ -94,6 +94,7 @@ class MontyExecutor:
         self._fatal: Exception | None = None
         self._started = False
         self._pending_terminal: str | None = None
+        self._host_operation: Callable[..., Any] | None = None
         self._terminal_invoked = False
         self._terminal_result: Any = None
         self._terminal_feed = None
@@ -179,19 +180,31 @@ class MontyExecutor:
         if self._pending_terminal is None or self._terminal_invoked:
             raise unavailable("A terminal payload can only be consumed once")
         self._terminal_invoked = True
-        self._terminal_result = self.functions["final"](**json.loads(self._pending_terminal))
+        assert self._host_operation is not None
+        self._terminal_result = self._host_operation(**json.loads(self._pending_terminal))
         return self._terminal_result
 
     def run_terminal(self, payload):
+        return self.run_host_operation(self.functions["final"], payload, allow_data=False)
+
+    def run_host_operation(self, operation, payload, *, allow_data):
+        """Invoke one admitted callback with JSON data, verifying its actual VM outcome."""
         self.tree.check()
         if self._pending_terminal is not None:
             raise unavailable("A terminal feed is already active")
         self._pending_terminal = json.dumps(payload, ensure_ascii=False, allow_nan=False)
+        self._host_operation = operation
         self._terminal_invoked = False
         self._terminal_result = None
         try:
             result = self.run_block(_TERMINAL_SOURCE)
             self._terminal_feed = result
+            if self._terminal_invoked and allow_data and type(self._terminal_result) is dict:
+                if (result.status != self._api.ExecutionFeedStatus.COMPLETED or not result.result.success
+                        or result.result.output != self._terminal_result):
+                    self.close()
+                    raise unavailable("The document feed did not preserve its callback result")
+                return result
             if not self._terminal_invoked or type(self._terminal_result) not in (
                 self._api.ExecutionHalt, self._api.ExecutionReject,
             ):
@@ -205,6 +218,7 @@ class MontyExecutor:
                 raise unavailable("The terminal feed did not preserve its accepted outcome")
             return result
         finally:
+            self._host_operation = None
             self._pending_terminal = None
             self._terminal_result = None
 

@@ -26,6 +26,7 @@ from pyfly.security.context import SecurityContext
 from pyfly.security.context_holder import SecurityContextHolder
 from sqlalchemy import select
 
+from koinon.answers.document_passages import DocumentPassages
 from koinon.answers.dtos import EvidenceAnswerPlan
 from koinon.answers.model_dtos import ModelAnswerPlan
 from koinon.answers.selection_feedback import selection_feedback
@@ -52,7 +53,7 @@ from koinon.assistants.tool_offering_dtos import ToolOffering
 from koinon.assistants.tool_offering_mappers import private_offering, source_context
 from koinon.catalog.errors import AccessDenied
 from koinon.knowledge.attachments.ports import AttachmentRef
-from koinon.knowledge.capture_dtos import CapturedEvidence
+from koinon.knowledge.capture_dtos import CapturedEvidence, NativeReadFingerprint
 from koinon.knowledge.evidence_capture import NativeEvidenceFailure, NativeKnowledgeEvidence, failure_capture
 from koinon.operations.failure_diagnostics import failure_metadata
 from koinon.organization_branding.service import OrganizationBrandingService
@@ -69,6 +70,21 @@ _NATIVE_POLICY_REFUSALS = frozenset(
         "KNOWLEDGE_SETTINGS_SNAPSHOT_INVALID",
     }
 )
+
+
+def _matches_abstention_sources(capture: CapturedEvidence, terminal: list[NativeReadFingerprint]) -> bool:
+    """Match the normalized terminal reads to the audited, non-quotable document versions."""
+    from flycanon.core.services.query.answer_release import INSUFFICIENT_EVIDENCE
+
+    return (
+        capture.data.get("answer") == INSUFFICIENT_EVIDENCE
+        and capture.data.get("hits") == []
+        and capture.data.get("citations") == []
+        and all(read.domain == "documents" and read.read_kind == "document_extraction" for read in terminal)
+        and all(source.source_part_id is not None and source.quote is None for source in capture.sources)
+        and {(read.entity_id, read.source_version_id, read.extraction_id) for read in terminal}
+        == {(source.asset_id, source.source_version_id, source.extraction_id) for source in capture.sources}
+    )
 
 
 @service(name="assistants.executor")
@@ -156,6 +172,7 @@ class AssistantExecutor:
         offering: ToolOffering | None = None,
         private_facts: list | None = None,
         generation_receipt: dict | None = None,
+        document_passages: DocumentPassages | None = None,
     ):
         if attachment_refs:
             offering = private_offering(attachment_refs, search_enabled=private_search_enabled)
@@ -168,6 +185,7 @@ class AssistantExecutor:
             enabled = [name for name in enabled if name in offered_names]
         remaining = getattr(self.assistants.settings, "tool_result_tokens", 4096)
         native_capture_lock = asyncio.Lock()
+        shown_search_facts: set[str] = set()
 
         async def record_observation(kind, capture, assets):
             if capture.sources or capture.native_reads or capture.sql_attempts:
@@ -214,10 +232,15 @@ class AssistantExecutor:
                                     logger.info("Cancelled native receipt could not be retained")
                             raise
 
-        async def evidence(kind: str, capture: CapturedEvidence, assets: list[str]):
+        async def evidence(kind: str, capture: CapturedEvidence, assets: list[str], question: str = ""):
+            from koinon.knowledge.rlm_provenance import DOCUMENT_ABSTENTION, EXECUTION_READ
+
             data = capture.data
             nonlocal remaining
-            if not capture.complete:
+            terminal = [read for read in capture.native_reads if read.stage == DOCUMENT_ABSTENTION]
+            if not capture.complete or (
+                terminal and (kind != "search" or not _matches_abstention_sources(capture, terminal))
+            ):
                 await record_observation(kind, capture, assets)
                 raise ServiceUnavailableException(
                     "Exact source provenance is required before using this evidence",
@@ -243,22 +266,39 @@ class AssistantExecutor:
                 else {"evidence_id": result_id}
             )
             view["answer_facts"] = []
-            for fact in await self.queue.fact_pool(run_id, worker_id):
-                if fact.result_id != result_id:
-                    continue
-                value = {
-                    "id": fact.id,
-                    "kind": fact.kind,
-                    "label": fact.label,
-                    **({"text": fact.text} if fact.kind == "quote" else {"value": fact.value}),
-                }
-                proposed = {**view, "answer_facts": [*view["answer_facts"], value]}
-                if (
+
+            def fits(view, key, candidate):
+                proposed = {**view, key: [*view.get(key, ()), candidate]}
+                return (
                     ConservativeTokenEstimator().estimate(json.dumps(proposed, ensure_ascii=False))
-                    > remaining
-                ):
-                    break
-                view = proposed
+                    <= remaining
+                )
+
+            pool = await self.queue.fact_pool(run_id, worker_id)
+            current = [fact for fact in pool if fact.result_id == result_id]
+            if kind == "search":
+                stages = {read.stage for read in capture.native_reads}
+                if terminal:
+                    view["search_outcome"] = "verified_insufficient_evidence"
+                    if document_passages is not None and question.strip() == document_passages.question:
+                        document_passages.verified_abstention = True
+                if document_passages is not None and stages & {EXECUTION_READ, DOCUMENT_ABSTENTION}:
+                    document_passages.project(view, current, pool, fits)
+                    current = [fact for fact in current if fact.kind != "quote"]
+            earlier = [fact for fact in pool if kind == "search" and fact.id in shown_search_facts]
+            for key, candidates in (("answer_facts", current), ("earlier_answer_facts", earlier)):
+                for fact in candidates:
+                    value = {
+                        "id": fact.id,
+                        "kind": fact.kind,
+                        "label": fact.label,
+                        **({"text": fact.text} if fact.kind == "quote" else {"value": fact.value}),
+                    }
+                    if not fits(view, key, value):
+                        break
+                    view.setdefault(key, []).append(value)
+                    if key == "answer_facts" and kind == "search":
+                        shown_search_facts.add(fact.id)
             remaining = max(
                 0, remaining - ConservativeTokenEstimator().estimate(json.dumps(view, ensure_ascii=False))
             )
@@ -300,7 +340,7 @@ class AssistantExecutor:
                         ]
                     )
                 )
-                view = await evidence("search", capture, assets)
+                view = await evidence("search", capture, assets, question)
                 if observed is not None:
                     observed.add("search_knowledge")
                 return view
@@ -619,6 +659,7 @@ class AssistantExecutor:
                 )
                 factory = self.container.resolve(AgentFactory)
                 generation_receipt = {}
+                document_passages = DocumentPassages(user_message.text)
                 tools = await self.tools(
                     run.id,
                     worker_id,
@@ -629,6 +670,7 @@ class AssistantExecutor:
                     private_facts=private_facts,
                     private_search_enabled=private_search_enabled,
                     generation_receipt=generation_receipt,
+                    document_passages=document_passages,
                 )
                 budget = history_budget(
                     self.assistants.settings,
@@ -758,16 +800,17 @@ class AssistantExecutor:
                 has_facts = False
 
                 @agent.agent.output_validator
-                async def validate_selection(plan: EvidenceAnswerPlan) -> EvidenceAnswerPlan:
+                async def validate_selection(plan: ModelAnswerPlan) -> EvidenceAnswerPlan:
                     nonlocal selected_language, has_facts
                     selected_language = effective_language(preferences, turn=plan.language)
                     await self.authority(run_id, worker_id)
                     await self.memory.authorize(thread.subject, run.tenant_id, run.id)
                     try:
+                        resolved_plan = document_passages.resolve(plan)
                         has_facts = await self.queue.validate_answer_plan(
                             run_id,
                             worker_id,
-                            plan,
+                            resolved_plan,
                             selected_language,
                             private_facts=tuple(private_facts),
                         )
@@ -776,7 +819,7 @@ class AssistantExecutor:
                             raise
                         selection_errors.append(error.code)
                         raise ModelRetry(selection_feedback(error.code)) from error
-                    return plan
+                    return resolved_plan
 
                 async def observe_model_events(_context, events):
                     # Native graph streaming enables output-validator retries; tokens stay private.
@@ -812,6 +855,8 @@ class AssistantExecutor:
                 refusal_code = (
                     "ANSWER_SELECTION_INVALID"
                     if invalid_selection and (selection_errors or has_facts)
+                    else "NO_MATCHING_EVIDENCE"
+                    if plan.outcome == "insufficient_evidence" and document_passages.verified_abstention
                     else "MODEL_ABSTAINED"
                     if plan.outcome == "insufficient_evidence" and has_facts
                     else "NO_MATCHING_EVIDENCE"

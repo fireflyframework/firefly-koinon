@@ -1090,6 +1090,20 @@ class AssistantQueue:
 
         policy["publication"] = descriptor(rendered.text)
         artifacts = [value for value in message.artifacts if value.get("id") in selected | proposals]
+        pinned = set(selected)
+        if generation_id and policy["code"] == "NO_MATCHING_EVIDENCE":
+            from koinon.knowledge.rlm_provenance import DOCUMENT_ABSTENTION
+
+            pinned.update(
+                row.id
+                for row in rows
+                if row.kind == "search"
+                and row.payload.get("generation_id") == generation_id
+                and row.payload.get("source_manifest", {}).get("complete") is True
+                and any(
+                    read.get("stage") == DOCUMENT_ABSTENTION for read in row.payload.get("native_reads", [])
+                )
+            )
         receipt = AnswerRelease(
             policy_version="knowledge-only-v2" if product_result_id else "knowledge-only-v1",
             run_id=run.id,
@@ -1112,7 +1126,7 @@ class AssistantQueue:
             result_pins=tuple(
                 ResultPin(id=row.id, sha256=digest({"kind": row.kind, "payload": row.payload}))
                 for row in rows
-                if row.id in selected
+                if row.id in pinned
             ),
             source_refs=rendered.source_refs,
             created_at=timestamp(),

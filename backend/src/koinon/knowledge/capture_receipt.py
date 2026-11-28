@@ -64,6 +64,9 @@ class NativeEvidenceReceipt:
         self.snapshots: list[SnapshotRead] = []
         self.native_reads: list[NativeReadFingerprint] = []
         self.rlm_tools = None
+        self.single_document_group = False
+        self.abstention_parts: frozenset[str] = frozenset()
+        self.abstention_reads: tuple[NativeReadFingerprint, ...] = ()
         self._pending_rlm_tools = 0
         self.document_contexts: dict[str, NativeDatabaseContext] = {}
         self.resolve_document_retrieval_parts: Callable[..., Awaitable[Any]] | None = None
@@ -824,6 +827,11 @@ class NativeEvidenceReceipt:
         from koinon.knowledge.rlm_provenance import document_execution_read
 
         document_execution_read(self, meta, read, scope)
+
+    def document_abstention(self, reads, scope):
+        from koinon.knowledge.rlm_provenance import document_abstention
+
+        document_abstention(self, reads, scope)
 
     def document_tool_start(self, scope):
         from koinon.knowledge.rlm_provenance import tool_scope

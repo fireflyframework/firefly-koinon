@@ -20,6 +20,7 @@ from pyfly.kernel import ConflictException
 from sqlalchemy import String, and_, case, cast, func, literal, or_, select, true
 from sqlalchemy.dialects.postgresql import JSONB
 
+from koinon.answers.receipts import digest
 from koinon.assistants.entities import ChatEvent, ChatMessage, ChatRun, ChatThread, ToolResult
 from koinon.catalog.errors import AccessDenied
 from koinon.integrations.content_sources.errors import SourceError
@@ -46,6 +47,7 @@ def unavailable(error_type=AccessDenied):
 
 
 # New worker output may be reauthorized. Every other change requires an independent request.
+_EMPTY_ARTIFACTS_SHA256 = digest([])
 _LIVE_EVENT_TYPES = {
     "tool_activity",
     "message_delta",
@@ -118,6 +120,12 @@ class _LiveHistoryRetry:
                 if latest.status in {"completed", "failed"}:
                     finished_runs.add(prior.id)
 
+        old_ids = {row.id for row in results}
+        cleared_by_refusal = {
+            (row.run_id, row.empty_refusal_message_id)
+            for row in new_results
+            if row.id not in old_ids and row.empty_refusal_message_id is not None
+        }
         for prior, latest in zip(messages, new_messages, strict=True):
             if prior == latest:
                 continue
@@ -126,12 +134,19 @@ class _LiveHistoryRetry:
                 raise unavailable()
             if prior.status != latest.status and latest.status != run.status:
                 raise unavailable()
-            # Each worker mutation records the event that updates this portion of the message.
+            # Match each changed message field to its worker event.
             mutations = ("message_delta", "openui_delta", "message_metadata", "citation", "message_metadata")
-            if any(
-                old != new and event not in event_types[run.id]
-                for old, new, event in zip(prior[3:8], latest[3:8], mutations, strict=True)
-            ):
+            for old, new, event in zip(prior[3:8], latest[3:8], mutations, strict=True):
+                if old == new or event in event_types[run.id]:
+                    continue
+                # A sealed refusal discards every draft card, so there is no card delta to emit.
+                if (
+                    event == "openui_delta"
+                    and new == bytes.fromhex(_EMPTY_ARTIFACTS_SHA256)
+                    and (run.id, latest.id) in cleared_by_refusal
+                    and {"message_metadata", "message_delta"} <= event_types[run.id]
+                ):
+                    continue
                 raise unavailable()
 
         if any(row.type not in _LIVE_EVENT_TYPES or row.sequence <= cursors[row.run_id] for row in additions):
@@ -142,7 +157,6 @@ class _LiveHistoryRetry:
         for row in events:
             if row.type == "message_reset":
                 resets[row.run_id] = max(resets.get(row.run_id, 0), row.sequence)
-        old_ids = {row.id for row in results}
         active_generations = {}
         for row in new_results:
             if row.id not in old_ids and row.kind not in _LIVE_RESULT_KINDS:
@@ -292,6 +306,18 @@ async def identities(session, owner, tenant, thread_id, selection=None, *, live=
     if live:
         completion_identity += (
             ToolResult.payload["generation"]["start_sequence"].as_integer().label("start_sequence"),
+            case(
+                (
+                    and_(
+                        ToolResult.kind == "answer_release",
+                        ToolResult.payload["release"]["outcome"].as_string() == "refused",
+                        ToolResult.payload["release"]["run_id"].as_string() == ToolResult.run_id,
+                        ToolResult.payload["release"]["artifacts_sha256"].as_string()
+                        == _EMPTY_ARTIFACTS_SHA256,
+                    ),
+                    ToolResult.payload["release"]["message_id"].as_string(),
+                )
+            ).label("empty_refusal_message_id"),
         )
     results = tuple(
         (
