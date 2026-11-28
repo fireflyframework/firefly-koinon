@@ -629,3 +629,66 @@ it('clears previous source summaries while a new reader choice is being authoriz
   expect(facade.libraryPage().summaries?.['local'].row_count).toBe(0);
   expect(facade.libraryPage().summaries?.['local'].tags).toEqual([]);
 });
+
+describe('Library search results', () => {
+  const results = { hits: [], citations: [], answer: 'Example answer' };
+
+  it.each([401, 403, 503])('handles a search response with status %i', async (status) => {
+    let response: () => unknown = () => results;
+    const facade = setup(async (_method, path) => {
+      if (path === '/context') return context;
+      return path.endsWith('/search') ? response() : { items: [] };
+    });
+    await facade.bootstrap();
+    expect(await facade.search('first', false)).toBe(true);
+    response = () => { throw new KoinonError(status, 'REQUEST_FAILED', 'Search unavailable'); };
+    expect(await facade.search('second', false)).toBe(false);
+    expect(facade.searchResult()).toEqual(status === 503 ? results : null);
+    expect(facade.error()).toBe('Search unavailable');
+    expect(facade.authRequired()).toBe(status === 401);
+  });
+
+  it.each(['success', 'denial'])('discards a late %s from an older search', async (outcome) => {
+    let finish!: () => void;
+    const facade = setup(async (_method, path, options) => {
+      if (path === '/context') return context;
+      if (!path.endsWith('/search')) return { items: [] };
+      if ((options?.body as { question: string }).question === 'first') {
+        return new Promise((resolve, reject) => {
+          finish = () => outcome === 'success'
+            ? resolve({ ...results, answer: 'Earlier' })
+            : reject(new KoinonError(403, 'DENIED', 'Earlier denial'));
+        });
+      }
+      if (outcome === 'success') throw new KoinonError(403, 'DENIED', 'Current denial');
+      return results;
+    });
+    await facade.bootstrap();
+    const earlier = facade.search('first', false);
+    await facade.search('second', false);
+    finish();
+    expect(await earlier).toBe(false);
+    expect(facade.searchResult()).toEqual(outcome === 'success' ? null : results);
+    expect(facade.error()).toBe(outcome === 'success' ? 'Current denial' : '');
+  });
+
+  it('ignores an old tenant’s denial after the new tenant has search results', async () => {
+    let rejectEarlier!: (reason: Error) => void;
+    const facade = setup(async (_method, path) => {
+      if (path === '/context') return context;
+      if (!path.endsWith('/search')) return { items: [] };
+      if (path.includes('tenant-one')) {
+        return new Promise((_resolve, reject) => { rejectEarlier = reject; });
+      }
+      return results;
+    });
+    await facade.bootstrap();
+    const earlier = facade.search('first tenant', false);
+    await facade.selectTenant('tenant-two');
+    await facade.search('second tenant', false);
+    rejectEarlier(new KoinonError(403, 'DENIED', 'Earlier denial'));
+    expect(await earlier).toBe(false);
+    expect(facade.searchResult()).toEqual(results);
+    expect(facade.error()).toBe('');
+  });
+});

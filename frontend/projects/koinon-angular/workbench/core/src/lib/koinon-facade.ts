@@ -74,6 +74,7 @@ export class KoinonFacade {
   readonly capabilities = signal<Capabilities | null>(null);
   readonly capabilitiesError = signal('');
   readonly searchResult = signal<SearchResponse | null>(null);
+  private searchSequence = 0;
   readonly queryResult = signal<QueryResponse | null>(null);
   readonly schema = signal<DatasetSchema | null>(null);
   readonly jobs = signal<Job[]>([]);
@@ -282,9 +283,11 @@ export class KoinonFacade {
     operation: () => Promise<T>,
     apply: (value: T) => void,
     notice = '',
+    handlers?: { current: () => boolean; onError: (error: unknown) => void },
   ): Promise<boolean> {
     const revision = this.revision, context=this.context(), key=this.readerContextKey();
-    const current=()=>revision===this.revision && context===this.context() && key===this.readerContextKey();
+    const current=()=>revision===this.revision && context===this.context() &&
+      key===this.readerContextKey() && (handlers?.current() ?? true);
     this.pending.set(true);
     this.error.set('');
     this.notice.set('');
@@ -297,7 +300,10 @@ export class KoinonFacade {
       }
       return false;
     } catch (error) {
-      if (current()) this.error.set(this.message(error));
+      if (current()) {
+        handlers?.onError(error);
+        this.error.set(this.message(error));
+      }
       return false;
     } finally {
       if (current()) this.pending.set(false);
@@ -367,6 +373,7 @@ export class KoinonFacade {
     return this.finishMutation(done,scope);
   }
   async search(question: string, answer: boolean): Promise<boolean> {
+    const sequence = ++this.searchSequence;
     return this.action(
       () =>
         this.api().search(this.tenantId(), {
@@ -378,6 +385,16 @@ export class KoinonFacade {
           limit: 20,
         }),
       (result) => this.searchResult.set(result),
+      '',
+      {
+        current: () => sequence === this.searchSequence,
+        onError: (error) => {
+          if (error instanceof Error && 'status' in error &&
+              (error.status === 401 || error.status === 403)) {
+            this.searchResult.set(null);
+          }
+        },
+      },
     );
   }
   async query(datasetId: string, question: string, conversationId?: string): Promise<boolean> {
