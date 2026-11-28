@@ -62,6 +62,11 @@ async def _safe(operation):
         code = "SOURCE_" + error.code.upper()
         if error.code == "access_denied":
             raise ForbiddenException("This source is not available to your account.", code=code) from None
+        if error.code == "authorization_timeout":
+            raise ServiceUnavailableException(
+                "The connection request timed out. Start a new authorization from Connected sources.",
+                code=code,
+            ) from None
         if error.code == "authority_changed":
             raise ConflictException(
                 "Source permissions changed during this read. Read the source again.", code=code
