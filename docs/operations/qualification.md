@@ -81,7 +81,9 @@ osv-scanner scan source -r --data-source native \
   --all-packages --format json .
 ```
 
-The November 27 run used a loopback registry and resolved both consumer POMs.
+On November 28, the recursive scan of candidate `ebb2d072` used a loopback
+registry. Both served SDK POMs matched the source files byte for byte, and
+the registry resolved every requested metadata path.
 OSV returned zero known advisories across 2,412 package entries in 26 source
 records. This count includes repeated packages. OSV filtered 17 local or
 unscannable entries and warned about the source distribution of `ghp-import`.
@@ -123,10 +125,27 @@ request on the Metal test machine. It is unsuitable for estimating production ca
 The SQL test configured its disposable workspace through the native workspace service.
 The authorization check used the primary API with the legacy routes disabled.
 
-Two further cases withheld an answer. The RLM run across two PDFs exhausted its
-analysis budget. Adding amounts quoted in two separate PDFs lacked the verified
-numerical evidence required for publication. The successful CSV calculation used
-typed rows and a recorded table version.
+With the default analysis budget, the two-PDF RLM run returned
+`EVIDENCE_PROVENANCE_REQUIRED`. Its source manifest was incomplete, so Koinon
+withheld both the answer and its citations. In a separate test, adding amounts
+quoted in two PDFs lacked the verified numerical evidence required to release
+a total. The successful CSV calculation used typed rows and a recorded table
+version.
+
+### Candidate check on November 28
+
+On candidate `ebb2d072`, the same local model returned both PDF facts using
+RAG. Both citations opened the original page. Structured returned 72 for the
+CSV sum and identified the table snapshot. After the administrator removed
+the reader’s membership, the API denied the same citation, the existing chat
+history, a new request in the existing conversation, and creation of a new
+conversation (HTTP 403 in all four cases).
+
+With the default analysis settings, RLM withheld answers for both the
+single-PDF and two-PDF questions. Neither result had a complete source
+manifest. A separate repeat of the single-PDF test recorded a syntax error
+on consecutive model actions. The original two runs did not record the
+individual actions needed to attribute their failures to the same cause.
 
 ## Installed assistant clients
 
