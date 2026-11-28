@@ -575,7 +575,7 @@ async def test_paused_folder_adopts_and_then_replaces_its_two_sheet_workbook(
     worker, pipeline = workbook_worker
     _, paused_verifier = workbook_verifiers
     async with (
-        folder_process("worker"),
+        folder_process("worker", dispatch_sources=False),
         folder_process("api") as api,
         public_client(api) as client,
     ):

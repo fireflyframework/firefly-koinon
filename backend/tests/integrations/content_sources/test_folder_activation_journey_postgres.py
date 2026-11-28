@@ -13,7 +13,7 @@ The release gate exercises both enforced and unenforced native writers.
 
 import asyncio
 from contextlib import asynccontextmanager
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import datetime
 from io import BytesIO
 from multiprocessing import get_context
@@ -41,6 +41,7 @@ from koinon.integrations.content_sources.mapping_dtos import CalendarSchedule
 from koinon.integrations.content_sources.provider_ports import ContentSourceFactory
 from koinon.integrations.content_sources.settings import ContentSourceSettings
 from koinon.integrations.content_sources.sync_scheduler import SourceScheduler
+from koinon.integrations.content_sources.sync_worker import SourceSyncWorker
 
 
 @asynccontextmanager
@@ -132,7 +133,7 @@ def folder_worker_context(config, provider_port):
     return context
 
 
-def serve_folder_worker(config, control, verifier_socket, provider_port=None):
+def serve_folder_worker(config, control, verifier_socket, provider_port=None, *, dispatch_sources=True):
     """Run the production worker with its own transaction registry and process lifecycle."""
 
     async def serve():
@@ -151,6 +152,10 @@ def serve_folder_worker(config, control, verifier_socket, provider_port=None):
             )
         try:
             await context.start()
+            if not dispatch_sources:
+                # The foreground worker owns source runs. This process still serves readiness and upgrades.
+                dispatcher = context.get_bean(SourceSyncWorker)
+                dispatcher.settings = replace(dispatcher.settings, synchronization_enabled=False)
             control.send("started")
             await asyncio.to_thread(control.recv)
         finally:
@@ -163,11 +168,13 @@ def serve_folder_worker(config, control, verifier_socket, provider_port=None):
 
 
 @asynccontextmanager
-async def running_folder_worker(config, verifier_socket, provider_port):
+async def running_folder_worker(config, verifier_socket, provider_port, *, dispatch_sources=True):
     processes = get_context("spawn")
     parent, child = processes.Pipe()
     process = processes.Process(
-        target=serve_folder_worker, args=(config, child, verifier_socket, provider_port)
+        target=serve_folder_worker,
+        args=(config, child, verifier_socket, provider_port),
+        kwargs={"dispatch_sources": dispatch_sources},
     )
     process.start()
     child.close()
@@ -252,7 +259,7 @@ async def folder_process(folder_roles, review, provider_http, managed_originals,
         return roles[key].set(drivername="postgresql+asyncpg").render_as_string(hide_password=False)
 
     @asynccontextmanager
-    async def start(role, *, verifier_socket=None, configure=None):
+    async def start(role, *, verifier_socket=None, configure=None, dispatch_sources=True):
         primary = "KOINON_DATABASE_URL" if role == "api" else "KOINON_ANSWER_PUBLISHER_DATABASE_URL"
         config = {
             "pyfly": {
@@ -304,7 +311,9 @@ async def folder_process(folder_roles, review, provider_http, managed_originals,
         if configure is not None:
             configure(config)
         if role == "worker":
-            async with running_folder_worker(config, verifier_socket, provider_http.port):
+            async with running_folder_worker(
+                config, verifier_socket, provider_http.port, dispatch_sources=dispatch_sources
+            ):
                 yield
             return
         context = create_application(config, role="api").state.context
