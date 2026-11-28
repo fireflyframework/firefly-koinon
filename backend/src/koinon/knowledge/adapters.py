@@ -1305,27 +1305,39 @@ class NativeDomains:
                     )
             if sql is not None:
                 from flyquery.core.services.execution.ast_classifier import AstClassifier
+                from flyquery.core.services.execution.direct_sql import (
+                    DirectSqlContext,
+                    DirectSqlDisabled,
+                    DirectSqlService,
+                )
+                from flyquery.core.services.query.provenance import request_context
                 from flyquery.interfaces.query import AnswerResponse
                 from flyquery.interfaces.sql_execute import SqlExecuteRequest
-                from flyquery.web.controllers.sql_execute_controller import SqlExecuteController
+
+                from koinon.web.legacy_security import trusted_legacy_context
 
                 if AstClassifier().classify(sql).classification != "SELECT":
                     raise InvalidRequestException(
                         "This query surface accepts read-only SQL", code="READ_ONLY_SQL_REQUIRED"
                     )
-                controller = self._resolve(SqlExecuteController)
+                executor = self._resolve(DirectSqlService)
+                ctx = request_context(request) or trusted_legacy_context(request)
+                scope = DirectSqlContext(ctx.tenant_id, UUID(str(ctx.workspace_id)), ctx.actor)
                 body = SqlExecuteRequest(dataset_id=UUID(dataset_id), sql=sql)
-                if _source_operation is not None:
-                    prepared = await controller.prepare_execute(request, body)
-                    response = await self._publish_source_query(
-                        prepared,
-                        controller._query_repo,
-                        _capture,
-                        _source_operation,
-                        _query_local_authorize,
-                    )
-                else:
-                    response = await controller.execute(request, body)
+                try:
+                    if _source_operation is not None:
+                        prepared = await executor.prepare_execute(scope, body)
+                        response = await self._publish_source_query(
+                            prepared,
+                            executor.query_repository,
+                            _capture,
+                            _source_operation,
+                            _query_local_authorize,
+                        )
+                    else:
+                        response = await executor.execute(scope, body)
+                except DirectSqlDisabled as error:
+                    raise ForbiddenException(str(error), code="direct_sql_forbidden") from error
                 raw = _json(response)
                 if _capture is not None:
                     attempts = [

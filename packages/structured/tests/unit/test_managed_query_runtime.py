@@ -265,6 +265,7 @@ async def test_native_container_injects_runtime_and_honors_managed_dependency_ov
     from flyquery.core.services.auth.agent_token_service import AgentTokenService
     from flyquery.core.services.derived.derived_table_service import DerivedTableService
     from flyquery.core.services.examples.examples_service import ExamplesService
+    from flyquery.core.services.execution.direct_sql import DirectSqlService
     from flyquery.core.services.execution.duckdb_executor import DuckDBExecutor
     from flyquery.core.services.query.conversation_service import ConversationService
     from flyquery.core.services.query.query_repository import QueryRepository
@@ -323,6 +324,7 @@ async def test_native_container_injects_runtime_and_honors_managed_dependency_ov
     )
     container.register(module.StructuredQueryRuntimeFactory)
     container.register(QueryController)
+    container.register(DirectSqlService)
     container.register(SqlExecuteController)
     container.register(AgentSqlExecuteController)
     container.register(DerivedTableService)
@@ -332,7 +334,8 @@ async def test_native_container_injects_runtime_and_honors_managed_dependency_ov
         assert controller._runtime_factory is factory
         sql_controller = container.resolve(SqlExecuteController)
         assert container.resolve(AgentSqlExecuteController)._delegate is sql_controller
-        assert sql_controller._executor is dependencies[DuckDBExecutor]
+        assert sql_controller._direct_sql is container.resolve(DirectSqlService)
+        assert sql_controller._direct_sql._executor is dependencies[DuckDBExecutor]
         assert container.resolve(DerivedTableService)._executor is dependencies[DuckDBExecutor]
         async with factory.unit(preview=True) as runtime:
             assert runtime.executor is dependencies[DuckDBExecutor]
