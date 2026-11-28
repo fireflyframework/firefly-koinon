@@ -1221,7 +1221,9 @@ for (const validState of [true, false]) {
   test(`source consent requires registered callback and matching state: ${validState}`, async ({
     page,
     context,
+    baseURL,
   }) => {
+    const callback = new URL('/source-callback', baseURL);
     await service(page);
     const completed: unknown[] = [];
     let connected = false;
@@ -1239,8 +1241,8 @@ for (const validState of [true, false]) {
         json: {
           connection_id: 'account',
           challenge_id: 'challenge',
-          callback_uri: 'http://127.0.0.1:18782/source-callback',
-          authorization_url: 'http://127.0.0.1:18782/provider-consent?state=expected-state',
+          callback_uri: callback.href,
+          authorization_url: new URL('/provider-consent?state=expected-state', baseURL).href,
           expires_at: '2099-01-01T00:00:00Z',
         },
       }),
@@ -1273,11 +1275,9 @@ for (const validState of [true, false]) {
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     const popup = await opened;
     await popup.waitForURL('**/provider-consent?state=expected-state');
-    await popup.goto(
-      'http://127.0.0.1:18782/source-callback?code=one-time-code&state=' +
-        (validState ? 'expected-state' : 'wrong-state'),
-      { waitUntil: 'commit' },
-    );
+    callback.searchParams.set('code', 'one-time-code');
+    callback.searchParams.set('state', validState ? 'expected-state' : 'wrong-state');
+    await popup.goto(callback.href, { waitUntil: 'commit' });
     if (validState) {
       await expect(page.getByText('Account connected.', { exact: true })).toBeVisible();
       expect(completed).toEqual([
@@ -2224,6 +2224,7 @@ test('lost approval checks its receipt and requires a fresh explicit start', asy
 test('cancelling while consent begins discards its late response and closes the window', async ({
   page,
   context,
+  baseURL,
 }) => {
   await service(page);
   let release!: () => void;
@@ -2234,8 +2235,8 @@ test('cancelling while consent begins discards its late response and closes the 
       json: {
         connection_id: 'account',
         challenge_id: 'challenge',
-        callback_uri: 'http://127.0.0.1:18782/source-callback',
-        authorization_url: 'http://127.0.0.1:18782/provider-consent?state=expected',
+        callback_uri: new URL('/source-callback', baseURL).href,
+        authorization_url: new URL('/provider-consent?state=expected', baseURL).href,
         expires_at: '2099-01-01T00:00:00Z',
       },
     });
