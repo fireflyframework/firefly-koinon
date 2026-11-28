@@ -6,7 +6,7 @@ Source: backend/src/koinon/evidence/recorded_dtos.py
 SHA256: 2069ecf7ccc9ed2c5b50bced5ccf454ccaff53cfb5415a0d988be2143aeb960b
 
 Source dependency: backend/src/koinon/integrations/content_sources/read_dtos.py
-SHA256: 110960ab7031bbd0015f0346e5e7ba70eac133397a7e09060ec16307e1b0d8c5
+SHA256: e78ff8f4d3cec1a2ad83b3eef1ef21ac03e87a5e0256396a45fa38c8398f09b9
 
 Server authorization and semantic validation remain authoritative.
 """
