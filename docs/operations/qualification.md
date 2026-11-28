@@ -10,7 +10,13 @@ and the workbook in a subfolder to Structured. The sync reported `changes_applie
 Each published digest matched the corresponding test file. Reading each retained MinIO
 object by its exact version returned the same bytes, and all three originals had legal holds.
 
-A separate live Drive test on the same candidate edited one workbook after its first
+On `598abd1d`, the worker synchronized the same three files from the same folder.
+It downloaded each original once and made 645 file metadata requests, down from
+681 on `81b0a539`. The three retained versions again matched the source bytes and
+had legal holds. Those counts cover the worker during the initial import. Setup
+and review make additional Drive requests.
+
+A separate live Drive test on `81b0a539` edited one workbook after its first
 import. The scheduler picked up the edit and changed the stored cell from 12 to 19
 in the original table. A subsequent manual check reported `no_changes` and preserved
 the snapshot. The destination still held one table and one asset. Both retained
