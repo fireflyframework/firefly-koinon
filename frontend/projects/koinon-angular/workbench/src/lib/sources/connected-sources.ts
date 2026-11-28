@@ -183,7 +183,7 @@ registerKoinonSpanish(SOURCE_SPANISH);
     }
     @if (state.error()) {
       <p role="alert">{{ state.error() | ffkText }}</p>
-      <button type="button" (click)="reload()">{{ 'Try again' | ffkText }}</button>
+      <button type="button" (click)="reload()">{{ 'Refresh accounts' | ffkText }}</button>
     }
     @if (state.notice()) {
       <p role="status">{{ state.notice() | ffkText }}</p>

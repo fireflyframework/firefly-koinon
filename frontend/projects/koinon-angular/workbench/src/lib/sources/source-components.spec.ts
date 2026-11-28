@@ -3,6 +3,7 @@ import type { Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
   KoinonClient,
+  KoinonError,
   type HttpMethod,
   type KoinonTransport,
   type RequestOptions,
@@ -1379,6 +1380,33 @@ describe('source interface behavior', () => {
     expect(writes).toEqual([]);
     expect(root.textContent).not.toContain('private-subject');
   });
+  it('refreshes the account list after a read failure without starting sign-in', async () => {
+    const requests: string[] = [];
+    let listAvailable = false;
+    const { fixture, root } = await mount(KoinonConnectedSources, async (method, path) => {
+      requests.push(method + ' ' + path.split('/').at(-1));
+      if (path.endsWith('/capabilities')) return capabilities;
+      if (!listAvailable) throw new Error('unavailable');
+      return { items: [account], next_cursor: null };
+    });
+    const refresh = root.querySelector('[role="alert"] + button') as HTMLButtonElement;
+    expect(refresh.textContent.trim()).toBe('Refresh accounts');
+    TestBed.inject(KoinonI18n).apply({
+      locale: 'es-ES',
+      time_zone: 'UTC',
+      response_language: 'es',
+    });
+    fixture.detectChanges();
+    expect(refresh.textContent.trim()).toBe('Actualizar cuentas');
+    listAvailable = true;
+    requests.length = 0;
+    refresh.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(requests.sort()).toEqual(['GET capabilities', 'GET connections']);
+    expect(root.textContent).toContain('Research account');
+    expect(root.querySelector('[role="alert"]')).toBeNull();
+  });
   it('renders authorized labels and clears account identities on permission loss', async () => {
     const { fixture, root, f } = await mount(KoinonConnectedSources);
     expect(root.textContent).toContain('Research account');
@@ -1400,6 +1428,71 @@ describe('source interface behavior', () => {
     ).toBe(false);
     expect(root.textContent).toContain('Connected sources');
   });
+  it.each(['begin', 'pending', 'connected', 'disconnected', 'other error'] as const)(
+    'guides recovery from a source authorization timeout during %s',
+    async (stage) => {
+      const requests: string[] = [];
+      const { fixture, root } = await mount(KoinonConnectedSources, async (method, path) => {
+        if (path.endsWith('/capabilities')) {
+          return {
+            ...capabilities,
+            providers: [{ ...capabilities.providers[0], consent_available: true }],
+          };
+        }
+        if (method === 'POST') {
+          requests.push('authorize');
+          throw new KoinonError(
+            503,
+            stage === 'other error' ? 'SOURCE_UNAVAILABLE' : 'SOURCE_AUTHORIZATION_TIMEOUT',
+            'Private error detail',
+          );
+        }
+        if (path.endsWith('/account')) {
+          requests.push('read');
+          return { ...account, status: stage === 'other error' ? 'pending' : stage };
+        }
+        return { items: [], next_cursor: null };
+      });
+      const state = fixture.componentInstance.state;
+      if (stage === 'begin') {
+        await state.begin('google_drive');
+      } else {
+        await state.complete(
+          {
+            challenge_id: 'challenge',
+            connection_id: 'account',
+            callback_uri: '/callback',
+            authorization_url: '/authorize',
+            expires_at: '2099-01-01T00:00:00Z',
+          },
+          'state',
+          'code',
+        );
+      }
+      fixture.detectChanges();
+      expect(requests).toEqual(stage === 'begin' ? ['authorize'] : ['authorize', 'read']);
+      if (stage === 'connected') {
+        expect(root.querySelector('[role="alert"]')).toBeNull();
+        expect(root.textContent).toContain('Account connected.');
+        return;
+      }
+      const alert = () => root.querySelector('[role="alert"]')?.textContent?.trim();
+      if (stage === 'disconnected' || stage === 'other error') {
+        expect(alert()).toBe('Account connection could not be verified. Try again.');
+        return;
+      }
+      expect(alert()).toBe('The connection timed out. Choose Connect account to sign in again.');
+      TestBed.inject(KoinonI18n).apply({
+        locale: 'es-ES',
+        time_zone: 'UTC',
+        response_language: 'es',
+      });
+      fixture.detectChanges();
+      expect(alert()).toBe(
+        'Se agotó el tiempo de espera de la conexión. Elige Conectar cuenta para volver a iniciar sesión.',
+      );
+    },
+  );
   it('does not attach a late consent response after the member cancels', async () => {
     const { fixture } = await mount(KoinonConnectedSources);
     let finish!: (value: import('./source-contracts').SourceAuthorization | null) => void;
