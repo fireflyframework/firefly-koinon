@@ -38,14 +38,13 @@ def minio():
                 subprocess.run,
                 ["docker", "image", "rm", "--no-prune", image],
                 check=True,
-                capture_output=True,
+                stdout=subprocess.DEVNULL,
                 timeout=30,
             )
         instance = subprocess.check_output(
             [
                 "docker",
                 "run",
-                "--rm",
                 "--detach",
                 "--publish",
                 "127.0.0.1::9000",
@@ -63,11 +62,19 @@ def minio():
             text=True,
             timeout=60,
         ).strip()
+        # Image deletion must wait for the stopped container to release its reference.
+        stack.callback(
+            subprocess.run,
+            ["docker", "container", "rm", "--volumes", instance],
+            check=True,
+            stdout=subprocess.DEVNULL,
+            timeout=30,
+        )
         stack.callback(
             subprocess.run,
             ["docker", "stop", "--time", "1", instance],
             check=True,
-            capture_output=True,
+            stdout=subprocess.DEVNULL,
             timeout=30,
         )
         port = subprocess.check_output(

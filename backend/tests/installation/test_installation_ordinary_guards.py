@@ -1,9 +1,9 @@
 # Copyright 2026 Firefly Software Foundation
 # SPDX-License-Identifier: Apache-2.0
 import pytest
-from test_service import assistants as assistants
 
 from koinon.catalog.errors import AccessDenied
+from tests.assistants.test_service import assistants as assistants
 
 
 async def test_operator_audit_label_is_not_a_user_or_an_http_authority(assistants):

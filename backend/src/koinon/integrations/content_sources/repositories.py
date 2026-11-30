@@ -2,6 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """Short primary units and fenced credential rotation, with no provider I/O."""
 
+import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import cast
 
@@ -9,11 +12,15 @@ from pyfly.container import repository
 from pyfly.data.relational.sqlalchemy import Repository
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.engine import CursorResult
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
 from koinon.integrations.content_sources.entities import (
     PersonalSourceConnection,
     SourceAuthorizationChallenge,
 )
+from koinon.integrations.content_sources.errors import SourceError
+from koinon.security.authority import primary_authority
 
 
 @repository(name="content_sources.connection_repository")
@@ -162,6 +169,20 @@ class SourceConnectionRepository(Repository[PersonalSourceConnection, str]):
 
 @repository(name="content_sources.challenge_repository")
 class SourceChallengeRepository(Repository[SourceAuthorizationChallenge, str]):
+    @asynccontextmanager
+    async def authorization_transaction(self) -> AsyncIterator[None]:
+        try:
+            async with asyncio.timeout(5), primary_authority(read_only=False):
+                await self.bound_transaction()
+                yield
+        except (TimeoutError, PoolTimeoutError):
+            raise SourceError("authorization_timeout") from None
+        except DBAPIError as error:
+            # PostgreSQL transaction, statement and lock deadlines, respectively.
+            if getattr(error.orig, "sqlstate", None) in {"25P04", "57014", "55P03"}:
+                raise SourceError("authorization_timeout") from None
+            raise
+
     async def bound_transaction(self, seconds: float = 5) -> None:
         if not 0 < seconds <= 5:
             raise ValueError("Source authorization transaction exceeds its deadline")

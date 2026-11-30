@@ -49,10 +49,13 @@ class EvidenceAnswerPlan(BaseModel):
 
     @model_validator(mode="after")
     def selected_evidence(self) -> Self:
+        self._validate_evidence()
+        return self
+
+    def _validate_evidence(self) -> None:
         if (self.outcome == "product_help") != (self.help_topic is not None):
             raise ValueError("Only product help selects a finite trusted help topic")
         if self.outcome == "answer" and not (self.quotes or self.values):
             raise ValueError("An answer requires a current verified evidence selection")
         if self.outcome != "answer" and (self.quotes or self.values):
             raise ValueError("An insufficient-evidence response cannot introduce facts")
-        return self

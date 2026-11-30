@@ -3,6 +3,7 @@
 
 import base64
 import hashlib
+import json
 import subprocess
 import tempfile
 import unittest
@@ -12,6 +13,7 @@ from pathlib import Path
 from hosted_release import (
     angular_consumer_command,
     finalized_names,
+    sbom,
     validate_bom_references,
     validate_delivery_receipt,
     validate_gate_receipts,
@@ -188,6 +190,102 @@ class HostedGatesTests(unittest.TestCase):
         self.assertIn("koinon-sdk-26.11.11.pom", names)
         self.assertIn("RELEASE-PROVENANCE.json", names)
         self.assertNotIn("unexpected.whl", names)
+
+    def test_sbom_identifies_registry_packages_and_preserves_source_identity(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            assets = root / "assets"
+            assets.mkdir()
+            (assets / "bundle.zip").write_bytes(b"release")
+
+            for directory in (
+                "backend",
+                "packages/canon",
+                "packages/structured",
+                "packages/storage",
+            ):
+                folder = root / directory
+                folder.mkdir(parents=True)
+                lock = (
+                    '[[package]]\nname = "Acme.Pkg"\nversion = "2.0"\n'
+                    'source = {registry = "https://pypi.org/simple"}\n'
+                    '[[package]]\nname = "fork"\nversion = "1.0"\n'
+                    'source = {editable = "../fork"}\n'
+                )
+                (folder / "uv.lock").write_text(lock)
+            for directory in ("frontend", "sdk/typescript", "integrations/mcp-desktop"):
+                folder = root / directory
+                folder.mkdir(parents=True)
+                packages = {
+                    "node_modules/wrapper/node_modules/alias": {
+                        "name": "@acme/library",
+                        "version": "1.0.0+build",
+                        "resolved": "https://registry.npmjs.org/@acme/library/-/library-1.0.0.tgz",
+                    },
+                    "node_modules/private": {
+                        "version": "1.0",
+                        "resolved": "file:vendor/private.tgz",
+                    },
+                }
+                (folder / "package-lock.json").write_text(
+                    json.dumps({"packages": packages})
+                )
+            tree = {
+                "groupId": "local",
+                "artifactId": "app",
+                "version": "1",
+                "children": [
+                    {"groupId": "org.example", "artifactId": "API", "version": "1.2"},
+                    {
+                        "groupId": "org.example",
+                        "artifactId": "API",
+                        "version": "1.2",
+                        "classifier": "tests",
+                        "type": "test-jar",
+                    },
+                ],
+            }
+            (root / "java-dependencies.json").write_text(json.dumps(tree))
+            installed = [
+                {"name": "acme_pkg", "version": "2.0"},
+                {"name": "fork", "version": "1.0"},
+            ]
+            (root / "installed-dependencies.json").write_text(json.dumps(installed))
+
+            components = sbom(root, assets, "1", root)["components"]
+            identities = {item["bom-ref"]: item.get("purl") for item in components}
+            self.assertEqual(
+                identities["backend/uv.lock:Acme.Pkg@2.0"], "pkg:pypi/acme-pkg@2.0"
+            )
+            self.assertEqual(
+                identities["packages/canon/uv.lock:Acme.Pkg@2.0"],
+                "pkg:pypi/acme-pkg@2.0",
+            )
+            self.assertEqual(
+                identities["installed-python:acme_pkg"], "pkg:pypi/acme-pkg@2.0"
+            )
+            self.assertEqual(
+                identities[
+                    "frontend/package-lock.json:node_modules/wrapper/node_modules/alias"
+                ],
+                "pkg:npm/%40acme/library@1.0.0%2Bbuild",
+            )
+            self.assertEqual(
+                identities["maven:org.example:API:1.2"], "pkg:maven/org.example/API@1.2"
+            )
+            self.assertIn(
+                "pkg:maven/org.example/API@1.2?classifier=tests&type=test-jar",
+                identities.values(),
+            )
+            validate_bom_references({"components": components})
+            for ref in (
+                "asset:bundle.zip",
+                "backend/uv.lock:fork@1.0",
+                "installed-python:fork",
+                "maven:local:app:1",
+                "frontend/package-lock.json:node_modules/private",
+            ):
+                self.assertIsNone(identities[ref], ref)
 
     def test_sbom_rejects_duplicate_component_identity(self):
         validate_bom_references({"components": [{"bom-ref": "a"}, {"bom-ref": "b"}]})

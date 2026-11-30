@@ -324,6 +324,11 @@ class DocumentFixture:
         return 1
 
 
+class ExecutionDocumentFixture(DocumentFixture):
+    def _execution_read(self, key, *, as_pages):
+        return self.pages(key) if as_pages else self[key]
+
+
 async def run_documents(session, observer, docs):
     with provenance.observe(observer, tenant_id="fixture", workspace_id="workspace", actor="owner"):
         provenance.current().source_ids.add("text-fixture")
@@ -419,7 +424,7 @@ async def test_native_root_prompt_matches_transport_and_documents_the_real_final
         assert "final(answer, filings=None, pages=None, found=True)" in system
         assert "zero-based integer" in system
         assert "positive or negative" in system
-        assert "Return one JSON object matching PythonAction" in system
+        assert "Choose exactly one JSON operation" in system
         assert info.function_tools == []
         return ModelResponse(parts=[TextPart(json.dumps({"code": "print(docs.get('source-id')); final('checked', filings=['source-id'])"}))])
 
@@ -886,3 +891,737 @@ async def test_extraction_workflow_actual_sdk_wire_matches_recorded_prompt(facto
             assert system == manifest["sdk_messages"][0]["parts"][0]["content"]
     finally:
         await selected.client.close()
+
+
+@pytest.mark.parametrize("outcome", ["answer", "abstain"])
+async def test_native_document_actions_release_bounded_original_pages_before_finishing(factory, outcome):
+    class Books(DocumentFixture):
+        contents = {"north": ["north preface", "Iris built the sensor"], "south": ["The reference is CN-18"]}
+
+        def keys(self):
+            return list(self.contents)
+
+        def __contains__(self, key):
+            return key in self.contents
+
+        def pages(self, key):
+            self.released.append(key)
+            return self.contents[key]
+
+        def npages(self, key):
+            return len(self.contents[key])
+
+    docs = Books()
+    events = []
+    citations = [{"filing": "north", "page": 1}, {"filing": "south", "page": 0}]
+    def respond(messages, info):
+        events.append(messages)
+        if len(events) == 1:
+            action = {"read": citations[0]}
+        elif len(events) == 2:
+            assert "Iris built the sensor" in messages[-1].parts[0].content
+            assert "north preface" not in messages[-1].parts[0].content
+            action = {"read": citations[1]}
+        else:
+            assert "The reference is CN-18" in messages[-1].parts[0].content
+            action = ({"answer": {"text": "Iris, CN-18", "citations": citations}} if outcome == "answer"
+                      else {"abstain": "Neither original gives a price."})
+        return ModelResponse(parts=[TextPart(json.dumps(action))])
+
+    with bound(factory, FunctionModel(respond, profile={"supports_json_schema_output": True})) as client:
+        session = RLMSession(client, max_iters=3, sub_budget=0)
+        answer, sources, missing = await run_documents(session, Observer(), docs)
+    assert session.turns == 3 and session.sub_calls == 0
+    if outcome == "answer":
+        assert (answer, missing) == ("Iris, CN-18", False)
+        assert sources == [dict(**ref, content=docs.contents[ref["filing"]][ref["page"]]) for ref in citations]
+    else:
+        assert (answer, sources, missing) == ("Neither original gives a price.", [], True)
+
+
+@pytest.mark.parametrize("invalid", [
+    {},
+    {"read": None, "answer": None, "abstain": None, "code": None},
+    {"read": {"filing": "source-id", "page": 0}, "abstain": "absent"},
+    {"read": [{"filing": "source-id", "page": 0}], "answer": {
+        "text": "stated", "citations": [{"filing": "source-id", "page": 0}]}},
+    {"read": [{"filing": "source-id", "page": 0}], "code": "print(1)"},
+])
+async def test_native_provider_schema_constrains_exactly_one_document_operation(factory, invalid):
+    from jsonschema import Draft202012Validator
+
+    captured = []
+    def respond(messages, info):
+        schema = info.model_request_parameters.output_object.json_schema
+        Draft202012Validator.check_schema(schema)
+        validator = Draft202012Validator(schema)
+        assert not validator.is_valid(invalid)
+        assert validator.is_valid({"read": {"filing": "source-id", "page": 0}})
+        assert validator.is_valid({"read": [{"filing": "source-id", "page": 0}]})
+        assert validator.is_valid({"answer": {
+            "text": "stated", "citations": [{"filing": "source-id", "page": 0}]}})
+        assert validator.is_valid({"abstain": "examined"})
+        assert validator.is_valid({"code": "print(1)"})
+        captured.append(schema)
+        return ModelResponse(parts=[TextPart('{"read":{"filing":"source-id","page":0}}')])
+
+    model = FunctionModel(respond, profile={"supports_json_schema_output": True})
+    with bound(factory, model) as client:
+        request = await asyncio.to_thread(client.prepare_action, [], "", documents=True)
+        result = await asyncio.to_thread(client.request_action, request)
+    assert len(captured) == 1
+    assert result["content"][0]["action"].read.filing == "source-id"
+
+
+async def test_native_provider_citations_select_only_observed_excerpt_coordinates(factory, monkeypatch):
+    from jsonschema import Draft202012Validator
+
+    class Books(DocumentFixture):
+        contents = {"north": ["Iris built the sensor"], "south": ["The reference is CN-18"]}
+
+        def keys(self):
+            return list(self.contents)
+
+        def __contains__(self, key):
+            return key in self.contents
+
+        def pages(self, key):
+            self.released.append(key)
+            return self.contents[key]
+
+        def npages(self, key):
+            return len(self.contents[key])
+
+    calls = []
+    expected = [
+        {"filing": "north", "page": 0, "offset": 0, "length": 21},
+        {"filing": "south", "page": 0, "offset": 0, "length": 22},
+    ]
+    def respond(request):
+        payload = json.loads(request.content)
+        calls.append(payload)
+        if len(calls) == 1:
+            action = {"read": [{"filing": "north", "page": 0}, {"filing": "south", "page": 0}]}
+        else:
+            schema = payload["response_format"]["json_schema"]["schema"]
+            validator = Draft202012Validator(schema)
+            action = {"answer": {"text": "Iris, CN-18", "citations": expected}}
+            assert validator.is_valid(action)
+            for changed in ({"offset": 5, "length": 4}, {"filing": "unread"}, {"page": 1}, {"length": 1}):
+                assert not validator.is_valid({"answer": {
+                    "text": "Iris", "citations": [{**expected[0], **changed}]}})
+        return httpx2.Response(200, json={
+            "id": "observed-excerpts", "object": "chat.completion", "created": 0,
+            "model": "qwen2.5:7b", "choices": [{"index": 0, "message": {
+                "role": "assistant", "content": json.dumps(action)}, "finish_reason": "stop"}],
+            "usage": {"prompt_tokens": 10, "completion_tokens": 2, "total_tokens": 12},
+        })
+
+    docs = Books()
+    monkeypatch.setattr("pydantic_ai.providers._openai_compatible.create_async_httpx2_client",
+        lambda: httpx2.AsyncClient(transport=httpx2.MockTransport(respond), trust_env=False))
+    model = await ModelFactory().build(ModelSpec(provider="ollama", model="qwen2.5:7b",
+        base_url="http://127.0.0.1:11434/v1", credential=Credential.none()))
+    observer = Observer()
+    try:
+        with bound(factory, model) as client:
+            result = await run_documents(RLMSession(client, max_iters=2, sub_budget=0), observer, docs)
+    finally:
+        await model.client.close()
+    assert result == ("Iris, CN-18", [
+        {"filing": "north", "page": 0, "content": "Iris built the sensor"},
+        {"filing": "south", "page": 0, "content": "The reference is CN-18"},
+    ], False)
+    assert len(calls) == 2
+
+    for wire, (_, content) in zip(calls, observer.events, strict=True):
+        manifest = json.loads(content)
+        assert wire["response_format"]["json_schema"]["schema"] == manifest["output_schema"]
+        assert wire["messages"] == manifest["messages"]
+
+
+@pytest.mark.parametrize("bad_action", [
+    {"read": {"filing": "source-id", "page": True}},
+    {"read": {"filing": "source-id", "page": -1}},
+    {"read": {"filing": "source-id", "page": 0, "offset": -1}},
+    {"answer": {"text": "stated", "citations": []}},
+    {"answer": {"text": "  ", "citations": [{"filing": "source-id", "page": 0}]}},
+    {"read": {"filing": "source-id", "page": 0}, "abstain": "different operation"},
+    {"read": None, "answer": None, "abstain": None, "code": None},
+    {"abstain": "  "},
+    {"abstain": "absent", "extra": 0},
+])
+async def test_native_document_action_validation_precedes_original_read(factory, bad_action):
+    docs = DocumentFixture()
+    actions = iter((bad_action, {"read": {"filing": "source-id", "page": 0}}, {"abstain": "examined"}))
+    def respond(messages, info):
+        action = next(actions)
+        if len(messages) > 2 and "read" in action:
+            assert docs.released == [] and "Choose exactly one JSON operation" in messages[-1].parts[0].content
+        return ModelResponse(parts=[TextPart(json.dumps(action))])
+
+    model = FunctionModel(respond, profile={"supports_json_schema_output": True})
+    with bound(factory, model) as client:
+        result = await run_documents(RLMSession(client, max_iters=3, sub_budget=0), Observer(), docs)
+    assert result == ("examined", [], True) and docs.released == ["source-id"]
+
+
+@pytest.mark.parametrize("first", [
+    {"read": {"filing": "unknown", "page": 0}},
+    {"read": {"filing": "source-id", "page": 3}},
+    {"read": {"filing": "source-id", "page": 0, "offset": 99999}},
+])
+async def test_native_empty_read_cannot_authorize_an_absence_conclusion(factory, first):
+    responses = iter((first, {"abstain": "value missing"}, {"read": {"filing": "source-id", "page": 0}},
+                      {"abstain": "source examined"}))
+
+    def respond(messages, info):
+        action = next(responses)
+        if action.get("abstain") == "value missing":
+            assert "error" in messages[-1].parts[0].content
+        if action.get("read", {}).get("page") == 0 and len(messages) > 3:
+            assert "RLM_DOCUMENT_READ_REQUIRED" in messages[-1].parts[0].content
+        return ModelResponse(parts=[TextPart(json.dumps(action))])
+
+    model = FunctionModel(respond, profile={"supports_json_schema_output": True})
+    with bound(factory, model) as client:
+        result = await run_documents(RLMSession(client, max_iters=4), Observer(), DocumentFixture())
+    assert result == ("source examined", [], True)
+
+
+async def test_native_answer_cannot_substitute_unread_page_of_the_same_filing(factory):
+    responses = iter((
+        {"read": {"filing": "source-id", "page": 0}, "answer": None, "abstain": None, "code": None},
+        {"answer": {"text": "wrong", "citations": [{"filing": "source-id", "page": 5}]}},
+        {"answer": {"text": "checked", "citations": [{"filing": "source-id", "page": 0}]}},
+    ))
+    docs = DocumentFixture()
+    def respond(messages, info):
+        action = next(responses)
+        if action.get("answer", None) and action["answer"]["text"] == "checked":
+            assert docs.released == ["source-id"]
+            assert "RLM_DOCUMENT_READ_REQUIRED" in messages[-1].parts[0].content
+        return ModelResponse(parts=[TextPart(json.dumps(action))])
+    model = FunctionModel(respond, profile={"supports_json_schema_output": True})
+    with bound(factory, model) as client:
+        result = await run_documents(RLMSession(client, max_iters=3), Observer(), docs)
+    assert result == ("checked", [{"filing": "source-id", "page": 0, "content": "source scalar"}], False)
+
+
+async def test_native_reads_multiple_original_pages_in_one_turn_without_losing_citations(factory):
+    docs = DocumentFixture()
+    docs.npages = lambda key: 2
+    docs.pages = lambda key: ["original 0", "original 1"]
+    pages = [{"filing": "source-id", "page": index} for index in range(2)]
+
+    def respond(messages, info):
+        if len(messages) == 1 or len(messages) == 2:
+            value = {"read": pages}
+        else:
+            output = messages[-1].parts[0].content
+            assert "original 0" in output and "original 1" in output
+            value = {"answer": {"text": "both pages", "citations": pages}}
+        return ModelResponse(parts=[TextPart(json.dumps(value))])
+
+    model = FunctionModel(respond, profile={"supports_json_schema_output": True})
+    with bound(factory, model) as client:
+        session = RLMSession(client, max_iters=2, sub_budget=0)
+        result = await run_documents(session, Observer(), docs)
+    assert result == ("both pages", [dict(**ref, content=f"original {ref['page']}") for ref in pages], False)
+    assert session.turns == 2
+
+
+async def test_native_standalone_document_python_keeps_optional_citations(factory):
+    model = FunctionModel(lambda *args: ModelResponse(parts=[TextPart('{"code":"final(str(2+2))"}')]),
+                          profile={"supports_json_schema_output": True})
+    with bound(factory, model, required=False) as client:
+        result = await run_documents(RLMSession(client, max_iters=1), Observer(), DocumentFixture())
+    assert result == ("4", [], False)
+
+
+async def test_native_standalone_python_uses_ordinary_corpus_content_reads(factory):
+    class StandaloneCorpus(DocumentFixture):
+        def _execution_read(self, key, *, as_pages):
+            raise RuntimeError("This corpus has no required observation")
+
+    model = FunctionModel(lambda *args: ModelResponse(parts=[
+        TextPart(json.dumps({"code": "final(docs.get('source-id'), filings=['source-id'], pages=[0])"}))
+    ]), profile={"supports_json_schema_output": True})
+    with bound(factory, model, required=False) as client:
+        result = await run_documents(RLMSession(client, max_iters=1), Observer(), StandaloneCorpus())
+    assert result == ("source scalar", [{"filing": "source-id", "page": 0, "content": "source scalar"}], False)
+
+
+@pytest.mark.parametrize("case", ["complete", "partial", "unbound", "wrong_domain", "legacy", "cleanup", "revoked", "changed"])
+async def test_native_typed_abstention_exports_only_intact_observations_after_cleanup(factory, monkeypatch, case):
+    from flycanon.core.services.query.rlm.sandbox.monty_executor import MontyExecutor
+    from flycanon.core.services.sources.lineage.dtos import DocumentCitationRef
+
+    ref = DocumentCitationRef("native-source", "version", "extraction", "part", "f" * 64, 3, "recorded_loader")
+    class Original(ExecutionDocumentFixture):
+        def citation_ref(self, key, page, quote):
+            assert key == "source-id" and page == 0 and quote == "source scalar"
+            if case == "changed" and closed:
+                return DocumentCitationRef("native-source", "v2", "e2", "part", "e" * 64, 3, "recorded_loader")
+            return None if case == "unbound" else object() if case == "wrong_domain" else ref
+
+    page = {"filing": "source-id", "page": 0}
+    actions = iter(({"read": [page, {"filing": "missing", "page": 0}] if case == "partial" else page},
+                    {"code": "final('legacy', found=False)"} if case == "legacy" else {"abstain": "unknown"},
+                    {"sufficient": case == "legacy"}))
+    def respond(messages, info):
+        assert getattr(session, "accepted_document_abstention", None) is None
+        return ModelResponse(parts=[TextPart(json.dumps(next(actions)))])
+    model = FunctionModel(respond, profile={"supports_json_schema_output": True})
+    original_close = MontyExecutor.close
+    closed = []
+    def close(vm):
+        assert getattr(session, "accepted_document_abstention", None) is None
+        original_close(vm)
+        closed.append(True)
+        if case == "cleanup":
+            raise RuntimeError("cleanup failed")
+    monkeypatch.setattr(MontyExecutor, "close", close)
+    with bound(factory, model) as client:
+        session = RLMSession(client, max_iters=3, sub_budget=0)
+        class Admission(Observer):
+            async def authorize(self):
+                if case == "revoked" and closed:
+                    raise ServiceUnavailableException("Revoked after cleanup", code="SOURCE_REVOKED")
+                await super().authorize()
+
+        if case == "cleanup":
+            with pytest.raises(RuntimeError, match="cleanup failed"):
+                await run_documents(session, Admission(), Original())
+        elif case in {"changed", "revoked"}:
+            with pytest.raises(ServiceUnavailableException) as error:
+                await run_documents(session, Admission(), Original())
+            assert error.value.code == ("SOURCE_REVOKED" if case == "revoked" else "RLM_SECURE_EXECUTION_REQUIRED")
+        else:
+            result = await run_documents(session, Admission(), Original())
+            assert result[2] is True and closed
+    expected = ((ref, 0, "source scalar"),) if case == "complete" else None
+    assert session.accepted_document_abstention == expected
+
+
+async def test_document_plan_recovers_from_invalid_page_and_premature_abstention(factory):
+    from jsonschema import Draft202012Validator
+
+    class Books(DocumentFixture):
+        originals = {"manual": "Instructions only", "addendum": "The weight is 74 g"}
+
+        def keys(self):
+            return list(self.originals)
+
+        def __contains__(self, key):
+            return key in self.originals
+
+        def pages(self, key):
+            self.released.append(key)
+            return [self.originals[key]]
+
+    docs = Books()
+    first = {"filing": "manual", "page": 0}
+    other = {"filing": "addendum", "page": 0}
+    schemas = []
+    def respond(messages, info):
+        schemas.append(Draft202012Validator(info.model_request_parameters.output_object.json_schema))
+        if len(schemas) == 1:
+            action = {"read": {**first, "page": 1}}
+        elif len(schemas) == 2:
+            action = {"read": first}
+        elif len(schemas) == 3:
+            action = {"abstain": "missing"}
+            assert schemas[-1].is_valid(action)
+        else:
+            # The engine returns the remaining authorized page for a fresh decision.
+            assert "74 g" in messages[-1].parts[0].content
+            action = {"answer": {"text": "74 g", "citations": [other]}}
+        return ModelResponse(parts=[TextPart(json.dumps(action))])
+
+    model = FunctionModel(respond, profile={"supports_json_schema_output": True})
+    with bound(factory, model) as client:
+        result = await run_documents(RLMSession(client, max_iters=5, sub_budget=0), Observer(), docs)
+    assert result == ("74 g", [{**other, "content": docs.originals["addendum"]}], False)
+    assert len(schemas) == 4
+    assert not schemas[1].is_valid({"read": {**first, "page": 1}})
+    assert schemas[1].is_valid({"read": first})
+    assert not schemas[2].is_valid({"read": first})
+    assert not schemas[3].is_valid({"read": other})
+
+
+@pytest.mark.parametrize("many_sources", [False, True])
+async def test_incomplete_document_coverage_never_certifies_absence(factory, many_sources):
+    from flycanon.core.services.sources.lineage.dtos import DocumentCitationRef
+
+    class Books(DocumentFixture):
+        def keys(self):
+            return ["source-id", *(f"other-{i}" for i in range(50) if many_sources)]
+
+        def citation_ref(self, key, page, quote):
+            return DocumentCitationRef("source", "v", "e", "part", "f" * 64, 0, "recorded_loader")
+
+    docs = Books()
+    first = {"filing": "source-id", "page": 0, "offset": 0 if many_sources else 7}
+    actions = iter(({"read": first}, {"abstain": "not established"}))
+    model = FunctionModel(lambda *args: ModelResponse(parts=[TextPart(json.dumps(next(actions)))]),
+                          profile={"supports_json_schema_output": True})
+    with bound(factory, model) as client:
+        session = RLMSession(client, max_iters=2)
+        assert (await run_documents(session, Observer(), docs))[2]
+    assert session.accepted_document_abstention is None
+    assert docs.released == ["source-id"]
+
+
+async def test_document_plan_skips_a_duplicate_release_and_guides_page_continuation(factory):
+    from jsonschema import Draft202012Validator
+
+    class LongPage(DocumentFixture):
+        def pages(self, key):
+            self.released.append(key)
+            return ["a" * 2000 + "coda"]
+
+    docs = LongPage()
+    page = {"filing": "source-id", "page": 0}
+    schemas, results = [], []
+    def respond(messages, info):
+        schemas.append(Draft202012Validator(info.model_request_parameters.output_object.json_schema))
+        if len(schemas) > 1:
+            results.append(json.loads(messages[-1].parts[0].content.split(":\n", 1)[1])["pages"][0])
+        if len(schemas) <= 2:
+            action = {"read": page}
+        elif len(schemas) == 3:
+            action = {"read": {**page, "offset": results[0]["next_offset"]}}
+        else:
+            selected = {**page, "offset": results[-1]["offset"], "length": results[-1]["length"]}
+            action = {"answer": {"text": "coda", "citations": [selected]}}
+        return ModelResponse(parts=[TextPart(json.dumps(action))])
+
+    model = FunctionModel(respond, profile={"supports_json_schema_output": True})
+    with bound(factory, model) as client:
+        session = RLMSession(client, max_iters=4)
+        answer, citations, missing = await run_documents(session, Observer(), docs)
+    assert (answer, missing) == ("coda", False) and citations[0]["content"].endswith("coda")
+    assert "error" in results[1] and docs.released == ["source-id"] * 3
+    assert not schemas[1].is_valid({"read": page})
+    assert schemas[1].is_valid({"read": {**page, "offset": results[0]["next_offset"]}})
+
+async def test_early_abstention_needs_a_new_model_decision_after_observing_the_corpus(factory):
+    from flycanon.core.services.sources.lineage.dtos import DocumentCitationRef
+
+    class Original(ExecutionDocumentFixture):
+        def keys(self):
+            return ["source-id", "appendix"]
+        def __contains__(self, key):
+            return key in self.keys()
+        def pages(self, key):
+            self.released.append(key)
+            return ["Measurement notes" if key == "source-id" else "Calibration only"]
+        def citation_ref(self, key, page, quote):
+            return DocumentCitationRef(key, "v", "e", "part", "f" * 64, 0, "recorded_loader")
+
+    question = "What was the calibration cost?"
+    docs = Original()
+    calls = []
+    def respond(messages, info):
+        calls.append(messages)
+        if len(calls) == 1:
+            action = {"read": {"filing": "source-id", "page": 0}}
+        elif info.model_request_parameters.output_object.name == "EvidenceSufficiency":
+            evidence = json.loads(messages[-1].parts[0].content)
+            assert evidence["question"] == question
+            expected = ["Measurement notes"] if len(calls) == 3 else ["Measurement notes", "Calibration only"]
+            assert [doc["text"] for doc in evidence["documents"]] == expected
+            action = {"sufficient": False}
+        else:
+            action = {"abstain": "missing"}
+        return ModelResponse(parts=[TextPart(json.dumps(action))])
+
+    model = FunctionModel(respond, profile={"supports_json_schema_output": True})
+    with bound(factory, model) as client:
+        session = RLMSession(client, max_iters=4, sub_budget=0)
+        assert (await _query_immutable_originals(session, docs, question))[2]
+    assert len(calls) == 4
+    assert session.accepted_document_abstention
+    assert {span[2] for span in session.accepted_document_abstention} == {"Measurement notes", "Calibration only"}
+
+async def test_repeat_of_verified_excerpt_preserves_a_complete_abstention_receipt(factory):
+    from flycanon.core.services.sources.lineage.dtos import DocumentCitationRef
+
+    class Original(ExecutionDocumentFixture):
+        def citation_ref(self, key, page, quote):
+            return DocumentCitationRef("source", "v", "e", "part", "f" * 64, 0, "recorded_loader")
+
+    docs = Original()
+    read = {"read": {"filing": "source-id", "page": 0}}
+    actions = iter((read, read, {"abstain": "not in the source"}, {"sufficient": False}))
+    model = FunctionModel(lambda *args: ModelResponse(parts=[TextPart(json.dumps(next(actions)))]),
+                          profile={"supports_json_schema_output": True})
+    with bound(factory, model) as client:
+        session = RLMSession(client, max_iters=4, sub_budget=0)
+        assert (await run_documents(session, Observer(), docs))[2]
+    assert session.accepted_document_abstention
+    assert [(offset, text) for _, offset, text in session.accepted_document_abstention] == [(0, "source scalar")]
+
+
+async def _query_immutable_originals(session, docs, question, observer=None):
+    with provenance.observe(observer or Observer(), tenant_id="fixture", workspace_id="workspace", actor="owner"):
+        provenance.current().source_ids.add("text-fixture")
+        return await asyncio.to_thread(provenance.worker(session.run), question, docs)
+
+
+@pytest.mark.parametrize("proposal", ["related_fact", "code", "explicit_zero"])
+async def test_small_immutable_corpus_rechecks_support_for_the_question_before_releasing(factory, proposal):
+    from flycanon.core.services.sources.lineage.dtos import DocumentCitationRef
+
+    class Originals(DocumentFixture):
+        def keys(self):
+            return ["source-id", "unrelated"]
+
+        def __contains__(self, key):
+            return key in self.keys()
+
+        def _execution_read(self, key, *, as_pages):
+            self.released.append(key)
+            return self.pages(key) if as_pages else self[key]
+
+        def pages(self, key):
+            return ["The mill shipped 8 drums. Its defect count was zero."
+                    if key == "source-id" else "A thermometer was calibrated."]
+
+        def citation_ref(self, key, page, quote):
+            return DocumentCitationRef(key, "v", "e", "part", "f" * 64, 0, "recorded_loader")
+
+    docs = Originals()
+    page = {"filing": "source-id", "page": 0}
+    seen = []
+    def respond(messages, info):
+        name = info.model_request_parameters.output_object.name
+        seen.append(name)
+        if name == "EvidenceSufficiency":
+            assert "The mill shipped 8 drums" in messages[-1].parts[0].content
+            assert question in messages[-1].parts[0].content
+            action = {"sufficient": proposal == "explicit_zero"}
+        elif len(seen) == 1:
+            action = {"read": page}
+        elif proposal == "code":
+            action = {"code": "final('Revenue was 8', filings=['source-id'], pages=[0])"}
+        else:
+            action = {"answer": {"text": "Zero defects" if proposal == "explicit_zero"
+                                 else "8 drums were shipped; no revenue is recorded.", "citations": [page]}}
+        return ModelResponse(parts=[TextPart(json.dumps(action))])
+
+    with bound(factory, FunctionModel(respond, profile={"supports_json_schema_output": True})) as client:
+        session = RLMSession(client, max_iters=5, sub_budget=0)
+        question = "How many defects?" if proposal == "explicit_zero" else "What revenue was reported?"
+        observer = Observer()
+        answer, citations, missing = await _query_immutable_originals(session, docs, question, observer)
+    assessments = [json.loads(content) for stage, content in observer.events if stage == "rlm.root"
+                   and json.loads(content).get("output_schema_name") == "EvidenceSufficiency"]
+    assert assessments and question in json.dumps(assessments[-1]["messages"])
+    if proposal == "explicit_zero":
+        assert docs.released == ["source-id"]
+        assert (answer, missing) == ("Zero defects", False)
+        assert len(citations) == 1 and session.accepted_document_abstention is None
+    else:
+        assert missing and not citations
+        assert {s[2] for s in session.accepted_document_abstention} == set(docs.pages("source-id") + docs.pages("unrelated"))
+
+
+async def test_support_assessment_cannot_validate_a_citation_that_was_unread_when_proposed(factory):
+    from flycanon.core.services.sources.lineage.dtos import DocumentCitationRef
+
+    class Originals(DocumentFixture):
+        def keys(self):
+            return ["north", "south"]
+
+        def __contains__(self, key):
+            return key in self.keys()
+
+        def pages(self, key):
+            return ["Gauge reading 7" if key == "north" else "Gauge reading 9"]
+
+        def _execution_read(self, key, *, as_pages):
+            return self.pages(key) if as_pages else self.pages(key)[0]
+
+        def citation_ref(self, key, page, quote):
+            return DocumentCitationRef(key, "v", "e", "part", "f" * 64, 0, "recorded_loader")
+
+    turns = 0
+    north = {"filing": "north", "page": 0}
+    south = {"filing": "south", "page": 0}
+    def respond(messages, info):
+        nonlocal turns
+        if info.model_request_parameters.output_object.name == "EvidenceSufficiency":
+            action = {"sufficient": "premature 9" in messages[-1].parts[0].content}
+        else:
+            turns += 1
+            action = {1: {"read": north},
+                      2: {"answer": {"text": "premature 9", "citations": [south]}},
+                      3: {"read": south},
+                      4: {"answer": {"text": "Gauge 9 does not tell us the price", "citations": [south]}}}[turns]
+        return ModelResponse(parts=[TextPart(json.dumps(action))])
+
+    with bound(factory, FunctionModel(respond, profile={"supports_json_schema_output": True})) as client:
+        session = RLMSession(client, max_iters=6, sub_budget=0)
+        _, citations, missing = await _query_immutable_originals(session, Originals(), "What was the price?")
+    assert missing and not citations
+    assert len(session.accepted_document_abstention) == 2
+
+
+@pytest.mark.parametrize(
+    ("turn_budget", "invoice_padding", "expected_answer"),
+    [
+        pytest.param(6, "", "83 euros", id="reconsider-with-the-invoice"),
+        pytest.param(4, "", None, id="expanded-evidence-on-the-last-turn"),
+        pytest.param(3, "", None, id="insufficient-assessment-on-the-last-turn"),
+        pytest.param(4, "z" * 2400, None, id="incomplete-invoice-at-the-turn-limit"),
+        pytest.param(7, "z" * 2400, "83 euros", id="answer-after-a-page-continuation"),
+    ],
+)
+@pytest.mark.parametrize("abstain", [False, True], ids=["answer", "abstention"])
+async def test_insufficient_subgroup_cannot_certify_absence_when_another_original_supplies_the_fact(
+    factory, turn_budget, invoice_padding, expected_answer, abstain,
+):
+    from flycanon.core.services.sources.lineage.dtos import DocumentCitationRef
+
+    class Original(DocumentFixture):
+        def keys(self):
+            return ["dispatch", "invoice"]
+
+        def __contains__(self, key):
+            return key in self.keys()
+
+        def pages(self, key):
+            return ["Shipped 9 items." if key == "dispatch" else invoice_padding + "The invoiced total was 83 euros."]
+
+        def _execution_read(self, key, *, as_pages):
+            return self.pages(key) if as_pages else self.pages(key)[0]
+
+        def citation_ref(self, key, page, quote):
+            return DocumentCitationRef(key, "v", "e", "part", "f" * 64, 0, "recorded_loader")
+
+    dispatch, invoice = ({"filing": key, "page": 0} for key in ("dispatch", "invoice"))
+    turn = 0
+    def respond(messages, info):
+        nonlocal turn
+        if info.model_request_parameters.output_object.name == "EvidenceSufficiency":
+            action = {"sufficient": "83 euros" in messages[-1].parts[0].content}
+        else:
+            turn += 1
+            if turn == 1:
+                action = {"read": dispatch}
+            elif turn == 2:
+                action = ({"abstain": "The price is missing."} if abstain else
+                          {"answer": {"text": "The dispatch does not give a price.", "citations": [dispatch]}})
+            else:
+                assert "83 euros" in messages[-1].parts[0].content
+                cited = {**invoice, "offset": 1600} if invoice_padding else invoice
+                action = {"answer": {"text": "83 euros", "citations": [cited]}}
+        return ModelResponse(parts=[TextPart(json.dumps(action))])
+
+    with bound(factory, FunctionModel(respond, profile={"supports_json_schema_output": True})) as client:
+        session = RLMSession(client, max_iters=turn_budget, sub_budget=0)
+        if expected_answer is None:
+            with pytest.raises(ServiceUnavailableException) as raised:
+                await _query_immutable_originals(session, Original(), "What was billed?")
+            assert raised.value.code == "RLM_TOOL_PROTOCOL_REQUIRED"
+            assert session.turns <= turn_budget
+        else:
+            answer, citations, missing = await _query_immutable_originals(session, Original(), "What was billed?")
+            assert (answer, missing) == (expected_answer, False)
+            assert [c["filing"] for c in citations] == ["invoice"]
+    assert session.accepted_document_abstention is None
+
+
+@pytest.mark.parametrize(
+    ("turn_budget", "quantity", "repeat", "expected"),
+    [
+        pytest.param(4, "received", False, "17 cartons", id="answerable"),
+        pytest.param(4, "returned", False, "0 cartons", id="explicit-zero"),
+        pytest.param(3, "received", True, None, id="last-turn-assessment"),
+        pytest.param(2, "received", True, None, id="last-turn-abstention"),
+        pytest.param(5, "received", True, None, id="repeated-abstention"),
+    ],
+)
+async def test_formal_abstention_requires_a_question_specific_evidence_decision(
+    factory, turn_budget, quantity, repeat, expected,
+):
+    from flycanon.core.services.sources.lineage.dtos import DocumentCitationRef
+
+    question = f"How many cartons were {quantity}?"
+    source = "Receipt Cedar records 17 cartons received and 0 cartons returned."
+    page = {"filing": "source-id", "page": 0}
+
+    class Receipt(ExecutionDocumentFixture):
+        def pages(self, key):
+            return [source]
+
+        def citation_ref(self, key, page, quote):
+            return DocumentCitationRef(key, "v", "e", "part", "f" * 64, page, "recorded_loader")
+
+    calls = []
+    def respond(messages, info):
+        name = info.model_request_parameters.output_object.name
+        calls.append(name)
+        if name == "EvidenceSufficiency":
+            evidence = json.loads(messages[-1].parts[0].content)
+            assert evidence["question"] == question
+            assert evidence["documents"] == [{"document": "source-id", "page": 0, "text": source}]
+            action = {"sufficient": True}
+        elif len(calls) == 1:
+            action = {"read": page}
+        elif len(calls) == 2 or repeat:
+            action = {"abstain": "The quantity is missing."}
+        else:
+            assert source in messages[-1].parts[0].content
+            action = {"answer": {"text": expected, "citations": [page]}}
+        return ModelResponse(parts=[TextPart(json.dumps(action))])
+
+    with bound(factory, FunctionModel(respond, profile={"supports_json_schema_output": True})) as client:
+        session = RLMSession(client, max_iters=turn_budget, sub_budget=0)
+        if expected:
+            answer, citations, missing = await _query_immutable_originals(session, Receipt(), question)
+            assert (answer, missing) == (expected, False)
+            assert [citation["content"] for citation in citations] == [source]
+        elif turn_budget == 3:
+            with pytest.raises(ServiceUnavailableException) as error:
+                await _query_immutable_originals(session, Receipt(), question)
+            assert error.value.code == "RLM_TOOL_PROTOCOL_REQUIRED"
+        else:
+            _, citations, missing = await _query_immutable_originals(session, Receipt(), question)
+            assert missing and not citations
+    assert session.accepted_document_abstention is None
+    assert calls.count("EvidenceSufficiency") == int(turn_budget > 2)
+
+
+@pytest.mark.parametrize("page_count,page_size", [(5, 24), (1, 4100)])
+async def test_full_reads_outside_the_assessment_limits_cannot_certify_absence(factory, page_count, page_size):
+    from flycanon.core.services.sources.lineage.dtos import DocumentCitationRef
+
+    originals = {str(index): "x" * page_size for index in range(page_count)}
+
+    class Originals(ExecutionDocumentFixture):
+        def keys(self):
+            return list(originals)
+
+        def __contains__(self, key):
+            return key in originals
+
+        def pages(self, key):
+            return [originals[key]]
+
+        def citation_ref(self, key, page, quote):
+            return DocumentCitationRef(key, "v", "e", "part", "f" * 64, page, "recorded_loader")
+
+    actions = [{"read": {"filing": key, "page": 0, "offset": offset}}
+               for key, text in originals.items() for offset in range(0, len(text), 1600)]
+    actions.append({"abstain": "The total is missing."})
+    responses = iter(actions)
+    model = FunctionModel(lambda *args: ModelResponse(parts=[TextPart(json.dumps(next(responses)))]),
+                          profile={"supports_json_schema_output": True})
+    with bound(factory, model) as client:
+        session = RLMSession(client, max_iters=len(actions) + 1, sub_budget=0)
+        _, citations, missing = await _query_immutable_originals(session, Originals(), "What was the total?")
+    assert missing and not citations
+    assert session.accepted_document_abstention is None

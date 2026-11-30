@@ -72,6 +72,13 @@
     <div class="workbench-error" role="alert">{{ w.dialogError() }}</div>
   }
   @if (w.dialog() === 'uploads') {
+    @if (w.uploadState() === 'reindex-required') {
+      <section>
+        <h3>{{ 'Upload needs attention' | ffkText }}</h3>
+        <p>{{ 'This space needs a compatible search index' | ffkText }}</p>
+        <ffk-button (click)="w.showDialog('upload')">{{ 'View upload' | ffkText }}</ffk-button>
+      </section>
+    }
     @defer (when w.dialog() === 'uploads') {
       <ffk-library-retained-uploads-panel (folderRequested)="w.closeDialog(); w.openFolder($event)" (resourceRequested)="w.closeDialog(); w.openChatResource($event)" />
     } @loading {<ffk-skeleton width="65%" height="3px" [label]="'Opening panel' | ffkText"/>} @error {<p role="alert">{{ 'This panel could not be opened. Refresh this page and try again.' | ffkText }}</p>}

@@ -4,6 +4,11 @@
 
 
 def selection_feedback(code: str) -> str:
+    if code == "UNKNOWN_DOCUMENT_PASSAGE":
+        return (
+            "Use only short IDs shown in document_passages, in the passages array. Select the passages "
+            "that answer each requested item. If none establishes an answer, use insufficient_evidence."
+        )
     problem = {
         "QUOTE_NOT_RECORDED": "QUOTE_NOT_RECORDED: a quote selected the wrong fact kind, ID or passage. ",
         "VALUE_LINEAGE_UNVERIFIED": "VALUE_LINEAGE_UNVERIFIED: a value selected a missing or quote fact. ",

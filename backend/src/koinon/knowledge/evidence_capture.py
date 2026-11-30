@@ -290,7 +290,7 @@ class NativeKnowledgeEvidence:
                 )
                 sources[value.id] = value
             reads = []
-            for read in receipt.native_reads:
+            for read in (*receipt.native_reads, *receipt.abstention_reads):
                 if read.domain == "knowledge":
                     matches = [
                         source
@@ -347,15 +347,25 @@ class NativeKnowledgeEvidence:
                 )
                 sources.update(verified)
             if arguments.get("answer", False) and not empty_catalog:
-                from koinon.knowledge.rlm_provenance import verified_rlm_answer
+                from koinon.knowledge.rlm_provenance import verified_document_abstention, verified_rlm_answer
 
                 rlm = any(row.stage.startswith("rlm.") for row in receipt.native_reads)
-                complete = complete and (
-                    verified_rlm_answer(receipt, data, admitted)
-                    if rlm
-                    else receipt.verified_document_answer(data)
-                )
-                if rlm:
+                abstained = bool(receipt.abstention_reads)
+                if abstained:
+                    complete = complete and rlm and verified_document_abstention(receipt, data, admitted)
+                else:
+                    complete = complete and (
+                        verified_rlm_answer(receipt, data, admitted)
+                        if rlm
+                        else receipt.verified_document_answer(data)
+                    )
+                if abstained:
+                    sources = {
+                        identifier: source.model_copy(update={"quote": None})
+                        for identifier, source in sources.items()
+                        if source.source_part_id in receipt.abstention_parts
+                    }
+                elif rlm:
                     used = execution_views(receipt)
                     used_assets = {chain[0].id for key, (chain, _) in admitted.items() if key in used}
                     from koinon.knowledge.curated.rlm_receipts import (

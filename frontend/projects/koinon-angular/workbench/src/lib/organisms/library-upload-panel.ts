@@ -104,6 +104,11 @@ registerKoinonSpanish({
   'file received': 'archivo recibido',
   'files received': 'archivos recibidos',
   'Open current folder': 'Abrir carpeta actual',
+  'This space needs a compatible search index': 'Este espacio necesita un índice de búsqueda compatible',
+  'Ask an administrator to build and activate the index in Settings under Storage & indexing.':
+    'Pide a un administrador que cree y active el índice en Almacenamiento e índices, dentro de Configuración.',
+  'Files are not resent automatically. Check this folder before uploading again.':
+    'Los archivos no se reenvían automáticamente. Revisa esta carpeta antes de volver a subir archivos.',
   'Outcome not confirmed': 'Resultado sin confirmar',
   'Only folders where you can add knowledge are selectable.':
     'Solo se pueden seleccionar carpetas donde puedas añadir conocimiento.',
@@ -269,6 +274,7 @@ export class KoinonLibraryUploadPanel implements OnInit, DoCheck {
   constructor() {
     inject(DestroyRef).onDestroy(() => {
       this.destroyed = true;
+      if (this.view()?.stage === 'reindex-required') this.runtime()?.fresh();
     });
   }
   async ngOnInit() {

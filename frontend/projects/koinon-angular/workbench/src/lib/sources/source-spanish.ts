@@ -331,6 +331,7 @@ export const SOURCE_SPANISH: Readonly<Record<string, string>> = {
     'Comprueba tu preferencia actual de cuentas de origen antes de volver a guardar.',
   Apply: 'Aplicar',
   'Loading accounts…': 'Cargando cuentas…',
+  'Refresh accounts': 'Actualizar cuentas',
   'Loading more…': 'Cargando más…',
   'Continue browsing': 'Continuar explorando',
   'No matching items on this page.': 'No hay elementos coincidentes en esta página.',
@@ -411,6 +412,8 @@ export const SOURCE_SPANISH: Readonly<Record<string, string>> = {
   'This synchronization changed elsewhere. Reload its current settings before continuing.':
     'Esta sincronización ha cambiado en otra sesión. Vuelve a cargar su configuración actual antes de continuar.',
   'Connect account': 'Conectar cuenta',
+  'The connection timed out. Choose Connect account to sign in again.':
+    'Se agotó el tiempo de espera de la conexión. Elige Conectar cuenta para volver a iniciar sesión.',
   'Account connected.': 'Cuenta conectada.',
   'Could not load source availability. Try again.':
     'No se ha podido cargar la disponibilidad de las fuentes. Inténtalo de nuevo.',

@@ -518,6 +518,7 @@ class KnowledgeFacade:
             if _capture is not None
             else NativeEvidenceReceipt(subject, tenant_id, operation="search")
         )
+        receipt.single_document_group = len(groups) == 1 and not any(curated_groups.values())
         if source_operation is not None:
             source_operation.bind_receipt(receipt)
         if not groups:

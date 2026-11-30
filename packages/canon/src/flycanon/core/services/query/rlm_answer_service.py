@@ -40,6 +40,7 @@ import logging
 import re
 import time
 from collections.abc import Callable
+from dataclasses import dataclass, replace
 
 from pyfly.kernel import ServiceUnavailableException
 
@@ -52,6 +53,7 @@ from flycanon.core.services.query.rlm.chat import RlmChatClient
 from flycanon.core.services.query.rlm.citation_mapper import map_citations as _map_citations
 from flycanon.core.services.query.rlm.corpus import CanonCorpusBuilder, Filters
 from flycanon.core.services.query.rlm.session import RLMSession
+from flycanon.core.services.sources.lineage.dtos import DocumentCitationRef
 from flycanon.interfaces.dtos.query import AnswerRequest, AnswerResponse
 from flycanon.interfaces.knowledge_corpus import RlmCorpus
 
@@ -75,6 +77,22 @@ _NO_ANSWER_NOTE = "The selected knowledge does not contain enough evidence to an
 # blow up the orchestrator's first prompt.
 _MAX_PRIOR_TURNS = 6
 _PRIOR_TURN_CHARS = 500
+
+
+@dataclass(frozen=True)
+class _RunResult:
+    answer: str
+    citations: list[dict]
+    no_answer: bool
+    usage: dict
+    abstention: tuple[tuple[DocumentCitationRef, int, str], ...] | None = None
+
+    @provenance.worker
+    def record_abstention(self) -> None:
+        scope = provenance.current()
+        accept = getattr(scope.observer, "document_abstention", None) if scope else None
+        if callable(accept):
+            accept(self.abstention, scope)
 
 
 class RLMAnswerService:
@@ -184,7 +202,7 @@ class RLMAnswerService:
                         raise run
             await provenance.authorize()
             if required:
-                answer_text, cites, engine_no_answer, usage = await asyncio.to_thread(
+                selected = await asyncio.to_thread(
                     provenance.worker(self._select_consistent), question, runs
                 )
                 await provenance.authorize()
@@ -194,13 +212,14 @@ class RLMAnswerService:
                         code="KNOWLEDGE_MODEL_SCOPE_CLOSED",
                     )
             else:
-                answer_text, cites, engine_no_answer, usage = self._select_consistent(question, runs)
+                selected = self._select_consistent(question, runs)
         else:
-            answer_text, cites, engine_no_answer, usage = await asyncio.to_thread(
+            selected = await asyncio.to_thread(
                 self._run_once, docs, question, max_iters, on_turn, corpus_context
             )
 
         await provenance.authorize()
+        answer_text, cites = selected.answer, selected.citations
         citations = _map_citations(cites, docs)
         # A blank answer is a degenerate non-answer: the CodeAct loop ran out of
         # iterations without calling ``final()``, so the engine handed back an
@@ -211,7 +230,7 @@ class RLMAnswerService:
         # Trust the engine's structured no-answer flag first; keep the
         # text-marker check as a fallback for models that answer in plain text
         # without passing ``found=False``.
-        no_answer = engine_no_answer or blank_answer or (not citations and _looks_not_found(answer_text))
+        no_answer = selected.no_answer or blank_answer or (not citations and _looks_not_found(answer_text))
         if blank_answer:
             logger.warning(
                 "rlm produced no usable answer text for question=%s (docs=%d); returning no_answer",
@@ -227,7 +246,7 @@ class RLMAnswerService:
                 code="EVIDENCE_UNAVAILABLE",
             )
         elapsed_ms = int((time.perf_counter() - start) * 1000)
-        await self._record_cost(usage, elapsed_ms, tenant_id, workspace_id)
+        await self._record_cost(selected.usage, elapsed_ms, tenant_id, workspace_id)
         await provenance.authorize()
         if required and current_scope() is not scope:
             raise ServiceUnavailableException(
@@ -237,6 +256,8 @@ class RLMAnswerService:
         answer_text, citations, no_answer = release_excerpts(
             citations, no_answer=no_answer or len(citations) != len(cites)
         )
+        if selected.abstention is not None:
+            await asyncio.to_thread(selected.record_abstention)
         logger.info(
             "rlm answered question=%s docs=%d citations=%d elapsed_ms=%d",
             request.question[:80],
@@ -260,11 +281,8 @@ class RLMAnswerService:
         max_iters: int,
         on_turn: Callable[[int, list[str]], None] | None,
         corpus_context: str | None = None,
-    ) -> tuple[str, list[dict], bool, dict]:
-        """One RLM run on a freshly forked client; returns ``(answer, cites,
-        no_answer, usage)``. Runs synchronously (the caller wraps it in a
-        thread) so several runs can proceed in parallel for self-consistency.
-        """
+    ) -> _RunResult:
+        """Run an independent session and keep its native evidence with its result."""
         client = self._request_client()
         session = RLMSession(
             client,
@@ -277,36 +295,36 @@ class RLMAnswerService:
             corpus_context=corpus_context,
         )
         answer, cites, no_answer = session.run(question, docs)
-        return answer, cites, no_answer, client.token_totals()
+        abstention = (
+            getattr(session, "accepted_document_abstention", None) if no_answer and not cites else None
+        )
+        return _RunResult(answer, cites, no_answer, client.token_totals(), abstention)
 
-    def _select_consistent(self, question: str, runs: list) -> tuple[str, list[dict], bool, dict]:
+    def _select_consistent(self, question: str, runs: list) -> _RunResult:
         """Select the most-grounded answer across self-consistency runs.
 
         ``runs`` is the ``asyncio.gather(..., return_exceptions=True)`` result:
-        a mix of ``(answer, cites, no_answer, usage)`` tuples and Exceptions.
+        a mix of candidate results and exceptions.
         Standalone failed runs are dropped; required callers reject failures
         before selection. A real (non-blank, answered) candidate is preferred;
         ties are broken by an LLM selector. Successful-run and selector usage
         is merged here; failed-run billing is separate.
         """
-        ok = [r for r in runs if isinstance(r, tuple)]
+        ok = [run for run in runs if isinstance(run, _RunResult)]
         if not ok:
-            return _NO_ANSWER_NOTE, [], True, _merge_usage([])
-        usage = _merge_usage([r[3] for r in ok])
-        viable = [(a, c, na) for (a, c, na, _u) in ok if (a or "").strip() and not na]
-        pool = viable or [(a, c, na) for (a, c, na, _u) in ok]
+            return _RunResult(_NO_ANSWER_NOTE, [], True, _merge_usage([]))
+        usage = _merge_usage([run.usage for run in ok])
+        pool = [run for run in ok if (run.answer or "").strip() and not run.no_answer] or ok
         if len(pool) == 1:
-            answer, cites, no_answer = pool[0]
-            return answer, cites, no_answer, usage
-        idx, sel_usage = self._selector_pick(question, [a for (a, _c, _na) in pool])
-        answer, cites, no_answer = pool[idx]
+            return replace(pool[0], usage=usage)
+        idx, sel_usage = self._selector_pick(question, [run.answer for run in pool])
         logger.info(
             "rlm self-consistency: %d/%d runs viable, selected candidate %d",
             len(pool),
             len(runs),
             idx + 1,
         )
-        return answer, cites, no_answer, _merge_usage([usage, sel_usage])
+        return replace(pool[idx], usage=_merge_usage([usage, sel_usage]))
 
     def _selector_pick(self, question: str, answers: list[str]) -> tuple[int, dict]:
         """Ask the model to pick the most-grounded/consistent candidate.

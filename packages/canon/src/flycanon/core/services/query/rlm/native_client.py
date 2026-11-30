@@ -43,9 +43,15 @@ from flycanon.core.agents.model_bindings import (
 )
 from flycanon.core.agents.provenance import settings_digest
 from flycanon.core.services.query.rlm.actions import (
+    DOCUMENT_ACTION_INSTRUCTIONS,
+    EVIDENCE_SUFFICIENCY_INSTRUCTIONS,
     NATIVE_JSON_INSTRUCTIONS,
+    DocumentAction,
+    EvidenceSufficiency,
+    ExcerptCitation,
     FinalAnswerAction,
     FinalAnswerRequiredFeedback,
+    PageRead,
     PythonAction,
     ReadRequiredFeedback,
 )
@@ -224,7 +230,11 @@ class NativeRlmChatClient:
             raise RuntimeError("The native RLM agent must resolve its configured provider model")
         return name, selected
 
-    def prepare_action(self, messages: list[dict], system: str, max_tokens: int = 1500) -> _NativeRequest:
+    def prepare_action(
+        self, messages: list[dict], system: str, max_tokens: int = 1500, *, documents: bool = False,
+        excerpt_choices: tuple[ExcerptCitation, ...] = (),
+        read_choices: tuple[PageRead, ...] | None = None, assess_sufficiency: bool = False,
+    ) -> _NativeRequest:
         """Snapshot the same native request consumed by provenance and dispatch."""
         name, selected = self._model(None, self.root_model)
         binding = binding_for("documents.rlm")
@@ -243,17 +253,59 @@ class NativeRlmChatClient:
             raise ServiceUnavailableException(
                 "The native action model settings cannot be verified", code="EVIDENCE_UNAVAILABLE"
             )
+        action_model = DocumentAction if documents else PythonAction
+        instructions = DOCUMENT_ACTION_INSTRUCTIONS if documents else NATIVE_JSON_INSTRUCTIONS
+        output_model = EvidenceSufficiency if assess_sufficiency else action_model
+        if assess_sufficiency:
+            instructions = EVIDENCE_SUFFICIENCY_INSTRUCTIONS
+        schema = output_model.model_json_schema()
+        if documents:
+            if read_choices:
+                schema["$defs"]["PageRead"]["oneOf"] = [
+                    {
+                        "properties": {
+                            "filing": {"const": read.filing}, "page": {"const": read.page},
+                            "offset": {"const": read.offset},
+                        },
+                        "required": ["filing", "page", "offset"] if read.offset else ["filing", "page"],
+                    }
+                    for read in read_choices
+                ]
+            schema["oneOf"] = [
+                branch for branch in schema["oneOf"]
+                if not (read_choices == () and "read" in branch["required"])
+            ]
+        if documents and excerpt_choices:
+            # At most four reads in each of the configured maximum of 64 turns.
+            if len(excerpt_choices) > 256:
+                raise ServiceUnavailableException(
+                    "The observed excerpt choices exceed the native request limit",
+                    code="EVIDENCE_UNAVAILABLE",
+                )
+            choices = []
+            for excerpt in excerpt_choices:
+                if excerpt.offset is None or excerpt.length is None:
+                    raise ServiceUnavailableException(
+                        "An observed excerpt lacks its exact coordinates", code="EVIDENCE_UNAVAILABLE",
+                    )
+                coordinates = excerpt.model_dump()
+                choices.append({
+                    "type": "object", "additionalProperties": False,
+                    "properties": {name: {"const": value} for name, value in coordinates.items()},
+                    "required": list(coordinates),
+                })
+            schema["$defs"]["ExcerptCitation"]["oneOf"] = choices
         parameters = ModelRequestParameters(
             output_mode="native", allow_text_output=True, function_tools=[], prompted_output_template=False,
             output_object=OutputObjectDefinition(
-                json_schema=PythonAction.model_json_schema(), name="PythonAction"
+                json_schema=schema, name=output_model.__name__
             ),
         )
         settings, prepared = selected.prepare_request(cast(ModelSettings, options), parameters)
         assert prepared.output_object is not None
         schema = copy.deepcopy(prepared.output_object.json_schema)
         # Supplying the effective schema explicitly prevents an untracked SDK instruction suffix.
-        full_system = system + "\n\n" + NATIVE_JSON_INSTRUCTIONS + "\nJSON schema:\n" + _canonical(schema)
+        full_system = system + "\n\n" + instructions + "\nJSON schema:\n" + _canonical(schema)
         history = [{"role": "system", "content": full_system}]
         actions = {}
         for message in messages:
@@ -262,9 +314,14 @@ class NativeRlmChatClient:
                 history.append({"role": message["role"], "content": content})
                 continue
             for block in content or []:
-                if block.get("type") == "python_action" and message["role"] == "assistant":
-                    action = PythonAction.model_validate_json(block["json"])
-                    if block.get("protocol") != "native_json" or action.code != block["code"]:
+                kind = block.get("type")
+                if kind in ("python_action", "document_action") and message["role"] == "assistant":
+                    action = action_model.model_validate_json(block["json"])
+                    if action.code is not None:
+                        matches = kind == "python_action" and block.get("code") == action.code
+                    else:
+                        matches = kind == "document_action" and block.get("action") == action
+                    if block.get("protocol") != "native_json" or not matches:
                         raise _protocol_error()
                     actions[block["action_id"]] = action
                     history.append({"role": "assistant", "content": block["json"]})
@@ -327,11 +384,18 @@ class NativeRlmChatClient:
             raise _protocol_error()
         raw = "".join(part.content for part in response.parts if isinstance(part, TextPart))
         try:
-            action = PythonAction.model_validate_json(raw)
+            assert parameters.output_object is not None
+            if parameters.output_object.name == EvidenceSufficiency.__name__:
+                return {"sufficient": EvidenceSufficiency.model_validate_json(raw).sufficient}
+            document_mode = parameters.output_object.name == DocumentAction.__name__
+            action_model = DocumentAction if document_mode else PythonAction
+            action = action_model.model_validate_json(raw)
         except ValidationError:
             raise _protocol_error() from None
-        return {"content": [{"type": "python_action", "protocol": "native_json",
-            "action_id": "native-json-" + uuid4().hex, "json": raw, "code": action.code}],
+        operation = ({"type": "python_action", "code": action.code} if action.code is not None else
+                     {"type": "document_action", "action": action})
+        return {"content": [{**operation, "protocol": "native_json",
+            "action_id": "native-json-" + uuid4().hex, "json": raw}],
             "stop_reason": "action"}
 
     def prepare_tools(self, messages, system, tools, max_tokens=1500):

@@ -1,4 +1,5 @@
 // Copyright 2026 Firefly Software Foundation SPDX-License-Identifier: Apache-2.0
+import { KoinonError } from '@fireflyframework/koinon-sdk';
 import { Injectable, OnDestroy, computed, effect, inject, signal } from '@angular/core';
 import {
   createContentSourcesApi,
@@ -19,6 +20,14 @@ import type {
 } from './source-contracts';
 export type ReaderMode = 'saved' | 'explicit' | 'local';
 const EMPTY: ConnectionPage = { items: [], next_cursor: null, synchronization_available: false };
+const AUTHORIZATION_RECOVERY = 'The connection timed out. Choose Connect account to sign in again.';
+function isAuthorizationTimeout(error: unknown): boolean {
+  return (
+    error instanceof KoinonError &&
+    error.status === 503 &&
+    error.code === 'SOURCE_AUTHORIZATION_TIMEOUT'
+  );
+}
 function completionIsUncertain(error: unknown): boolean {
   if (error instanceof TypeError) return true; // A failed fetch may have reached the server.
   if (!(error instanceof Error) || !('status' in error)) return false;
@@ -207,7 +216,12 @@ export class KoinonSourceAccounts implements OnDestroy {
       return this.current(snapshot) ? result : null;
     } catch (error) {
       if (this.current(snapshot))
-        this.fail(error, 'Account connection could not be started. Try again.');
+        this.fail(
+          error,
+          isAuthorizationTimeout(error)
+            ? AUTHORIZATION_RECOVERY
+            : 'Account connection could not be started. Try again.',
+        );
       return null;
     } finally {
       if (this.current(snapshot)) this.writing.set(false);
@@ -235,7 +249,13 @@ export class KoinonSourceAccounts implements OnDestroy {
         const row = await this.api().get(this.f.tenantId(), challenge.connection_id);
         if (!this.current(snapshot)) return false;
         if (row.id !== challenge.connection_id || row.status !== 'connected') {
-          this.failure.set(failure);
+          this.failure.set(
+            row.id === challenge.connection_id &&
+              row.status === 'pending' &&
+              isAuthorizationTimeout(error)
+              ? AUTHORIZATION_RECOVERY
+              : failure,
+          );
           return false;
         }
       }

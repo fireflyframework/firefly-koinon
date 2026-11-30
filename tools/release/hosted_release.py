@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tomllib
 from pathlib import Path
+from urllib.parse import quote
 
 from chroma_release import production_gate, retain_reviews
 from package_release import (
@@ -388,6 +389,15 @@ def consumers(args):
     )
 
 
+def python_identity(package):
+    return re.sub(r"[-_.]+", "-", package["name"]).lower(), package["version"].lower()
+
+
+def pypi_url(identity):
+    name, version = identity
+    return f"pkg:pypi/{quote(name, safe='')}@{quote(version, safe='')}"
+
+
 def sbom(source, assets, version, evidence):
     """Declared lock inventory, with scopes explicit; not a claim all options ship at runtime."""
     components = []
@@ -402,6 +412,7 @@ def sbom(source, assets, version, evidence):
                     "hashes": [{"alg": "SHA-256", "content": pin(path)["sha256"]}],
                 }
             )
+    installed_sources = {}
     for relative in (
         "backend/uv.lock",
         "packages/canon/uv.lock",
@@ -409,28 +420,33 @@ def sbom(source, assets, version, evidence):
         "packages/storage/uv.lock",
     ):
         for package in tomllib.loads((source / relative).read_text())["package"]:
-            components.append(
-                {
-                    "type": "library",
-                    "name": package["name"],
-                    "version": package["version"],
-                    "bom-ref": relative
-                    + ":"
-                    + package["name"]
-                    + "@"
-                    + package["version"],
-                    "properties": [
-                        {
-                            "name": "koinon:inventory",
-                            "value": "Locked Python dependencies including optional and development packages",
-                        },
-                        {
-                            "name": "koinon:source",
-                            "value": json.dumps(package["source"], sort_keys=True),
-                        },
-                    ],
-                }
+            identity = python_identity(package)
+            public = (
+                package["source"].get("registry", "").rstrip("/")
+                == "https://pypi.org/simple"
             )
+            if relative == "backend/uv.lock":
+                # The installed qualification environment is built from this lock and local wheels.
+                installed_sources.setdefault(identity, set()).add(public)
+            component = {
+                "type": "library",
+                "name": package["name"],
+                "version": package["version"],
+                "bom-ref": relative + ":" + package["name"] + "@" + package["version"],
+                "properties": [
+                    {
+                        "name": "koinon:inventory",
+                        "value": "Locked Python dependencies including optional and development packages",
+                    },
+                    {
+                        "name": "koinon:source",
+                        "value": json.dumps(package["source"], sort_keys=True),
+                    },
+                ],
+            }
+            if public:
+                component["purl"] = pypi_url(identity)
+            components.append(component)
     for relative in (
         "sdk/typescript/package-lock.json",
         "frontend/package-lock.json",
@@ -441,65 +457,86 @@ def sbom(source, assets, version, evidence):
         ].items():
             if not location or "version" not in package:
                 continue
-            components.append(
-                {
-                    "type": "library",
-                    "name": package.get("name") or location.split("node_modules/")[-1],
-                    "version": package["version"],
-                    "bom-ref": relative + ":" + location,
-                    "properties": [
-                        {
-                            "name": "koinon:inventory",
-                            "value": "Locked npm dependencies including build and development packages",
-                        },
-                        {
-                            "name": "koinon:integrity",
-                            "value": package.get("integrity", "local path dependency"),
-                        },
-                    ],
-                }
+            name = package.get("name") or location.split("node_modules/")[-1]
+            public = package.get("resolved", "").startswith(
+                "https://registry.npmjs.org/"
             )
-    seen = set()
-
-    def maven(node):
-        identifier = ":".join(node[key] for key in ("groupId", "artifactId", "version"))
-        if identifier not in seen:
-            seen.add(identifier)
-            components.append(
-                {
-                    "type": "library",
-                    "group": node["groupId"],
-                    "name": node["artifactId"],
-                    "version": node["version"],
-                    "bom-ref": "maven:" + identifier,
-                    "properties": [
-                        {
-                            "name": "koinon:inventory",
-                            "value": "Resolved Maven dependency tree including test scope",
-                        },
-                        {"name": "koinon:scope", "value": node.get("scope") or "root"},
-                    ],
-                }
-            )
-        for child in node.get("children", []):
-            maven(child)
-
-    maven(json.loads((evidence / "java-dependencies.json").read_text()))
-    for package in json.loads((evidence / "installed-dependencies.json").read_text()):
-        components.append(
-            {
+            component = {
                 "type": "library",
-                "name": package["name"],
+                "name": name,
                 "version": package["version"],
-                "bom-ref": "installed-python:" + package["name"],
+                "bom-ref": relative + ":" + location,
                 "properties": [
                     {
                         "name": "koinon:inventory",
-                        "value": "Observed installed qualification environment, including test dependencies",
-                    }
+                        "value": "Locked npm dependencies including build and development packages",
+                    },
+                    {
+                        "name": "koinon:integrity",
+                        "value": package.get("integrity", "local path dependency"),
+                    },
                 ],
             }
+            if public:
+                component["purl"] = (
+                    f"pkg:npm/{quote(name)}@{quote(package['version'], safe='')}"
+                )
+            components.append(component)
+    seen = set()
+
+    def maven(node, *, root=False):
+        qualifiers = []
+        if node.get("classifier"):
+            qualifiers.append("classifier=" + quote(node["classifier"], safe=""))
+        if node.get("type", "jar") != "jar":
+            qualifiers.append("type=" + quote(node["type"], safe=""))
+        variant = "?" + "&".join(qualifiers) if qualifiers else ""
+        coordinates = (node["groupId"], node["artifactId"], node["version"])
+        identifier = ":".join(coordinates) + variant
+        if identifier not in seen:
+            seen.add(identifier)
+            group, name, revision = (quote(part, safe="") for part in coordinates)
+            component = {
+                "type": "library",
+                "group": node["groupId"],
+                "name": node["artifactId"],
+                "version": node["version"],
+                "bom-ref": "maven:" + identifier,
+                "properties": [
+                    {
+                        "name": "koinon:inventory",
+                        "value": "Resolved Maven dependency tree including test scope",
+                    },
+                    {"name": "koinon:scope", "value": node.get("scope") or "root"},
+                ],
+            }
+            if not root:
+                component["purl"] = f"pkg:maven/{group}/{name}@{revision}{variant}"
+            components.append(component)
+        for child in node.get("children", []):
+            maven(child)
+
+    maven(json.loads((evidence / "java-dependencies.json").read_text()), root=True)
+    for package in json.loads((evidence / "installed-dependencies.json").read_text()):
+        identity = python_identity(package)
+        public = installed_sources.get(identity) == {True} and not package.get(
+            "editable_project_location"
         )
+        component = {
+            "type": "library",
+            "name": package["name"],
+            "version": package["version"],
+            "bom-ref": "installed-python:" + package["name"],
+            "properties": [
+                {
+                    "name": "koinon:inventory",
+                    "value": "Observed installed qualification environment, including test dependencies",
+                }
+            ],
+        }
+        if public:
+            component["purl"] = pypi_url(identity)
+        components.append(component)
     return {
         "bomFormat": "CycloneDX",
         "specVersion": "1.5",

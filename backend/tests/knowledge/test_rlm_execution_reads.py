@@ -51,10 +51,13 @@ async def factory():
         await app.stop()
 
 
-async def execute(factory, sandbox, protocol, code, *, deny_model=False):
+async def execute(
+    factory, sandbox, protocol, code, *, deny_model=False, pages=None, actions=None, single_group=True,
+    question="Use the authorized original document",
+):
     calls, loaded, receipts = [], [], []
     reads, metas, assets, parents, bindings = {}, {}, {}, {}, {}
-    for key, text in {"A": "First exact content", "B": "Second exact content"}.items():
+    for key, text in (pages or {"A": "First exact content", "B": "Second exact content"}).items():
         sid = "native-" + key
         page = ExtractedPage(
             "part-" + key,
@@ -112,7 +115,7 @@ async def execute(factory, sandbox, protocol, code, *, deny_model=False):
     def respond(messages, info):
         calls.append(messages)
         part = (
-            TextPart(json.dumps({"code": code}))
+            TextPart(json.dumps(actions[len(calls) - 1] if actions else {"code": code}))
             if protocol == "native"
             else ToolCallPart("python", {"code": code}, "call")
         )
@@ -120,7 +123,8 @@ async def execute(factory, sandbox, protocol, code, *, deny_model=False):
 
     model = FunctionModel(respond, profile={"supports_json_schema_output": True})
     settings = CanonSettings(
-        answer_mode="rlm", rlm_sandbox=sandbox, rlm_max_iters=1, rlm_sub_budget=0, rlm_self_consistency=1
+        answer_mode="rlm", rlm_sandbox=sandbox, rlm_max_iters=len(actions) if actions else 1,
+        rlm_sub_budget=0, rlm_self_consistency=1
     )
     settings._agent_factory = factory
 
@@ -171,6 +175,7 @@ async def execute(factory, sandbox, protocol, code, *, deny_model=False):
     async def search(subject, tenant, **arguments):
         receipt = arguments["_capture"]
         receipts.append(receipt)
+        receipt.single_document_group = single_group
         receipt.admit_documents(
             "tenant", "native-space", "owner", {sid: (assets[sid], parents[sid]) for sid in reads}
         )
@@ -185,7 +190,7 @@ async def execute(factory, sandbox, protocol, code, *, deny_model=False):
             receipt, tenant_id="tenant", workspace_id="native-space", actor="owner", source_ids=set(reads)
         ):
             answer = await service.answer(
-                AnswerRequest(question="Use the authorized original document"),
+                AnswerRequest(question=arguments["question"]),
                 tenant_id="tenant",
                 workspace_id="native-space",
             )
@@ -199,6 +204,7 @@ async def execute(factory, sandbox, protocol, code, *, deny_model=False):
                 "score": 1,
             }
             for row in receipt.documents.values()
+            if not answer.no_answer
         ]
         citations = []
         for hit in answer.citations:
@@ -225,7 +231,7 @@ async def execute(factory, sandbox, protocol, code, *, deny_model=False):
     try:
         try:
             result = await NativeKnowledgeEvidence(knowledge, SimpleNamespace()).search(
-                "owner", "tenant", answer=True
+                "owner", "tenant", question=question, answer=True
             )
         except NativeEvidenceFailure as error:
             result = error.capture
@@ -341,3 +347,243 @@ async def test_metadata_index_is_not_disclosed_after_fresh_model_authority_is_re
     )
     assert not result.complete and loaded == [] and calls == []
     assert all(row.stage == "rlm.corpus" for row in receipt.native_reads)
+
+
+@pytest.mark.parametrize("selected_offset", [0, 4800])
+async def test_typed_release_uses_the_selected_observed_excerpt(factory, selected_offset):
+    prefix = "Early original evidence. "
+    suffix = "Late original evidence."
+    text = prefix + "." * (4800 - len(prefix)) + suffix
+    page = {"filing": "A", "page": 0}
+    actions = [
+        {"read": [{**page, "offset": 0}, {**page, "offset": 4800}]},
+        {"answer": {"text": "checked", "citations": [{**page, "offset": selected_offset}]}},
+    ]
+    result, receipt, _, calls = await execute(
+        factory, "monty", "native", None, pages={"A": text}, actions=actions
+    )
+    assert result.complete and len(calls) == 2
+    observation = json.loads(calls[-1][-1].parts[0].content.split(":\n", 1)[1])
+    excerpt = next(row["text"] for row in observation["pages"] if row["offset"] == selected_offset)
+    citation, = result.data["citations"]
+    assert citation["content"] == excerpt and citation["chunk_id"] == "part-A"
+    assert result.data["answer"] == "Source excerpts\n\nSource excerpt 1:\n> " + excerpt
+    assert {r.entity_id for r in receipt.native_reads if r.stage == EXECUTION_READ} == {"native-A"}
+
+
+@pytest.mark.parametrize("requested_offset", [None, 900])
+async def test_typed_release_rejects_ambiguous_or_unread_excerpt(factory, requested_offset):
+    page = {"filing": "A", "page": 0}
+    citation = page if requested_offset is None else {**page, "offset": requested_offset}
+    actions = [
+        {"read": [{**page, "offset": 0}, {**page, "offset": 4800}]},
+        {"answer": {"text": "unverified", "citations": [citation]}},
+        {"answer": {"text": "real", "citations": [{**page, "offset": 4800}]}},
+    ]
+    result, _, _, calls = await execute(
+        factory, "monty", "native", None, pages={"A": "x" * 4800 + "observed"}, actions=actions
+    )
+    assert len(calls) == 3
+    assert "RLM_DOCUMENT_READ_REQUIRED" in calls[-1][-1].parts[0].content
+    assert result.complete and result.data["citations"][0]["content"] == "observed"
+
+
+
+async def test_accepted_document_abstention_retains_exact_audit_read_without_facts(factory):
+    from koinon.knowledge.answer_evidence import answer_facts
+
+    question = "What was the shipment cost?"
+    pages = {"A": "Dispatch date: Monday.", "B": "Delivery date: Tuesday."}
+    result, _, loaded, calls = await execute(
+        factory,
+        "monty",
+        "native",
+        None,
+        question=question,
+        pages=pages,
+        actions=[
+            {"read": [{"filing": "A", "page": 0}, {"filing": "B", "page": 0}]},
+            {"abstain": "A model-supplied explanation must stay private"},
+            {"sufficient": False},
+        ],
+    )
+    assert sorted(loaded) == ["native-A", "native-B"] and len(calls) == 3
+    assessment = json.loads(calls[2][-1].parts[0].content)
+    assert assessment["question"] == question
+    assert assessment["documents"] == [
+        {"document": key, "page": 0, "text": text} for key, text in pages.items()
+    ]
+    assert result.complete
+    assert {(r.source_part_id, r.quote) for r in result.sources} == {("part-A", None), ("part-B", None)}
+    assert answer_facts(result, "result") == ()
+    assert result.data["hits"] == [] and result.data["citations"] == []
+    assert "model-supplied" not in str(result.data)
+    terminal = [read for read in result.native_reads if read.stage == "rlm.document_abstention.v1"]
+    assert {(r.entity_id, r.source_version_id, r.extraction_id) for r in terminal} == {
+        ("asset-A", "version-A", "view-A"), ("asset-B", "version-B", "view-B")
+    }
+
+
+async def test_reading_one_of_two_authorized_documents_cannot_confirm_absence(factory):
+    result, _, loaded, calls = await execute(
+        factory,
+        "monty",
+        "native",
+        None,
+        question="What was the shipment cost?",
+        pages={"A": "Dispatch date only", "B": "The shipment cost is 17."},
+        actions=[
+            {"read": {"filing": "A", "page": 0}},
+            {"abstain": "The cost is missing."},
+        ],
+    )
+    assert loaded == ["native-A"] and len(calls) == 2
+    assert not result.complete
+    assert all(read.stage != "rlm.document_abstention.v1" for read in result.native_reads)
+
+
+@pytest.mark.parametrize(
+    "turn_budget", [2, 3, 4], ids=["before-assessment", "after-assessment", "cited-answer"]
+)
+async def test_supported_fact_requires_a_cited_answer_after_proposed_abstention(factory, turn_budget):
+    question = "How many cartons were returned?"
+    original = "The receipt records 17 cartons received and 0 cartons returned."
+    page = {"filing": "A", "page": 0}
+    actions = [
+        {"read": page},
+        {"abstain": "Returned quantity unavailable."},
+        {"sufficient": True},
+        {"answer": {"text": "0 cartons", "citations": [page]}},
+    ]
+    result, _, loaded, calls = await execute(
+        factory, "monty", "native", None, pages={"A": original}, question=question,
+        actions=actions[:turn_budget],
+    )
+    assert loaded == ["native-A"] and len(calls) == turn_budget
+    if turn_budget >= 3:
+        assessment = json.loads(calls[2][-1].parts[0].content)
+        assert assessment["question"] == question
+        assert assessment["documents"] == [{"document": "A", "page": 0, "text": original}]
+    assert all(read.stage != "rlm.document_abstention.v1" for read in result.native_reads)
+    if turn_budget < 4:
+        assert not result.complete
+        assert not result.data.get("citations")
+    else:
+        assert result.complete
+        [citation] = result.data["citations"]
+        assert (citation["chunk_id"], citation["content"]) == ("part-A", original)
+        assert original in result.data["answer"]
+
+
+async def test_no_answer_from_code_with_a_real_read_does_not_prove_a_typed_abstention(factory):
+    result, _, loaded, _ = await execute(
+        factory, "monty", "native", "a = docs.get('A'); final('no answer', found=False)"
+    )
+    assert loaded == ["native-A"]
+    assert not result.complete
+    assert all(read.stage != "rlm.document_abstention.v1" for read in result.native_reads)
+
+
+@pytest.mark.parametrize("defect", ["source", "offset", "text", "revoked"])
+async def test_invalid_terminal_identity_or_lost_authority_stays_incomplete(factory, monkeypatch, defect):
+    from dataclasses import replace
+
+    from koinon.knowledge.capture_receipt import NativeEvidenceReceipt
+
+    record = NativeEvidenceReceipt.document_abstention
+    received = []
+
+    def validate(receipt, reads, scope):
+        received.append(reads)
+        ref, offset, text = reads[0]
+        if defect == "revoked":
+            receipt.requires_source_authority = True
+
+            async def deny(pins, current):
+                assert current is scope and [p.source_part_id for p in pins] == [ref.part_id]
+                raise AccessDenied("Source permission revoked")
+
+            receipt.source_pin_authorization = deny
+        elif defect == "source":
+            ref = replace(ref, source_id="native-B")
+        elif defect == "offset":
+            offset += 1
+        else:
+            text = "A different excerpt"
+        return record(receipt, ((ref, offset, text),), scope)
+
+    monkeypatch.setattr(NativeEvidenceReceipt, "document_abstention", validate)
+    result, _, _, calls = await execute(
+        factory,
+        "monty",
+        "native",
+        None,
+        pages={"A": "Dispatch date only"},
+        question="What was the shipment cost?",
+        actions=[
+            {"read": {"filing": "A", "page": 0}},
+            {"abstain": "No verified answer"},
+            {"sufficient": False},
+        ],
+    )
+    assert len(calls) == 3
+    assert json.loads(calls[2][-1].parts[0].content)["documents"] == [
+        {"document": "A", "page": 0, "text": "Dispatch date only"}
+    ]
+    assert len(received) == 1
+    assert not result.complete and not result.data
+    assert all(read.stage != "rlm.document_abstention.v1" for read in result.native_reads)
+
+
+async def test_one_workspace_terminal_cannot_seal_a_multi_workspace_search(factory):
+    result, _, loaded, calls = await execute(
+        factory,
+        "monty",
+        "native",
+        None,
+        actions=[
+            {"read": {"filing": "A", "page": 0}},
+            {"abstain": "No verified answer"},
+            {"sufficient": False},
+        ],
+        question="What was the shipment cost?",
+        pages={"A": "Dispatch date only"},
+        single_group=False,
+    )
+    assert loaded == ["native-A"] and len(calls) == 3 and not result.complete
+    assert all(read.stage != "rlm.document_abstention.v1" for read in result.native_reads)
+
+
+@pytest.mark.parametrize(
+    ("page_batches", "expected_sources"),
+    [
+        ([["missing"], ["missing"], ["B:0"]], ["asset-B"]),
+        ([["missing"]], []),
+        ([["B:0"], ["missing"]], []),
+        ([["B:0", "missing"], ["B:0"]], []),
+    ],
+    ids=["recover-before-first-read", "no-content", "failed-after-read", "partial-batch"],
+)
+async def test_document_abstention_requires_recoverable_observed_pages(
+    factory, page_batches, expected_sources
+):
+    pages = {"missing": {"filing": "B", "page": 1}, "B:0": {"filing": "B", "page": 0}}
+    actions = [{"read": [pages[key] for key in batch]} for batch in page_batches]
+    actions.append({"abstain": "The source did not establish the requested fact."})
+    # Leave a turn to assess intact evidence even after a failed or partial read.
+    if any("B:0" in batch for batch in page_batches):
+        actions.append({"sufficient": False})
+    else:
+        actions.append({"abstain": "No page content was available."})
+    result, _, _, calls = await execute(
+        factory, "monty", "native", None, pages={"B": "Dispatch date only"},
+        question="What was the shipment cost?", actions=actions,
+    )
+    terminal = [read.entity_id for read in result.native_reads if read.stage == "rlm.document_abstention.v1"]
+    assert terminal == expected_sources
+    assert result.complete == bool(expected_sources)
+    if expected_sources:
+        assert len(calls) == len(actions)
+        assert json.loads(calls[-1][-1].parts[0].content)["documents"] == [
+            {"document": "B", "page": 0, "text": "Dispatch date only"}
+        ]

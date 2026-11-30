@@ -208,15 +208,108 @@ async function fixture(page: Page, options: { configured?: boolean; loseSubmit?:
     },
   };
 }
-async function open(page: Page) {
+async function open(page: Page, spanish = false) {
   await page.goto('/library');
   for (const name of ['Research operations', 'Operations intelligence', 'Reference library'])
     await page.getByRole('button', { name, exact: true }).click();
-  await page.getByRole('button', { name: 'Add knowledge', exact: true }).click();
+  await page
+    .getByRole('button', { name: spanish ? 'Añadir conocimiento' : 'Add knowledge', exact: true })
+    .click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: /Upload files/ }).click();
+  await dialog.getByRole('button', { name: spanish ? /Subir archivos/ : /Upload files/ }).click();
   await expect(dialog.locator('ffk-library-upload-panel')).toBeVisible();
   return dialog;
+}
+for (const spanish of [false, true]) {
+  for (const background of [false, true]) {
+    test(`a ${background ? 'background' : 'foreground'} synchronous upload explains index recovery without resending in ${spanish ? 'Spanish' : 'English'}`, async ({
+      page,
+    }) => {
+      await fixture(page, { configured: false });
+      if (spanish) {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.route('**/bff/api/v1/profile', (route) =>
+          route.fulfill({
+            json: {
+              subject: context.subject,
+              display_name: 'Alex Rivera',
+              locale: 'es-ES',
+              time_zone: 'UTC',
+              response_language: 'es',
+              avatar_url: null,
+            },
+          }),
+        );
+      }
+      let uploads = 0;
+      let release!: () => void;
+      const response = new Promise<void>((resolve) => (release = resolve));
+      await page.route('**/sources/upload', async (route) => {
+        uploads++;
+        if (background) await response;
+        return route.fulfill({
+          status: 503,
+          contentType: 'application/problem+json',
+          json: {
+            status: 503,
+            code: 'KNOWLEDGE_EMBEDDING_REINDEX_REQUIRED',
+            detail: 'The embedding connection changed',
+          },
+        });
+      });
+      const dialog = await open(page, spanish);
+      await dialog.getByLabel(spanish ? 'Elegir archivos' : 'Choose files').setInputFiles(
+        ['first.txt', 'second.txt'].map((name) => ({
+          name,
+          mimeType: 'text/plain',
+          buffer: Buffer.from(name),
+        })),
+      );
+      await dialog
+        .getByRole('button', { name: spanish ? 'Subir 2 archivos' : 'Upload 2 files', exact: true })
+        .click();
+      if (background) {
+        await dialog
+          .getByRole('button', {
+            name: spanish ? 'Continuar en segundo plano' : 'Continue in background',
+            exact: true,
+          })
+          .click();
+        await expect(dialog).toBeHidden();
+        release();
+        const activity = page.locator('.upload-activity');
+        await expect(activity).toContainText(
+          spanish ? 'La carga necesita atención' : 'Upload needs attention',
+        );
+        await activity
+          .getByRole('button', { name: spanish ? 'Ver cargas' : 'View uploads', exact: true })
+          .press('Enter');
+        await dialog
+          .getByRole('button', { name: spanish ? 'Ver carga' : 'View upload', exact: true })
+          .press('Enter');
+      }
+      await expect(
+        dialog.getByRole('heading', {
+          name: spanish
+            ? 'Este espacio necesita un índice de búsqueda compatible'
+            : 'This space needs a compatible search index',
+        }),
+      ).toBeVisible();
+      await expect(dialog.getByRole('status')).toContainText(
+        spanish
+          ? 'Pide a un administrador que cree y active el índice en Almacenamiento e índices'
+          : 'Ask an administrator to build and activate the index in Settings under Storage & indexing',
+      );
+      await expect(dialog.getByRole('status')).toContainText(
+        spanish ? 'Revisa esta carpeta' : 'Check this folder',
+      );
+      await dialog
+        .getByRole('button', { name: spanish ? 'Abrir carpeta actual' : 'Open current folder' })
+        .click();
+      await expect(dialog).toBeHidden();
+      expect(uploads).toBe(1);
+    });
+  }
 }
 async function capture(page: Page, name: string) {
   const directory = process.env['KOINON_QUEUE_CAPTURES'];

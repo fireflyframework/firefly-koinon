@@ -10,6 +10,7 @@ ErrorCode = Literal[
     "invalid_cursor",
     "access_denied",
     "authority_changed",
+    "authorization_timeout",
     "reconnect_required",
     "unavailable",
     "resync_required",

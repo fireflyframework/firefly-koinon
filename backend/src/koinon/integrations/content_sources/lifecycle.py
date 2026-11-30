@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Personal delegated grant acquisition with durable one-use and rotation fences."""
 
-import asyncio
 import hashlib
 import secrets
 from dataclasses import dataclass, field, replace
@@ -277,8 +276,7 @@ class SourceConnectionService(SourceReadGrants):
         )
         async with self._oauth(registration) as oauth:
             url = oauth.authorization_url(state=state, code_challenge=pkce.challenge, nonce=nonce)
-        async with asyncio.timeout(5), primary_authority(read_only=False):
-            await self.challenges.bound_transaction()
+        async with self.challenges.authorization_transaction():
             await self._member(actor, tenant)
             await self.sessions.require(actor, session)
             self.registrations.require_current(registration)
@@ -322,8 +320,7 @@ class SourceConnectionService(SourceReadGrants):
     async def _consume(self, actor, tenant, session, identifier, state):
         private = {}
         try:
-            async with asyncio.timeout(5), primary_authority(read_only=False):
-                await self.challenges.bound_transaction()
+            async with self.challenges.authorization_transaction():
                 await self._member(actor, tenant)
                 challenge = await self.challenges.find_by_id(identifier)
                 if challenge is None or challenge.tenant_id != tenant or challenge.owner != actor:
@@ -391,8 +388,7 @@ class SourceConnectionService(SourceReadGrants):
             exchange.private.clear()
             code = ""
         await self._authorize(actor, tenant)
-        async with asyncio.timeout(5), primary_authority(read_only=False):
-            await self.challenges.bound_transaction()
+        async with self.challenges.authorization_transaction():
             await self._member(actor, tenant)
             await self.sessions.require(actor, session)
             self.registrations.require_current(registration)

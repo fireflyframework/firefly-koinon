@@ -3,6 +3,7 @@
 """Required selection admission; candidate execution is an explicit local seam."""
 
 import json
+import re
 from contextlib import contextmanager
 from hashlib import sha256
 from itertools import count
@@ -157,12 +158,14 @@ def service(monkeypatch, candidates, selector=None, *, citations=True):
     ordinal = count()
 
     def candidate(*args):
+        from flycanon.core.services.query.rlm_answer_service import _RunResult
+
         assert args[-1] is not None  # Keep the source6 metadata context.
         value = candidates[next(ordinal)]
         if isinstance(value, BaseException):
             raise value
         references = [{"filing": "A", "page": 0, "content": value}] if citations else []
-        return (
+        return _RunResult(
             value,
             references,
             False,
@@ -210,6 +213,54 @@ async def test_required_selector_runs_on_an_authorized_worker_and_merges_actual_
     stage = [row for row in observer.records if row[0] == "rlm.selector"]
     assert len(stage) == 1 and stage[0][2] is selector.thread
     assert cost.calls[0]["input_tokens"] == 9 and cost.calls[0]["output_tokens"] == 4
+
+
+@pytest.mark.parametrize("winner", ["whole-page", "split-page", "uncertified"])
+async def test_consistency_records_only_the_selected_candidates_audited_spans(monkeypatch, winner):
+    # Candidates can read the same admitted page in different spans or finish without a typed decision.
+    ref = Corpus().citation_ref("A", 0, "first second")
+    evidence = {
+        "whole-page": ((ref, 0, "first second"),),
+        "split-page": ((ref, 0, "first "), (ref, 6, "second")),
+        "uncertified": None,
+    }
+    candidates = iter(evidence)
+
+    class Session:
+        def __init__(self, *args, **kwargs):
+            self.name = next(candidates)
+            self.accepted_document_abstention = evidence[self.name]
+
+        def run(self, question, docs):
+            return self.name, [], True
+
+    class Choose(Selector):
+        def complete(self, prompt):
+            # Pick by content, independent of which concurrent candidate finished first.
+            return re.search(r"\[(\d+)\]\n" + winner, prompt)[1]
+
+    class Audit(Observer):
+        def __init__(self):
+            super().__init__()
+            self.terminals = []
+
+        def document_abstention(self, spans, scope):
+            assert scope is provenance.current() and scope.observer is self
+            assert current_thread() is not owner
+            self.terminals.append(spans)
+
+    observer = Audit()
+    owner = current_thread()
+    instance = RLMAnswerService(
+        corpus_builder=Builder(), client=SimpleNamespace(),
+        settings=CanonSettings(rlm_self_consistency=len(evidence)), cost_service=Cost(),
+    )
+    monkeypatch.setattr(instance, "_request_client", Choose)
+    monkeypatch.setattr("flycanon.core.services.query.rlm_answer_service.RLMSession", Session)
+    with required(observer):
+        response = await answer(instance)
+    assert response.no_answer and not response.citations
+    assert observer.terminals == ([evidence[winner]] if evidence[winner] else [])
 
 
 @pytest.mark.parametrize("reply", ["pick 2", "2 extra", "1 2", "0", "3", "01", "", "NaN", None, 2, True])

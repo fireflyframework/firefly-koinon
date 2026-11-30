@@ -88,7 +88,8 @@ jobs:
           KOINON_STRUCTURE_PUBLICATION_TEST_PG_URL: postgresql://postgres@127.0.0.1:55439/postgres
           FLYQUERY_TEST_MINIO_IMAGE: koinon-retention-fixture:ci
         run: |
-          .venv/bin/python -m pytest -q
+          .venv/bin/python -m pytest -q ../tools/ci/tests
+          .venv/bin/python ../tools/ci/run_backend_test_batches.py
           .venv/bin/python -m pytest -q ../deploy/tests
 
   bulk-ingestion-and-storage:
@@ -191,6 +192,7 @@ jobs:
           .venv/bin/python -m pytest -q --junitxml="$KNOWLEDGE_JUNIT" \
             tests/organization_knowledge/test_organization_knowledge_postgres.py \
             tests/knowledge/test_availability_batch_postgres.py \
+            tests/integrations/content_sources/test_read_memory_postgres.py \
             tests/assistants/test_source_history_postgres.py \
             tests/assistants/test_concurrent_tool_dispatch.py \
             tests/assistants/test_concurrent_generation_startup_postgres.py \
