@@ -427,6 +427,22 @@ it('removes prior batch observations when fresh access is denied', async () => {
   f.state.dispose();
 });
 
+it('stops synchronous uploads on a required reindex and keeps confirmed files without replay', async () => {
+  const f = fixture(false);
+  const files = ['one', 'two', 'three'].map((name) => new File([name], name + '.txt'));
+  f.synchronous.mockResolvedValueOnce(true).mockRejectedValueOnce(
+    new KoinonError(503, 'KNOWLEDGE_EMBEDDING_REINDEX_REQUIRED', 'Embedding connection changed'),
+  );
+  await f.state.start(files, 'document');
+  expect(f.state.view()).toMatchObject({ stage: 'reindex-required', received: 1, uncertain: false });
+  expect(shouldObserveUpload(f.state.view())).toBe(false);
+  await f.state.refresh();
+  await f.state.start(files, 'document');
+  expect(f.state.view().stage).toBe('reindex-required');
+  expect(f.synchronous).toHaveBeenCalledTimes(2);
+  f.state.dispose();
+});
+
 it('keeps confirmed small synchronous files and refreshes the folder without resending an uncertain remainder', async () => {
   const f = fixture(false);
   f.synchronous.mockResolvedValueOnce(true).mockResolvedValueOnce(false);

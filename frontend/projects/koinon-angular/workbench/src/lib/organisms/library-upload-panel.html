@@ -3,7 +3,24 @@
   <p role="alert">{{ error() | ffkText }}</p>
 }
 @if (runtime(); as api) {
-  @if (retained()) {
+  @if (view()?.stage === 'reindex-required') {
+    <section class="retained" aria-live="polite">
+      <div class="upload-body">
+        <h3>{{ 'This space needs a compatible search index' | ffkText }}</h3>
+        <p role="status">
+          {{ 'Ask an administrator to build and activate the index in Settings under Storage & indexing.' | ffkText }}
+          {{ 'Files are not resent automatically. Check this folder before uploading again.' | ffkText }}
+        </p>
+        @if (view()?.received; as count) {
+          <p>{{ count }} {{ (count === 1 ? 'file received' : 'files received') | ffkText }}</p>
+        }
+      </div>
+      <ng-container *ngTemplateOutlet="w.sessionNoticePlacement==='account'?w.sessionNotice:null;context:{surface:'dialog'}"/>
+      <div class="dialog-actions">
+        <ffk-button variant="primary" (click)="api.folder()">{{ 'Open current folder' | ffkText }}</ffk-button>
+      </div>
+    </section>
+  } @else if (retained()) {
     <section class="retained" aria-live="polite">
       <div class="upload-body">
         @if (view()?.transferring) {

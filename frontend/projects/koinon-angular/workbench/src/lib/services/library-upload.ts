@@ -163,12 +163,14 @@ export function libraryUpload(w: KoinonWorkbench, injector: Injector): LibraryUp
         w.uploadDestinationOpen.set(true);
       }
       const view = coordinator.view();
+      const reindexRequired = view.stage === 'reindex-required';
+      const needsAttention = view.uncertain || reindexRequired;
       w.uploadActivity?.set(
-        view.batch || view.transferring || view.uncertain
+        view.batch || view.transferring || needsAttention
           ? {
               label: view.transferring
                 ? 'Uploading files'
-                : view.uncertain
+                : needsAttention
                   ? 'Upload needs attention'
                   : ['queued', 'running'].includes(view.batch?.status || '')
                     ? 'Processing files'
@@ -183,7 +185,9 @@ export function libraryUpload(w: KoinonWorkbench, injector: Injector): LibraryUp
           ? 'receiving'
           : view.batch || view.uncertain || view.stage === 'observed'
             ? 'complete'
-            : 'select',
+            : reindexRequired
+              ? 'reindex-required'
+              : 'select',
       );
     },
     { injector },

@@ -34,6 +34,7 @@ export interface UploadView {
     | 'staging'
     | 'submitting'
     | 'observed'
+    | 'reindex-required'
     | 'unknown';
   busy: boolean;
   transferring: boolean;
@@ -288,6 +289,16 @@ export class LibraryUploadCoordinator {
         return;
       }
       if (this.current(session)) {
+        if (
+          session.synchronousAttempted &&
+          session.pendingWrite &&
+          error instanceof KoinonError &&
+          error.code === 'KNOWLEDGE_EMBEDDING_REINDEX_REQUIRED'
+        ) {
+          session.pendingWrite = false;
+          this.set(session, { stage: 'reindex-required' });
+          return;
+        }
         this.set(session, { observationFailed: true });
         if (session.pendingWrite || this.state().uncertain) {
           this.set(session, {
@@ -677,6 +688,7 @@ export class LibraryUploadCoordinator {
       this.invalidate();
       return false;
     }
+    if (this.view().stage === 'reindex-required') return false;
     await this.run(session, async () => {
       if (session.synchronousAttempted && !session.batchId) {
         await this.ports.changed();
