@@ -27,6 +27,8 @@ from koinon.knowledge.evidence_capture import NativeKnowledgeEvidence
         "valid",
         "raw_draft",
         "forged_id",
+        "retrieved_passage",
+        "forged_passage",
         "mixed",
         "forged_quote",
         "free_prose",
@@ -43,6 +45,8 @@ from koinon.knowledge.evidence_capture import NativeKnowledgeEvidence
     ],
 )
 async def test_real_executor_releases_only_valid_current_source_plan(assistants, monkeypatch, case):
+    from koinon.knowledge.capture_dtos import NativeReadFingerprint
+
     service, context = assistants
     monkeypatch.setattr(
         ProviderProbe,
@@ -69,6 +73,9 @@ async def test_real_executor_releases_only_valid_current_source_plan(assistants,
         if case == "two_quotes"
         else "The approved maintenance window is Tuesday at 09:00 UTC."
     )
+    window = passage
+    if case in {"retrieved_passage", "forged_passage"}:
+        passage = f"Inventory is reviewed each Friday. {window}"
     reference = SourceReference(
         id="native-proof",
         asset_id=parent.id,
@@ -85,6 +92,18 @@ async def test_real_executor_releases_only_valid_current_source_plan(assistants,
         else [{"asset_id": parent.id, "id": "chunk", "title": "Maintenance window", "text": passage}]
     }
     capture = CapturedEvidence(data, () if case == "empty" else (reference,), True)
+    if case in {"retrieved_passage", "forged_passage"}:
+        retrieval = NativeReadFingerprint(
+            "retrieval",
+            "documents",
+            "north",
+            parent.workspace_id,
+            parent.id,
+            sha256(passage.encode()).hexdigest(),
+            (source.id,),
+            (),
+        )
+        capture = CapturedEvidence(data, (reference,), True, (retrieval,))
     malformed_abstention = case in {
         "abstention_without_audited_parts",
         "abstention_with_unrelated_part",
@@ -94,8 +113,6 @@ async def test_real_executor_releases_only_valid_current_source_plan(assistants,
     native_abstention = case == "native_abstention" or malformed_abstention
     if native_abstention:
         from flycanon.core.services.query.answer_release import INSUFFICIENT_EVIDENCE
-
-        from koinon.knowledge.capture_dtos import NativeReadFingerprint
 
         native_id = "original"
         terminal = NativeReadFingerprint(
@@ -173,6 +190,7 @@ async def test_real_executor_releases_only_valid_current_source_plan(assistants,
 
     output_attempts = 0
     search_outcomes = []
+    offered_passage_ids = set()
 
     async def streamed(messages, info):
         nonlocal output_attempts
@@ -202,6 +220,15 @@ async def test_real_executor_releases_only_valid_current_source_plan(assistants,
         output_attempts += 1
         selection = {"fact_id": facts[0]["id"] if facts else "missing", "quote": passage}
         plan = {"outcome": "answer", "language": "en", "quotes": [selection], "values": []}
+        if case in {"retrieved_passage", "forged_passage"}:
+            choices = returns[-1].content.get("document_passages", [])
+            offered_passage_ids.update(item["id"] for item in choices)
+            handle = next((item["id"] for item in choices if item["text"] == window), "missing")
+            plan = {
+                "outcome": "answer",
+                "language": "en",
+                "passages": [handle if case == "retrieved_passage" else "p999_unoffered"],
+            }
         if case == "multiple_searches":
             previous = returns[-1].content["earlier_answer_facts"]
             plan["quotes"] = [{"fact_id": fact["id"], "quote": fact["text"]} for fact in [*previous, *facts]]
@@ -245,9 +272,20 @@ async def test_real_executor_releases_only_valid_current_source_plan(assistants,
     assert knowledge.search.await_count == (2 if case == "multiple_searches" else 1)
     assert "UNSUPPORTED_TRAINING_FACT" not in message.text
     assert message.answer_policy["outcome"] == (
-        "grounded" if case in {"valid", "repaired", "two_quotes", "multiple_searches"} else "refused"
+        "grounded"
+        if case in {"valid", "repaired", "two_quotes", "multiple_searches", "retrieved_passage"}
+        else "refused"
     )
-    if case == "two_quotes":
+    if case == "retrieved_passage":
+        assert window in message.text and "Inventory" not in message.text
+        assert len(message.citations) == 1
+        assert message.citations[0]["asset_id"] == parent.id
+        assert output_attempts == 1
+    elif case == "forged_passage":
+        assert offered_passage_ids and "p999_unoffered" not in offered_passage_ids
+        assert message.answer_policy["validation"]["errors"] == ["UNKNOWN_DOCUMENT_PASSAGE"] * 2
+        assert not message.citations
+    elif case == "two_quotes":
         assert all(sentence in message.text for sentence in passage.split("\n"))
         assert message.text.startswith("El conocimiento seleccionado")
     else:

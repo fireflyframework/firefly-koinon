@@ -283,9 +283,10 @@ class AssistantExecutor:
                     view["search_outcome"] = "verified_insufficient_evidence"
                     if document_passages is not None and question.strip() == document_passages.question:
                         document_passages.verified_abstention = True
-                if document_passages is not None and stages & {EXECUTION_READ, DOCUMENT_ABSTENTION}:
+                if document_passages is not None:
                     document_passages.project(view, current, pool, fits)
-                    current = [fact for fact in current if fact.kind != "quote"]
+                    if stages & {EXECUTION_READ, DOCUMENT_ABSTENTION}:
+                        current = [fact for fact in current if fact.kind != "quote"]
             earlier = [fact for fact in pool if kind == "search" and fact.id in shown_search_facts]
             for key, candidates in (("answer_facts", current), ("earlier_answer_facts", earlier)):
                 for fact in candidates:
